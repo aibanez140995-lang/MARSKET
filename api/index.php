@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.71
+// Versión: v2.1.72
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -9,6 +9,7 @@ date_default_timezone_set('Europe/Madrid');
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/gamification.php';
 require_once __DIR__ . '/contracts.php';
+require_once __DIR__ . '/peer_eval.php';
 
 // 1. Configuración de Cabeceras Globales y CORS
 header('Content-Type: application/json; charset=utf-8');
@@ -939,14 +940,232 @@ function verifySession(?PDO $pdo = null): array {
     return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
 }
 
+function getFinalContestAllFinalistIdsServer(array $fc): array {
+    $ids = [];
+    if (isset($fc['finalists']) && is_array($fc['finalists'])) {
+        foreach ($fc['finalists'] as $cid) {
+            $s = is_scalar($cid) ? trim((string)$cid) : '';
+            if ($s !== '') $ids[$s] = true;
+        }
+    }
+    if (isset($fc['wildcards']) && is_array($fc['wildcards'])) {
+        foreach ($fc['wildcards'] as $w) {
+            $s = '';
+            if (is_string($w)) $s = trim($w);
+            elseif (is_array($w) && is_scalar($w['cid'] ?? null)) $s = trim((string)$w['cid']);
+            if ($s !== '') $ids[$s] = true;
+        }
+    }
+    return array_keys($ids);
+}
+
+function normalizeFinalContestInsuranceConfigServer($rawCfg): array {
+    $cfg = is_array($rawCfg) ? $rawCfg : [];
+    $std = isset($cfg['standardPrice']) && is_numeric($cfg['standardPrice']) ? (float)$cfg['standardPrice'] : 500.0;
+    if (!is_finite($std) || $std < 50.0 || $std > 5000.0) $std = 500.0;
+    $std = round($std, 2);
+    $prem = isset($cfg['premiumPrice']) && is_numeric($cfg['premiumPrice']) ? (float)$cfg['premiumPrice'] : 900.0;
+    if (!is_finite($prem) || $prem < $std || $prem > 10000.0) $prem = max(900.0, $std);
+    $prem = round($prem, 2);
+    return [
+        'open' => !empty($cfg['open']),
+        'standardPrice' => $std,
+        'premiumPrice' => $prem
+    ];
+}
+
+function normalizeFinalContestWildcardsServer($rawWildcards, array $finalistsMap, array $companies, array $deletedIds = []): array {
+    if (!is_array($rawWildcards)) return [];
+    $delSet = array_flip(array_map('strval', $deletedIds));
+    $usedCids = [];
+    foreach ($finalistsMap as $fcid) {
+        if (is_scalar($fcid) && trim((string)$fcid) !== '') {
+            $usedCids[trim((string)$fcid)] = true;
+        }
+    }
+    $usedSlots = [];
+    $out = [];
+    $allowedCrit = ['BEST_E', 'BEST_IGE', 'MANUAL'];
+    $allowedSub = ['AVERIA_COHETE', 'RENUNCIA_EQUIPO'];
+
+    foreach ($rawWildcards as $w) {
+        if (count($out) >= 2) break;
+        $cid = is_string($w) ? trim($w) : (is_array($w) && is_scalar($w['cid'] ?? null) ? trim((string)$w['cid']) : '');
+        if ($cid === '' || isset($delSet[$cid]) || isset($usedCids[$cid])) continue;
+        $co = is_array($companies[$cid] ?? null) ? $companies[$cid] : null;
+        if (!$co) continue;
+        $isTest = !empty($co['isTestCompany'])
+            || strtoupper(trim((string)($co['classGroup'] ?? ''))) === 'TEST'
+            || str_starts_with(strtoupper($cid), 'TEST-');
+        if ($isTest) continue;
+
+        $rawSlot = (is_array($w) && is_scalar($w['slot'] ?? null)) ? strtoupper(trim((string)$w['slot'])) : '';
+        $slot = (in_array($rawSlot, ['W1', 'W2'], true) && empty($usedSlots[$rawSlot])) ? $rawSlot : (empty($usedSlots['W1']) ? 'W1' : 'W2');
+        $usedSlots[$slot] = true;
+
+        $rawCrit = (is_array($w) && is_scalar($w['criterion'] ?? null)) ? strtoupper(trim((string)$w['criterion'])) : ($slot === 'W1' ? 'BEST_E' : 'BEST_IGE');
+        $criterion = in_array($rawCrit, $allowedCrit, true) ? $rawCrit : 'MANUAL';
+
+        $rawSub = (is_array($w) && is_scalar($w['substituteReason'] ?? null)) ? strtoupper(trim((string)$w['substituteReason'])) : '';
+        $subReason = in_array($rawSub, $allowedSub, true) ? $rawSub : null;
+
+        $out[] = [
+            'cid' => $cid,
+            'slot' => $slot,
+            'criterion' => $criterion,
+            'substituteReason' => $subReason
+        ];
+        $usedCids[$cid] = true;
+    }
+    return $out;
+}
+
+function normalizeFinalContestAttemptServer($raw): ?array {
+    if (!is_array($raw)) return null;
+    $rawH = $raw['heightMm'] ?? null;
+    $rawC = $raw['costEurV'] ?? null;
+    if ($rawH === null || $rawH === '' || !is_numeric($rawH)) return null;
+    if ($rawC === null || $rawC === '' || !is_numeric($rawC)) return null;
+    $h = (float)$rawH;
+    $c = (float)$rawC;
+    if (!is_finite($h) || $h < 0.0 || !is_finite($c) || $c <= 0.0) return null;
+    $vUrl = is_scalar($raw['videoUrl'] ?? null) ? trim((string)$raw['videoUrl']) : '';
+    if ($vUrl !== '' && !isValidDriveUrlServer($vUrl)) {
+        $vUrl = '';
+    }
+    $eff = round($h / $c, 4);
+    return [
+        'heightMm' => $h,
+        'costEurV' => $c,
+        'efficiency' => $eff,
+        'videoUrl' => $vUrl,
+        'recordedAt' => isset($raw['recordedAt']) && is_numeric($raw['recordedAt']) ? (int)$raw['recordedAt'] : 0
+    ];
+}
+
+function normalizeFinalContestLaunchServer(array $launch, ?string $authoritativeCompanyTier = null): ?array {
+    $a1 = normalizeFinalContestAttemptServer(is_array($launch['attempt1'] ?? null) ? $launch['attempt1'] : $launch);
+    $a2 = normalizeFinalContestAttemptServer($launch['attempt2'] ?? null);
+    if ($authoritativeCompanyTier !== null) {
+        $authTier = strtoupper(trim($authoritativeCompanyTier));
+        $tierRaw = in_array($authTier, ['STANDARD', 'PREMIUM'], true) ? $authTier : 'NONE';
+    } else {
+        $tierRaw = strtoupper(trim((string)($launch['insuranceTier'] ?? 'NONE')));
+        if (!in_array($tierRaw, ['NONE', 'STANDARD', 'PREMIUM'], true)) {
+            $tierRaw = 'NONE';
+        }
+    }
+    $hasValidInsurance = in_array($tierRaw, ['STANDARD', 'PREMIUM'], true);
+    if (!$hasValidInsurance) {
+        $a2 = null;
+    }
+    if ($a1 === null && $a2 === null) {
+        return null;
+    }
+    $secondActivated = $hasValidInsurance && !empty($launch['secondLaunchActivated']) && $a2 !== null;
+
+    $official = $a1;
+    $officialAttempt = ($a1 !== null) ? 1 : null;
+    if ($secondActivated && $a2 !== null) {
+        if ($tierRaw === 'PREMIUM' && $a1 !== null) {
+            if ($a1['efficiency'] > $a2['efficiency']
+                || ($a1['efficiency'] === $a2['efficiency'] && $a1['heightMm'] > $a2['heightMm'])
+                || ($a1['efficiency'] === $a2['efficiency'] && $a1['heightMm'] === $a2['heightMm'] && $a1['costEurV'] <= $a2['costEurV'])) {
+                $official = $a1;
+                $officialAttempt = 1;
+            } else {
+                $official = $a2;
+                $officialAttempt = 2;
+            }
+        } else {
+            // STANDARD («Doble o Nada»): descarta irreversiblemente attempt1; cuenta solo attempt2
+            $official = $a2;
+            $officialAttempt = 2;
+        }
+    }
+
+    return [
+        'attempt1' => $a1,
+        'attempt2' => $a2,
+        'secondLaunchActivated' => $secondActivated,
+        'insuranceTier' => $tierRaw,
+        'officialAttempt' => $officialAttempt,
+        'heightMm' => $official ? $official['heightMm'] : null,
+        'costEurV' => $official ? $official['costEurV'] : null,
+        'efficiency' => $official ? $official['efficiency'] : null,
+        'videoUrl' => $official ? $official['videoUrl'] : '',
+        'recordedAt' => max(
+            isset($launch['recordedAt']) && is_numeric($launch['recordedAt']) ? (int)$launch['recordedAt'] : 0,
+            $a1 ? (int)$a1['recordedAt'] : 0,
+            $a2 ? (int)$a2['recordedAt'] : 0
+        )
+    ];
+}
+
+function refundContestInsuranceForCompanyServer(array &$co, string $cid, string $reasonLabel, int $nowMs): bool {
+    $ins = is_array($co['contestInsurance'] ?? null) ? $co['contestInsurance'] : null;
+    if (!$ins) return false;
+    $paid = isset($ins['paidEurV']) && is_numeric($ins['paidEurV']) ? round((float)$ins['paidEurV'], 2) : 0.0;
+    if ($paid <= 0.0) {
+        unset($co['contestInsurance']);
+        return false;
+    }
+    $tier = strtoupper(trim((string)($ins['tier'] ?? 'STANDARD')));
+    $purchTs = (int)($ins['purchasedAt'] ?? $nowMs);
+    $refundTxId = 'REFUND-CONTEST-INS-' . $cid . '-' . $purchTs;
+
+    $co['ledger'] = is_array($co['ledger'] ?? null) ? $co['ledger'] : [];
+    $alreadyRefunded = false;
+    foreach ($co['ledger'] as $tx) {
+        if (is_array($tx) && (string)($tx['id'] ?? $tx['tx_id'] ?? '') === $refundTxId) {
+            $alreadyRefunded = true;
+            break;
+        }
+    }
+    if (!$alreadyRefunded) {
+        array_unshift($co['ledger'], [
+            'id' => $refundTxId,
+            'tx_id' => $refundTxId,
+            'date' => date('d/m/Y, H:i:s'),
+            'concept' => "Reembolso Seguro 2.º Lanzamiento Fase V ({$tier}) — {$reasonLabel}",
+            'dept' => 'FINANZAS',
+            'delta' => $paid,
+            'timestamp' => $nowMs,
+            'updatedAt' => $nowMs,
+            'final' => 0
+        ]);
+        $co['balance'] = recalculateCompanyBalanceServer($co);
+        $co['ledger'][0]['final'] = $co['balance'];
+    } else {
+        $co['balance'] = recalculateCompanyBalanceServer($co);
+    }
+    unset($co['contestInsurance']);
+    $co['updatedAt'] = max($nowMs, (int)($co['updatedAt'] ?? 0) + 1);
+    pushCompanyNotificationServer(
+        $co,
+        'FINANZAS',
+        "💰 Reembolso automático de +{$paid} €v por Seguro de 2.º Lanzamiento ({$reasonLabel}).",
+        'info',
+        $nowMs,
+        ['view' => 'finance']
+    );
+    return true;
+}
+
 function redactFinalContestForClient(array $fc, bool $includeContestDraft = false): array {
     $isPublished = !empty($fc['published']);
     $nextFinalists = (isset($fc['finalists']) && is_array($fc['finalists']) && count($fc['finalists']) > 0)
         ? $fc['finalists']
         : new \stdClass();
+    $nextWildcards = (isset($fc['wildcards']) && is_array($fc['wildcards']))
+        ? array_values($fc['wildcards'])
+        : [];
+    $nextInsCfg = normalizeFinalContestInsuranceConfigServer($fc['insuranceConfig'] ?? []);
     if (!$includeContestDraft && !$isPublished) {
         return [
             'finalists' => $nextFinalists,
+            'wildcards' => $nextWildcards,
+            'insuranceConfig' => $nextInsCfg,
             'launches' => new \stdClass(),
             'podium' => ['first' => null, 'second' => null, 'third' => null],
             'roleAwards' => ['CEO' => null, 'TECNICO' => null, 'FINANZAS' => null, 'MARKETING' => null, 'OPERACIONES' => null],
@@ -956,6 +1175,8 @@ function redactFinalContestForClient(array $fc, bool $includeContestDraft = fals
         ];
     }
     $fc['finalists'] = $nextFinalists;
+    $fc['wildcards'] = $nextWildcards;
+    $fc['insuranceConfig'] = $nextInsCfg;
     if (!isset($fc['launches']) || !is_array($fc['launches']) || count($fc['launches']) === 0) {
         $fc['launches'] = new \stdClass();
     }
@@ -970,6 +1191,13 @@ function purgeCompanyFromFinalContest(&$fc, string $delCid): void {
                 unset($fc['finalists'][$cls]);
             }
         }
+    }
+    if (isset($fc['wildcards']) && is_array($fc['wildcards'])) {
+        $fc['wildcards'] = array_values(array_filter($fc['wildcards'], function ($w) use ($delCid): bool {
+            if (is_string($w)) return trim($w) !== $delCid;
+            if (is_array($w)) return trim((string)($w['cid'] ?? '')) !== $delCid;
+            return false;
+        }));
     }
     if (isset($fc['launches']) && is_array($fc['launches'])) {
         unset($fc['launches'][$delCid]);
@@ -1301,7 +1529,11 @@ function maybeAutoEscalateDeliverablesServer(PDO $pdo, array &$decoded, ?int $no
             $csRow = $csStmt->fetch();
             $csStmt->closeCursor();
             $csData = ($csRow && !empty($csRow['data'])) ? json_decode($csRow['data'], true) : null;
-            $coMerged = is_array($csData) ? reconcileCompanyFromStateToCompanyState($sCo, $csData) : $sCo;
+            $dismIdsEsc = is_array($freshState['dismissedNotificationIds'] ?? null) ? $freshState['dismissedNotificationIds'] : [];
+            $recHistEsc = is_array($freshState['recordHistory'] ?? null) ? $freshState['recordHistory'] : [];
+            $coMerged = is_array($csData)
+                ? reconcileCompanyFromStateToCompanyState($sCo, $csData, $dismIdsEsc, $recHistEsc, (string)$cid, false, $freshState)
+                : $sCo;
 
             $escList = autoEscalateCompanyDeliverablesServer($coMerged, $freshCfg, $nowSave, (string)$cid);
             if (!empty($escList)) {
@@ -1707,6 +1939,21 @@ function mergeCompanyArraysLWWServer(array $srvArr, array $incArr, array $tsKeys
                 is_array($iIt['readBy'] ?? null) ? $iIt['readBy'] : []
             ))));
         }
+        // Blindar campos confidenciales de servidor para que ningún merge LWW degrade privateToRole ni pierda reportingRawRole
+        $sPrivRole = is_scalar($sItem['privateToRole'] ?? null) ? trim((string)$sItem['privateToRole']) : '';
+        $iPrivRole = is_scalar($iIt['privateToRole'] ?? null) ? trim((string)$iIt['privateToRole']) : '';
+        if ($sPrivRole !== '') {
+            $winner['privateToRole'] = $sPrivRole;
+        } elseif ($iPrivRole !== '') {
+            $winner['privateToRole'] = $iPrivRole;
+        }
+        $sRepRaw = is_scalar($sItem['reportingRawRole'] ?? null) ? trim((string)$sItem['reportingRawRole']) : '';
+        $iRepRaw = is_scalar($iIt['reportingRawRole'] ?? null) ? trim((string)$iIt['reportingRawRole']) : '';
+        if ($sRepRaw !== '') {
+            $winner['reportingRawRole'] = $sRepRaw;
+        } elseif ($iRepRaw !== '') {
+            $winner['reportingRawRole'] = $iRepRaw;
+        }
         $map[$id] = $winner;
     }
     return array_values(array_merge(array_values($newFromInc), array_values($map), $noId));
@@ -1955,6 +2202,37 @@ function reconcileCompanyFromStateToCompanyState(
         $co['dividendHistory'] = is_array($co['dividendHistory'] ?? null) ? $co['dividendHistory'] : [];
         $co['dividendHistory']['phase2'] = $sCo['dividendHistory']['phase2'];
     }
+    // Seguro de 2.º lanzamiento Fase V: nunca resucitar una póliza cuyo reembolso ya conste en el ledger fusionado
+    $effCid = $cid !== '' ? $cid : trim((string)($co['id'] ?? $sCo['id'] ?? ''));
+    $refundedInsTxSet = [];
+    foreach ((is_array($co['ledger'] ?? null) ? $co['ledger'] : []) as $lTxIns) {
+        if (!is_array($lTxIns)) continue;
+        $lTxId = (string)($lTxIns['id'] ?? $lTxIns['tx_id'] ?? '');
+        if ($lTxId !== '' && str_starts_with($lTxId, 'REFUND-CONTEST-INS-')) {
+            $refundedInsTxSet[$lTxId] = true;
+        }
+    }
+    $isInsRefunded = function (?array $insObj) use ($effCid, $refundedInsTxSet): bool {
+        if (!$insObj || $effCid === '') return false;
+        $pTs = (int)($insObj['purchasedAt'] ?? 0);
+        if ($pTs <= 0) return false;
+        return isset($refundedInsTxSet['REFUND-CONTEST-INS-' . $effCid . '-' . $pTs]);
+    };
+    $sIns = is_array($sCo['contestInsurance'] ?? null) ? $sCo['contestInsurance'] : null;
+    $cIns = is_array($co['contestInsurance'] ?? null) ? $co['contestInsurance'] : null;
+    if ($isInsRefunded($sIns)) $sIns = null;
+    if ($isInsRefunded($cIns)) $cIns = null;
+    if ($sIns && !$cIns) {
+        $co['contestInsurance'] = $sIns;
+    } elseif (!$sIns && $cIns) {
+        $co['contestInsurance'] = $cIns;
+    } elseif ($sIns && $cIns) {
+        $sInsTs = max((int)($sIns['updatedAt'] ?? 0), (int)($sIns['purchasedAt'] ?? 0));
+        $cInsTs = max((int)($cIns['updatedAt'] ?? 0), (int)($cIns['purchasedAt'] ?? 0));
+        $co['contestInsurance'] = ($sInsTs > $cInsTs) ? $sIns : $cIns;
+    } else {
+        unset($co['contestInsurance']);
+    }
 
     // 10. Medallas (respetando robos recientes de medallas exclusivas robables: EXC_02, EXC_06, EXC_07)
     if (is_array($sCo['achievements'] ?? null)) {
@@ -1969,14 +2247,14 @@ function reconcileCompanyFromStateToCompanyState(
             }
         }
         $stealableCodes = ['EXC_02', 'EXC_06', 'EXC_07'];
-        if (!empty($recordHistory) && $cid !== '') {
+        if (!empty($recordHistory) && $effCid !== '') {
             $coUpdRef = (int)($co['updatedAt'] ?? 0);
             foreach ($stealableCodes as $excCode) {
                 if (isset($co['achievements'][$excCode]) && !isset($sCo['achievements'][$excCode])) {
                     foreach ($recordHistory as $rhRow) {
                         if (is_array($rhRow)
                             && (string)($rhRow['code'] ?? '') === $excCode
-                            && ($rhRow['fromCoId'] ?? '') === $cid
+                            && ($rhRow['fromCoId'] ?? '') === $effCid
                             && (int)($rhRow['timestamp'] ?? 0) >= $coUpdRef
                         ) {
                             unset($co['achievements'][$excCode]);
@@ -1987,7 +2265,7 @@ function reconcileCompanyFromStateToCompanyState(
             }
         }
         $co['medalsCount'] = !empty($stateCtx)
-            ? countActiveAchievementsForCompanyServer($stateCtx, $co, $cid)
+            ? countActiveAchievementsForCompanyServer($stateCtx, $co, $effCid)
             : count($co['achievements']);
     }
     if (array_key_exists('duelWins', $sCo)) {
@@ -2194,7 +2472,48 @@ function reconcileCompanyFromStateToCompanyState(
     return $co;
 }
 
-function sanitizeStateForClient(array $state, bool $includeContestDraft = false, bool $includeTeacherPrivate = false, ?string $viewerCompanyId = null): array {
+function normalizeStudentRawRoleServer(string $role): string {
+    $r = strtoupper(trim($role));
+    if ($r === 'OPERACIONES') $r = 'OPERACIONES_IA';
+    return in_array($r, ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'], true) ? $r : '';
+}
+
+function extractHrReporterRawRoleServer(array $report): string {
+    $rawExplicit = $report['reportingRawRole'] ?? '';
+    $explicit = is_scalar($rawExplicit) ? normalizeStudentRawRoleServer((string)$rawExplicit) : '';
+    if ($explicit !== '') return $explicit;
+    $rawLegacy = $report['reportingRole'] ?? '';
+    $legacy = is_scalar($rawLegacy) ? trim((string)$rawLegacy) : '';
+    if ($legacy === '') return '';
+    $prefix = trim((string)explode('(', $legacy)[0]);
+    return normalizeStudentRawRoleServer($prefix);
+}
+
+function buildMyHrReceiptsServer(array $co, string $viewerRole): array {
+    $vr = normalizeStudentRawRoleServer($viewerRole);
+    if ($vr === '' || !is_array($co['inactivityReports'] ?? null)) return [];
+    $receipts = [];
+    foreach ($co['inactivityReports'] as $rep) {
+        if (!is_array($rep)) continue;
+        if (extractHrReporterRawRoleServer($rep) !== $vr) continue;
+        $status = strtoupper(trim((string)($rep['status'] ?? 'PENDIENTE')));
+        if ($status !== 'RESUELTO') $status = 'PENDIENTE';
+        $receipts[] = [
+            'id' => (string)($rep['id'] ?? ''),
+            'reportedDept' => strtoupper(trim((string)($rep['reportedDept'] ?? ''))),
+            'status' => $status,
+            'warnedAt' => !empty($rep['warnedAt']) ? (int)$rep['warnedAt'] : 0,
+            'resolvedAt' => !empty($rep['resolvedAt']) ? (int)$rep['resolvedAt'] : 0,
+            'createdAt' => (int)($rep['createdAt'] ?? ($rep['timestamp'] ?? 0)),
+            'updatedAt' => (int)($rep['updatedAt'] ?? ($rep['timestamp'] ?? 0)),
+            'date' => (string)($rep['date'] ?? '')
+        ];
+    }
+    return array_slice($receipts, 0, 30);
+}
+
+function sanitizeStateForClient(array $state, bool $includeContestDraft = false, bool $includeTeacherPrivate = false, ?string $viewerCompanyId = null, ?string $viewerRole = null): array {
+    $viewerRoleNorm = ($viewerRole !== null) ? normalizeStudentRawRoleServer($viewerRole) : '';
     if (isset($state['config']) && is_array($state['config'])) {
         if (isset($state['config']['teachers']) && is_array($state['config']['teachers'])) {
             foreach ($state['config']['teachers'] as $tk => &$t) {
@@ -2215,7 +2534,9 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
         foreach ($state['companies'] as $cid => &$co) {
             if (is_array($co)) {
                 $co['id'] = (string)$cid;
+                $co['hasActiveAuxiliar'] = hasActiveAuxiliarForCompanyServer($co, (string)$cid);
                 unset($co['authVault'], $co['roles'], $co['accessCode']);
+                unset($co['myPeerEvalSubmittedPhases']);
                 $medalsOnForCo = isFeatureEnabledServer('medals', $state, $co, (string)$cid);
                 $co['medalsCount'] = $medalsOnForCo ? countActiveAchievementsForCompanyServer($state, $co, (string)$cid) : 0;
                 if (!$includeContestDraft) {
@@ -2241,7 +2562,21 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
                     unset($co['auxRoleRequest']['pin']);
                 }
                 if (!$includeTeacherPrivate) {
+                    if ($viewerCompanyId !== null && (string)$cid === $viewerCompanyId && $viewerRoleNorm !== '') {
+                        $co['myHrReceipts'] = buildMyHrReceiptsServer($co, $viewerRoleNorm);
+                    } else {
+                        unset($co['myHrReceipts']);
+                    }
                     unset($co['inactivityReports']);
+                    if (isset($co['notifications']) && is_array($co['notifications'])) {
+                        $co['notifications'] = array_values(array_filter($co['notifications'], function ($nItem) use ($cid, $viewerCompanyId, $viewerRoleNorm) {
+                            if (!is_array($nItem)) return false;
+                            $privRaw = trim((string)($nItem['privateToRole'] ?? ''));
+                            if ($privRaw === '') return true;
+                            if ($viewerCompanyId === null || (string)$cid !== $viewerCompanyId || $viewerRoleNorm === '') return false;
+                            return normalizeStudentRawRoleServer($privRaw) === $viewerRoleNorm;
+                        }));
+                    }
                     if (!$medalsOnForCo || $viewerCompanyId === null || (string)$cid !== $viewerCompanyId) {
                         unset($co['achievements'], $co['achievementsRadar']);
                     } else {
@@ -2260,6 +2595,7 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
                         unset($co['grades']);
                     }
                 } else {
+                    unset($co['myHrReceipts']);
                     if ($medalsOnForCo && isset($co['achievements']) && is_array($co['achievements'])) {
                         foreach ($co['achievements'] as $acCode => &$acMeta) {
                             if (is_array($acMeta) && isset($achCatalog[$acCode])) {
@@ -2290,6 +2626,9 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
     }
     if (!$includeTeacherPrivate) {
         unset($state['securityIncidents']);
+    }
+    unset($state['_peerEvaluationsBackup']);
+    if (!$includeTeacherPrivate) {
         if (isset($state['config']['phaseAnnouncement']) && is_array($state['config']['phaseAnnouncement'])) {
             $ann = $state['config']['phaseAnnouncement'];
             $annMode = strtolower(trim((string)($ann['mode'] ?? 'off')));
@@ -2425,10 +2764,11 @@ function isValidTeacherDriveTemplateUrlServer(string $url): bool {
     return (bool)preg_match('#^https://((drive|docs|sheets|slides)\.google\.com/|forms\.gle/)#i', $clean);
 }
 
-function pushCompanyNotificationServer(array &$co, string $role, string $message, string $type, int $now, ?array $target = null): void {
+function pushCompanyNotificationServer(array &$co, string $role, string $message, string $type, int $now, ?array $target = null, ?string $privateToRole = null): void {
     $co['notifications'] = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
-    array_unshift($co['notifications'], [
-        'id' => 'NOTIF-' . $now . '-' . bin2hex(random_bytes(2)),
+    $privNorm = ($privateToRole !== null && trim($privateToRole) !== '') ? normalizeStudentRawRoleServer($privateToRole) : '';
+    $entry = [
+        'id' => ($privNorm !== '' ? 'NOTIF-PRIV-' : 'NOTIF-') . $now . '-' . bin2hex(random_bytes($privNorm !== '' ? 3 : 2)),
         'role' => $role,
         'message' => $message,
         'type' => $type,
@@ -2437,7 +2777,11 @@ function pushCompanyNotificationServer(array &$co, string $role, string $message
         'updatedAt' => $now,
         'read' => false,
         'target' => $target
-    ]);
+    ];
+    if ($privNorm !== '') {
+        $entry['privateToRole'] = $privNorm;
+    }
+    array_unshift($co['notifications'], $entry);
     $co['notifications'] = array_slice($co['notifications'], 0, 150);
 }
 
@@ -2699,6 +3043,7 @@ function buildSeededTestCompanyPayloadServer(string $cid, array $existingCo = []
     $coT['contracts'] = [];
     $coT['contractWindowOverrides'] = [];
     $coT['dividendHistory'] = [];
+    unset($coT['contestInsurance']);
     $coT['phaseBalances'] = [];
     $coT['pressReleases'] = [];
     $coT['achievements'] = [];
@@ -3726,7 +4071,17 @@ try {
                         $baseStateCo = (isset($currentState['companies'][$targetCid]) && is_array($currentState['companies'][$targetCid]))
                             ? $currentState['companies'][$targetCid]
                             : [];
-                        $currentState['companies'][$targetCid] = reconcileCompanyFromStateToCompanyState($csDecOrb, $baseStateCo);
+                        $dismIdsOrb = is_array($currentState['dismissedNotificationIds'] ?? null) ? $currentState['dismissedNotificationIds'] : [];
+                        $recHistOrb = is_array($currentState['recordHistory'] ?? null) ? $currentState['recordHistory'] : [];
+                        $currentState['companies'][$targetCid] = reconcileCompanyFromStateToCompanyState(
+                            $baseStateCo,
+                            $csDecOrb,
+                            $dismIdsOrb,
+                            $recHistOrb,
+                            $targetCid,
+                            $isCoord,
+                            $currentState
+                        );
                     }
                 }
             };
@@ -4696,6 +5051,21 @@ try {
             }
         }
 
+        if (array_key_exists('peerEvalPhase', $patch)) {
+            if (!$isCoord) {
+                rollbackQuietly($pdo);
+                http_response_code(403);
+                echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede abrir o cerrar la coevaluación de fase.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $prevPeerPh = normalizePeerEvalPhaseServer($currentState['config']['peerEvalPhase'] ?? 'OFF');
+            $nextPeerPh = normalizePeerEvalPhaseServer($patch['peerEvalPhase']);
+            $currentState['config']['peerEvalPhase'] = $nextPeerPh;
+            if ($prevPeerPh !== $nextPeerPh || empty($currentState['config']['peerEvalPhaseUpdatedAt'])) {
+                $currentState['config']['peerEvalPhaseUpdatedAt'] = $nowMs;
+            }
+        }
+
         if (array_key_exists('medalsMinPhase', $patch)) {
             if (!$isCoord) {
                 rollbackQuietly($pdo);
@@ -4813,12 +5183,152 @@ try {
             ], JSON_UNESCAPED_UNICODE);
             exit;
         }
+        $prevFc = is_array($currentState['finalContest'] ?? null) ? $currentState['finalContest'] : [];
+        $prevFinalistIds = getFinalContestAllFinalistIdsServer($prevFc);
+        $deletedIdsList = is_array($currentState['deletedCompanyIds'] ?? null) ? $currentState['deletedCompanyIds'] : [];
+        $companiesMap = is_array($currentState['companies'] ?? null) ? $currentState['companies'] : [];
+
         $fc = $body['finalContest'];
         stripDangerousUrlsRecursive($fc);
-        foreach ((is_array($currentState['deletedCompanyIds'] ?? null) ? $currentState['deletedCompanyIds'] : []) as $delCid) {
+        foreach ($deletedIdsList as $delCid) {
             purgeCompanyFromFinalContest($fc, (string)$delCid);
         }
+
+        // Normalizar finalistas A-F (excluyendo TEST y borradas), wildcards (0-2), insuranceConfig y lanzamientos 2 Rondas
+        $cleanFinalists = [];
+        foreach (['A', 'B', 'C', 'D', 'E', 'F'] as $clsKey) {
+            $rawFCid = is_scalar($fc['finalists'][$clsKey] ?? null) ? trim((string)$fc['finalists'][$clsKey]) : '';
+            if ($rawFCid !== '' && isset($companiesMap[$rawFCid]) && is_array($companiesMap[$rawFCid])) {
+                $fCoChk = $companiesMap[$rawFCid];
+                $isTestF = !empty($fCoChk['isTestCompany']) || strtoupper(trim((string)($fCoChk['classGroup'] ?? ''))) === 'TEST' || str_starts_with(strtoupper($rawFCid), 'TEST-');
+                if (!$isTestF && strtoupper(trim((string)($fCoChk['classGroup'] ?? 'A'))) === $clsKey) {
+                    $cleanFinalists[$clsKey] = $rawFCid;
+                } else {
+                    $cleanFinalists[$clsKey] = null;
+                }
+            } else {
+                $cleanFinalists[$clsKey] = null;
+            }
+        }
+        $fc['finalists'] = $cleanFinalists;
+        $fc['wildcards'] = normalizeFinalContestWildcardsServer($fc['wildcards'] ?? [], $cleanFinalists, $companiesMap, $deletedIdsList);
+        $fc['insuranceConfig'] = normalizeFinalContestInsuranceConfigServer($fc['insuranceConfig'] ?? []);
+
+        $nextFinalistIds = getFinalContestAllFinalistIdsServer($fc);
+        $nextFinalistSet = array_flip($nextFinalistIds);
+
+        // Normalizar lanzamientos en 2 rondas reconciliando company_state para leer siempre el tier real de seguro
+        $cleanLaunches = [];
+        $dismIdsFcSave = is_array($currentState['dismissedNotificationIds'] ?? null) ? $currentState['dismissedNotificationIds'] : [];
+        $recHistFcSave = is_array($currentState['recordHistory'] ?? null) ? $currentState['recordHistory'] : [];
+        if (isset($fc['launches']) && is_array($fc['launches'])) {
+            $csLaunchStmt = $pdo->prepare("SELECT data FROM company_state WHERE company_id = :cid");
+            foreach ($fc['launches'] as $lCid => $lObj) {
+                $lCidStr = (string)$lCid;
+                if (!is_array($lObj) || !isset($nextFinalistSet[$lCidStr])) continue;
+                $coLaunchRef = is_array($companiesMap[$lCidStr] ?? null) ? $companiesMap[$lCidStr] : null;
+                if ($coLaunchRef !== null) {
+                    try {
+                        $csLaunchStmt->execute([':cid' => $lCidStr]);
+                        $csLRow = $csLaunchStmt->fetch();
+                        $csLaunchStmt->closeCursor();
+                        if ($csLRow && !empty($csLRow['data'])) {
+                            $csLDec = json_decode($csLRow['data'], true);
+                            if (is_array($csLDec)) {
+                                $coLaunchRef = reconcileCompanyFromStateToCompanyState(
+                                    $coLaunchRef,
+                                    $csLDec,
+                                    $dismIdsFcSave,
+                                    $recHistFcSave,
+                                    $lCidStr,
+                                    true,
+                                    $currentState
+                                );
+                            }
+                        }
+                    } catch (\Throwable $e) {}
+                }
+                $coInsTier = strtoupper(trim((string)($coLaunchRef['contestInsurance']['tier'] ?? 'NONE')));
+                $normLaunch = normalizeFinalContestLaunchServer($lObj, $coInsTier);
+                if ($normLaunch !== null) {
+                    $cleanLaunches[$lCidStr] = $normLaunch;
+                }
+            }
+        }
+        $fc['launches'] = $cleanLaunches;
+
+        // Validar podio y roleAwards solo sobre finalistas activos (A-F + wildcards)
+        $seenPod = [];
+        $cleanPod = ['first' => null, 'second' => null, 'third' => null];
+        foreach (['first', 'second', 'third'] as $pSlot) {
+            $pCid = is_scalar($fc['podium'][$pSlot] ?? null) ? trim((string)$fc['podium'][$pSlot]) : '';
+            if ($pCid !== '' && isset($nextFinalistSet[$pCid]) && empty($seenPod[$pCid])) {
+                $cleanPod[$pSlot] = $pCid;
+                $seenPod[$pCid] = true;
+            }
+        }
+        $fc['podium'] = $cleanPod;
+
+        $cleanRoleAwards = [];
+        foreach (['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES'] as $rAwKey) {
+            $rCid = is_scalar($fc['roleAwards'][$rAwKey] ?? null) ? trim((string)$fc['roleAwards'][$rAwKey]) : '';
+            $cleanRoleAwards[$rAwKey] = ($rCid !== '' && isset($nextFinalistSet[$rCid])) ? $rCid : null;
+        }
+        $fc['roleAwards'] = $cleanRoleAwards;
+        $fc['published'] = !empty($fc['published']) && !empty($fc['podium']['first']);
+        $fc['publishedAt'] = $fc['published'] ? ((int)($fc['publishedAt'] ?? 0) > 0 ? (int)$fc['publishedAt'] : $nowMs) : 0;
         $fc['updatedAt'] = max($nowMs, $prevFcUpd + 1);
+
+        // Reembolso automático de seguro si Coordinación retira o sustituye a un finalista antes de publicar la Gala
+        $refundedCompanies = [];
+        if (empty($fc['published'])) {
+            $removedFinalistIds = array_values(array_diff($prevFinalistIds, $nextFinalistIds));
+            if (!empty($removedFinalistIds)) {
+                $csUpdStmt = $pdo->prepare("
+                    INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at)
+                    VALUES (:cid, :data, MAX(COALESCE((SELECT version FROM company_state WHERE company_id = :cid), 0) + 1, :ver), :ts)
+                ");
+                $dismIdsFc = is_array($currentState['dismissedNotificationIds'] ?? null) ? $currentState['dismissedNotificationIds'] : [];
+                $recHistFc = is_array($currentState['recordHistory'] ?? null) ? $currentState['recordHistory'] : [];
+                $nextStateVerTmp = ((int)($currentState['version'] ?? 0)) + 1;
+                foreach ($removedFinalistIds as $remCid) {
+                    if (!isset($currentState['companies'][$remCid]) || !is_array($currentState['companies'][$remCid])) continue;
+                    // Reconciliar desde company_state por si la compra del seguro ocurrió atómicamente
+                    try {
+                        $csRead = $pdo->prepare("SELECT data FROM company_state WHERE company_id = :cid");
+                        $csRead->execute([':cid' => $remCid]);
+                        $csRowR = $csRead->fetch();
+                        $csRead->closeCursor();
+                        if ($csRowR && !empty($csRowR['data'])) {
+                            $csDecR = json_decode($csRowR['data'], true);
+                            if (is_array($csDecR)) {
+                                $currentState['companies'][$remCid] = reconcileCompanyFromStateToCompanyState(
+                                    $currentState['companies'][$remCid],
+                                    $csDecR,
+                                    $dismIdsFc,
+                                    $recHistFc,
+                                    $remCid,
+                                    true,
+                                    $currentState
+                                );
+                            }
+                        }
+                    } catch (\Throwable $e) {}
+                    if (refundContestInsuranceForCompanyServer($currentState['companies'][$remCid], $remCid, 'Baja/sustitución de finalista', $nowMs)) {
+                        $refundedCompanies[] = [
+                            'companyId' => $remCid,
+                            'name' => (string)($currentState['companies'][$remCid]['name'] ?? $remCid)
+                        ];
+                        $csUpdStmt->execute([
+                            ':cid' => $remCid,
+                            ':data' => json_encode($currentState['companies'][$remCid], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                            ':ver' => $nextStateVerTmp,
+                            ':ts' => $nowMs
+                        ]);
+                    }
+                }
+            }
+        }
 
         $currentState['finalContest'] = $fc;
         $currentState['config']['updatedAt'] = $nowMs;
@@ -4842,6 +5352,7 @@ try {
             'ok' => true,
             'success' => true,
             'finalContest' => $fc,
+            'refundedCompanies' => $refundedCompanies,
             'version' => $currentState['version'],
             'sharedUpdatedAt' => $nowMs
         ], JSON_UNESCAPED_UNICODE);
@@ -4977,13 +5488,182 @@ try {
     }
 
     // -------------------------------------------------------------------------
+    // A0c4. ENDPOINTS ATÓMICOS: COEVALUACIÓN ZERO-TEXT (/api/peer-eval/*)
+    // -------------------------------------------------------------------------
+    if ($endpoint === 'peer-eval/submit') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $authPe = verifySession($pdo);
+        if (!empty($authPe['isVip']) || empty($authPe['isStudent']) || empty($authPe['coId'])) {
+            http_response_code(403);
+            echo json_encode(['error' => 'STUDENT_ONLY', 'message' => 'Solo el alumnado de la startup puede enviar su coevaluación.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $peCoId = (string)$authPe['coId'];
+        $peRawRole = normalizeStudentRawRoleServer((string)($authPe['role'] ?? ''));
+        if ($peRawRole === '') {
+            http_response_code(403);
+            echo json_encode(['error' => 'INVALID_ROLE', 'message' => 'Rol no autorizado.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $peBody = decodeJsonArray($rawInput);
+        $nowPe = (int)round(microtime(true) * 1000);
+        beginImmediateTx($pdo);
+        $stStmtPe = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+        $stRowPe = $stStmtPe ? $stStmtPe->fetch() : null;
+        if ($stStmtPe) $stStmtPe->closeCursor();
+        $stArrPe = ($stRowPe && !empty($stRowPe['data'])) ? json_decode($stRowPe['data'], true) : [];
+        if (!is_array($stArrPe)) $stArrPe = [];
+        ensureTestCompaniesInState($stArrPe);
+        try {
+            $csPeStmt = $pdo->prepare("SELECT data FROM company_state WHERE company_id = :cid");
+            $csPeStmt->execute([':cid' => $peCoId]);
+            $csPeRow = $csPeStmt->fetch();
+            $csPeStmt->closeCursor();
+            if ($csPeRow && !empty($csPeRow['data']) && isset($stArrPe['companies'][$peCoId]) && is_array($stArrPe['companies'][$peCoId])) {
+                $csPeCo = json_decode($csPeRow['data'], true);
+                if (is_array($csPeCo)) {
+                    $stArrPe['companies'][$peCoId] = reconcileCompanyFromStateToCompanyState(
+                        $stArrPe['companies'][$peCoId],
+                        $csPeCo,
+                        is_array($stArrPe['dismissedNotificationIds'] ?? null) ? $stArrPe['dismissedNotificationIds'] : [],
+                        is_array($stArrPe['recordHistory'] ?? null) ? $stArrPe['recordHistory'] : [],
+                        $peCoId,
+                        true,
+                        $stArrPe
+                    );
+                }
+            }
+        } catch (\Throwable $e) {}
+        $resPe = submitPeerEvaluationServer($pdo, $stArrPe, $peCoId, $peRawRole, $peBody, $nowPe);
+        if (empty($resPe['ok'])) {
+            rollbackQuietly($pdo);
+            http_response_code((int)($resPe['status'] ?? 400));
+            echo json_encode(['error' => $resPe['error'] ?? 'PEER_EVAL_ERROR', 'message' => $resPe['message'] ?? 'No se pudo guardar la coevaluación.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        // Invalidar ETag de forma estrictamente monótona subiendo shared_updated_at en state_meta
+        try {
+            $pdo->prepare("UPDATE state_meta SET shared_updated_at = MAX(shared_updated_at + 1, :su) WHERE id = 'current'")
+                ->execute([':su' => $nowPe]);
+        } catch (\Throwable $e) {}
+        commitTx($pdo);
+        header('Cache-Control: private, no-cache');
+        header('Vary: X-Marsket-Auth');
+        echo json_encode([
+            'ok' => true,
+            'success' => true,
+            'phase' => $resPe['phase'],
+            'submittedPhases' => $resPe['submittedPhases']
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if ($endpoint === 'peer-eval/report') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'GET') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $authPeRep = verifySession($pdo);
+        $isCoordPeRep = !empty($authPeRep['isCoordinator']);
+        $isTeacherPeRep = $isCoordPeRep || !empty($authPeRep['isTeacher']) || !empty($authPeRep['isAdmin']);
+        if (!$isTeacherPeRep) {
+            http_response_code(403);
+            echo json_encode(['error' => 'TEACHER_ONLY', 'message' => 'Solo el profesorado puede consultar el Mapa de Calor de Coevaluación.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $stStmtRep = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+        $stRowRep = $stStmtRep ? $stStmtRep->fetch() : null;
+        if ($stStmtRep) $stStmtRep->closeCursor();
+        $stArrRep = ($stRowRep && !empty($stRowRep['data'])) ? json_decode($stRowRep['data'], true) : [];
+        if (!is_array($stArrRep)) $stArrRep = [];
+        ensureTestCompaniesInState($stArrRep);
+        try {
+            $csRepStmt = $pdo->query("SELECT company_id, data FROM company_state");
+            if ($csRepStmt) {
+                $dismIdsRep = is_array($stArrRep['dismissedNotificationIds'] ?? null) ? $stArrRep['dismissedNotificationIds'] : [];
+                $recHistRep = is_array($stArrRep['recordHistory'] ?? null) ? $stArrRep['recordHistory'] : [];
+                while ($csRepRow = $csRepStmt->fetch()) {
+                    $csRepCid = (string)($csRepRow['company_id'] ?? '');
+                    if ($csRepCid === '' || empty($csRepRow['data']) || !isset($stArrRep['companies'][$csRepCid]) || !is_array($stArrRep['companies'][$csRepCid])) continue;
+                    $csRepCo = json_decode($csRepRow['data'], true);
+                    if (is_array($csRepCo)) {
+                        $stArrRep['companies'][$csRepCid] = reconcileCompanyFromStateToCompanyState(
+                            $stArrRep['companies'][$csRepCid],
+                            $csRepCo,
+                            $dismIdsRep,
+                            $recHistRep,
+                            $csRepCid,
+                            true,
+                            $stArrRep
+                        );
+                    }
+                }
+                $csRepStmt->closeCursor();
+            }
+        } catch (\Throwable $e) {}
+        $rawGetPhase = $_GET['phase'] ?? ($stArrRep['config']['peerEvalPhase'] ?? 'I');
+        $reqPhase = is_scalar($rawGetPhase) ? (string)$rawGetPhase : 'I';
+        $report = buildPeerEvaluationReportServer($pdo, $stArrRep, $reqPhase, $isCoordPeRep);
+        header('Cache-Control: private, no-cache');
+        header('Vary: X-Marsket-Auth');
+        echo json_encode($report, JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if ($endpoint === 'peer-eval/reopen') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $authPeReo = verifySession($pdo);
+        if (empty($authPeReo['isCoordinator'])) {
+            http_response_code(403);
+            echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede reabrir un envío de coevaluación.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $reoBody = decodeJsonArray($rawInput);
+        $rawReoCid = $reoBody['companyId'] ?? ($reoBody['coId'] ?? '');
+        $reoCid = is_scalar($rawReoCid) ? trim((string)$rawReoCid) : '';
+        $reoPhase = is_scalar($reoBody['phase'] ?? null) ? (string)$reoBody['phase'] : '';
+        $rawReoRole = $reoBody['raterRole'] ?? ($reoBody['role'] ?? '');
+        $reoRole = is_scalar($rawReoRole) ? (string)$rawReoRole : '';
+        $nowReo = (int)round(microtime(true) * 1000);
+        beginImmediateTx($pdo);
+        $reoRes = reopenPeerEvaluationRoleServer($pdo, $reoCid, $reoPhase, $reoRole);
+        if (empty($reoRes['ok'])) {
+            rollbackQuietly($pdo);
+            http_response_code((int)($reoRes['status'] ?? 400));
+            echo json_encode(['error' => $reoRes['error'] ?? 'INVALID_PARAMS', 'message' => $reoRes['message'] ?? 'No se pudo reabrir.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        try {
+            $pdo->prepare("UPDATE state_meta SET shared_updated_at = MAX(shared_updated_at + 1, :su) WHERE id = 'current'")
+                ->execute([':su' => $nowReo]);
+        } catch (\Throwable $e) {}
+        commitTx($pdo);
+        header('Cache-Control: private, no-cache');
+        header('Vary: X-Marsket-Auth');
+        echo json_encode($reoRes, JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // -------------------------------------------------------------------------
     // A. ENDPOINT: /api/state
     // -------------------------------------------------------------------------
     if ($endpoint === 'state') {
         if ($method === 'GET') {
             $action = $_GET['action'] ?? '';
 
-            // Descarga de backup específico (solo Coordinación Docente)
+            // Descarga de backup específico (solo Coordinación Docente; soporta 'live' para exportación completa con _peerEvaluationsBackup)
             if ($action === 'get_backup') {
                 $readAuthBackup = verifySession($pdo);
                 if (empty($readAuthBackup['isCoordinator'])) {
@@ -4991,22 +5671,55 @@ try {
                     echo json_encode(['error' => 'UNAUTHORIZED_BACKUP_ACCESS', 'message' => 'Acceso restringido a Coordinación docente.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
-                $type = (string)($_GET['type'] ?? 'backup_daily');
-                if ($type !== 'backup_daily' && preg_match('/^backup_weekly_\d{4}-\d{2}-\d{2}$/', $type) !== 1) {
+                $type = is_scalar($_GET['type'] ?? null) ? (string)$_GET['type'] : 'backup_daily';
+                if ($type !== 'live' && $type !== 'backup_daily' && preg_match('/^backup_weekly_\d{4}-\d{2}-\d{2}$/', $type) !== 1) {
                     http_response_code(400);
                     echo json_encode(['error' => 'INVALID_BACKUP_TYPE']);
                     exit;
                 }
+                $lookupId = ($type === 'live') ? 'current' : $type;
                 $stmt = $pdo->prepare("SELECT data AS clean_data FROM state WHERE id = :id");
-                $stmt->execute([':id' => $type]);
+                $stmt->execute([':id' => $lookupId]);
                 $row = $stmt->fetch();
+                $stmt->closeCursor();
                 if ($row && !empty($row['clean_data'])) {
                     $decodedBackup = json_decode($row['clean_data'], true);
                     header('Content-Type: application/json; charset=utf-8');
                     header('Cache-Control: private, no-cache');
                     header('Vary: X-Marsket-Auth');
                     if (is_array($decodedBackup)) {
-                        echo json_encode(sanitizeStateForClient($decodedBackup, true, true), JSON_UNESCAPED_UNICODE);
+                        if ($type === 'live') {
+                            try {
+                                $csBkStmt = $pdo->query("SELECT company_id, data FROM company_state");
+                                if ($csBkStmt) {
+                                    $dismBk = is_array($decodedBackup['dismissedNotificationIds'] ?? null) ? $decodedBackup['dismissedNotificationIds'] : [];
+                                    $recBk = is_array($decodedBackup['recordHistory'] ?? null) ? $decodedBackup['recordHistory'] : [];
+                                    while ($csBkRow = $csBkStmt->fetch()) {
+                                        $csBkCid = (string)($csBkRow['company_id'] ?? '');
+                                        if ($csBkCid === '' || empty($csBkRow['data']) || !isset($decodedBackup['companies'][$csBkCid]) || !is_array($decodedBackup['companies'][$csBkCid])) continue;
+                                        $csBkCo = json_decode($csBkRow['data'], true);
+                                        if (is_array($csBkCo)) {
+                                            $decodedBackup['companies'][$csBkCid] = reconcileCompanyFromStateToCompanyState(
+                                                $decodedBackup['companies'][$csBkCid],
+                                                $csBkCo,
+                                                $dismBk,
+                                                $recBk,
+                                                $csBkCid,
+                                                true,
+                                                $decodedBackup
+                                            );
+                                        }
+                                    }
+                                    $csBkStmt->closeCursor();
+                                }
+                            } catch (\Throwable $e) {}
+                        }
+                        $bkPeerEvalRows = (isset($decodedBackup['_peerEvaluationsBackup']) && is_array($decodedBackup['_peerEvaluationsBackup']))
+                            ? $decodedBackup['_peerEvaluationsBackup']
+                            : exportPeerEvaluationsBackupServer($pdo);
+                        $outBackup = sanitizeStateForClient($decodedBackup, true, true);
+                        $outBackup['_peerEvaluationsBackup'] = $bkPeerEvalRows;
+                        echo json_encode($outBackup, JSON_UNESCAPED_UNICODE);
                     } else {
                         echo json_encode(['status' => 'corrupt']);
                     }
@@ -5034,7 +5747,8 @@ try {
             $isVipReader = !empty($readAuth['isVip']);
             $isStudentReader = !$isTeacherReader && !$isVipReader && !empty($readAuth['isStudent']) && !empty($readAuth['coId']);
             $studentReaderCoId = $isStudentReader ? (string)$readAuth['coId'] : '';
-            $readerScope = $isCoordReader ? 'coord' : ($isTeacherReader ? 'teacher' : ($isVipReader ? 'vip' : ($isStudentReader ? ('student_' . $studentReaderCoId) : 'pub')));
+            $studentReaderRole = $isStudentReader ? normalizeStudentRawRoleServer((string)($readAuth['role'] ?? '')) : '';
+            $readerScope = $isCoordReader ? 'coord' : ($isTeacherReader ? 'teacher' : ($isVipReader ? 'vip' : ($isStudentReader ? ('student_' . $studentReaderCoId . ($studentReaderRole !== '' ? ('_' . $studentReaderRole) : '')) : 'pub')));
 
             // Mitigación de Ancho de Banda con ETag y HTTP 304 usando state_meta (0 bytes si versión, config.updatedAt, sharedUpdatedAt y nivel de lector coinciden)
             $metaEtag = readStateMeta($pdo);
@@ -5202,9 +5916,8 @@ try {
                         ? redactFinalContestForClient($decoded['finalContest'], false)
                         : null;
                     $vipPublicRoster = [];
-                    if (is_array($vipFinalContest) && isset($vipFinalContest['finalists']) && is_array($vipFinalContest['finalists'])) {
-                        foreach ($vipFinalContest['finalists'] as $fCid) {
-                            $fKey = (string)$fCid;
+                    if (is_array($vipFinalContest)) {
+                        foreach (getFinalContestAllFinalistIdsServer($vipFinalContest) as $fKey) {
                             if ($fKey !== '' && isset($decoded['companies'][$fKey]) && is_array($decoded['companies'][$fKey])) {
                                 $fCo = $decoded['companies'][$fKey];
                                 $vipPublicRoster[$fKey] = [
@@ -5245,7 +5958,7 @@ try {
                             ]
                         ],
                         'duels' => ($ffRaw['duels'] === 'all')
-                            ? sanitizeDuelsForClientServer($decoded, 'vip', null, $allCardMetrics, (int)round(microtime(true) * 1000))
+                            ? sanitizeDuelsForClientServer($decoded, 'vip', null, $allCardMetrics, (int)round(microtime(true) * 1000), $pdo)
                             : ['scopes' => ['promo' => ['activeWindowId' => null, 'windows' => []], 'test' => ['activeWindowId' => null, 'windows' => []]]]
                     ];
                     $vipJson = json_encode($vipState, JSON_UNESCAPED_UNICODE);
@@ -5265,7 +5978,7 @@ try {
                     exit;
                 }
                 ensureTestCompaniesInState($decoded);
-                $sanitized = sanitizeStateForClient($decoded, $isCoordReader, $isTeacherReader, $isStudentReader ? $studentReaderCoId : null);
+                $sanitized = sanitizeStateForClient($decoded, $isCoordReader, $isTeacherReader, $isStudentReader ? $studentReaderCoId : null, $isStudentReader ? $studentReaderRole : null);
                 if ($readerScope !== 'pub') {
                     $duelsViewerKind = $isCoordReader ? 'coord' : ($isTeacherReader ? 'teacher' : ($isStudentReader ? 'student' : 'pub'));
                     $sanitized['duels'] = sanitizeDuelsForClientServer(
@@ -5273,7 +5986,8 @@ try {
                         $duelsViewerKind,
                         $isStudentReader ? $studentReaderCoId : null,
                         $allCardMetrics,
-                        (int)round(microtime(true) * 1000)
+                        (int)round(microtime(true) * 1000),
+                        $pdo
                     );
                 }
                 if ($readerScope === 'pub') {
@@ -5449,6 +6163,7 @@ try {
                         }));
                     }
                     if ($viewerCoArr !== null && isset($sanitized['companies'][$studentReaderCoId]) && is_array($sanitized['companies'][$studentReaderCoId])) {
+                        $sanitized['companies'][$studentReaderCoId]['myPeerEvalSubmittedPhases'] = getMyPeerEvalSubmittedPhasesServer($pdo, $studentReaderCoId, $studentReaderRole);
                         $ownCardsOn = isFeatureEnabledServer('cards', $decoded, $viewerCoArr, $studentReaderCoId)
                             || isFeatureEnabledServer('league', $decoded, $viewerCoArr, $studentReaderCoId)
                             || isFeatureEnabledServer('medals', $decoded, $viewerCoArr, $studentReaderCoId);
@@ -5505,7 +6220,10 @@ try {
             }
             if (isset($payload['companies']) && is_array($payload['companies'])) {
                 foreach ($payload['companies'] as &$stripCo) {
-                    if (is_array($stripCo)) unset($stripCo['cardMetrics']);
+                    if (is_array($stripCo)) {
+            unset($stripCo['cardMetrics'], $stripCo['myHrReceipts']);
+            unset($stripCo['myPeerEvalSubmittedPhases'], $stripCo['hasActiveAuxiliar']);
+        }
                 }
                 unset($stripCo);
             }
@@ -5947,11 +6665,18 @@ try {
                 $row = $stmt->fetch();
                 $stmt->closeCursor();
                 if ($row && !empty($row['data'])) {
+                    $bkPayloadArr = json_decode($row['data'], true);
+                    if (is_array($bkPayloadArr)) {
+                        $bkPayloadArr['_peerEvaluationsBackup'] = exportPeerEvaluationsBackupServer($pdo);
+                        $bkJsonToStore = json_encode($bkPayloadArr, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    } else {
+                        $bkJsonToStore = $row['data'];
+                    }
                     $insertStmt = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES (:id, :data, CURRENT_TIMESTAMP)");
-                    $insertStmt->execute([':id' => 'backup_daily', ':data' => $row['data']]);
+                    $insertStmt->execute([':id' => 'backup_daily', ':data' => $bkJsonToStore]);
                     if (($payload['type'] ?? '') === 'weekly') {
                         $weeklyId = 'backup_weekly_' . date('Y-m-d');
-                        $insertStmt->execute([':id' => $weeklyId, ':data' => $row['data']]);
+                        $insertStmt->execute([':id' => $weeklyId, ':data' => $bkJsonToStore]);
                     }
                     commitTx($pdo);
                     echo json_encode(['success' => true, 'message' => 'Backup SQLite completado de forma nativa']);
@@ -5999,6 +6724,8 @@ try {
                     echo json_encode(['error' => 'CORRUPT_BACKUP', 'message' => 'El backup está dañado.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
+                $bkPeerEvalRows = (isset($bkData['_peerEvaluationsBackup']) && is_array($bkData['_peerEvaluationsBackup'])) ? $bkData['_peerEvaluationsBackup'] : null;
+                unset($bkData['_peerEvaluationsBackup']);
                 $nowMs = round(microtime(true) * 1000);
                 // Preservar credenciales maestras vigentes (PINs docentes y authVault de empresas) al restaurar backup nativo
                 if (!empty($currData['config']['teachers']) && is_array($currData['config']['teachers'])) {
@@ -6056,6 +6783,9 @@ try {
                     }
                 }
                 rebuildBitacoraIaUrlsTableServer($pdo, $bkData);
+                if (is_array($bkPeerEvalRows)) {
+                    restorePeerEvaluationsBackupServer($pdo, $bkPeerEvalRows);
+                }
                 commitTx($pdo);
                 echo json_encode([
                     'success' => true,
@@ -6125,6 +6855,13 @@ try {
             }
 
             $isRestoreBackup = $isCoord && (($payload['action'] ?? '') === 'restore_backup');
+            $uploadedPeerEvalRows = null;
+            if (isset($payload['_peerEvaluationsBackup']) && is_array($payload['_peerEvaluationsBackup'])) {
+                if ($isRestoreBackup) {
+                    $uploadedPeerEvalRows = $payload['_peerEvaluationsBackup'];
+                }
+            }
+            unset($payload['_peerEvaluationsBackup']);
             if ($isRestoreBackup) {
                 unset($payload['action']);
                 // Preservar credenciales maestras si el backup estaba sanitizado o traía PINs desactualizados
@@ -6306,21 +7043,16 @@ try {
                 $payload['deletedPendingCustomIds'] = is_array($currentState['deletedPendingCustomIds'] ?? null) ? $currentState['deletedPendingCustomIds'] : [];
                 $payload['deletedCatalogIds'] = is_array($currentState['deletedCatalogIds'] ?? null) ? $currentState['deletedCatalogIds'] : [];
 
-                // Solo permitir descartar notificaciones que pertenezcan realmente a la propia startup
+                // Solo permitir descartar notificaciones que existan realmente en servidor para la propia startup y no sean privateToRole de otro puesto
                 $currDismissedStu = is_array($currentState['dismissedNotificationIds'] ?? null) ? array_map('strval', $currentState['dismissedNotificationIds']) : [];
+                $stuRoleDismissGuard = normalizeStudentRawRoleServer((string)($auth['role'] ?? ''));
                 $ownNotifIdsSet = [];
                 if ($studentCoId && isset($currentState['companies'][$studentCoId]['notifications']) && is_array($currentState['companies'][$studentCoId]['notifications'])) {
                     foreach ($currentState['companies'][$studentCoId]['notifications'] as $ownNtf) {
-                        if (is_array($ownNtf) && !empty($ownNtf['id'])) {
-                            $ownNotifIdsSet[(string)$ownNtf['id']] = true;
-                        }
-                    }
-                }
-                if (isset($rawPayloadSnapshot['companies'][$studentCoId]['notifications']) && is_array($rawPayloadSnapshot['companies'][$studentCoId]['notifications'])) {
-                    foreach ($rawPayloadSnapshot['companies'][$studentCoId]['notifications'] as $incNtf) {
-                        if (is_array($incNtf) && !empty($incNtf['id'])) {
-                            $ownNotifIdsSet[(string)$incNtf['id']] = true;
-                        }
+                        if (!is_array($ownNtf) || empty($ownNtf['id'])) continue;
+                        $ntfPriv = is_scalar($ownNtf['privateToRole'] ?? null) ? normalizeStudentRawRoleServer((string)$ownNtf['privateToRole']) : '';
+                        if ($ntfPriv !== '' && $ntfPriv !== $stuRoleDismissGuard) continue;
+                        $ownNotifIdsSet[(string)$ownNtf['id']] = true;
                     }
                 }
                 $incDismissedStu = is_array($rawPayloadSnapshot['dismissedNotificationIds'] ?? null) ? $rawPayloadSnapshot['dismissedNotificationIds'] : [];
@@ -6489,7 +7221,7 @@ try {
                             'contracts', 'name', 'previousNames', 'nameUpdatedAt',
                             'logo', 'logoUpdatedAt', 'slogan', 'brandStatus', 'brandUpdatedAt', 'mission', 'valueProposition',
                             'cart', 'cartUpdatedAt', 'bom', 'bomUpdatedAt',
-                            'realCosts', 'loginStats', 'ledger', 'balance', 'launchLicense', 'marketingCampaigns', 'executiveResolutions', 'inactivityReports'
+                            'realCosts', 'loginStats', 'ledger', 'balance', 'launchLicense', 'marketingCampaigns', 'executiveResolutions', 'inactivityReports', 'contestInsurance'
                         ] as $docField) {
                             if (array_key_exists($docField, $otherCo)) {
                                 $incCo[$docField] = $otherCo[$docField];
@@ -6501,14 +7233,18 @@ try {
 
                         // cart y bom son 100% solo lectura para alumnos en POST /api/state (mutación atómica vía UPDATE_CART / UPDATE_BOM)
 
-                        // Blindar auxRoleRequest: nunca auto-aprobar ni pisar uno ya APROBADO o activo
+                        // Blindar auxRoleRequest: nunca auto-aprobar (ni con minúsculas/espacios) ni pisar uno ya APROBADO o activo
                         $srvAuxReq = is_array($otherCo['auxRoleRequest'] ?? null) ? $otherCo['auxRoleRequest'] : null;
-                        if (!empty($otherCo['auxRoleDept']) || ($srvAuxReq && ($srvAuxReq['status'] ?? '') === 'APROBADO')) {
+                        $srvAuxReqSt = strtoupper(trim((string)($srvAuxReq['status'] ?? '')));
+                        if (!empty($otherCo['auxRoleDept']) || ($srvAuxReq && $srvAuxReqSt === 'APROBADO')) {
                             if ($srvAuxReq !== null) $incCo['auxRoleRequest'] = $srvAuxReq;
                             else unset($incCo['auxRoleRequest']);
                         } elseif (isset($incCo['auxRoleRequest']) && is_array($incCo['auxRoleRequest'])) {
-                            if (($incCo['auxRoleRequest']['status'] ?? '') === 'APROBADO') {
-                                $incCo['auxRoleRequest']['status'] = ($srvAuxReq['status'] ?? 'INACTIVO');
+                            $incAuxReqSt = strtoupper(trim((string)($incCo['auxRoleRequest']['status'] ?? '')));
+                            if (!in_array($incAuxReqSt, ['INACTIVO', 'PENDIENTE'], true)) {
+                                $incCo['auxRoleRequest']['status'] = ($srvAuxReqSt !== '' ? $srvAuxReqSt : 'INACTIVO');
+                            } else {
+                                $incCo['auxRoleRequest']['status'] = $incAuxReqSt;
                             }
                             if ($srvAuxReq && (int)($srvAuxReq['updatedAt'] ?? 0) > (int)($incCo['auxRoleRequest']['updatedAt'] ?? 0)) {
                                 $incCo['auxRoleRequest'] = $srvAuxReq;
@@ -6924,18 +7660,28 @@ try {
                         }
                         $incCo['votingMotions'] = array_values($motMap);
 
-                        // Unión LWW de notifications por ID (preservando avisos creados por servidor/docente)
+                        // Unión LWW de notifications por ID (preservando avisos creados por servidor/docente y blindando privateToRole)
+                        $stuRawRoleNorm = normalizeStudentRawRoleServer((string)$stuRawRole);
                         $srvNotifs = is_array($otherCo['notifications'] ?? null) ? $otherCo['notifications'] : [];
                         $incNotifs = is_array($incCo['notifications'] ?? null) ? $incCo['notifications'] : [];
                         $ntfMap = [];
+                        $protectedOtherPrivNotifIds = [];
                         foreach ($srvNotifs as $sn) {
-                            if (is_array($sn) && !empty($sn['id'])) $ntfMap[(string)$sn['id']] = $sn;
+                            if (is_array($sn) && !empty($sn['id'])) {
+                                $sidStr = (string)$sn['id'];
+                                $ntfMap[$sidStr] = $sn;
+                                $snPriv = normalizeStudentRawRoleServer((string)($sn['privateToRole'] ?? ''));
+                                if ($snPriv !== '' && $snPriv !== $stuRawRoleNorm) {
+                                    $protectedOtherPrivNotifIds[$sidStr] = true;
+                                }
+                            }
                         }
                         foreach ($incNotifs as $in) {
                             if (!is_array($in) || empty($in['id'])) continue;
                             $nid = (string)$in['id'];
                             if (!isValidEntityIdServer($nid)) continue;
                             if (isset($ntfMap[$nid])) {
+                                if (isset($protectedOtherPrivNotifIds[$nid])) continue;
                                 $ntfMap[$nid]['read'] = !empty($ntfMap[$nid]['read']) || !empty($in['read']);
                                 if (isset($ntfMap[$nid]['readBy']) || isset($in['readBy'])) {
                                     $rbS = is_array($ntfMap[$nid]['readBy'] ?? null) ? $ntfMap[$nid]['readBy'] : [];
@@ -6943,12 +7689,23 @@ try {
                                     $ntfMap[$nid]['readBy'] = array_merge($rbS, $rbI);
                                 }
                             } else {
+                                // Prohibido que un alumno forje privateToRole desde POST /api/state
+                                unset($in['privateToRole']);
                                 $ntfMap[$nid] = $in;
                             }
                         }
+                        if (!empty($protectedOtherPrivNotifIds) && is_array($payload['dismissedNotificationIds'] ?? null)) {
+                            $payload['dismissedNotificationIds'] = array_values(array_filter(
+                                $payload['dismissedNotificationIds'],
+                                fn($dId) => !isset($protectedOtherPrivNotifIds[(string)$dId])
+                            ));
+                        }
                         $dismissSetStu = array_flip($payload['dismissedNotificationIds']);
-                        $incCo['notifications'] = array_values(array_filter(array_slice(array_values($ntfMap), 0, 150), function ($nt) use ($dismissSetStu) {
-                            return is_array($nt) && !isset($dismissSetStu[(string)($nt['id'] ?? '')]);
+                        $incCo['notifications'] = array_values(array_filter(array_slice(array_values($ntfMap), 0, 150), function ($nt) use ($dismissSetStu, $protectedOtherPrivNotifIds) {
+                            if (!is_array($nt)) return false;
+                            $tid = (string)($nt['id'] ?? '');
+                            if (isset($protectedOtherPrivNotifIds[$tid])) return true;
+                            return !isset($dismissSetStu[$tid]);
                         }));
 
                         syncCompanyLenDeliverablesServer($incCo, (string)$studentCoId);
@@ -7003,7 +7760,7 @@ try {
                         }
                     }
                     $payload['suggestionsToAlex'] = array_values($mergedSuggsT);
-                } else {
+                } elseif (!$isRestoreBackup) {
                     // Unión LWW por ID en globales para Coordinación (evita pisar cambios entre COORD_ALEX / COORD_MARIO o con alumnos)
                     $payload['suggestionsToAlex'] = mergeCompanyArraysLWWServer(
                         is_array($currentState['suggestionsToAlex'] ?? null) ? $currentState['suggestionsToAlex'] : [],
@@ -7079,7 +7836,7 @@ try {
                 } else {
                     unset($payload['finalContest']);
                 }
-            } elseif (!empty($currentState['finalContest']) && !empty($payload['finalContest']) && is_array($currentState['finalContest']) && is_array($payload['finalContest'])) {
+            } elseif (!$isRestoreBackup && !empty($currentState['finalContest']) && !empty($payload['finalContest']) && is_array($currentState['finalContest']) && is_array($payload['finalContest'])) {
                 $currFcUpd = (int)($currentState['finalContest']['updatedAt'] ?? 0);
                 $incFcUpd = (int)($payload['finalContest']['updatedAt'] ?? 0);
                 if ($currFcUpd > $incFcUpd) {
@@ -7093,7 +7850,7 @@ try {
                 } else {
                     unset($payload['dividendHistory']);
                 }
-            } elseif (!empty($currentState['dividendHistory']['phase2']['distributedAt'])) {
+            } elseif (!$isRestoreBackup && !empty($currentState['dividendHistory']['phase2']['distributedAt'])) {
                 $payload['dividendHistory'] = is_array($payload['dividendHistory'] ?? null) ? $payload['dividendHistory'] : [];
                 $payload['dividendHistory']['phase2'] = $currentState['dividendHistory']['phase2'];
             }
@@ -7149,7 +7906,10 @@ try {
             }
 
             // Protección granular LWW de config.deliverableSchedule, config.deadlines, config.scheduleBaselineVersion y config.guidelines
-            if ($isTeacher && isset($currentState['config']) && is_array($currentState['config'])) {
+            if ($isRestoreBackup && isset($payload['config']) && is_array($payload['config'])) {
+                $payload['config']['peerEvalPhase'] = normalizePeerEvalPhaseServer($payload['config']['peerEvalPhase'] ?? 'OFF');
+                $payload['config']['featureFlags'] = normalizeFeatureFlagsServer($payload['config']['featureFlags'] ?? null, null);
+            } elseif ($isTeacher && isset($currentState['config']) && is_array($currentState['config'])) {
                 $currCfg = $currentState['config'];
                 $incCfg = is_array($payload['config'] ?? null) ? $payload['config'] : [];
                 $currCfgUpdated = (int)($currCfg['updatedAt'] ?? 0);
@@ -7288,7 +8048,19 @@ try {
                     else unset($incCfg['welcomeModalMode']);
                     if (array_key_exists('welcomeModalModeUpdatedAt', $currCfg)) $incCfg['welcomeModalModeUpdatedAt'] = $currCfg['welcomeModalModeUpdatedAt'];
                     else unset($incCfg['welcomeModalModeUpdatedAt']);
+                    if (array_key_exists('peerEvalPhase', $currCfg)) $incCfg['peerEvalPhase'] = $currCfg['peerEvalPhase'];
+                    else unset($incCfg['peerEvalPhase']);
+                    if (array_key_exists('peerEvalPhaseUpdatedAt', $currCfg)) $incCfg['peerEvalPhaseUpdatedAt'] = $currCfg['peerEvalPhaseUpdatedAt'];
+                    else unset($incCfg['peerEvalPhaseUpdatedAt']);
                 } else {
+                    $srvPeUpd = (int)($currCfg['peerEvalPhaseUpdatedAt'] ?? 0);
+                    $incPeUpd = (int)($incCfg['peerEvalPhaseUpdatedAt'] ?? 0);
+                    if ($srvPeUpd > 0 && $incPeUpd < $srvPeUpd) {
+                        if (array_key_exists('peerEvalPhase', $currCfg)) $incCfg['peerEvalPhase'] = $currCfg['peerEvalPhase'];
+                        $incCfg['peerEvalPhaseUpdatedAt'] = $srvPeUpd;
+                    } elseif (array_key_exists('peerEvalPhase', $incCfg)) {
+                        $incCfg['peerEvalPhase'] = normalizePeerEvalPhaseServer($incCfg['peerEvalPhase']);
+                    }
                     $srvFfUpd = (int)($currCfg['featureFlagsUpdatedAt'] ?? 0);
                     $incFfUpd = (int)($incCfg['featureFlagsUpdatedAt'] ?? 0);
                     if ($srvFfUpd > 0 && $incFfUpd < $srvFfUpd) {
@@ -7489,6 +8261,9 @@ try {
                         } catch (\Exception $e) {}
                         try {
                             $pdo->prepare("DELETE FROM orbita_reads WHERE company_id = :cid")->execute([':cid' => $delCid]);
+                        } catch (\Exception $e) {}
+                        try {
+                            $pdo->prepare("DELETE FROM peer_evaluations WHERE company_id = :cid")->execute([':cid' => $delCid]);
                         } catch (\Exception $e) {}
                     }
                 }
@@ -7728,7 +8503,11 @@ try {
                     }
                     if (isset($payload['recordHistory']) && is_array($payload['recordHistory'])) {
                         $payload['recordHistory'] = array_values(array_filter($payload['recordHistory'], function ($rh) use ($delCoSetGlobal) {
-                            return is_array($rh) && !isset($delCoSetGlobal[(string)($rh['coId'] ?? '')]);
+                            if (!is_array($rh)) return false;
+                            $c1 = (string)($rh['coId'] ?? '');
+                            $c2 = (string)($rh['toCoId'] ?? '');
+                            $c3 = (string)($rh['fromCoId'] ?? '');
+                            return !isset($delCoSetGlobal[$c1]) && !isset($delCoSetGlobal[$c2]) && !isset($delCoSetGlobal[$c3]);
                         }));
                     }
                 }
@@ -7997,17 +8776,27 @@ try {
                                 $co['medalsSeenByRole'] = mergeMedalsSeenByRoleServer($sSeenC, $iSeenC);
                             }
                         }
-                        // Unión LWW de inactivityReports (DOC_2) para no perder partes confidenciales en guardados docentes
-                        if (!empty($sCo['inactivityReports']) && is_array($sCo['inactivityReports'])) {
+                        // Unión LWW de inactivityReports (DOC_2) para no perder partes confidenciales ni reportingRawRole en guardados docentes
+                        if (!$clientResetNewer && !empty($sCo['inactivityReports']) && is_array($sCo['inactivityReports'])) {
                             $hrMapState = [];
+                            $getHrTs = function (array $item): int {
+                                return max(
+                                    (int)($item['updatedAt'] ?? 0),
+                                    (int)($item['resolvedAt'] ?? 0),
+                                    (int)($item['warnedAt'] ?? 0),
+                                    (int)($item['timestamp'] ?? 0)
+                                );
+                            };
                             foreach ((is_array($co['inactivityReports'] ?? null) ? $co['inactivityReports'] : []) as $hIt) {
                                 if (is_array($hIt) && !empty($hIt['id'])) $hrMapState[(string)$hIt['id']] = $hIt;
                             }
                             foreach ($sCo['inactivityReports'] as $sHIt) {
                                 if (is_array($sHIt) && !empty($sHIt['id'])) {
                                     $hid = (string)$sHIt['id'];
-                                    if (!isset($hrMapState[$hid]) || (int)($sHIt['updatedAt'] ?? 0) >= (int)($hrMapState[$hid]['updatedAt'] ?? 0)) {
+                                    if (!isset($hrMapState[$hid]) || $getHrTs($sHIt) >= $getHrTs($hrMapState[$hid])) {
                                         $hrMapState[$hid] = $sHIt;
+                                    } elseif (is_scalar($sHIt['reportingRawRole'] ?? null) && trim((string)$sHIt['reportingRawRole']) !== '' && empty($hrMapState[$hid]['reportingRawRole'])) {
+                                        $hrMapState[$hid]['reportingRawRole'] = trim((string)$sHIt['reportingRawRole']);
                                     }
                                 }
                             }
@@ -8039,6 +8828,11 @@ try {
                         }
                         if (!$clientResetNewer) {
                             $co['duelWins'] = max(0, (int)($sCo['duelWins'] ?? 0));
+                            if (isset($sCo['contestInsurance']) && is_array($sCo['contestInsurance'])) {
+                                $co['contestInsurance'] = $sCo['contestInsurance'];
+                            } else {
+                                unset($co['contestInsurance']);
+                            }
                         }
                         // Protección LWW por asignatura de calificaciones docentes (evita que un POST /api/state obsoleto pise notas más recientes)
                         if (!$clientResetNewer && !empty($sCo['grades']) && is_array($sCo['grades'])) {
@@ -8558,6 +9352,9 @@ try {
             }
             if ($isRestoreBackup) {
                 rebuildBitacoraIaUrlsTableServer($pdo, $payload);
+                if ($uploadedPeerEvalRows !== null) {
+                    restorePeerEvaluationsBackupServer($pdo, $uploadedPeerEvalRows);
+                }
             }
             commitTx($pdo);
 
@@ -8569,15 +9366,18 @@ try {
                     if ($bkCheckStmt) $bkCheckStmt->closeCursor();
                     $bkAgeSec = $bkCheck && !empty($bkCheck['updated_at']) ? (time() - strtotime((string)$bkCheck['updated_at'])) : 999999;
                     if ($bkAgeSec >= 86400) {
+                        $bkPayloadFull = $payload;
+                        $bkPayloadFull['_peerEvaluationsBackup'] = exportPeerEvaluationsBackupServer($pdo);
+                        $bkJsonFull = json_encode($bkPayloadFull, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                         $bkIns = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES (:id, :data, CURRENT_TIMESTAMP)");
-                        $bkIns->execute([':id' => 'backup_daily', ':data' => $jsonString]);
+                        $bkIns->execute([':id' => 'backup_daily', ':data' => $bkJsonFull]);
                         $weeklyId = 'backup_weekly_' . date('Y-m-d', strtotime('monday this week'));
                         $hasWeekly = $pdo->prepare("SELECT 1 FROM state WHERE id = :id");
                         $hasWeekly->execute([':id' => $weeklyId]);
                         $hasWeeklyRow = $hasWeekly->fetch();
                         $hasWeekly->closeCursor();
                         if (!$hasWeeklyRow) {
-                            $bkIns->execute([':id' => $weeklyId, ':data' => $jsonString]);
+                            $bkIns->execute([':id' => $weeklyId, ':data' => $bkJsonFull]);
                             $pdo->exec("DELETE FROM state WHERE id LIKE 'backup_weekly_%' AND id NOT IN (SELECT id FROM state WHERE id LIKE 'backup_weekly_%' ORDER BY id DESC LIMIT 4)");
                         }
                     }
@@ -8585,7 +9385,8 @@ try {
             }
 
             $savedCfgUpdated = (int)($payload['config']['updatedAt'] ?? 0);
-            $savedScope = $isCoord ? 'coord' : ($isTeacher ? 'teacher' : (!empty($studentCoId) ? ('student_' . $studentCoId) : 'pub'));
+            $savedStuRole = (!$isTeacher && !empty($studentCoId)) ? normalizeStudentRawRoleServer((string)($auth['role'] ?? '')) : '';
+            $savedScope = $isCoord ? 'coord' : ($isTeacher ? 'teacher' : (!empty($studentCoId) ? ('student_' . $studentCoId . ($savedStuRole !== '' ? ('_' . $savedStuRole) : '')) : 'pub'));
             $savedETag = 'W/"v-' . $payload['version'] . '-' . $savedCfgUpdated . '-s' . (int)($payload['sharedUpdatedAt'] ?? 0) . '-' . $savedScope . '"';
             $savedCompanyETag = null;
             $savedCoVer = null;
@@ -8601,7 +9402,7 @@ try {
                     }
                 } catch (\Throwable $e) {}
                 $savedCoUpd = (int)($payload['companies'][$studentCoId]['updatedAt'] ?? $nowMs);
-                $savedCompanyETag = 'W/"co-' . $studentCoId . '-' . $savedCoVer . '-' . $savedCoUpd . '-' . $savedCfgUpdated . '-s' . $payload['sharedUpdatedAt'] . '"';
+                $savedCompanyETag = 'W/"co-' . $studentCoId . ($savedStuRole !== '' ? ('-' . $savedStuRole) : '') . '-' . $savedCoVer . '-' . $savedCoUpd . '-' . $savedCfgUpdated . '-s' . $payload['sharedUpdatedAt'] . '"';
             }
             header('ETag: ' . $savedETag);
             header('Cache-Control: private, no-cache');
@@ -8671,12 +9472,16 @@ try {
         $globalUpdatedAt = $metaCoVer['lastUpdated'];
         $sharedUpdatedAt = $metaCoVer['sharedUpdatedAt'];
 
-        $serverETag = 'W/"co-' . $cid . '-' . $version . '-' . $updatedAt . '-' . $configUpdatedAt . '-s' . $sharedUpdatedAt . '"';
+        $verRoleTag = (!empty($authVer['isStudent']) && empty($authVer['isTeacher']) && empty($authVer['isAdmin']))
+            ? normalizeStudentRawRoleServer((string)($authVer['role'] ?? ''))
+            : '';
+        $serverETag = 'W/"co-' . $cid . ($verRoleTag !== '' ? ('-' . $verRoleTag) : '') . '-' . $version . '-' . $updatedAt . '-' . $configUpdatedAt . '-s' . $sharedUpdatedAt . '"';
         $clientETag = $_SERVER['HTTP_IF_NONE_MATCH'] ?? '';
 
         if ($clientETag === $serverETag) {
             header('ETag: ' . $serverETag);
             header('Cache-Control: private, no-cache');
+            header('Vary: X-Marsket-Auth');
             http_response_code(304);
             exit;
         }
@@ -8684,6 +9489,7 @@ try {
         header('Content-Type: application/json; charset=utf-8');
         header('ETag: ' . $serverETag);
         header('Cache-Control: private, no-cache');
+        header('Vary: X-Marsket-Auth');
         if ($method === 'HEAD') { exit; }
 
         echo json_encode([
@@ -14152,7 +14958,7 @@ try {
                     echo json_encode(['error' => 'INVALID_REPORTED_DEPT', 'message' => 'Departamento seleccionado no válido.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
-                if ($reportedDept === strtoupper($rawRole)) {
+                if ($reportedDept === normalizeStudentRawRoleServer((string)$rawRole)) {
                     rollbackQuietly($pdo);
                     http_response_code(400);
                     echo json_encode(['error' => 'CANNOT_REPORT_SELF', 'message' => 'No puedes reportarte a ti mismo.'], JSON_UNESCAPED_UNICODE);
@@ -14188,11 +14994,13 @@ try {
                     exit;
                 }
                 $roleLabel = ($rawRole !== '' && $rawRole !== $effectiveRole) ? "{$rawRole} ({$effectiveRole})" : $effectiveRole;
+                $reportingRawRoleNorm = normalizeStudentRawRoleServer((string)$rawRole);
                 $co['inactivityReports'] = is_array($co['inactivityReports'] ?? null) ? $co['inactivityReports'] : [];
                 array_unshift($co['inactivityReports'], [
-                    'id' => 'REP-' . $now,
+                    'id' => 'REP-' . $now . '-' . bin2hex(random_bytes(2)),
                     'reportedDept' => $reportedDept,
                     'reportingRole' => $roleLabel,
+                    'reportingRawRole' => $reportingRawRoleNorm,
                     'reason' => $reason,
                     'driveUrl' => $driveUrl,
                     'timestamp' => $now,
@@ -14214,11 +15022,19 @@ try {
                 $reportId = trim((string)($inner['reportId'] ?? $inner['id'] ?? ''));
                 $co['inactivityReports'] = is_array($co['inactivityReports'] ?? null) ? $co['inactivityReports'] : [];
                 $foundRep = false;
+                $alreadyResolvedRep = false;
                 foreach ($co['inactivityReports'] as &$rRef) {
                     if (!is_array($rRef) || (string)($rRef['id'] ?? '') !== $reportId) continue;
                     $foundRep = true;
-                    $targetRole = strtoupper(trim((string)($rRef['reportedDept'] ?? '')));
-                    if ($targetRole === 'OPERACIONES') $targetRole = 'OPERACIONES_IA';
+                    if (strtoupper(trim((string)($rRef['status'] ?? ''))) === 'RESUELTO') {
+                        $alreadyResolvedRep = true;
+                        break;
+                    }
+                    // Idempotencia anti-doble clic (60 s): no duplicar el aviso privado al departamento
+                    if (!empty($rRef['warnedAt']) && ($now - (int)$rRef['warnedAt']) < 60000) {
+                        break;
+                    }
+                    $targetRole = normalizeStudentRawRoleServer((string)($rRef['reportedDept'] ?? ''));
                     $rRef['warnedAt'] = $now;
                     $rRef['warnedBy'] = ($actorRole !== '' ? $actorRole : 'DOCENTE');
                     $rRef['updatedAt'] = max($now, (int)($rRef['updatedAt'] ?? 0) + 1);
@@ -14229,7 +15045,8 @@ try {
                             "⚠️ [AVISO CONFIDENCIAL DE TUTORÍA / CLAUSTRO] Se ha detectado un bloqueo o inactividad pendiente en tu departamento ({$targetRole}). Por favor, coordínate hoy mismo con tu equipo y actualiza tus entregables para evitar sanciones.",
                             'warning',
                             $now,
-                            ['view' => 'role_deliverables', 'section' => 'deliverables']
+                            ['view' => 'role_deliverables', 'section' => 'deliverables'],
+                            $targetRole
                         );
                     }
                     break;
@@ -14239,6 +15056,12 @@ try {
                     rollbackQuietly($pdo);
                     http_response_code(404);
                     echo json_encode(['error' => 'HR_REPORT_NOT_FOUND']);
+                    exit;
+                }
+                if ($alreadyResolvedRep) {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'HR_REPORT_ALREADY_RESOLVED', 'message' => 'Este reporte HR ya fue resuelto previamente.'], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
                 break;
@@ -14257,6 +15080,9 @@ try {
                 foreach ($co['inactivityReports'] as &$rRef) {
                     if (!is_array($rRef) || (string)($rRef['id'] ?? '') !== $reportId) continue;
                     $foundRep = true;
+                    if (strtoupper(trim((string)($rRef['status'] ?? ''))) === 'RESUELTO') {
+                        break;
+                    }
                     $rRef['status'] = 'RESUELTO';
                     $rRef['resolvedAt'] = $now;
                     $rRef['resolvedBy'] = ($actorRole !== '' ? $actorRole : 'DOCENTE');
@@ -14475,6 +15301,152 @@ try {
                         $now,
                         ['view' => 'resolutions', 'anchorId' => 'aesa-license-tramite-panel']
                     );
+                }
+                break;
+
+            case 'BUY_CONTEST_INSURANCE':
+                if (!$isStudentOfCompany || !in_array($effectiveRole, ['CEO', 'FINANZAS'], true) || !empty($auth['isVip'])) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'CEO_OR_FINANZAS_ONLY', 'message' => 'Solo CEO o Finanzas de la startup finalista pueden contratar el Seguro de 2.º Lanzamiento.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $reqTier = is_scalar($inner['tier'] ?? null) ? strtoupper(trim((string)$inner['tier'])) : '';
+                if (!in_array($reqTier, ['STANDARD', 'PREMIUM'], true)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_TIER', 'message' => 'Modalidad de seguro no válida (Estándar o Premium).'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $fcRowInsStmt = $pdo->query("SELECT json_extract(data, '$.finalContest') AS fc_json FROM state WHERE id = 'current'");
+                $fcRowIns = $fcRowInsStmt ? $fcRowInsStmt->fetch() : null;
+                if ($fcRowInsStmt) $fcRowInsStmt->closeCursor();
+                $fcIns = ($fcRowIns && !empty($fcRowIns['fc_json'])) ? json_decode($fcRowIns['fc_json'], true) : [];
+                if (!is_array($fcIns)) $fcIns = [];
+                $insCfgSrv = normalizeFinalContestInsuranceConfigServer($fcIns['insuranceConfig'] ?? []);
+                if (empty($insCfgSrv['open']) || !empty($fcIns['published'])) {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'INSURANCE_WINDOW_CLOSED', 'message' => 'La ventana de contratación de seguros de Fase V no está abierta.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $allFinIdsIns = getFinalContestAllFinalistIdsServer($fcIns);
+                if (!in_array((string)$cid, $allFinIdsIns, true)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'NOT_FINALIST', 'message' => 'Solo las startups finalistas (A–F o Wildcards) pueden contratar este seguro.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if (!empty($fcIns['launches'][(string)$cid])) {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'ALREADY_LAUNCHED', 'message' => 'El lanzamiento de Fase V ya está registrado; no se puede contratar ni modificar el seguro.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $prevIns = is_array($co['contestInsurance'] ?? null) ? $co['contestInsurance'] : null;
+                $prevTier = $prevIns ? strtoupper(trim((string)($prevIns['tier'] ?? ''))) : '';
+                $prevPaid = $prevIns && is_numeric($prevIns['paidEurV'] ?? null) ? round((float)$prevIns['paidEurV'], 2) : 0.0;
+
+                if ($prevTier === $reqTier) {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'ALREADY_INSURED', 'message' => "Ya tenéis contratado el seguro {$reqTier}."], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if ($prevTier === 'PREMIUM' && $reqTier === 'STANDARD') {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'DOWNGRADE_NOT_ALLOWED', 'message' => 'No se permite bajar de Seguro Premium a Estándar.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+
+                $targetPrice = ($reqTier === 'PREMIUM') ? (float)$insCfgSrv['premiumPrice'] : (float)$insCfgSrv['standardPrice'];
+                $isUpgrade = ($prevTier === 'STANDARD' && $reqTier === 'PREMIUM');
+                $feeToCharge = $isUpgrade ? round(max(0.0, $targetPrice - $prevPaid), 2) : round($targetPrice, 2);
+                $curBalIns = $calcBalance($co['ledger']);
+                $freeBalIns = round($curBalIns - computeCommittedB2CServer($co), 2);
+                if (round($freeBalIns - $feeToCharge, 2) <= 0.0) {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode([
+                        'error' => 'INSUFFICIENT_SOLVENCY',
+                        'message' => 'Solvencia insuficiente: tras abonar ' . number_format($feeToCharge, 0, '.', '') . ' €v el saldo libre debe seguir siendo > 0 €v (libre actual: ' . number_format($freeBalIns, 2, '.', '') . ' €v).'
+                    ], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+
+                $insTxId = $isUpgrade ? ('TX-CONTEST-INS-UPG-' . $cid . '-' . $now) : ('TX-CONTEST-INS-' . $cid . '-' . $now);
+                $actorIns = ($rawRole !== '' && $rawRole !== $effectiveRole) ? "{$rawRole} ({$effectiveRole})" : $effectiveRole;
+                $insertedInsTxId = null;
+                if ($feeToCharge > 0.0) {
+                    array_unshift($co['ledger'], [
+                        'id' => $insTxId,
+                        'tx_id' => $insTxId,
+                        'date' => date('d/m/Y, H:i:s'),
+                        'concept' => $isUpgrade
+                            ? 'Ampliación Seguro 2.º Lanzamiento Fase V (Estándar → Premium · Mejor de 2)'
+                            : ($reqTier === 'PREMIUM'
+                                ? 'Seguro 2.º Lanzamiento Fase V — Modalidad Premium (Mejor de 2)'
+                                : 'Seguro 2.º Lanzamiento Fase V — Modalidad Estándar (Doble o Nada)'),
+                        'dept' => 'FINANZAS',
+                        'delta' => -$feeToCharge,
+                        'timestamp' => $now,
+                        'updatedAt' => $now,
+                        'final' => 0
+                    ]);
+                    $co['balance'] = $calcBalance($co['ledger']);
+                    $co['ledger'][0]['final'] = $co['balance'];
+                    $insertedInsTxId = $insTxId;
+                }
+                $prevTxIds = is_array($prevIns['txIds'] ?? null) ? array_values(array_map('strval', $prevIns['txIds'])) : [];
+                if ($insertedInsTxId !== null && !in_array($insertedInsTxId, $prevTxIds, true)) {
+                    $prevTxIds[] = $insertedInsTxId;
+                }
+                $co['contestInsurance'] = [
+                    'tier' => $reqTier,
+                    'paidEurV' => round($prevPaid + $feeToCharge, 2),
+                    'purchasedAt' => $isUpgrade ? (int)($prevIns['purchasedAt'] ?? $now) : $now,
+                    'purchasedBy' => $isUpgrade ? (string)($prevIns['purchasedBy'] ?? $actorIns) : $actorIns,
+                    'upgradedAt' => $isUpgrade ? $now : null,
+                    'upgradedBy' => $isUpgrade ? $actorIns : null,
+                    'updatedAt' => $now,
+                    'txIds' => $prevTxIds
+                ];
+                pushCompanyNotificationServer(
+                    $co,
+                    'ALL',
+                    $isUpgrade
+                        ? "⭐ Seguro de Fase V ampliado a PREMIUM (Mejor de 2) por {$actorIns} (-{$feeToCharge} €v). No suma al coste C del cohete."
+                        : "🛡️ Seguro de 2.º Lanzamiento ({$reqTier}) contratado por {$actorIns} (-{$feeToCharge} €v). No suma al coste C del cohete.",
+                    'success',
+                    $now,
+                    ['view' => 'dashboard']
+                );
+                break;
+
+            case 'REFUND_CONTEST_INSURANCE':
+                if (!$isCoord) {
+                    rollbackQuietly($pdo);
+                    http_response_code(403);
+                    echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede reembolsar manualmente el seguro de Fase V.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $fcRowRefStmt = $pdo->query("SELECT json_extract(data, '$.finalContest') AS fc_json FROM state WHERE id = 'current'");
+                $fcRowRef = $fcRowRefStmt ? $fcRowRefStmt->fetch() : null;
+                if ($fcRowRefStmt) $fcRowRefStmt->closeCursor();
+                $fcRef = ($fcRowRef && !empty($fcRowRef['fc_json'])) ? json_decode($fcRowRef['fc_json'], true) : [];
+                if (!is_array($fcRef)) $fcRef = [];
+                if (!empty($fcRef['published']) || !empty($fcRef['launches'][(string)$cid])) {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'LAUNCH_ALREADY_RECORDED', 'message' => 'No se puede reembolsar un seguro tras registrar el vuelo o publicar la Gala.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                if (!refundContestInsuranceForCompanyServer($co, (string)$cid, 'Reembolso manual por Coordinación', $now)) {
+                    rollbackQuietly($pdo);
+                    http_response_code(409);
+                    echo json_encode(['error' => 'NO_ACTIVE_INSURANCE', 'message' => 'Esta startup no tiene un seguro de Fase V activo.'], JSON_UNESCAPED_UNICODE);
+                    exit;
                 }
                 break;
 
@@ -14937,7 +15909,7 @@ try {
 
         $gMetaPre = readStateMeta($pdo);
         $newVersion = max($version + 1, (int)$gMetaPre['version'] + ($fullStateSaved ? 0 : 1));
-        $bumpSharedAct = in_array($action, ['VERIFY_FLIGHT', 'SAVE_GRADE', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'ENDORSE_BRAND_PROPOSAL', 'COORDINATOR_DECIDE_BRAND', 'GRADE_MKT_ACTION', 'DOCENTE_REVIEW_DELIVERABLE', 'CEO_DELIVER_TO_TEACHER', 'ISSUE_SANCTION', 'REQUEST_SANCTION_WITHDRAWAL', 'REVOKE_SANCTION', 'REJECT_SANCTION_WITHDRAWAL', 'REVOKE_CONTRACT_PENALTY', 'REVIEW_AI_PROMPT', 'SUBMIT_HR_REPORT', 'WARN_HR_REPORT', 'RESOLVE_HR_REPORT', 'REQUEST_LAUNCH_LICENSE', 'RESOLVE_LAUNCH_LICENSE', 'REQUEST_NAME_CHANGE', 'CANCEL_NAME_CHANGE', 'RESOLVE_NAME_CHANGE', 'FORCE_RENAME_STARTUP', 'SET_COMPANY_LOGO'], true) || !empty($autoSettledContracts);
+        $bumpSharedAct = in_array($action, ['VERIFY_FLIGHT', 'SAVE_GRADE', 'SETTLE_CONTRACT', 'ASSIGN_SPONSOR', 'ENDORSE_BRAND_PROPOSAL', 'COORDINATOR_DECIDE_BRAND', 'GRADE_MKT_ACTION', 'DOCENTE_REVIEW_DELIVERABLE', 'CEO_DELIVER_TO_TEACHER', 'ISSUE_SANCTION', 'REQUEST_SANCTION_WITHDRAWAL', 'REVOKE_SANCTION', 'REJECT_SANCTION_WITHDRAWAL', 'REVOKE_CONTRACT_PENALTY', 'REVIEW_AI_PROMPT', 'SUBMIT_HR_REPORT', 'WARN_HR_REPORT', 'RESOLVE_HR_REPORT', 'REQUEST_LAUNCH_LICENSE', 'RESOLVE_LAUNCH_LICENSE', 'REQUEST_NAME_CHANGE', 'CANCEL_NAME_CHANGE', 'RESOLVE_NAME_CHANGE', 'FORCE_RENAME_STARTUP', 'SET_COMPANY_LOGO', 'BUY_CONTEST_INSURANCE', 'REFUND_CONTEST_INSURANCE'], true) || !empty($autoSettledContracts);
 
         $coJsonEncoded = json_encode($co, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $saveStmt = $pdo->prepare("
@@ -14995,10 +15967,13 @@ try {
         $sharedUpdAct = $gMeta['sharedUpdatedAt'];
         commitTx($pdo);
 
-        $coETag = 'W/"co-' . $cid . '-' . $newVersion . '-' . $now . '-' . $cfgUpdAct . '-s' . $sharedUpdAct . '"';
+        $actRoleTag = ($isStudentOfCompany && !$isTeacherAdmin) ? normalizeStudentRawRoleServer((string)$rawRole) : '';
+        $coETag = 'W/"co-' . $cid . ($actRoleTag !== '' ? ('-' . $actRoleTag) : '') . '-' . $newVersion . '-' . $now . '-' . $cfgUpdAct . '-s' . $sharedUpdAct . '"';
         header('Content-Type: application/json; charset=utf-8');
         header('ETag: ' . $coETag);
-        echo json_encode([
+        header('Cache-Control: private, no-cache');
+        header('Vary: X-Marsket-Auth');
+        $actResp = [
             'success' => true,
             'companyId' => $cid,
             'version' => $newVersion,
@@ -15011,7 +15986,11 @@ try {
             'unlockedAchievements' => $unlockedAchievements,
             'stolenAchievements' => $stolenAchievements,
             'autoSettledContracts' => $autoSettledContracts
-        ], JSON_UNESCAPED_UNICODE);
+        ];
+        if ($action === 'SUBMIT_HR_REPORT' && $actRoleTag !== '') {
+            $actResp['myHrReceipts'] = buildMyHrReceiptsServer($co, $actRoleTag);
+        }
+        echo json_encode($actResp, JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -15661,6 +16640,7 @@ try {
                 $co['revokedSanctionIds'] = [];
                 $co['crisisAlerts'] = [];
                 $co['dividendHistory'] = new \stdClass();
+                unset($co['contestInsurance']);
                 $co['contractWindowOverrides'] = new \stdClass();
                 $co['previousNames'] = [];
                 unset($co['cardMetrics']);
@@ -15709,6 +16689,8 @@ try {
             $currentState['telemetry'] = ['totalLogins' => 0, 'sessions' => []];
             $currentState['finalContest'] = [
                 'finalists' => new \stdClass(),
+                'wildcards' => [],
+                'insuranceConfig' => ['open' => false, 'standardPrice' => 500, 'premiumPrice' => 900],
                 'launches' => new \stdClass(),
                 'podium' => ['first' => null, 'second' => null, 'third' => null],
                 'roleAwards' => ['CEO' => null, 'TECNICO' => null, 'FINANZAS' => null, 'MARKETING' => null, 'OPERACIONES' => null],
@@ -15721,6 +16703,8 @@ try {
             }
             $currentState['config']['nextOrderId'] = 1001;
             $currentState['config']['orbita'] = ['currentEditionNumber' => 0];
+            $currentState['config']['peerEvalPhase'] = 'OFF';
+            $currentState['config']['peerEvalPhaseUpdatedAt'] = $now;
             $currentState['config']['updatedAt'] = $now;
             $currentState['resetEpoch'] = $newEpoch;
             $currentState['version'] = $newVersion;
@@ -15738,6 +16722,9 @@ try {
                     $pdo->exec("DELETE FROM {$optTbl}");
                 } catch (\Throwable $e) {}
             }
+            try {
+                $pdo->exec("DELETE FROM peer_evaluations");
+            } catch (\Throwable $e) {}
             commitTx($pdo);
 
             echo json_encode([
@@ -15998,7 +16985,8 @@ try {
                 }
             }
 
-            $cardMetrics = computeAllCardMetricsServer($pdo, $currentState);
+            $benchmarkSnap = computePromoTechBenchmarksServer($currentState, 'v2_p90_hybrid');
+            $cardMetrics = computeAllCardMetricsServer($pdo, $currentState, $benchmarkSnap);
             $deletedIds = is_array($currentState['deletedCompanyIds'] ?? null) ? $currentState['deletedCompanyIds'] : [];
             $isTestScope = ($scope === 'test');
             $settledPrev = array_values(array_filter($scopeWindows, fn($w) => is_array($w) && strtoupper((string)($w['status'] ?? '')) === 'SETTLED'));
@@ -16036,6 +17024,8 @@ try {
                 'opensAt' => (string)$slotDef['opensAt'],
                 'endsAt' => (string)$slotDef['endsAt'],
                 'settledAt' => null,
+                'igeFormulaVersion' => 'v2_p90_hybrid',
+                'benchmarkSnap' => $benchmarkSnap,
                 'groups' => $groups,
                 'snapshots' => $snapshots,
                 'results' => new \stdClass()
@@ -16542,6 +17532,9 @@ try {
         beginImmediateTx($pdo);
         $pdo->prepare("DELETE FROM bitacora_ia_urls WHERE company_id = :cid")->execute([':cid' => $targetCid]);
         $pdo->prepare("DELETE FROM orbita_reads WHERE company_id = :cid")->execute([':cid' => $targetCid]);
+        try {
+            $pdo->prepare("DELETE FROM peer_evaluations WHERE company_id = :cid")->execute([':cid' => $targetCid]);
+        } catch (\Throwable $e) {}
         try {
             $pdo->prepare("DELETE FROM moderation_alerts WHERE team_id = :cid")->execute([':cid' => $targetCid]);
         } catch (\Throwable $e) {}

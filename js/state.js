@@ -26,6 +26,8 @@ const DEFAULT_STATE = {
     recordHistory: [],
     finalContest: {
         finalists: { A: null, B: null, C: null, D: null, E: null, F: null },
+        wildcards: [],
+        insuranceConfig: { open: false, standardPrice: 500, premiumPrice: 900 },
         launches: {},
         podium: { first: null, second: null, third: null },
         roleAwards: { CEO: null, TECNICO: null, FINANZAS: null, MARKETING: null, OPERACIONES: null },
@@ -80,6 +82,7 @@ const DEFAULT_STATE = {
         deadlines: typeof DEFAULT_DEADLINES !== 'undefined' ? DEFAULT_DEADLINES : {},
         deliverableSchedule: {},
         welcomeModalMode: 'once',
+        peerEvalPhase: 'OFF',
         featureFlags: { medals: 'off', cards: 'off', league: 'off', brent: 'off', duels: 'off' },
         duelWindows: typeof DUEL_WINDOWS_DEFAULT !== 'undefined' ? DUEL_WINDOWS_DEFAULT.map(w => ({ ...w })) : [],
         leagueWeights: { tech: 25, econ: 20, academic: 20, brand: 15, culture: 20, sanctionCap: 15 },
@@ -1103,7 +1106,7 @@ const state = {
             if (!l || !(Number(l.delta) > 0)) return false;
             const lid = String(l.id || l.tx_id || '');
             const c = String(l.concept || '').toUpperCase();
-            return lid.startsWith('MKT-ADJ-') || lid.startsWith('REV-SANC-') || lid.startsWith('REV-TX-')
+            return lid.startsWith('MKT-ADJ-') || lid.startsWith('REV-SANC-') || lid.startsWith('REV-TX-') || lid.startsWith('REFUND-CONTEST-INS-')
                 || c.includes('[AJUSTE TARIFA AEE]') || c.includes('[ANULACIÓN SANCIÓN]') || c.includes('[ANULACIÓN PENALIZACIÓN CONTRATO]')
                 || c.includes('[REEMBOLSO ADUANA B2B]') || c.includes('[REEMBOLSO B2B]');
         };
@@ -2263,6 +2266,12 @@ const state = {
             if (preferLocal) mergedRaw.finalists[cls] = lFin || (lTime === 0 ? sFin : lFin);
             else mergedRaw.finalists[cls] = sFin || (isCoordUser && !sFin && lFin && sTime === 0 ? lFin : sFin);
         });
+        mergedRaw.wildcards = preferLocal
+            ? (Array.isArray(lFc.wildcards) ? JSON.parse(JSON.stringify(lFc.wildcards)) : [])
+            : (Array.isArray(sFc.wildcards) ? JSON.parse(JSON.stringify(sFc.wildcards)) : []);
+        mergedRaw.insuranceConfig = preferLocal
+            ? (lFc.insuranceConfig ? JSON.parse(JSON.stringify(lFc.insuranceConfig)) : (sFc.insuranceConfig ? JSON.parse(JSON.stringify(sFc.insuranceConfig)) : null))
+            : (sFc.insuranceConfig ? JSON.parse(JSON.stringify(sFc.insuranceConfig)) : null);
 
         const mergedLaunches = {};
         const sLaunches = (sFc.launches && typeof sFc.launches === 'object') ? sFc.launches : {};
@@ -2464,6 +2473,7 @@ const state = {
                     ...newer,
                     read: isRead,
                     ...(mergedReadBy ? { readBy: mergedReadBy } : {}),
+                    ...(arrName === 'notifications' && sItem.privateToRole ? { privateToRole: sItem.privateToRole } : {}),
                     ...(mergedVotes ? { votes: mergedVotes } : {}),
                     ...(mergedItems !== undefined ? { items: mergedItems } : {}),
                     status: status || newer.status || older.status,
@@ -2492,8 +2502,9 @@ const state = {
                 const mergedPrimary = arrLocal.map(lItem => {
                     if (!lItem || !lItem.id) return lItem;
                     const sItem = serverMap.get(String(lItem.id));
+                    if (!sItem && arrName === 'notifications' && lItem.privateToRole) return null;
                     return sItem ? combinePair(sItem, lItem) : lItem;
-                });
+                }).filter(Boolean);
                 const missingFromLocal = arrServer.filter(i => i && i.id && !localIds.has(String(i.id)));
                 combined = [...mergedPrimary, ...missingFromLocal];
             } else {
@@ -2505,16 +2516,36 @@ const state = {
                     const lItem = localMap.get(String(sItem.id));
                     return lItem ? combinePair(sItem, lItem) : sItem;
                 });
-                const missingFromServer = arrLocal.filter(i => i && i.id && !serverIds.has(String(i.id)));
+                const missingFromServer = arrLocal.filter(i => {
+                    if (!i || !i.id || serverIds.has(String(i.id))) return false;
+                    if (arrName === 'notifications' && i.privateToRole) return false;
+                    return true;
+                });
                 combined = [...missingFromServer, ...mergedPrimary];
             }
 
+            if (arrName === 'inactivityReports' && this.user && !this.user.admin) {
+                return [];
+            }
             if (arrName === 'notifications') {
                 const dismissedIds = new Set([
                     ...(Array.isArray(serverData.dismissedNotificationIds) ? serverData.dismissedNotificationIds.map(String) : []),
                     ...(Array.isArray(localData.dismissedNotificationIds) ? localData.dismissedNotificationIds.map(String) : [])
                 ]);
-                combined = combined.filter(n => n && n.id && !dismissedIds.has(String(n.id)));
+                const curUser = this.user;
+                const isStuViewer = Boolean(curUser && !curUser.admin && !curUser.isVip);
+                const normRoleLocal = (r) => {
+                    const u = String(r || '').trim().toUpperCase();
+                    return u === 'OPERACIONES' ? 'OPERACIONES_IA' : u;
+                };
+                const myRawNorm = isStuViewer ? normRoleLocal(curUser.role) : '';
+                combined = combined.filter(n => {
+                    if (!n || !n.id || dismissedIds.has(String(n.id))) return false;
+                    if (n.privateToRole && isStuViewer) {
+                        return normRoleLocal(n.privateToRole) === myRawNorm;
+                    }
+                    return true;
+                });
             }
             if (arrName === 'ledger' && Array.isArray(deletedLedgerTxIds) && deletedLedgerTxIds.length > 0) {
                 const delTxSet = new Set(deletedLedgerTxIds.map(String));
@@ -2542,6 +2573,24 @@ const state = {
             target.deletedLedgerTxIds = Array.isArray(winner.deletedLedgerTxIds) ? winner.deletedLedgerTxIds.map(String) : [];
             target.deletedFlightTestIds = Array.isArray(winner.deletedFlightTestIds) ? winner.deletedFlightTestIds.map(String) : [];
             target.revokedSanctionIds = Array.isArray(winner.revokedSanctionIds) ? winner.revokedSanctionIds.map(String) : [];
+            if (Array.isArray(winner.myHrReceipts)) {
+                target.myHrReceipts = JSON.parse(JSON.stringify(winner.myHrReceipts));
+            } else {
+                delete target.myHrReceipts;
+            }
+            if (Array.isArray(winner.myPeerEvalSubmittedPhases)) {
+                target.myPeerEvalSubmittedPhases = winner.myPeerEvalSubmittedPhases.map(String);
+            } else {
+                delete target.myPeerEvalSubmittedPhases;
+            }
+            if (typeof winner.hasActiveAuxiliar === 'boolean') {
+                target.hasActiveAuxiliar = winner.hasActiveAuxiliar;
+            }
+            if (winner.contestInsurance && typeof winner.contestInsurance === 'object') {
+                target.contestInsurance = JSON.parse(JSON.stringify(winner.contestInsurance));
+            } else {
+                delete target.contestInsurance;
+            }
             target.brandUpdatedAt = this._parseSafeTs(winner.brandUpdatedAt);
             target.deliverables = JSON.parse(JSON.stringify(winner.deliverables || {}));
             target.contracts = JSON.parse(JSON.stringify(winner.contracts || {}));
@@ -2606,6 +2655,12 @@ const state = {
                     if (localData.config.phaseSchedule) merged.config.phaseSchedule = JSON.parse(JSON.stringify(localData.config.phaseSchedule));
                     else delete merged.config.phaseSchedule;
                     merged.config.phaseScheduleUpdatedAt = lPsUpd;
+                }
+                const lPeUpd = Number(localData.config.peerEvalPhaseUpdatedAt) || 0;
+                const sPeUpd = Number(serverData.config?.peerEvalPhaseUpdatedAt) || 0;
+                if (lPeUpd > sPeUpd && localData.config.peerEvalPhase !== undefined) {
+                    merged.config.peerEvalPhase = localData.config.peerEvalPhase;
+                    merged.config.peerEvalPhaseUpdatedAt = lPeUpd;
                 }
             }
 
@@ -3227,8 +3282,34 @@ const state = {
                     });
                     targetCo.medalsSeenByRole = mergeMedalsSeenByRole(sCo.medalsSeenByRole, lCo.medalsSeenByRole);
                 }
+                // Acuses HR y estado de Coevaluación: SIEMPRE 100% autoritativos desde servidor (incl. tras reset TEST)
+                if (targetCo) {
+                    if (Array.isArray(sCo.myHrReceipts)) {
+                        targetCo.myHrReceipts = JSON.parse(JSON.stringify(sCo.myHrReceipts));
+                    } else {
+                        delete targetCo.myHrReceipts;
+                    }
+                    if (Array.isArray(sCo.myPeerEvalSubmittedPhases)) {
+                        targetCo.myPeerEvalSubmittedPhases = sCo.myPeerEvalSubmittedPhases.map(String);
+                    } else {
+                        delete targetCo.myPeerEvalSubmittedPhases;
+                    }
+                    if (typeof sCo.hasActiveAuxiliar === 'boolean') {
+                        targetCo.hasActiveAuxiliar = sCo.hasActiveAuxiliar;
+                    }
+                    if (sCo.contestInsurance && typeof sCo.contestInsurance === 'object') {
+                        targetCo.contestInsurance = JSON.parse(JSON.stringify(sCo.contestInsurance));
+                    } else {
+                        delete targetCo.contestInsurance;
+                    }
+                }
             } else if (lCo && !sCo) {
                 merged.companies[k] = lCo;
+                delete merged.companies[k].myHrReceipts;
+                delete merged.companies[k].myPeerEvalSubmittedPhases;
+                if (Array.isArray(merged.companies[k].notifications)) {
+                    merged.companies[k].notifications = merged.companies[k].notifications.filter(n => !n || !n.privateToRole);
+                }
                 merged.companies[k].balance = this.calculateBalance(merged.companies[k]);
             }
         }
@@ -3575,7 +3656,18 @@ const state = {
         this.lastCompanyVersion = 0;
         this._adminCredentialsFetched = false;
         this.setOfflineContainment(false);
+        if (this.data && typeof this.sanitizeForLocalStorage === 'function') {
+            this.data = this.sanitizeForLocalStorage(this.data);
+        }
+        if (typeof ui !== 'undefined') {
+            ui._peerEvalDraft = null;
+            ui._peerEvalReportCache = null;
+            ui._peerEvalReportLoading = null;
+            ui._peerEvalReportError = null;
+            ui._adminPeerEvalPhase = null;
+        }
         if (typeof auth !== 'undefined') auth.verifiedCoId = null;
+        try { localStorage.removeItem(this.storageKey); } catch(e) {}
         try { localStorage.removeItem(this.sessionKey); } catch(e) {}
         try { sessionStorage.removeItem(this.sessionKey); } catch(e) {}
         try { sessionStorage.clear(); } catch(e) {}
@@ -5970,6 +6062,11 @@ const state = {
                 signal: controller ? controller.signal : undefined
             });
 
+            // Descartar respuestas rezagadas si la sesión/rol cambió mientras la petición estaba en vuelo
+            if ((Number(this._sessionEpoch) || 0) !== fetchEpoch) {
+                return false;
+            }
+
             // Mitigación ETag / HTTP 304: abortar inmediatamente la reconciliación y evitar redibujados (0 bytes)
             if (res.status === 304) {
                 this._hasWarnedCloudNetwork = false;
@@ -5981,10 +6078,13 @@ const state = {
             }
 
             if(res.ok) {
-                this._hasWarnedCloudNetwork = false;
                 const etag = res.headers.get('ETag');
-                if (etag) this.lastETag = etag;
                 const json = await res.json();
+                if ((Number(this._sessionEpoch) || 0) !== fetchEpoch) {
+                    return false;
+                }
+                this._hasWarnedCloudNetwork = false;
+                if (etag) this.lastETag = etag;
                 networkOk = true;
                 this.consecutiveNetworkFailures = 0;
                 if(json && json.status !== 'empty') {
@@ -6236,6 +6336,67 @@ const state = {
     },
 
     // WP1: Sanitizar payload local para contener ÚNICAMENTE variables de simulación aeroespacial y alias tácticos
+    async submitPeerEvaluation(phase, ratings, mvpRole) {
+        const tokenHdr = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('marsket_token') || '') : '');
+        if (!tokenHdr) return { ok: false, error: 'Sesión no válida.' };
+        try {
+            const res = await fetch('/api/peer-eval/submit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': tokenHdr },
+                body: JSON.stringify({ phase, ratings, mvpRole })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+                return { ok: false, status: res.status, error: data.message || data.error || 'No se pudo enviar la coevaluación.' };
+            }
+            if (this.user?.coId && this.data?.companies?.[this.user.coId] && Array.isArray(data.submittedPhases)) {
+                this.data.companies[this.user.coId].myPeerEvalSubmittedPhases = data.submittedPhases.map(String);
+            }
+            this.lastETag = null;
+            return { ok: true, data };
+        } catch (e) {
+            return { ok: false, error: 'Error de red al enviar la coevaluación.' };
+        }
+    },
+
+    async fetchPeerEvalReport(phase) {
+        const tokenHdr = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('marsket_token') || '') : '');
+        if (!tokenHdr) return { ok: false, error: 'Sesión docente no válida.' };
+        try {
+            const q = encodeURIComponent(String(phase || 'I'));
+            const res = await fetch(`/api/peer-eval/report?phase=${q}`, {
+                cache: 'no-store',
+                headers: { 'Cache-Control': 'no-cache', 'X-Marsket-Auth': tokenHdr }
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+                return { ok: false, status: res.status, error: data.message || data.error || 'No se pudo cargar el Mapa de Calor.' };
+            }
+            return { ok: true, report: data, data };
+        } catch (e) {
+            return { ok: false, error: 'Error de red al consultar el Mapa de Calor.' };
+        }
+    },
+
+    async reopenPeerEvalRole(companyId, phase, raterRole) {
+        const tokenHdr = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('marsket_token') || '') : '');
+        if (!tokenHdr) return { ok: false, error: 'Sesión de Coordinación no válida.' };
+        try {
+            const res = await fetch('/api/peer-eval/reopen', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': tokenHdr },
+                body: JSON.stringify({ companyId, phase, raterRole })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+                return { ok: false, status: res.status, error: data.message || data.error || 'No se pudo reabrir el envío.' };
+            }
+            return { ok: true, data };
+        } catch (e) {
+            return { ok: false, error: 'Error de red al reabrir el envío.' };
+        }
+    },
+
     sanitizeForLocalStorage(data) {
         if (!data || typeof data !== 'object') return data;
         let clean;
@@ -6244,6 +6405,7 @@ const state = {
         } catch(e) {
             return data;
         }
+        delete clean._peerEvaluationsBackup;
 
         // Erradicar PINs docentes
         if (clean.config && clean.config.teachers) {
@@ -6256,6 +6418,29 @@ const state = {
 
         // Erradicar bóvedas, accessCode y secretos de startups (y realCosts/realEur fuera de Coordinación)
         const isCoordViewer = Boolean(this.user?.isCoordinator || String(this.user?.role || '').toUpperCase().startsWith('COORD'));
+        const isTeacherViewer = Boolean(isCoordViewer || this.user?.admin);
+        const myStudentCid = (!isTeacherViewer && this.user?.coId) ? String(this.user.coId) : null;
+
+        if (!isCoordViewer && clean.finalContest && typeof clean.finalContest === 'object' && !clean.finalContest.published) {
+            clean.finalContest.launches = {};
+            clean.finalContest.podium = { first: null, second: null, third: null };
+            clean.finalContest.roleAwards = { CEO: null, TECNICO: null, FINANZAS: null, MARKETING: null, OPERACIONES: null };
+            clean.finalContest.publishedAt = 0;
+        }
+        if (!isTeacherViewer && clean.duels && clean.duels.scopes && typeof clean.duels.scopes === 'object') {
+            ['promo', 'test'].forEach(scKey => {
+                const wins = clean.duels.scopes[scKey]?.windows;
+                if (Array.isArray(wins)) {
+                    wins.forEach(w => {
+                        if (w && typeof w === 'object') {
+                            delete w.snapshots;
+                            delete w.benchmarkSnap;
+                        }
+                    });
+                }
+            });
+        }
+
         if (clean.companies) {
             for (const cid in clean.companies) {
                 const co = clean.companies[cid];
@@ -6263,6 +6448,24 @@ const state = {
                     delete co.authVault;
                     delete co.accessCode;
                     delete co.inactivityReports;
+                    delete co.myHrReceipts;
+                    delete co.myPeerEvalSubmittedPhases;
+                    if (Array.isArray(co.notifications)) {
+                        co.notifications = co.notifications.filter(n => !n || !n.privateToRole);
+                    }
+                    if (!isTeacherViewer && (!myStudentCid || String(cid) !== myStudentCid)) {
+                        delete co.contestInsurance;
+                        delete co.deliverables;
+                        delete co.ledger;
+                        delete co.orders;
+                        delete co.sanctions;
+                        delete co.contracts;
+                        delete co.aiPrompts;
+                        delete co.votingMotions;
+                        delete co.grades;
+                        delete co.achievements;
+                        delete co.achievementsRadar;
+                    }
                     if (!isCoordViewer) {
                         delete co.realCosts;
                         if (Array.isArray(co.orders)) {
@@ -7071,7 +7274,11 @@ const state = {
                 this.isCloudOnline = true;
                 this.consecutiveNetworkFailures = 0;
                 this.saveLocalOnly();
-                return { ok: true, data: json };
+                const refunded = Array.isArray(json.refundedCompanies) ? json.refundedCompanies : [];
+                if (refunded.length > 0 && typeof this.fetchFromCloud === 'function') {
+                    await this.fetchFromCloud(true).catch(() => {});
+                }
+                return { ok: true, data: json, refundedCompanies: refunded };
             }
             if (res.status === 409 && typeof this.fetchFromCloud === 'function') {
                 await this.fetchFromCloud(true).catch(() => {});
@@ -7477,12 +7684,74 @@ const state = {
     createDefaultFinalContest() {
         return {
             finalists: { A: null, B: null, C: null, D: null, E: null, F: null },
+            wildcards: [],
+            insuranceConfig: { open: false, standardPrice: 500, premiumPrice: 900 },
             launches: {},
             podium: { first: null, second: null, third: null },
             roleAwards: { CEO: null, TECNICO: null, FINANZAS: null, MARKETING: null, OPERACIONES: null },
             published: false,
             publishedAt: 0,
             updatedAt: 0
+        };
+    },
+
+    _normalizeContestAttempt(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        const rawH = raw.heightMm !== null && raw.heightMm !== undefined && raw.heightMm !== '' ? Number(raw.heightMm) : null;
+        const rawC = raw.costEurV !== null && raw.costEurV !== undefined && raw.costEurV !== '' ? Number(raw.costEurV) : null;
+        const hOk = rawH !== null && isFinite(rawH) && rawH >= 0 ? rawH : null;
+        const cOk = rawC !== null && isFinite(rawC) && rawC > 0 ? rawC : null;
+        if (hOk === null || cOk === null) return null;
+        const eff = Math.round(((hOk / cOk) + Number.EPSILON) * 10000) / 10000;
+        return {
+            heightMm: hOk,
+            costEurV: cOk,
+            efficiency: eff,
+            videoUrl: typeof raw.videoUrl === 'string' ? raw.videoUrl.trim() : '',
+            recordedAt: Number(raw.recordedAt) || 0
+        };
+    },
+
+    resolveContestEffectiveLaunch(launch) {
+        if (!launch || typeof launch !== 'object') return null;
+        const a1 = this._normalizeContestAttempt(launch.attempt1 || launch);
+        const tierRaw = String(launch.insuranceTier || 'NONE').trim().toUpperCase();
+        const insuranceTier = ['NONE', 'STANDARD', 'PREMIUM'].includes(tierRaw) ? tierRaw : 'NONE';
+        const hasValidInsurance = (insuranceTier === 'STANDARD' || insuranceTier === 'PREMIUM');
+        const a2 = hasValidInsurance ? this._normalizeContestAttempt(launch.attempt2) : null;
+        if (!a1 && !a2) return null;
+        const secondLaunchActivated = Boolean(hasValidInsurance && launch.secondLaunchActivated && a2);
+
+        let official = a1;
+        let officialAttempt = a1 ? 1 : null;
+        if (secondLaunchActivated && a2) {
+            if (insuranceTier === 'PREMIUM' && a1) {
+                if (a1.efficiency > a2.efficiency
+                    || (a1.efficiency === a2.efficiency && a1.heightMm > a2.heightMm)
+                    || (a1.efficiency === a2.efficiency && a1.heightMm === a2.heightMm && a1.costEurV <= a2.costEurV)) {
+                    official = a1;
+                    officialAttempt = 1;
+                } else {
+                    official = a2;
+                    officialAttempt = 2;
+                }
+            } else {
+                // STANDARD («Doble o Nada») descarta irreversiblemente attempt1; solo cuenta attempt2
+                official = a2;
+                officialAttempt = 2;
+            }
+        }
+        return {
+            attempt1: a1,
+            attempt2: a2,
+            secondLaunchActivated,
+            insuranceTier,
+            officialAttempt,
+            heightMm: official ? official.heightMm : null,
+            costEurV: official ? official.costEurV : null,
+            efficiency: official ? official.efficiency : null,
+            videoUrl: official ? official.videoUrl : (typeof launch.videoUrl === 'string' ? launch.videoUrl.trim() : ''),
+            recordedAt: Math.max(Number(launch.recordedAt) || 0, a1?.recordedAt || 0, a2?.recordedAt || 0)
         };
     },
 
@@ -7493,7 +7762,10 @@ const state = {
         const validCo = (cid) => {
             if (!cid || typeof cid !== 'string') return false;
             if (deletedSet.has(cid)) return false;
-            return Boolean(companies && companies[cid]);
+            const co = companies && companies[cid];
+            if (!co) return false;
+            const isT = Boolean(co.isTestCompany || String(co.classGroup || '').toUpperCase() === 'TEST' || String(cid).toUpperCase().startsWith('TEST-'));
+            return !isT;
         };
 
         const classes = typeof CONTEST_CLASSES !== 'undefined' ? CONTEST_CLASSES : ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -7508,25 +7780,48 @@ const state = {
             }
         });
 
+        // Wildcards (0-2 plazas: W1 / W2), sin duplicados con A-F ni TEST
+        const rawWildcards = Array.isArray(src.wildcards) ? src.wildcards : [];
+        const usedWildcardSlots = new Set();
+        const allowedCriteria = ['BEST_E', 'BEST_IGE', 'MANUAL'];
+        const allowedSubReasons = ['AVERIA_COHETE', 'RENUNCIA_EQUIPO'];
+        for (const w of rawWildcards) {
+            if (base.wildcards.length >= 2) break;
+            const rawCid = typeof w === 'string' ? w.trim() : (w && typeof w.cid === 'string' ? w.cid.trim() : '');
+            if (!rawCid || !validCo(rawCid) || activeFinalists.has(rawCid)) continue;
+            const rawSlot = (w && typeof w === 'object' && typeof w.slot === 'string') ? w.slot.trim().toUpperCase() : '';
+            let slot = (rawSlot === 'W1' || rawSlot === 'W2') && !usedWildcardSlots.has(rawSlot) ? rawSlot : '';
+            if (!slot) slot = !usedWildcardSlots.has('W1') ? 'W1' : 'W2';
+            usedWildcardSlots.add(slot);
+            const rawCrit = (w && typeof w === 'object' && typeof w.criterion === 'string') ? w.criterion.trim().toUpperCase() : (slot === 'W1' ? 'BEST_E' : 'BEST_IGE');
+            const criterion = allowedCriteria.includes(rawCrit) ? rawCrit : 'MANUAL';
+            const rawSub = (w && typeof w === 'object' && typeof w.substituteReason === 'string') ? w.substituteReason.trim().toUpperCase() : '';
+            const substituteReason = allowedSubReasons.includes(rawSub) ? rawSub : null;
+            base.wildcards.push({ cid: rawCid, slot, criterion, substituteReason });
+            activeFinalists.add(rawCid);
+        }
+
+        // Configuración de ventana de seguros de 2.º lanzamiento
+        const rawInsCfg = (src.insuranceConfig && typeof src.insuranceConfig === 'object') ? src.insuranceConfig : {};
+        const stdP = Number(rawInsCfg.standardPrice);
+        const premP = Number(rawInsCfg.premiumPrice);
+        const standardPrice = (isFinite(stdP) && stdP >= 50 && stdP <= 5000) ? Math.round(stdP * 100) / 100 : 500;
+        const premiumPrice = (isFinite(premP) && premP >= standardPrice && premP <= 10000) ? Math.round(premP * 100) / 100 : Math.max(900, standardPrice);
+        base.insuranceConfig = {
+            open: Boolean(rawInsCfg.open),
+            standardPrice,
+            premiumPrice
+        };
+
         const srcLaunches = (src.launches && typeof src.launches === 'object') ? src.launches : {};
         Object.keys(srcLaunches).forEach(cid => {
             if (!validCo(cid)) return;
             const l = srcLaunches[cid];
             if (!l || typeof l !== 'object') return;
-            const rawH = l.heightMm !== null && l.heightMm !== undefined && l.heightMm !== '' ? Number(l.heightMm) : null;
-            const rawC = l.costEurV !== null && l.costEurV !== undefined && l.costEurV !== '' ? Number(l.costEurV) : null;
-            const hOk = rawH !== null && isFinite(rawH) && rawH >= 0 ? rawH : null;
-            const cOk = rawC !== null && isFinite(rawC) && rawC > 0 ? rawC : null;
-            const eff = (hOk !== null && cOk !== null && cOk > 0)
-                ? Math.round(((hOk / cOk) + Number.EPSILON) * 10000) / 10000
-                : null;
-            base.launches[cid] = {
-                heightMm: hOk,
-                costEurV: cOk,
-                efficiency: eff,
-                videoUrl: typeof l.videoUrl === 'string' ? l.videoUrl.trim() : '',
-                recordedAt: Number(l.recordedAt) || 0
-            };
+            const resolved = this.resolveContestEffectiveLaunch(l);
+            if (resolved) {
+                base.launches[cid] = resolved;
+            }
         });
 
         const seenPodium = new Set();
@@ -7549,6 +7844,21 @@ const state = {
         base.publishedAt = base.published ? (Number(src.publishedAt) || 0) : 0;
         base.updatedAt = Number(src.updatedAt) || 0;
         return base;
+    },
+
+    async buyContestInsurance(tier) {
+        if (!this.user?.coId) return { ok: false, error: 'Sesión de empresa no válida.' };
+        return await this.executeAction('BUY_CONTEST_INSURANCE', {
+            coId: this.user.coId,
+            tier: String(tier || '').trim().toUpperCase()
+        });
+    },
+
+    async refundContestInsurance(coId) {
+        if (!coId) return { ok: false, error: 'Startup no válida.' };
+        return await this.executeAction('REFUND_CONTEST_INSURANCE', {
+            coId: String(coId)
+        });
     },
 
     addToLedger(coId, concept, dept, delta) {

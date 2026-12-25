@@ -29,6 +29,7 @@ Object.assign(ui, {
     setResolutionsSubTab(tab) {
         const norm = ['decisiones', 'gestiones', 'normas'].includes(tab) ? tab : 'decisiones';
         this.resolutionsSubTab = norm;
+        this._resetScrollOnNextRender = true;
         this.render();
     },
 
@@ -509,14 +510,62 @@ Object.assign(ui, {
         const hasAesaActionCeo = isCEO && ((aesaStTab === 'DENEGADA') || (aesaStTab === 'SIN_SOLICITAR' && prelimDoneTab && purchaseDoneTab));
         const pendingGestionesCount = (hasPendingBrandForCeo ? 1 : 0) + (hasPendingNameRej ? 1 : 0) + (hasAesaActionCeo ? 1 : 0);
         const activeSanctionsCount = activeSanctions.length;
+        const activePeerEvalPhaseRes = ['I', 'II', 'III', 'IV'].includes(String(state.data?.config?.peerEvalPhase || 'OFF').trim().toUpperCase())
+            ? String(state.data.config.peerEvalPhase).trim().toUpperCase()
+            : 'OFF';
+        const myPeerSubmittedRes = Array.isArray(co.myPeerEvalSubmittedPhases) ? co.myPeerEvalSubmittedPhases : [];
+        const hasPendingPeerEvalRes = Boolean(activePeerEvalPhaseRes !== 'OFF' && !state.user?.admin && !state.user?.isVip && state.user?.role && !myPeerSubmittedRes.includes(activePeerEvalPhaseRes));
+        const normasBadgeCount = activeSanctionsCount + (hasPendingPeerEvalRes ? 1 : 0);
+        const peerEvalCardHtml = typeof this.renderStudentPeerEvalCard === 'function' ? this.renderStudentPeerEvalCard(co) : '<div id="peer-eval-card"></div>';
         const resTabCls = (k) => activeResTab === k
             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.28)]'
             : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-white';
+        const myHrReceipts = Array.isArray(co.myHrReceipts) ? co.myHrReceipts : [];
+        const hrReceiptsBodyHtml = myHrReceipts.length === 0
+            ? `<p class="text-xs text-slate-400 italic font-sans">No tienes comunicaciones registradas desde tu puesto.</p>`
+            : myHrReceipts.map(rec => {
+                const stUpper = String(rec.status || 'PENDIENTE').toUpperCase();
+                const isResolved = stUpper === 'RESUELTO';
+                const isWarned = !isResolved && Number(rec.warnedAt || 0) > 0;
+                const badgeCls = isResolved
+                    ? 'text-emerald-300 border-emerald-500/40 bg-emerald-950/40'
+                    : (isWarned ? 'text-amber-300 border-amber-500/40 bg-amber-950/40' : 'text-cyan-300 border-cyan-500/40 bg-cyan-950/40');
+                const badgeLabel = isResolved
+                    ? '🟢 Cerrado por el claustro'
+                    : (isWarned ? '🟡 En seguimiento por tutoría' : '🔵 Recibido por el claustro');
+                const deptDisp = this.getDeptDisplayName ? this.getDeptDisplayName(rec.reportedDept) : String(rec.reportedDept || '');
+                const updTs = Number(rec.resolvedAt || rec.warnedAt || rec.updatedAt || rec.createdAt || 0);
+                const updDateStr = updTs > 0 ? new Date(updTs).toLocaleDateString('es-ES') : String(rec.date || '');
+                return `
+                <div class="bg-black/60 border border-slate-800 rounded p-2.5 space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="px-2 py-0.5 text-[11px] font-mono font-bold border rounded ${badgeCls}">${badgeLabel}</span>
+                        <span class="text-[10px] font-mono text-slate-400">${this.escapeHTML(updDateStr)}</span>
+                    </div>
+                    <details class="text-[11px] text-slate-300 font-sans">
+                        <summary class="min-h-[44px] flex items-center cursor-pointer select-none text-slate-400 hover:text-white font-mono">👁️ Ver detalle ▾</summary>
+                        <div class="pt-1 text-slate-300 space-y-0.5">
+                            <div>Puesto consultado: <strong class="text-white">${this.escapeHTML(deptDisp)}</strong></div>
+                            ${rec.date ? `<div class="text-[10px] text-slate-400 font-mono">Enviado: ${this.escapeHTML(rec.date)}</div>` : ''}
+                        </div>
+                    </details>
+                </div>`;
+            }).join('');
         const hrConfidentialCardHtml = `
             <div class="terminal-border bg-mars-card p-4 border-l-4 border-l-mars-magenta space-y-2.5">
                 <h3 class="text-sm font-orbitron font-bold text-white uppercase">🔒 Buzón confidencial al profesorado</h3>
                 <p class="text-xs text-slate-200 leading-relaxed"><strong>100 % confidencial:</strong> si un compañero falta o no responde, avisa aquí. <strong>Ni el CEO ni tus compañeros lo verán jamás.</strong></p>
                 <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] w-full sm:w-auto px-4 py-2 bg-slate-900 border border-slate-600 text-slate-100 hover:border-mars-cyan text-xs font-bold uppercase rounded transition-colors">🔒 Enviar aviso al profesorado</button>
+                <details class="bg-slate-950/70 border border-slate-800 rounded mt-2">
+                    <summary class="min-h-[44px] px-3 py-2 cursor-pointer select-none text-xs font-bold text-slate-200 hover:text-white flex items-center justify-between gap-2">
+                        <span>📋 Estado de comunicaciones con tutoría</span>
+                        <span class="text-[10px] font-mono text-slate-400">▾</span>
+                    </summary>
+                    <div class="p-3 pt-2 space-y-2 border-t border-slate-800/80">
+                        <p class="text-[11px] text-slate-400 font-sans">Por tu privacidad en clase, no mostramos alertas ni globos emergentes. Consulta aquí tus avisos cuando estés a solas.</p>
+                        ${hrReceiptsBodyHtml}
+                    </div>
+                </details>
             </div>`;
         const minutesBodyHtml = `
             <div class="space-y-3">
@@ -551,10 +600,10 @@ Object.assign(ui, {
                 <h2 class="font-orbitron text-white text-base sm:text-lg font-black uppercase tracking-tight">⚖️ Trámites y Asamblea</h2>
                 ${headerActions}
             </div>
-            <div class="flex flex-nowrap overflow-x-auto overscroll-contain sm:overflow-visible gap-1.5 pb-1 sm:pb-0" role="tablist" aria-label="Secciones de Trámites y Asamblea">
+            <div class="flex flex-nowrap overflow-x-auto sm:overflow-visible gap-1.5 pb-1 sm:pb-0" role="tablist" aria-label="Secciones de Trámites y Asamblea">
                 <button type="button" role="tab" aria-selected="${activeResTab === 'decisiones'}" onclick="ui.setResolutionsSubTab('decisiones')" class="shrink-0 flex-1 whitespace-nowrap min-h-[44px] px-3 py-2 rounded-lg border text-xs font-bold text-center leading-tight transition-colors ${resTabCls('decisiones')}">🗳️ Decisiones${openPendingVoteCount > 0 ? ` (${openPendingVoteCount})` : ''}</button>
                 <button type="button" role="tab" aria-selected="${activeResTab === 'gestiones'}" onclick="ui.setResolutionsSubTab('gestiones')" class="shrink-0 flex-1 whitespace-nowrap min-h-[44px] px-3 py-2 rounded-lg border text-xs font-bold text-center leading-tight transition-colors ${resTabCls('gestiones')}">📋 Gestiones${pendingGestionesCount > 0 ? ` (${pendingGestionesCount})` : ''}</button>
-                <button type="button" role="tab" aria-selected="${activeResTab === 'normas'}" onclick="ui.setResolutionsSubTab('normas')" class="shrink-0 flex-1 whitespace-nowrap min-h-[44px] px-3 py-2 rounded-lg border text-xs font-bold text-center leading-tight transition-colors ${resTabCls('normas')}">🛡️ Normas${activeSanctionsCount > 0 ? ` (${activeSanctionsCount})` : ''}</button>
+                <button type="button" role="tab" aria-selected="${activeResTab === 'normas'}" onclick="ui.setResolutionsSubTab('normas')" class="shrink-0 flex-1 whitespace-nowrap min-h-[44px] px-3 py-2 rounded-lg border text-xs font-bold text-center leading-tight transition-colors ${resTabCls('normas')}">🛡️ Normas${activeSanctionsCount > 0 ? ` (${activeSanctionsCount})` : ''}${hasPendingPeerEvalRes ? ' 🚦' : ''}</button>
             </div>
 
             <!-- SUBPESTAÑA 1: DECISIONES -->
@@ -844,7 +893,7 @@ Object.assign(ui, {
 
             <!-- SUBPESTAÑA 3: NORMAS Y AYUDA -->
             <div role="tabpanel" aria-hidden="${activeResTab !== 'normas'}" class="${activeResTab === 'normas' ? 'space-y-4' : 'hidden'}">
-                ${crisisResolutionsHtml}
+                ${activePeerEvalPhaseRes !== 'OFF' ? `${peerEvalCardHtml}\n                ${crisisResolutionsHtml}` : `${crisisResolutionsHtml}\n                ${peerEvalCardHtml}`}
                 ${hrConfidentialCardHtml}
             </div>
         </div>`;
@@ -1265,8 +1314,12 @@ Object.assign(ui, {
             driveUrl
         });
         if (res && res.ok) {
+            const nextReceipts = res.myHrReceipts || res.data?.myHrReceipts;
+            if (Array.isArray(nextReceipts) && state.data?.companies?.[state.user.coId]) {
+                state.data.companies[state.user.coId].myHrReceipts = nextReceipts;
+            }
             this.closeModal();
-            this.notify("✅ Aviso confidencial enviado exclusivamente al profesorado.", "success");
+            this.notify("✅ Aviso confidencial enviado al profesorado. Por tu privacidad en clase, no habrá alertas emergentes; revisa su estado aquí cuando estés a solas.", "success");
             this.render();
         } else {
             this.notify(`❌ ${res?.error || 'No se pudo enviar el aviso confidencial.'}`, "error");
@@ -3153,5 +3206,300 @@ Object.assign(ui, {
         this.render();
         this.notify("Propuesta devuelta al Departamento de Marketing.", "info");
         });
+    },
+
+    _normalizePeerEvalRoleClient(role) {
+        const up = String(role || '').trim().toUpperCase();
+        if (up === 'OPERACIONES') return 'OPERACIONES_IA';
+        return up;
+    },
+
+    _getPeerEvalRolesForCompanyClient(co, myRawRole) {
+        const roles = ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA'];
+        const hasAux = Boolean(
+            co?.hasActiveAuxiliar === true
+            || myRawRole === 'AUXILIAR'
+            || (String(co?.auxRoleRequest?.status || '').toUpperCase() === 'APROBADO')
+            || (String(co?.auxRoleRequest?.status || '').toUpperCase() !== 'INACTIVO' && co?.auxRoleDept && String(co.auxRoleDept).trim() !== '')
+        );
+        if (hasAux) roles.push('AUXILIAR');
+        return roles;
+    },
+
+    _getPeerEvalDraft(coId, rawRole, phase) {
+        const key = `${coId}:${rawRole}:${phase}`;
+        if (!this._peerEvalDraft || this._peerEvalDraft.key !== key) {
+            this._peerEvalDraft = { key, ratings: {}, mvpRole: '' };
+        }
+        return this._peerEvalDraft;
+    },
+
+    setPeerEvalScore(coId, phase, targetRole, score) {
+        const myRawRole = this._normalizePeerEvalRoleClient(state.user?.role);
+        if (!coId || !phase || !targetRole || !myRawRole) return;
+        const numScore = Number(score);
+        if (!Number.isInteger(numScore) || numScore < 0 || numScore > 3) return;
+        if (targetRole === myRawRole && numScore === 0) return;
+        const draft = this._getPeerEvalDraft(coId, myRawRole, phase);
+        const prev = draft.ratings[targetRole] || { score: null, reasonCode: '' };
+        const nextReason = (numScore === 1 || numScore === 2) ? (prev.reasonCode || '') : '';
+        draft.ratings[targetRole] = { score: numScore, reasonCode: nextReason };
+        if (numScore === 0 && draft.mvpRole === targetRole) {
+            draft.mvpRole = '';
+        }
+        this.render();
+    },
+
+    setPeerEvalReason(coId, phase, targetRole, reasonCode) {
+        const myRawRole = this._normalizePeerEvalRoleClient(state.user?.role);
+        if (!coId || !phase || !targetRole || !myRawRole) return;
+        const allowed = ['PUNTUALIDAD', 'CALIDAD', 'APOYO'];
+        const clean = allowed.includes(String(reasonCode || '').toUpperCase()) ? String(reasonCode).toUpperCase() : '';
+        const draft = this._getPeerEvalDraft(coId, myRawRole, phase);
+        if (!draft.ratings[targetRole]) return;
+        draft.ratings[targetRole].reasonCode = clean;
+        this.render();
+    },
+
+    setPeerEvalMvp(coId, phase, mvpRole) {
+        const myRawRole = this._normalizePeerEvalRoleClient(state.user?.role);
+        if (!coId || !phase || !myRawRole) return;
+        const normMvp = this._normalizePeerEvalRoleClient(mvpRole);
+        const draft = this._getPeerEvalDraft(coId, myRawRole, phase);
+        draft.mvpRole = (normMvp && normMvp !== myRawRole) ? normMvp : '';
+        this.render();
+    },
+
+    submitStudentPeerEval(coId, phase) {
+        if (!state.user || state.user.admin || state.user.isVip) return;
+        const co = state.data?.companies?.[coId];
+        if (!co) return;
+        const myRawRole = this._normalizePeerEvalRoleClient(state.user.role);
+        const activePhase = String(state.data?.config?.peerEvalPhase || 'OFF').trim().toUpperCase();
+        if (!['I', 'II', 'III', 'IV'].includes(activePhase) || activePhase !== phase) {
+            return this.notify('La coevaluación no está abierta para esta fase.', 'warning');
+        }
+        const scrollToPeerEl = (elId) => {
+            const targetEl = typeof document !== 'undefined' ? document.getElementById(elId) : null;
+            if (targetEl && typeof targetEl.scrollIntoView === 'function') {
+                targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        };
+        const expectedRoles = this._getPeerEvalRolesForCompanyClient(co, myRawRole);
+        const draft = this._getPeerEvalDraft(coId, myRawRole, phase);
+        const ratingsPayload = {};
+        for (const r of expectedRoles) {
+            const entry = draft.ratings[r];
+            if (!entry || entry.score === null || entry.score === undefined) {
+                const label = this.getDeptDisplayName ? this.getDeptDisplayName(r) : r;
+                scrollToPeerEl(`peer-role-card-${r}`);
+                return this.notify(`Falta valorar el puesto: ${label}.`, 'warning');
+            }
+            const sc = Number(entry.score);
+            if (r === myRawRole && sc === 0) {
+                scrollToPeerEl(`peer-role-card-${r}`);
+                return this.notify('Tu autoevaluación debe ser 🟢, 🟡 o 🔴.', 'warning');
+            }
+            if ((sc === 1 || sc === 2) && !['PUNTUALIDAD', 'CALIDAD', 'APOYO'].includes(String(entry.reasonCode || ''))) {
+                const label = this.getDeptDisplayName ? this.getDeptDisplayName(r) : r;
+                scrollToPeerEl(`peer-reason-${r}`);
+                return this.notify(`Elige el motivo principal para ${label} (🟡/🔴).`, 'warning');
+            }
+            ratingsPayload[r] = {
+                score: sc,
+                reasonCode: (sc === 1 || sc === 2) ? entry.reasonCode : null
+            };
+        }
+        const eligibleMvps = expectedRoles.filter(r => r !== myRawRole && Number(draft.ratings[r]?.score) > 0);
+        if (eligibleMvps.length === 0) {
+            return this.notify('Debe haber al menos un compañero activo (no vacante) para elegir ⭐ MVP.', 'warning');
+        }
+        if (!draft.mvpRole || !eligibleMvps.includes(draft.mvpRole)) {
+            scrollToPeerEl('peer-eval-mvp-select');
+            return this.notify('Selecciona al compañero ⭐ MVP de esta fase.', 'warning');
+        }
+
+        const doSend = async () => {
+            if (this.acquireActionLock && !this.acquireActionLock(`peer-eval-${coId}-${phase}`, 2500)) return;
+            const res = await state.submitPeerEvaluation(phase, ratingsPayload, draft.mvpRole);
+            if (res && res.ok) {
+                this._peerEvalDraft = null;
+                this.notify(`✅ Coevaluación de Fase ${phase} enviada de forma confidencial.`, 'success');
+                this.render();
+            } else if (res && res.status === 409 && String(res.error || '').toLowerCase().includes('ya enviaste')) {
+                this._peerEvalDraft = null;
+                if (state.data?.companies?.[coId]) {
+                    const prevSub = Array.isArray(state.data.companies[coId].myPeerEvalSubmittedPhases)
+                        ? state.data.companies[coId].myPeerEvalSubmittedPhases
+                        : [];
+                    if (!prevSub.includes(phase)) {
+                        state.data.companies[coId].myPeerEvalSubmittedPhases = [...prevSub, phase];
+                    }
+                }
+                this.notify(`✅ Tu coevaluación de Fase ${phase} ya constaba enviada.`, 'info');
+                if (typeof state.fetchFromCloud === 'function') {
+                    state.fetchFromCloud(true).catch(() => {});
+                }
+                this.render();
+            } else {
+                this.notify(`❌ ${res?.error || 'No se pudo enviar la coevaluación.'}`, 'error');
+                this.render();
+            }
+        };
+
+        const mvpLabel = this.getDeptDisplayName ? this.getDeptDisplayName(draft.mvpRole) : draft.mvpRole;
+        if (typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                `🚦 Enviar coevaluación · Fase ${phase}`,
+                `Es 1 solo envío definitivo y 100 % confidencial (solo lo ve el profesorado).\n⭐ MVP elegido: ${mvpLabel}.\n¿Confirmas tu valoración?`,
+                doSend,
+                'Sí, Enviar definitivamente'
+            );
+        }
+        return doSend();
+    },
+
+    renderStudentPeerEvalCard(co) {
+        const coId = state.user?.coId || '';
+        const myRawRole = this._normalizePeerEvalRoleClient(state.user?.role);
+        const rawPhase = String(state.data?.config?.peerEvalPhase || 'OFF').trim().toUpperCase();
+        const activePhase = ['I', 'II', 'III', 'IV'].includes(rawPhase) ? rawPhase : 'OFF';
+
+        if (!co || !coId || !myRawRole || state.user?.admin || state.user?.isVip) {
+            return `<div id="peer-eval-card" class="hidden"></div>`;
+        }
+
+        if (activePhase === 'OFF') {
+            return `
+            <div id="peer-eval-card" class="terminal-border bg-mars-card/80 p-4 border-l-4 border-l-slate-600">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm font-orbitron font-bold text-slate-300 uppercase">🚦 Coevaluación de equipo</h3>
+                    <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-400">Cerrada</span>
+                </div>
+                <p class="text-xs text-slate-400 font-sans mt-1.5">Coordinación abrirá este cuestionario rápido (25 s · confidencial) al cerrar cada fase.</p>
+            </div>`;
+        }
+
+        const submittedPhases = Array.isArray(co.myPeerEvalSubmittedPhases) ? co.myPeerEvalSubmittedPhases : [];
+        if (submittedPhases.includes(activePhase)) {
+            return `
+            <div id="peer-eval-card" class="terminal-border bg-emerald-950/25 p-4 border-l-4 border-l-mars-green space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm font-orbitron font-bold text-mars-green uppercase">✅ Coevaluación Fase ${this.escapeHTML(activePhase)} enviada</h3>
+                    <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/50 text-emerald-300">100 % Confidencial</span>
+                </div>
+                <p class="text-xs text-slate-200 font-sans">Gracias por completar tu valoración de equipo y autoevaluación. Por privacidad en pantalla compartida, tus respuestas no vuelven a mostrarse aquí; solo las consulta el profesorado.</p>
+            </div>`;
+        }
+
+        const expectedRoles = this._getPeerEvalRolesForCompanyClient(co, myRawRole);
+        const draft = this._getPeerEvalDraft(coId, myRawRole, activePhase);
+        const roleMeta = {
+            CEO: { icon: '👑', label: 'CEO (Dirección)' },
+            TECNICO: { icon: '🛠️', label: 'Técnico (I+D)' },
+            FINANZAS: { icon: '💰', label: 'Finanzas' },
+            MARKETING: { icon: '📢', label: 'Marketing' },
+            OPERACIONES_IA: { icon: '📦', label: 'Operaciones' },
+            AUXILIAR: { icon: '🤝', label: '6.º Socio Auxiliar' }
+        };
+        const reasonOpts = [
+            { code: 'PUNTUALIDAD', label: 'Plazos / puntualidad en entregas' },
+            { code: 'CALIDAD', label: 'Calidad del trabajo entregado' },
+            { code: 'APOYO', label: 'Colaboración y comunicación' }
+        ];
+
+        const safeCidJs = this.escapeJsArg(coId);
+        const safePhJs = this.escapeJsArg(activePhase);
+
+        let completedCount = 0;
+        const rowsHtml = expectedRoles.map(role => {
+            const meta = roleMeta[role] || { icon: '👤', label: role };
+            const isSelf = (role === myRawRole);
+            const cur = draft.ratings[role] || { score: null, reasonCode: '' };
+            const sc = cur.score;
+            const needsReason = (sc === 1 || sc === 2);
+            const rowComplete = (sc !== null && sc !== undefined) && (!needsReason || Boolean(cur.reasonCode));
+            if (rowComplete) completedCount++;
+            const safeRoleJs = this.escapeJsArg(role);
+
+            const btnCls = (val, activeCls) => (sc === val)
+                ? `${activeCls} font-black shadow-sm`
+                : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500 hover:text-white';
+
+            return `
+            <div id="peer-role-card-${this.escapeAttr(role)}" class="bg-black/60 border ${rowComplete ? 'border-slate-700' : 'border-slate-800'} rounded-lg p-3 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-base leading-none shrink-0">${meta.icon}</span>
+                        <span class="text-xs font-bold text-white uppercase">${this.escapeHTML(meta.label)}</span>
+                        ${isSelf ? '<span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-950/70 border border-mars-cyan/60 text-mars-cyan">👤 Tú (Autoevaluación)</span>' : ''}
+                    </div>
+                    ${rowComplete ? '<span class="text-[11px] font-mono text-mars-green font-bold">✓ Listo</span>' : '<span class="text-[11px] font-mono text-amber-300">Pendiente</span>'}
+                </div>
+
+                <div class="grid grid-cols-3 ${isSelf ? '' : 'sm:grid-cols-4'} gap-1.5">
+                    <button type="button" onclick="ui.setPeerEvalScore('${safeCidJs}', '${safePhJs}', '${safeRoleJs}', 3)" class="min-h-[44px] min-w-0 px-1.5 sm:px-2 py-1.5 rounded border text-xs transition-all ${btnCls(3, 'bg-emerald-950/80 border-emerald-400 text-emerald-200')}">
+                        🟢 Cumple
+                    </button>
+                    <button type="button" onclick="ui.setPeerEvalScore('${safeCidJs}', '${safePhJs}', '${safeRoleJs}', 2)" class="min-h-[44px] min-w-0 px-1.5 sm:px-2 py-1.5 rounded border text-xs transition-all ${btnCls(2, 'bg-amber-950/80 border-amber-400 text-amber-200')}">
+                        🟡 Irregular
+                    </button>
+                    <button type="button" onclick="ui.setPeerEvalScore('${safeCidJs}', '${safePhJs}', '${safeRoleJs}', 1)" class="min-h-[44px] min-w-0 px-1.5 sm:px-2 py-1.5 rounded border text-xs transition-all ${btnCls(1, 'bg-red-950/80 border-red-400 text-red-200')}">
+                        🔴 No aporta
+                    </button>
+                    ${!isSelf ? `
+                    <button type="button" onclick="ui.setPeerEvalScore('${safeCidJs}', '${safePhJs}', '${safeRoleJs}', 0)" class="col-span-full sm:col-span-1 min-h-[44px] min-w-0 px-1.5 sm:px-2 py-1.5 rounded border text-[11px] transition-all ${btnCls(0, 'bg-slate-800 border-slate-400 text-white')}">
+                        ⬜ Vacante
+                    </button>` : ''}
+                </div>
+
+                ${needsReason ? `
+                <div class="pt-1">
+                    <label for="peer-reason-${this.escapeAttr(role)}" class="block text-[11px] font-bold text-amber-300 mb-1">Motivo principal (obligatorio para 🟡/🔴):</label>
+                    <select id="peer-reason-${this.escapeAttr(role)}" onchange="ui.setPeerEvalReason('${safeCidJs}', '${safePhJs}', '${safeRoleJs}', this.value)" class="w-full min-h-[44px] bg-slate-900 border ${cur.reasonCode ? 'border-mars-cyan' : 'border-amber-400'} rounded px-3 py-2 text-base sm:text-xs text-white outline-none">
+                        <option value="">-- Selecciona un motivo --</option>
+                        ${reasonOpts.map(opt => `<option value="${opt.code}" ${cur.reasonCode === opt.code ? 'selected' : ''}>${this.escapeHTML(opt.label)}</option>`).join('')}
+                    </select>
+                </div>` : ''}
+            </div>`;
+        }).join('');
+
+        const eligibleMvps = expectedRoles.filter(r => r !== myRawRole && Number(draft.ratings[r]?.score ?? 3) > 0);
+        const mvpValid = Boolean(draft.mvpRole && eligibleMvps.includes(draft.mvpRole));
+        const allReady = (completedCount === expectedRoles.length && mvpValid);
+
+        return `
+        <div id="peer-eval-card" class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-2 border-b border-mars-border pb-3">
+                <div class="space-y-1">
+                    <h3 class="font-orbitron text-mars-cyan text-sm sm:text-base font-bold uppercase tracking-wide">🚦 Coevaluación de equipo · Fase ${this.escapeHTML(activePhase)}</h3>
+                    <p class="text-xs text-slate-200 font-sans">Valora con semáforo a cada puesto y haz tu autoevaluación. <strong>100 % confidencial:</strong> solo el profesorado ve tus respuestas. Sin texto libre.</p>
+                </div>
+                <span class="px-2.5 py-1 rounded text-[11px] font-mono font-bold bg-slate-900 border border-slate-700 text-slate-200 shrink-0">${completedCount}/${expectedRoles.length} puestos</span>
+            </div>
+
+            <div class="space-y-2.5">
+                ${rowsHtml}
+            </div>
+
+            <div class="bg-slate-950/80 border ${mvpValid ? 'border-mars-yellow/70' : 'border-slate-700'} rounded-lg p-3.5 space-y-2">
+                <label for="peer-eval-mvp-select" class="block text-xs font-orbitron font-bold text-mars-yellow uppercase">⭐ MVP de la Fase ${this.escapeHTML(activePhase)} (obligatorio)</label>
+                <p class="text-[11px] text-slate-300 font-sans">¿Qué compañero ha tirado más del equipo en esta fase? (No puedes votarte a ti mismo ni a un puesto vacante).</p>
+                <select id="peer-eval-mvp-select" onchange="ui.setPeerEvalMvp('${safeCidJs}', '${safePhJs}', this.value)" class="w-full min-h-[44px] bg-slate-900 border ${mvpValid ? 'border-mars-yellow' : 'border-slate-600'} rounded px-3 py-2 text-base sm:text-xs text-white outline-none">
+                    <option value="">-- Elige al compañero MVP --</option>
+                    ${eligibleMvps.map(r => {
+                        const meta = roleMeta[r] || { icon: '👤', label: r };
+                        return `<option value="${this.escapeAttr(r)}" ${draft.mvpRole === r ? 'selected' : ''}>${meta.icon} ${this.escapeHTML(meta.label)}</option>`;
+                    }).join('')}
+                </select>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-1">
+                <span class="text-[11px] text-slate-400 font-sans">🔒 1 solo envío definitivo · orientativo para tutoría.</span>
+                <button type="button" onclick="ui.submitStudentPeerEval('${safeCidJs}', '${safePhJs}')" class="min-h-[44px] px-5 py-2.5 rounded-lg text-xs font-black uppercase tracking-wide transition-colors ${allReady ? 'bg-mars-cyan text-black hover:bg-white' : 'bg-slate-800 border border-slate-600 text-slate-300 hover:border-mars-cyan'}">
+                    📤 Enviar coevaluación Fase ${this.escapeHTML(activePhase)}
+                </button>
+            </div>
+        </div>`;
     }
 });

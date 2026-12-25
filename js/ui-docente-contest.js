@@ -44,12 +44,129 @@ Object.assign(ui, {
         }
         return {
             finalists: { A: null, B: null, C: null, D: null, E: null, F: null },
+            wildcards: [],
+            insuranceConfig: { open: false, standardPrice: 500, premiumPrice: 900 },
             launches: {},
             podium: { first: null, second: null, third: null },
             roleAwards: { CEO: null, TECNICO: null, FINANZAS: null, MARKETING: null, OPERACIONES: null },
             published: false,
             publishedAt: 0,
             updatedAt: 0
+        };
+    },
+
+    getContestFinalistIdSet(fc) {
+        const contest = fc || this.getContestState();
+        const set = new Set();
+        this.getContestClasses().forEach(cls => {
+            const cid = contest?.finalists?.[cls];
+            if (cid && typeof cid === 'string') set.add(cid);
+        });
+        if (Array.isArray(contest?.wildcards)) {
+            contest.wildcards.forEach(w => {
+                const cid = typeof w === 'string' ? w : (w && typeof w.cid === 'string' ? w.cid : '');
+                if (cid) set.add(cid);
+            });
+        }
+        return set;
+    },
+
+    _getCompanyBestVerifiedFlight(co, opts = null) {
+        const requireVideo = Boolean(opts && opts.requireVideo);
+        let bestE = null;
+        let bestH = 0;
+        if (!co || !Array.isArray(co.flightTests)) return { bestE: null, bestH: 0 };
+        const bomFloor = (typeof state !== 'undefined' && typeof state.calculateBomCost === 'function')
+            ? Number(state.calculateBomCost(co) || 0)
+            : 0;
+        const driveRe = typeof GOOGLE_DRIVE_REGEX !== 'undefined'
+            ? GOOGLE_DRIVE_REGEX
+            : /^https:\/\/(docs|drive)\.google\.com\//;
+        co.flightTests.forEach(ft => {
+            if (!ft || !ft.verified) return;
+            if (requireVideo) {
+                const vStr = ft.videoUrl !== undefined ? String(ft.videoUrl || '').trim() : '';
+                const okVid = ft.videoUrl !== undefined ? (vStr !== '' && driveRe.test(vStr)) : Boolean(ft.hasVideo);
+                if (!okVid) return;
+            }
+            const hv = Number(ft.heightVerifiedMm ?? ft.heightMm ?? ft.height ?? 0);
+            const verC = Number(ft.costVerifiedEurV || 0);
+            const rawC = Number(ft.costEurV ?? ft.cost ?? 0);
+            const cv = verC > 0 ? verC : Math.max(isFinite(rawC) ? rawC : 0, isFinite(bomFloor) ? bomFloor : 0);
+            const ev = (isFinite(hv) && hv > 0 && isFinite(cv) && cv > 0)
+                ? (hv / cv)
+                : Number(ft.efficiency);
+            if (isFinite(ev) && ev > 0) {
+                const roundedE = Math.round((ev + Number.EPSILON) * 10000) / 10000;
+                const cleanH = isFinite(hv) ? hv : 0;
+                if (bestE === null || roundedE > bestE || (roundedE === bestE && cleanH > bestH)) {
+                    bestE = roundedE;
+                    bestH = cleanH;
+                }
+            }
+        });
+        return { bestE, bestH };
+    },
+
+    getContestWildcardSuggestions(fc) {
+        const contest = fc || this.getContestState();
+        const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
+        const deletedSet = new Set(Array.isArray(state.data?.deletedCompanyIds) ? state.data.deletedCompanyIds.map(String) : []);
+        const classFinalists = new Set(Object.values(contest.finalists || {}).filter(Boolean));
+        const eligible = [];
+
+        Object.entries(companies).forEach(([cid, co]) => {
+            if (!co || deletedSet.has(String(cid)) || classFinalists.has(cid)) return;
+            const cls = String(co.classGroup || 'A').toUpperCase();
+            if (co.isTestCompany || cls === 'TEST' || String(cid).toUpperCase().startsWith('TEST-')) return;
+            const acta = this.getCompanyActaSummary(co);
+            const verMetrics = this._getCompanyBestVerifiedFlight(co, { requireVideo: true });
+            const bestVerifiedE = verMetrics.bestE;
+            const bestVerifiedH = verMetrics.bestH;
+            const igeVal = (co.cardMetrics && co.cardMetrics.ige !== null && co.cardMetrics.ige !== undefined && isFinite(Number(co.cardMetrics.ige)))
+                ? Math.round((Number(co.cardMetrics.ige) + Number.EPSILON) * 100) / 100
+                : null;
+            eligible.push({
+                cid,
+                co,
+                cls,
+                bestVerifiedE,
+                bestVerifiedH,
+                ige: igeVal,
+                nota: acta.nota
+            });
+        });
+
+        const byBestE = eligible.slice().sort((a, b) => {
+            const eA = a.bestVerifiedE !== null ? a.bestVerifiedE : -1;
+            const eB = b.bestVerifiedE !== null ? b.bestVerifiedE : -1;
+            if (eB !== eA) return eB - eA;
+            if (b.bestVerifiedH !== a.bestVerifiedH) return b.bestVerifiedH - a.bestVerifiedH;
+            const nA = a.nota !== null ? a.nota : -1;
+            const nB = b.nota !== null ? b.nota : -1;
+            if (nB !== nA) return nB - nA;
+            return String(a.co.name || a.cid).localeCompare(String(b.co.name || b.cid));
+        });
+
+        const suggestedW1 = byBestE[0] || null;
+        const assignedW1 = (Array.isArray(contest.wildcards) ? contest.wildcards.find(w => w && w.slot === 'W1') : null)?.cid || (suggestedW1 ? suggestedW1.cid : null);
+
+        const byBestIge = eligible.filter(item => item.cid !== assignedW1).sort((a, b) => {
+            const iA = a.ige !== null ? a.ige : -1;
+            const iB = b.ige !== null ? b.ige : -1;
+            if (iB !== iA) return iB - iA;
+            const nA = a.nota !== null ? a.nota : -1;
+            const nB = b.nota !== null ? b.nota : -1;
+            if (nB !== nA) return nB - nA;
+            return String(a.co.name || a.cid).localeCompare(String(b.co.name || b.cid));
+        });
+
+        return {
+            eligible,
+            w1Ranking: byBestE,
+            w2Ranking: byBestIge,
+            suggestedW1,
+            suggestedW2: byBestIge[0] || null
         };
     },
 
@@ -77,7 +194,11 @@ Object.assign(ui, {
                     this.notify(`⚠️ ${res?.error || 'No se pudo confirmar el Concurso Final en el servidor.'}`, "warning");
                     return { ok: false, conflict: Boolean(res?.conflict), error: res?.error || 'Error al guardar', data: (res?.conflict ? state.data.finalContest : prevFc) || normalized };
                 }
-                return { ok: true, data: state.data.finalContest || normalized };
+                if (Array.isArray(res.refundedCompanies) && res.refundedCompanies.length > 0) {
+                    const names = res.refundedCompanies.map(r => r.name || r.companyId).join(', ');
+                    this.notify(`💰 Reembolso automático de Seguro Fase V aplicado a: ${names}.`, "info");
+                }
+                return { ok: true, data: state.data.finalContest || normalized, refundedCompanies: res.refundedCompanies || [] };
             } catch (e) {
                 if (prevFc) state.data.finalContest = prevFc;
                 if (typeof state.saveLocalOnly === 'function') state.saveLocalOnly();
@@ -114,15 +235,8 @@ Object.assign(ui, {
         const weightedTotal = stats.weightedTotal;
         const evaluatedWeight = stats.evaluatedWeight;
 
-        let bestE = null;
-        if (Array.isArray(co.flightTests)) {
-            co.flightTests.forEach(ft => {
-                const eVal = Number(ft?.efficiency);
-                if (ft && ft.efficiency !== null && ft.efficiency !== undefined && isFinite(eVal) && eVal > 0) {
-                    if (bestE === null || eVal > bestE) bestE = eVal;
-                }
-            });
-        }
+        const verFlight = this._getCompanyBestVerifiedFlight(co, { requireVideo: false });
+        const bestE = verFlight.bestE;
 
         return {
             nota: evaluatedWeight > 0 ? Math.round((weightedTotal + Number.EPSILON) * 100) / 100 : null,
@@ -136,15 +250,56 @@ Object.assign(ui, {
         const contest = fc || this.getContestState();
         const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const list = [];
+        const seen = new Set();
         this.getContestClasses().forEach(cls => {
             const cid = contest.finalists?.[cls];
             const co = cid ? companies[cid] : null;
-            if (co && (co.classGroup || 'A').toUpperCase() === cls) {
+            if (co && (co.classGroup || 'A').toUpperCase() === cls && !seen.has(cid)) {
+                seen.add(cid);
                 const launch = contest.launches?.[cid] || null;
                 const acta = this.getCompanyActaSummary(co);
-                list.push({ cls, cid, co, launch, acta });
+                list.push({
+                    cls,
+                    slot: cls,
+                    isWildcard: false,
+                    wildcardCriterion: null,
+                    substituteReason: null,
+                    badgeLabel: `Clase ${cls}`,
+                    cid,
+                    co,
+                    insurance: co.contestInsurance || null,
+                    launch,
+                    acta
+                });
             }
         });
+        if (Array.isArray(contest.wildcards)) {
+            contest.wildcards.forEach((w, idx) => {
+                const cid = typeof w === 'string' ? w : (w && typeof w.cid === 'string' ? w.cid : '');
+                const co = cid ? companies[cid] : null;
+                if (!co || seen.has(cid)) return;
+                seen.add(cid);
+                const cls = String(co.classGroup || 'A').toUpperCase();
+                const slot = (w && typeof w === 'object' && w.slot) ? String(w.slot).toUpperCase() : (idx === 0 ? 'W1' : 'W2');
+                const crit = (w && typeof w === 'object' && w.criterion) ? String(w.criterion).toUpperCase() : (slot === 'W1' ? 'BEST_E' : 'BEST_IGE');
+                const subReason = (w && typeof w === 'object' && w.substituteReason) ? String(w.substituteReason).toUpperCase() : null;
+                const launch = contest.launches?.[cid] || null;
+                const acta = this.getCompanyActaSummary(co);
+                list.push({
+                    cls,
+                    slot,
+                    isWildcard: true,
+                    wildcardCriterion: crit,
+                    substituteReason: subReason,
+                    badgeLabel: `${slot} · Clase ${cls}`,
+                    cid,
+                    co,
+                    insurance: co.contestInsurance || null,
+                    launch,
+                    acta
+                });
+            });
+        }
         return list;
     },
 
@@ -284,9 +439,11 @@ Object.assign(ui, {
 
         const fc = this.getContestState();
         const prevCid = fc.finalists?.[targetCls] || null;
+        const prevHasIns = Boolean(prevCid && companies[prevCid]?.contestInsurance?.paidEurV > 0);
         const hasImpact = Boolean(
             fc.published ||
             (prevCid && prevCid !== cleanCid && (
+                prevHasIns ||
                 fc.launches?.[prevCid] ||
                 fc.podium?.first === prevCid ||
                 fc.podium?.second === prevCid ||
@@ -297,7 +454,9 @@ Object.assign(ui, {
         if (!skipConfirm && hasImpact && typeof this.confirmAction === 'function') {
             return this.confirmAction(
                 `⚠️ Cambiar Finalista de Clase ${targetCls}`,
-                'Cambiar la finalista puede afectar a lanzamientos, podio o resultados publicados de la Gala. ¿Confirmar cambio?',
+                prevHasIns
+                    ? 'La finalista saliente tiene un Seguro de 2.º Lanzamiento pagado: se le reembolsará automáticamente en su Libro Mayor. ¿Confirmar cambio?'
+                    : 'Cambiar la finalista puede afectar a lanzamientos, podio o resultados publicados de la Gala. ¿Confirmar cambio?',
                 () => this.setContestFinalist(cls, cid, true),
                 'Sí, Cambiar Finalista',
                 true
@@ -307,6 +466,10 @@ Object.assign(ui, {
 
         this._captureStep2And3FromDOM(fc);
         fc.finalists[targetCls] = cleanCid;
+        // Si la empresa elegida estaba en wildcards, retirarla de wildcards para evitar duplicado
+        if (cleanCid && Array.isArray(fc.wildcards)) {
+            fc.wildcards = fc.wildcards.filter(w => (typeof w === 'string' ? w : w?.cid) !== cleanCid);
+        }
         const persistRes = await this.persistContestState(fc);
         if (!persistRes || !persistRes.ok) {
             this.render();
@@ -325,16 +488,248 @@ Object.assign(ui, {
         return true;
     },
 
+    async setContestWildcard(slot, cid, criterion = null, substituteReason = null, skipConfirm = false) {
+        if (!this.checkCoordinatorAccess()) return false;
+        const targetSlot = String(slot || '').toUpperCase();
+        if (targetSlot !== 'W1' && targetSlot !== 'W2') return false;
+        const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
+        const cleanCid = String(cid || '').trim() || null;
+        const fc = this.getContestState();
+
+        if (cleanCid) {
+            const co = companies[cleanCid];
+            if (!co) return this.notify("La startup seleccionada no existe.", "error");
+            const isT = Boolean(co.isTestCompany || String(co.classGroup || '').toUpperCase() === 'TEST' || String(cleanCid).toUpperCase().startsWith('TEST-'));
+            if (isT) return this.notify("Las empresas TEST no pueden participar en el Concurso Final.", "error");
+            const classFinSet = new Set(Object.values(fc.finalists || {}).filter(Boolean));
+            if (classFinSet.has(cleanCid)) {
+                return this.notify("Esta startup ya es finalista directa de su clase.", "warning");
+            }
+            const otherSlot = targetSlot === 'W1' ? 'W2' : 'W1';
+            const otherEntry = (fc.wildcards || []).find(w => w && w.slot === otherSlot);
+            if (otherEntry && otherEntry.cid === cleanCid) {
+                return this.notify(`Esta startup ya ocupa la plaza ${otherSlot}.`, "warning");
+            }
+        }
+
+        const prevEntry = (fc.wildcards || []).find(w => w && w.slot === targetSlot) || null;
+        const prevCid = prevEntry?.cid || null;
+        const prevHasIns = Boolean(prevCid && prevCid !== cleanCid && companies[prevCid]?.contestInsurance?.paidEurV > 0);
+        const hasImpact = Boolean(
+            fc.published ||
+            (prevCid && prevCid !== cleanCid && (
+                prevHasIns ||
+                fc.launches?.[prevCid] ||
+                fc.podium?.first === prevCid ||
+                fc.podium?.second === prevCid ||
+                fc.podium?.third === prevCid ||
+                Object.values(fc.roleAwards || {}).includes(prevCid)
+            ))
+        );
+        if (!skipConfirm && hasImpact && typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                `⚠️ Modificar Plaza Wildcard ${targetSlot}`,
+                prevHasIns
+                    ? 'La finalista Wildcard saliente tiene un Seguro de 2.º Lanzamiento pagado: se le reembolsará automáticamente en su Libro Mayor. ¿Confirmar?'
+                    : 'Cambiar esta plaza Wildcard puede afectar a lanzamientos, podio o resultados publicados. ¿Confirmar?',
+                () => this.setContestWildcard(slot, cid, criterion, substituteReason, true),
+                'Sí, Confirmar Wildcard',
+                true
+            );
+        }
+        if (this.acquireActionLock && !this.acquireActionLock('contest-wc-' + targetSlot, 1500)) return false;
+
+        this._captureStep2And3FromDOM(fc);
+        const remaining = (fc.wildcards || []).filter(w => w && w.slot !== targetSlot);
+        if (cleanCid) {
+            const subSelEl = document.getElementById(`contest-wc-reason-${targetSlot}`);
+            const effSub = (substituteReason !== null && substituteReason !== undefined)
+                ? (substituteReason || null)
+                : (cleanCid === prevCid
+                    ? (subSelEl ? (subSelEl.value || null) : (prevEntry?.substituteReason || null))
+                    : null);
+            const defaultCrit = targetSlot === 'W1' ? 'BEST_E' : 'BEST_IGE';
+            remaining.push({
+                cid: cleanCid,
+                slot: targetSlot,
+                criterion: criterion || defaultCrit,
+                substituteReason: effSub || null
+            });
+            remaining.sort((a, b) => String(a.slot).localeCompare(String(b.slot)));
+        }
+        fc.wildcards = remaining;
+        const persistRes = await this.persistContestState(fc);
+        if (!persistRes || !persistRes.ok) {
+            this.render();
+            return false;
+        }
+        this.notify(
+            cleanCid
+                ? `🎟️ ${companies[cleanCid]?.name || cleanCid} asignada a la plaza Wildcard ${targetSlot}.`
+                : `Plaza Wildcard ${targetSlot} liberada.`,
+            cleanCid ? "success" : "info"
+        );
+        this.render();
+        return true;
+    },
+
+    async saveContestInsuranceConfig(overrideOpen = null) {
+        if (!this.checkCoordinatorAccess()) return false;
+        if (this.acquireActionLock && !this.acquireActionLock('contest-ins-cfg', 1500)) return false;
+        const fc = this.getContestState();
+        this._captureStep2And3FromDOM(fc);
+        const stdEl = document.getElementById('contest-ins-price-standard');
+        const premEl = document.getElementById('contest-ins-price-premium');
+        const stdVal = stdEl ? Number(String(stdEl.value || '').trim().replace(',', '.')) : Number(fc.insuranceConfig?.standardPrice ?? 500);
+        const premVal = premEl ? Number(String(premEl.value || '').trim().replace(',', '.')) : Number(fc.insuranceConfig?.premiumPrice ?? 900);
+        if (!isFinite(stdVal) || stdVal < 50 || stdVal > 5000) {
+            return this.notify("Precio del Seguro Estándar inválido (50–5000 €v).", "error");
+        }
+        if (!isFinite(premVal) || premVal < stdVal || premVal > 10000) {
+            return this.notify("El precio del Seguro Premium debe ser mayor o igual que el Estándar (máx. 10000 €v).", "error");
+        }
+        const nextOpen = overrideOpen !== null ? Boolean(overrideOpen) : Boolean(fc.insuranceConfig?.open);
+        fc.insuranceConfig = {
+            open: nextOpen,
+            standardPrice: Math.round(stdVal * 100) / 100,
+            premiumPrice: Math.round(premVal * 100) / 100
+        };
+        const persistRes = await this.persistContestState(fc);
+        if (!persistRes || !persistRes.ok) {
+            this.render();
+            return false;
+        }
+        this.notify(
+            nextOpen
+                ? `🛡️ Ventana de Seguro de 2.º Lanzamiento ABIERTA (Estándar ${fc.insuranceConfig.standardPrice} €v · Premium ${fc.insuranceConfig.premiumPrice} €v).`
+                : `🔒 Ventana de Seguro de 2.º Lanzamiento CERRADA (tarifas guardadas).`,
+            "success"
+        );
+        this.render();
+        return true;
+    },
+
+    confirmRefundContestInsuranceCoord(cid) {
+        if (!this.checkCoordinatorAccess()) return;
+        const co = state.data?.companies?.[cid];
+        if (!co || !co.contestInsurance) return;
+        const paid = Number(co.contestInsurance.paidEurV || 0);
+        this.confirmAction(
+            '💰 Reembolsar Seguro de Fase V',
+            `Se devolverán +${paid.toFixed(2)} €v al Libro Mayor de ${co.name || cid} y se cancelará su Seguro de 2.º Lanzamiento (${co.contestInsurance.tier}). ¿Confirmar?`,
+            async () => {
+                if (this.acquireActionLock && !this.acquireActionLock('refund-ins-' + cid, 2000)) return;
+                const res = await state.refundContestInsurance(cid);
+                if (res && res.ok) {
+                    this.notify(`💰 Seguro reembolsado a ${co.name || cid} (+${paid.toFixed(2)} €v).`, "success");
+                } else {
+                    this.notify(`❌ ${res?.error || 'No se pudo reembolsar el seguro.'}`, "error");
+                }
+                this.render();
+            },
+            'Sí, Reembolsar Seguro',
+            true
+        );
+    },
+
+    confirmBuyContestInsurance(tier) {
+        if (!state.user || state.user.admin || state.user.isVip) return;
+        const coId = state.user.coId;
+        const co = state.data?.companies?.[coId];
+        if (!co) return;
+        const effRole = typeof this.getEffectiveRole === 'function' ? this.getEffectiveRole(co) : String(state.user.role || '').toUpperCase();
+        if (effRole !== 'CEO' && effRole !== 'FINANZAS') {
+            return this.notify("Solo el CEO o Finanzas de la startup finalista pueden contratar el seguro.", "warning");
+        }
+        const fc = this.getContestState();
+        const insCfg = fc.insuranceConfig || { open: false, standardPrice: 500, premiumPrice: 900 };
+        if (!insCfg.open || fc.published) {
+            return this.notify("La ventana de contratación de seguros está cerrada.", "warning");
+        }
+        const reqTier = String(tier || '').toUpperCase();
+        const prevIns = co.contestInsurance || null;
+        const prevPaid = Number(prevIns?.paidEurV || 0);
+        const isUpgrade = Boolean(prevIns && String(prevIns.tier).toUpperCase() === 'STANDARD' && reqTier === 'PREMIUM');
+        const targetPrice = reqTier === 'PREMIUM' ? Number(insCfg.premiumPrice || 900) : Number(insCfg.standardPrice || 500);
+        const fee = isUpgrade ? Math.max(0, Math.round((targetPrice - prevPaid) * 100) / 100) : targetPrice;
+        const freeBal = typeof state.getFreeVirtualBalance === 'function' ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
+        if (Math.round((freeBal - fee) * 100) / 100 <= 0) {
+            return this.notify(`Solvencia insuficiente: necesitáis que el saldo libre siga siendo > 0 €v tras abonar ${fee} €v (libre actual: ${freeBal.toFixed(2)} €v).`, "error");
+        }
+
+        const afterFree = Math.round((freeBal - fee) * 100) / 100;
+        const modeTxt = reqTier === 'PREMIUM'
+            ? 'Premium (Mejor de 2 intentos en Ronda 2)'
+            : 'Estándar (Doble o Nada: activar Ronda 2 descarta irreversiblemente Ronda 1)';
+        this.confirmAction(
+            isUpgrade ? '⭐ Ampliar a Seguro Premium (Mejor de 2)' : `🛡️ Contratar Seguro ${reqTier === 'PREMIUM' ? 'Premium' : 'Estándar'}`,
+            `Modalidad: ${modeTxt}.\nCargo en tesorería: -${fee.toFixed(2)} €v (saldo libre restante: ${afterFree.toFixed(2)} €v).\nEste gasto NO suma al coste C del cohete en la fórmula E = Altura / Coste.`,
+            async () => {
+                if (this.acquireActionLock && !this.acquireActionLock(`buy-ins-${coId}-${reqTier}`, 2500)) return;
+                const res = await state.buyContestInsurance(reqTier);
+                if (res && res.ok) {
+                    this.notify(
+                        isUpgrade
+                            ? `⭐ ¡Seguro ampliado a PREMIUM (Mejor de 2)! Cargo de diferencia: -${fee.toFixed(2)} €v.`
+                            : `🛡️ ¡Seguro ${reqTier === 'PREMIUM' ? 'Premium' : 'Estándar'} contratado con éxito!`,
+                        "success"
+                    );
+                    this.updateHUD();
+                    this.render();
+                } else {
+                    this.notify(`❌ ${res?.error || 'No se pudo contratar el seguro.'}`, "error");
+                    this.render();
+                }
+            },
+            isUpgrade ? `Sí, Ampliar (+${fee.toFixed(0)} €v)` : `Sí, Contratar (${fee.toFixed(0)} €v)`
+        );
+    },
+
     previewContestEfficiency(cid) {
         const hEl = document.getElementById(`contest-height-${cid}`);
         const cEl = document.getElementById(`contest-cost-${cid}`);
         const eEl = document.getElementById(`contest-eff-${cid}`);
+        const r2Chk = document.getElementById(`contest-r2-active-${cid}`);
+        const h2El = document.getElementById(`contest-height2-${cid}`);
+        const c2El = document.getElementById(`contest-cost2-${cid}`);
+        const e2El = document.getElementById(`contest-eff2-${cid}`);
         if (!hEl || !cEl || !eEl) return;
-        const h = parseFloat(String(hEl.value || '').trim().replace(',', '.'));
-        const c = parseFloat(String(cEl.value || '').trim().replace(',', '.'));
-        if (isFinite(h) && h >= 0 && isFinite(c) && c > 0) {
-            const eff = Math.round(((h / c) + Number.EPSILON) * 10000) / 10000;
-            eEl.textContent = eff.toFixed(4);
+
+        const h1 = parseFloat(String(hEl.value || '').trim().replace(',', '.'));
+        const c1 = parseFloat(String(cEl.value || '').trim().replace(',', '.'));
+        const e1 = (isFinite(h1) && h1 >= 0 && isFinite(c1) && c1 > 0)
+            ? Math.round(((h1 / c1) + Number.EPSILON) * 10000) / 10000
+            : null;
+
+        let e2 = null;
+        let h2 = NaN;
+        let c2 = NaN;
+        const r2Active = Boolean(r2Chk && r2Chk.checked);
+        if (h2El && c2El) {
+            h2 = parseFloat(String(h2El.value || '').trim().replace(',', '.'));
+            c2 = parseFloat(String(c2El.value || '').trim().replace(',', '.'));
+            if (isFinite(h2) && h2 >= 0 && isFinite(c2) && c2 > 0) {
+                e2 = Math.round(((h2 / c2) + Number.EPSILON) * 10000) / 10000;
+            }
+            if (e2El) {
+                e2El.textContent = e2 !== null ? `R2: ${e2.toFixed(4)}` : 'R2: --';
+            }
+        }
+
+        const co = state.data?.companies?.[cid];
+        const tier = String(co?.contestInsurance?.tier || 'NONE').toUpperCase();
+        let effOfficial = e1;
+        if (r2Active) {
+            if (tier === 'STANDARD') {
+                // Doble o Nada: al activar Ronda 2, R1 se descarta; si aún falta Altura/Coste R2 mostrar '--'
+                effOfficial = e2;
+            } else if (tier === 'PREMIUM' && e2 !== null) {
+                effOfficial = (e1 !== null && (e1 > e2 || (e1 === e2 && (h1 > h2 || (h1 === h2 && c1 <= c2))))) ? e1 : e2;
+            }
+        }
+
+        if (effOfficial !== null) {
+            eEl.textContent = effOfficial.toFixed(4);
             eEl.className = 'text-base font-orbitron font-black text-mars-green tabular-nums';
         } else {
             eEl.textContent = '--';
@@ -360,31 +755,91 @@ Object.assign(ui, {
         const heightMm = /^\d+(\.\d+)?$/.test(hRaw) ? Number(hRaw) : NaN;
         const costEurV = /^\d+(\.\d+)?$/.test(cRaw) ? Number(cRaw) : NaN;
         if (hRaw === '' || !isFinite(heightMm) || heightMm < 0) {
-            return { error: `Altura inválida en ${co?.name || cid}. Introduce un valor numérico en mm >= 0.` };
+            return { error: `Altura (Ronda 1) inválida en ${co?.name || cid}. Introduce un valor numérico en mm >= 0.` };
         }
         if (cRaw === '' || !isFinite(costEurV) || costEurV <= 0) {
-            return { error: `Coste inválido en ${co?.name || cid}. El coste del cohete en €v debe ser mayor que 0.` };
+            return { error: `Coste (Ronda 1) inválido en ${co?.name || cid}. El coste del cohete en €v debe ser mayor que 0.` };
         }
-        if (vRaw !== '') {
-            const driveRe = typeof GOOGLE_DRIVE_REGEX !== 'undefined'
-                ? GOOGLE_DRIVE_REGEX
-                : /^https:\/\/(docs|drive)\.google\.com\//;
-            if (!driveRe.test(vRaw)) {
-                return { error: `El enlace de vídeo de ${co?.name || cid} debe ser una URL válida de Google Drive o Google Docs.` };
-            }
+        const driveRe = typeof GOOGLE_DRIVE_REGEX !== 'undefined'
+            ? GOOGLE_DRIVE_REGEX
+            : /^https:\/\/(docs|drive)\.google\.com\//;
+        if (vRaw !== '' && !driveRe.test(vRaw)) {
+            return { error: `El enlace de vídeo (Ronda 1) de ${co?.name || cid} debe ser una URL válida de Google Drive o Google Docs.` };
         }
 
-        const efficiency = Math.round(((heightMm / costEurV) + Number.EPSILON) * 10000) / 10000;
-        return {
-            empty: false,
-            launch: {
-                heightMm,
-                costEurV,
-                efficiency,
-                videoUrl: vRaw,
-                recordedAt: Date.now()
-            }
+        const nowTs = Date.now();
+        const attempt1 = {
+            heightMm,
+            costEurV,
+            efficiency: Math.round(((heightMm / costEurV) + Number.EPSILON) * 10000) / 10000,
+            videoUrl: vRaw,
+            recordedAt: nowTs
         };
+
+        const insTier = String(co?.contestInsurance?.tier || 'NONE').toUpperCase();
+        const r2Chk = document.getElementById(`contest-r2-active-${cid}`);
+        const h2El = document.getElementById(`contest-height2-${cid}`);
+        const c2El = document.getElementById(`contest-cost2-${cid}`);
+        const v2El = document.getElementById(`contest-video2-${cid}`);
+        const secondLaunchActivated = Boolean(r2Chk && r2Chk.checked && (insTier === 'STANDARD' || insTier === 'PREMIUM'));
+
+        let attempt2 = null;
+        if (secondLaunchActivated) {
+            const h2Raw = h2El ? String(h2El.value || '').trim().replace(',', '.') : '';
+            const c2Raw = c2El ? String(c2El.value || '').trim().replace(',', '.') : '';
+            const v2Raw = v2El ? String(v2El.value || '').trim() : '';
+            const h2Num = /^\d+(\.\d+)?$/.test(h2Raw) ? Number(h2Raw) : NaN;
+            const c2Num = /^\d+(\.\d+)?$/.test(c2Raw) ? Number(c2Raw) : NaN;
+            if (h2Raw === '' || !isFinite(h2Num) || h2Num < 0) {
+                return { error: `Altura (Ronda 2) inválida en ${co?.name || cid}. Introduce un valor numérico en mm >= 0.` };
+            }
+            if (c2Raw === '' || !isFinite(c2Num) || c2Num <= 0) {
+                return { error: `Coste (Ronda 2) inválido en ${co?.name || cid}. Debe ser mayor que 0.` };
+            }
+            if (v2Raw !== '' && !driveRe.test(v2Raw)) {
+                return { error: `El enlace de vídeo (Ronda 2) de ${co?.name || cid} debe ser una URL válida de Google Drive o Google Docs.` };
+            }
+            attempt2 = {
+                heightMm: h2Num,
+                costEurV: c2Num,
+                efficiency: Math.round(((h2Num / c2Num) + Number.EPSILON) * 10000) / 10000,
+                videoUrl: v2Raw,
+                recordedAt: nowTs
+            };
+        }
+
+        const rawLaunch = {
+            attempt1,
+            attempt2,
+            secondLaunchActivated: Boolean(secondLaunchActivated && attempt2),
+            insuranceTier: insTier,
+            recordedAt: nowTs
+        };
+        const resolved = typeof state.resolveContestEffectiveLaunch === 'function'
+            ? state.resolveContestEffectiveLaunch(rawLaunch)
+            : { ...attempt1, ...rawLaunch };
+        return { empty: false, launch: resolved };
+    },
+
+    _isContestLaunchChanged(prev, next) {
+        if (!prev && !next) return false;
+        if (!prev || !next) return true;
+        const pA1 = prev.attempt1 || prev;
+        const nA1 = next.attempt1 || next;
+        const pA2 = prev.attempt2 || null;
+        const nA2 = next.attempt2 || null;
+        return Number(prev.heightMm ?? -1) !== Number(next.heightMm ?? -1)
+            || Number(prev.costEurV ?? -1) !== Number(next.costEurV ?? -1)
+            || String(prev.videoUrl || '') !== String(next.videoUrl || '')
+            || Boolean(prev.secondLaunchActivated) !== Boolean(next.secondLaunchActivated)
+            || String(prev.insuranceTier || 'NONE') !== String(next.insuranceTier || 'NONE')
+            || Number(pA1?.heightMm ?? -1) !== Number(nA1?.heightMm ?? -1)
+            || Number(pA1?.costEurV ?? -1) !== Number(nA1?.costEurV ?? -1)
+            || String(pA1?.videoUrl || '') !== String(nA1?.videoUrl || '')
+            || Boolean(pA2) !== Boolean(nA2)
+            || Number(pA2?.heightMm ?? -1) !== Number(nA2?.heightMm ?? -1)
+            || Number(pA2?.costEurV ?? -1) !== Number(nA2?.costEurV ?? -1)
+            || String(pA2?.videoUrl || '') !== String(nA2?.videoUrl || '');
     },
 
     _captureStep2And3FromDOM(fc) {
@@ -397,11 +852,7 @@ Object.assign(ui, {
             if (!parsed.empty && !parsed.error && parsed.launch) {
                 fc.launches = fc.launches || {};
                 const prev = fc.launches[f.cid];
-                const isDiff = !prev ||
-                    Number(prev.heightMm) !== Number(parsed.launch.heightMm) ||
-                    Number(prev.costEurV) !== Number(parsed.launch.costEurV) ||
-                    String(prev.videoUrl || '') !== String(parsed.launch.videoUrl || '');
-                if (isDiff) {
+                if (this._isContestLaunchChanged(prev, parsed.launch)) {
                     fc.launches[f.cid] = parsed.launch;
                     changed = true;
                 }
@@ -448,9 +899,9 @@ Object.assign(ui, {
     async saveContestLaunch(cid, skipConfirm = false) {
         if (!this.checkCoordinatorAccess()) return false;
         const fc = this.getContestState();
-        const activeIds = new Set(Object.values(fc.finalists || {}).filter(Boolean));
+        const activeIds = this.getContestFinalistIdSet(fc);
         if (!activeIds.has(cid)) {
-            this.notify("Solo las empresas finalistas (A–F) pueden registrar vuelo en Fase V.", "error");
+            this.notify("Solo las empresas finalistas (A–F y Wildcards) pueden registrar vuelo en Fase V.", "error");
             return false;
         }
         const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
@@ -464,11 +915,15 @@ Object.assign(ui, {
             return false;
         }
 
-        this._captureStep2And3FromDOM(fc);
+        const capturedFcSnap = JSON.parse(JSON.stringify(fc));
+        this._captureStep2And3FromDOM(capturedFcSnap);
         const doSaveLaunch = async () => {
             if (this.acquireActionLock && !this.acquireActionLock('contest-launch-' + cid, 1500)) return false;
             const liveFc = this.getContestState();
+            liveFc.launches = Object.assign({}, liveFc.launches || {}, capturedFcSnap.launches || {});
             liveFc.launches[cid] = parsed.launch;
+            if (capturedFcSnap.podium) liveFc.podium = capturedFcSnap.podium;
+            if (capturedFcSnap.roleAwards) liveFc.roleAwards = capturedFcSnap.roleAwards;
             const persistRes = await this.persistContestState(liveFc);
             if (!persistRes || !persistRes.ok) {
                 this.render();
@@ -522,11 +977,14 @@ Object.assign(ui, {
             return false;
         }
 
-        this._captureStep3SelectionsFromDOM(fc);
+        const capturedStep3 = JSON.parse(JSON.stringify(fc));
+        this._captureStep3SelectionsFromDOM(capturedStep3);
         const doSaveAll = async () => {
             if (this.acquireActionLock && !this.acquireActionLock('contest-all-launches', 2000)) return false;
             const liveFc = this.getContestState();
             Object.assign(liveFc.launches, updates);
+            if (capturedStep3.podium) liveFc.podium = capturedStep3.podium;
+            if (capturedStep3.roleAwards) liveFc.roleAwards = capturedStep3.roleAwards;
             const persistRes = await this.persistContestState(liveFc);
             if (!persistRes || !persistRes.ok) {
                 this.render();
@@ -586,10 +1044,7 @@ Object.assign(ui, {
                 incompleteWarnings.push(parsed.error);
             } else if (!parsed.empty && parsed.launch) {
                 const prev = fc.launches[f.cid];
-                const changed = !prev ||
-                    Number(prev.heightMm) !== Number(parsed.launch.heightMm) ||
-                    Number(prev.costEurV) !== Number(parsed.launch.costEurV) ||
-                    String(prev.videoUrl || '') !== String(parsed.launch.videoUrl || '');
+                const changed = this._isContestLaunchChanged(prev, parsed.launch);
                 capturedLaunches[f.cid] = parsed.launch;
                 if (changed) autoSavedCount++;
             }
@@ -665,7 +1120,7 @@ Object.assign(ui, {
         if (!this.checkCoordinatorAccess()) return false;
         if (this.acquireActionLock && !this.acquireActionLock('contest-podium-awards', 1500)) return false;
         const fc = this.getContestState();
-        const activeIds = new Set(Object.values(fc.finalists || {}).filter(Boolean));
+        const activeIds = this.getContestFinalistIdSet(fc);
         const awardsDef = this.getContestAwardsDef();
 
         const firstEl = overrideData ? null : document.getElementById('contest-podium-first');
@@ -690,7 +1145,7 @@ Object.assign(ui, {
         }
         for (const pid of chosenPodium) {
             if (!activeIds.has(pid)) {
-                this.notify("⚠️ Solo las 6 empresas finalistas (A–F) pueden entrar en el podio.", "error");
+                this.notify("⚠️ Solo las empresas finalistas (A–F y Wildcards) pueden entrar en el podio.", "error");
                 return false;
             }
         }
@@ -831,18 +1286,41 @@ Object.assign(ui, {
 
         let bodyContent = '';
         if (this.contestProjectorTab === 'finalists') {
+            const wcListProj = Array.isArray(fc.wildcards) ? fc.wildcards : [];
             bodyContent = `
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
                     ${this.getContestClasses().map(cls => {
                         const cid = fc.finalists?.[cls];
                         const co = cid ? companies[cid] : null;
+                        const ins = co?.contestInsurance;
                         return `
                         <div class="border-2 ${co ? 'border-mars-cyan bg-slate-950' : 'border-slate-800 border-dashed bg-slate-950/50'} p-5 rounded">
-                            <span class="text-xs font-mono uppercase tracking-widest ${co ? 'text-mars-cyan' : 'text-slate-400'} font-black block mb-1">REPRESENTANTE CLASE ${cls}</span>
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="text-xs font-mono uppercase tracking-widest ${co ? 'text-mars-cyan' : 'text-slate-400'} font-black">REPRESENTANTE CLASE ${cls}</span>
+                                ${ins ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-400 text-amber-300 font-bold">${ins.tier === 'PREMIUM' ? '⭐ Premium' : '🛡️ Estándar'}</span>` : ''}
+                            </div>
                             <h3 class="text-lg sm:text-xl font-orbitron font-black ${co ? 'text-white' : 'text-slate-500'} uppercase leading-tight">
                                 ${co ? this.escapeHTML(co.name) : 'Sin designar'}
                             </h3>
                             ${co && co.slogan ? `<p class="text-xs text-mars-yellow mt-2 italic">«${this.escapeHTML(co.slogan)}»</p>` : ''}
+                        </div>`;
+                    }).join('')}
+                    ${wcListProj.map(w => {
+                        const co = w?.cid ? companies[w.cid] : null;
+                        if (!co) return '';
+                        const ins = co.contestInsurance;
+                        const critLbl = w.criterion === 'BEST_E' ? 'Mejor E verificada' : (w.criterion === 'BEST_IGE' ? 'Mejor IGE Global' : 'Wildcard');
+                        return `
+                        <div class="border-2 border-amber-400 bg-slate-950 p-5 rounded">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="text-xs font-mono uppercase tracking-widest text-amber-300 font-black">🎟️ ${this.escapeHTML(w.slot || 'W1')} · ${this.escapeHTML(critLbl)}</span>
+                                ${ins ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-400 text-amber-300 font-bold">${ins.tier === 'PREMIUM' ? '⭐ Premium' : '🛡️ Estándar'}</span>` : ''}
+                            </div>
+                            <h3 class="text-lg sm:text-xl font-orbitron font-black text-white uppercase leading-tight">
+                                ${this.escapeHTML(co.name)}
+                            </h3>
+                            <span class="text-xs font-mono text-slate-300 block mt-1">Clase ${this.escapeHTML(co.classGroup || 'A')}</span>
+                            ${co.slogan ? `<p class="text-xs text-mars-yellow mt-1.5 italic">«${this.escapeHTML(co.slogan)}»</p>` : ''}
                         </div>`;
                     }).join('')}
                 </div>`;
@@ -922,11 +1400,14 @@ Object.assign(ui, {
                                 const safeVideo = (vUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(vUrl))
                                     ? encodeURI(vUrl).replace(/"/g, '&quot;')
                                     : '';
+                                const r2BadgeProj = item.launch?.secondLaunchActivated
+                                    ? `<span class="ml-1.5 text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-400 text-amber-300">R2 · ${item.launch.insuranceTier === 'PREMIUM' ? `Mejor(R${item.launch.officialAttempt || 2})` : 'Doble o Nada'}</span>`
+                                    : (item.insurance ? `<span class="ml-1.5 text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">${item.insurance.tier === 'PREMIUM' ? '⭐ Seguro' : '🛡️ Seguro'}</span>` : '');
                                 return `
                                 <tr class="${idx === 0 && hasLaunch ? 'bg-amber-400/10' : ''}">
                                     <td class="p-3 font-orbitron font-black text-base tabular-nums ${idx === 0 && hasLaunch ? 'text-mars-yellow' : 'text-slate-300'}">${hasLaunch ? (idx + 1) + 'º' : '--'}</td>
-                                    <td class="p-3 font-mono font-bold text-mars-cyan">Clase ${this.escapeHTML(item.cls)}</td>
-                                    <td class="p-3 font-orbitron font-black text-white text-base">${this.escapeHTML(item.co.name)}</td>
+                                    <td class="p-3 font-mono font-bold ${item.isWildcard ? 'text-amber-300' : 'text-mars-cyan'}">${this.escapeHTML(item.badgeLabel || ('Clase ' + item.cls))}</td>
+                                    <td class="p-3 font-orbitron font-black text-white text-base">${this.escapeHTML(item.co.name)}${r2BadgeProj}</td>
                                     <td class="p-3 text-right font-mono tabular-nums text-white">${hasLaunch ? Number(item.launch.heightMm).toLocaleString('es-ES') : '--'}</td>
                                     <td class="p-3 text-right font-mono tabular-nums text-slate-300">${hasLaunch ? Number(item.launch.costEurV).toFixed(2) : '--'}</td>
                                     <td class="p-3 text-right font-orbitron font-black text-lg tabular-nums ${hasLaunch ? 'text-mars-green' : 'text-slate-500'}">${hasLaunch ? Number(item.launch.efficiency).toFixed(4) : '--'}</td>
@@ -947,14 +1428,13 @@ Object.assign(ui, {
             <div class="space-y-4">
                 ${draftWarning}
                 <div class="flex flex-wrap gap-2">
-                    ${tabBtn('finalists', `🌟 Finalistas (${finalists.length}/6)`)}
+                    ${tabBtn('finalists', `🌟 Finalistas (${finalists.length}/${6 + (Array.isArray(fc.wildcards) ? fc.wildcards.length : 0)})`)}
                     ${tabBtn('launches', '🚀 Marcador en Directo (E)')}
                     ${tabBtn('podium', '🏆 Podio y 6 Galardones')}
                 </div>
                 ${bodyContent}
             </div>`;
-        const actions = `<button type="button" onclick="ui.closeContestProjector();" class="min-h-[44px] px-5 py-2 bg-slate-800 text-white font-bold uppercase text-xs hover:bg-slate-700">Cerrar Proyector</button>`;
-        this.showModal('🖥️ MODO PROYECTOR DE GALA // FASE V (19/05/2027)', html, actions, 'max-w-5xl');
+        this.showModal('🖥️ MODO PROYECTOR DE GALA // FASE V (19/05/2027)', html, '', 'max-w-5xl');
     },
 
     closeContestProjector() {
@@ -1047,7 +1527,7 @@ Object.assign(ui, {
             return `
             <tr>
                 <td style="border: 1px solid #cbd5e1; padding: 6px 8px; font-weight: 800; text-align: center;">${hasLaunch ? (idx + 1) + 'º' : '--'}</td>
-                <td style="border: 1px solid #cbd5e1; padding: 6px 8px; font-family: monospace; text-align: center;">Clase ${this.escapeHTML(item.cls)}</td>
+                <td style="border: 1px solid #cbd5e1; padding: 6px 8px; font-family: monospace; text-align: center;">${this.escapeHTML(item.badgeLabel || ('Clase ' + item.cls))}</td>
                 <td style="border: 1px solid #cbd5e1; padding: 6px 8px; font-weight: 700;">${this.escapeHTML(item.co.name)}</td>
                 <td style="border: 1px solid #cbd5e1; padding: 6px 8px; text-align: right; font-family: monospace;">${hasLaunch ? Number(item.launch.heightMm).toLocaleString('es-ES') : '--'}</td>
                 <td style="border: 1px solid #cbd5e1; padding: 6px 8px; text-align: right; font-family: monospace;">${hasLaunch ? Number(item.launch.costEurV).toFixed(2) : '--'}</td>
@@ -1068,7 +1548,7 @@ Object.assign(ui, {
                 <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px;">
                     ${awardsCardsHtml}
                 </div>
-                <h3 style="margin: 0 0 8px 0; font-size: 14px; text-transform: uppercase; border-bottom: 2px solid #0f172a; padding-bottom: 4px;">Marcador Oficial de Lanzamientos en Directo (A–F)</h3>
+                <h3 style="margin: 0 0 8px 0; font-size: 14px; text-transform: uppercase; border-bottom: 2px solid #0f172a; padding-bottom: 4px;">Marcador Oficial de Lanzamientos en Directo (A–F y Wildcards)</h3>
                 <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
                     <thead>
                         <tr style="background: #f1f5f9;">
@@ -1108,8 +1588,8 @@ Object.assign(ui, {
             <span style="font-size: 12px; color: #cbd5e1; margin-left: 10px;">Documento imprimible en blanco A4</span>
         </div>
         <div style="display: flex; gap: 8px;">
-            <button class="btn-print" onclick="window.print()">🖨️ Guardar PDF / Imprimir</button>
-            <button class="btn-close" onclick="window.close()">✕ Cerrar</button>
+            <button type="button" class="btn-print" onclick="window.print()">🖨️ Guardar PDF / Imprimir</button>
+            <button type="button" class="btn-close" onclick="window.close()">✕ Cerrar</button>
         </div>
     </div>
     <div class="doc-container">
@@ -1126,7 +1606,7 @@ Object.assign(ui, {
                 </div>
             </div>
             <p style="margin: 0; font-size: 10.5px; color: #475569;">
-                Nota Institucional: El Concurso Final evalúa exclusivamente a las 6 startups finalistas (una por clase A–F). Los trofeos y galardones tienen carácter honorífico y no alteran la calificación curricular del Acta General (100%).
+                Nota Institucional: El Concurso Final evalúa a las startups finalistas (1 por clase A–F más hasta 2 plazas Wildcard meritocráticas). Los trofeos y galardones tienen carácter honorífico y no alteran la calificación curricular del Acta General (100%).
             </p>
         </div>
         ${previewHtml}
@@ -1248,7 +1728,16 @@ Object.assign(ui, {
         const awardsDef = this.getContestAwardsDef();
         const activeFinalists = this.getContestActiveFinalistsList(fc);
         const rankedLaunches = this.getContestRankedLaunches(fc);
-        const selectedFinalistCount = activeFinalists.length;
+        const classFinalistCount = classes.filter(cls => Boolean(fc.finalists?.[cls] && companies[fc.finalists[cls]])).length;
+        const wildcardList = Array.isArray(fc.wildcards) ? fc.wildcards : [];
+        const wcSuggestions = this.getContestWildcardSuggestions(fc);
+        const insCfg = fc.insuranceConfig || { open: false, standardPrice: 500, premiumPrice: 900 };
+        const subReasonsDef = typeof CONTEST_WILDCARD_SUBSTITUTE_REASONS !== 'undefined'
+            ? CONTEST_WILDCARD_SUBSTITUTE_REASONS
+            : [
+                { id: 'AVERIA_COHETE', label: 'Avería del cohete o imposibilidad técnica' },
+                { id: 'RENUNCIA_EQUIPO', label: 'Renuncia del equipo clasificado' }
+            ];
 
         const finalistOptionsHtml = (selectedCid, includeEmptyLabel = '-- Seleccionar Finalista --') => {
             const opts = [`<option value="">${includeEmptyLabel}</option>`];
@@ -1257,7 +1746,7 @@ Object.assign(ui, {
                 const eStr = (item.launch && item.launch.efficiency !== null && item.launch.efficiency !== undefined)
                     ? ` · E=${Number(item.launch.efficiency).toFixed(4)}`
                     : '';
-                opts.push(`<option value="${this.escapeAttr(item.cid)}" ${isSel}>[Clase ${this.escapeHTML(item.cls)}] ${this.escapeHTML(item.co.name)}${eStr}</option>`);
+                opts.push(`<option value="${this.escapeAttr(item.cid)}" ${isSel}>[${this.escapeHTML(item.badgeLabel)}] ${this.escapeHTML(item.co.name)}${eStr}</option>`);
             });
             return opts.join('');
         };
@@ -1302,64 +1791,123 @@ Object.assign(ui, {
 
         const step2RowsHtml = activeFinalists.map(item => {
             const l = item.launch || {};
-            const hVal = (l.heightMm !== null && l.heightMm !== undefined) ? l.heightMm : '';
-            const cVal = (l.costEurV !== null && l.costEurV !== undefined) ? l.costEurV : '';
-            const vVal = l.videoUrl || '';
+            const a1 = l.attempt1 || (l.heightMm !== null && l.heightMm !== undefined ? l : {});
+            const a2 = l.attempt2 || {};
+            const hVal = (a1.heightMm !== null && a1.heightMm !== undefined) ? a1.heightMm : '';
+            const cVal = (a1.costEurV !== null && a1.costEurV !== undefined) ? a1.costEurV : '';
+            const vVal = a1.videoUrl || '';
             const hasEff = l.efficiency !== null && l.efficiency !== undefined;
             const safeVid = (vVal && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(vVal))
                 ? encodeURI(vVal).replace(/"/g, '&quot;')
                 : '';
 
+            const ins = item.insurance || null;
+            const insTier = String(ins?.tier || l.insuranceTier || 'NONE').toUpperCase();
+            const hasInsurance = (insTier === 'STANDARD' || insTier === 'PREMIUM');
+            const r2Checked = Boolean(l.secondLaunchActivated);
+            const h2Val = (a2.heightMm !== null && a2.heightMm !== undefined) ? a2.heightMm : '';
+            const c2Val = (a2.costEurV !== null && a2.costEurV !== undefined) ? a2.costEurV : (cVal !== '' ? cVal : '');
+            const v2Val = a2.videoUrl || '';
+            const safeCidJs = this.escapeJsArg(item.cid);
+            const safeCidAttr = this.escapeAttr(item.cid);
+
+            const insBadgeRow = insTier === 'PREMIUM'
+                ? '<span class="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-mono font-black bg-amber-400/15 border border-amber-400 text-amber-300">⭐ Seguro Premium · Mejor de 2</span>'
+                : (insTier === 'STANDARD'
+                    ? '<span class="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-mono font-black bg-cyan-950/35 border border-mars-cyan/60 text-mars-cyan">🛡️ Seguro Estándar · Doble o Nada</span>'
+                    : '<span class="inline-block mt-1 text-[10px] font-mono text-slate-500">Sin seguro (1 ronda)</span>');
+
+            const r2BlockHtml = hasInsurance ? `
+            <div class="mt-2 pt-2 border-t border-slate-800 space-y-2">
+                <label class="min-h-[44px] flex items-center gap-2 cursor-pointer text-xs font-bold ${insTier === 'PREMIUM' ? 'text-amber-300' : 'text-mars-cyan'}">
+                    <input type="checkbox" id="contest-r2-active-${safeCidAttr}" ${r2Checked ? 'checked' : ''}
+                        onchange="const b=document.getElementById('contest-r2-box-${safeCidJs}'); if(b){b.classList.toggle('hidden', !this.checked);} ui.previewContestEfficiency('${safeCidJs}');"
+                        class="w-4 h-4">
+                    <span>🔁 Activar 2.º Lanzamiento (Ronda 2)</span>
+                </label>
+                <div id="contest-r2-box-${safeCidAttr}" class="${r2Checked ? 'space-y-2 bg-black/60 border border-slate-700 rounded p-2.5' : 'hidden space-y-2 bg-black/60 border border-slate-700 rounded p-2.5'}">
+                    <p class="text-[11px] font-sans ${insTier === 'STANDARD' ? 'text-amber-300' : 'text-emerald-300'}">
+                        ${insTier === 'STANDARD'
+                            ? '⚠️ Doble o Nada: al activar Ronda 2, el 1.er intento queda descartado irreversiblemente.'
+                            : '⭐ Mejor de 2: se conserva automáticamente la mayor Eficiencia E entre Ronda 1 y Ronda 2.'}
+                    </p>
+                    <div class="grid grid-cols-1 xl:grid-cols-2 gap-2 items-end">
+                        <div>
+                            <label for="contest-height2-${safeCidAttr}" class="block text-[10px] font-mono text-slate-400 uppercase mb-0.5">Altura R2 (mm)</label>
+                            <input type="text" inputmode="decimal" id="contest-height2-${safeCidAttr}" value="${this.escapeAttr(h2Val)}" placeholder="Ej: 21000"
+                                oninput="ui.previewContestEfficiency('${safeCidJs}')"
+                                class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-2.5 py-2 text-base sm:text-xs font-mono tabular-nums outline-none focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label for="contest-cost2-${safeCidAttr}" class="block text-[10px] font-mono text-slate-400 uppercase mb-0.5">Coste R2 (€v · sin seguro)</label>
+                            <input type="text" inputmode="decimal" id="contest-cost2-${safeCidAttr}" value="${this.escapeAttr(c2Val)}" placeholder="Ej: 450"
+                                oninput="ui.previewContestEfficiency('${safeCidJs}')"
+                                class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-2.5 py-2 text-base sm:text-xs font-mono tabular-nums outline-none focus:border-amber-400">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="contest-video2-${safeCidAttr}" class="block text-[10px] font-mono text-slate-400 uppercase mb-0.5">Vídeo R2 (Drive · Opcional)</label>
+                        <input type="url" id="contest-video2-${safeCidAttr}" value="${this.escapeAttr(v2Val)}" placeholder="https://drive.google.com/..."
+                            class="min-h-[44px] w-full bg-black border border-slate-700 text-cyan-300 px-2.5 py-2 text-base sm:text-xs font-mono outline-none focus:border-amber-400">
+                    </div>
+                    <div id="contest-eff2-${safeCidAttr}" class="text-[11px] font-mono text-amber-300 font-bold">
+                        R2: ${a2.efficiency !== null && a2.efficiency !== undefined ? Number(a2.efficiency).toFixed(4) : '--'}
+                    </div>
+                </div>
+            </div>` : '';
+
             return `
             <tr class="block md:table-row p-3.5 sm:p-4 md:p-0 hover:bg-slate-900/60 space-y-2.5 md:space-y-0">
                 <td class="block md:table-cell md:p-3 md:align-top whitespace-nowrap">
-                    <span class="text-xs font-mono font-black text-mars-cyan px-2 py-0.5 bg-black border border-mars-cyan/40">Clase ${this.escapeHTML(item.cls)}</span>
+                    <span class="text-xs font-mono font-black ${item.isWildcard ? 'text-amber-300 border-amber-400/60' : 'text-mars-cyan border-mars-cyan/40'} px-2 py-0.5 bg-black border">${this.escapeHTML(item.badgeLabel)}</span>
                 </td>
                 <td class="block md:table-cell md:p-3 md:align-top">
                     <div class="font-orbitron font-black text-white text-sm md:text-xs">${this.escapeHTML(item.co.name)}</div>
                     <div class="text-xs text-slate-400 font-mono mt-0.5 tabular-nums">Ref previo: ${item.acta.bestE !== null ? item.acta.bestE.toFixed(4) : '--'}</div>
+                    ${insBadgeRow}
                 </td>
                 <td class="block md:table-cell md:p-3 md:align-top">
-                    <label for="contest-height-${this.escapeAttr(item.cid)}" class="md:hidden mars-contest-mobile-only text-[11px] font-mono uppercase text-slate-400 font-bold block mb-1">Altura (mm)</label>
-                    <input type="text" inputmode="decimal" id="contest-height-${this.escapeAttr(item.cid)}" value="${this.escapeAttr(hVal)}" placeholder="Ej: 18500"
-                        oninput="ui.previewContestEfficiency('${this.escapeJsArg(item.cid)}')"
+                    <label for="contest-height-${safeCidAttr}" class="md:hidden mars-contest-mobile-only text-[11px] font-mono uppercase text-slate-400 font-bold block mb-1">Altura R1 (mm)</label>
+                    <input type="text" inputmode="decimal" id="contest-height-${safeCidAttr}" value="${this.escapeAttr(hVal)}" placeholder="Ej: 18500"
+                        oninput="ui.previewContestEfficiency('${safeCidJs}')"
                         class="min-h-[44px] w-full md:w-28 bg-black border border-slate-700 text-white px-2.5 py-2 text-base md:text-xs font-mono tabular-nums outline-none focus:border-mars-cyan">
                 </td>
                 <td class="block md:table-cell md:p-3 md:align-top">
-                    <label for="contest-cost-${this.escapeAttr(item.cid)}" class="md:hidden mars-contest-mobile-only text-[11px] font-mono uppercase text-slate-400 font-bold block mb-1">Coste (€v)</label>
+                    <label for="contest-cost-${safeCidAttr}" class="md:hidden mars-contest-mobile-only text-[11px] font-mono uppercase text-slate-400 font-bold block mb-1">Coste R1 (€v)</label>
                     <div class="flex flex-col gap-1">
-                        <input type="text" inputmode="decimal" id="contest-cost-${this.escapeAttr(item.cid)}" value="${this.escapeAttr(cVal)}" placeholder="Ej: 450"
-                            oninput="ui.previewContestEfficiency('${this.escapeJsArg(item.cid)}')"
+                        <input type="text" inputmode="decimal" id="contest-cost-${safeCidAttr}" value="${this.escapeAttr(cVal)}" placeholder="Ej: 450"
+                            oninput="ui.previewContestEfficiency('${safeCidJs}')"
                             class="min-h-[44px] w-full md:w-28 bg-black border border-slate-700 text-white px-2.5 py-2 text-base md:text-xs font-mono tabular-nums outline-none focus:border-mars-cyan">
-                        <button type="button" onclick="ui.prefillContestCost('${this.escapeJsArg(item.cid)}')" class="min-h-[44px] px-2.5 py-1 text-xs font-mono text-mars-cyan border border-mars-cyan/40 bg-cyan-950/30 hover:bg-mars-cyan hover:text-black rounded-sm text-left" title="Traer coste del último vuelo o presupuesto">↩ Traer coste último vuelo</button>
+                        <button type="button" onclick="ui.prefillContestCost('${safeCidJs}')" class="min-h-[44px] px-2.5 py-1 text-xs font-mono text-mars-cyan border border-mars-cyan/40 bg-cyan-950/30 hover:bg-mars-cyan hover:text-black rounded-sm text-left" title="Traer coste del último vuelo o presupuesto">↩ Traer coste último vuelo</button>
                     </div>
                 </td>
                 <td class="flex items-center justify-between md:block md:table-cell md:p-3 md:align-top md:text-right whitespace-nowrap bg-black/50 md:bg-transparent px-3 py-2 md:py-3 rounded md:rounded-none border border-slate-800/80 md:border-0">
-                    <span class="md:hidden mars-contest-mobile-only text-[11px] font-mono uppercase text-slate-400 font-bold">Eficiencia E (mm/€v):</span>
+                    <span class="md:hidden mars-contest-mobile-only text-[11px] font-mono uppercase text-slate-400 font-bold">Eficiencia E oficial (mm/€v):</span>
                     <div class="text-right">
-                        <div id="contest-eff-${this.escapeAttr(item.cid)}" class="text-base font-orbitron font-black tabular-nums ${hasEff ? 'text-mars-green' : 'text-slate-400'}">
+                        <div id="contest-eff-${safeCidAttr}" class="text-base font-orbitron font-black tabular-nums ${hasEff ? 'text-mars-green' : 'text-slate-400'}">
                             ${hasEff ? Number(l.efficiency).toFixed(4) : '--'}
                         </div>
-                        <span class="hidden md:inline text-[11px] font-mono text-slate-400">mm/€v</span>
+                        <span class="hidden md:inline text-[11px] font-mono text-slate-400">${r2Checked ? `Oficial (R${l.officialAttempt || 2})` : 'mm/€v'}</span>
                     </div>
                 </td>
                 <td class="block md:table-cell md:p-3 md:align-top md:min-w-[220px]">
-                    <label for="contest-video-${this.escapeAttr(item.cid)}" class="md:hidden mars-contest-mobile-only text-[11px] font-mono uppercase text-slate-400 font-bold block mb-1">Vídeo Cálculo E (Drive · Opcional)</label>
+                    <label for="contest-video-${safeCidAttr}" class="md:hidden mars-contest-mobile-only text-[11px] font-mono uppercase text-slate-400 font-bold block mb-1">Vídeo Cálculo E (Drive · Opcional)</label>
                     <div class="flex items-center gap-1.5">
-                        <input type="url" id="contest-video-${this.escapeAttr(item.cid)}" value="${this.escapeAttr(vVal)}"
+                        <input type="url" id="contest-video-${safeCidAttr}" value="${this.escapeAttr(vVal)}"
                             placeholder="https://drive.google.com/..."
                             class="min-h-[44px] w-full bg-black border border-slate-700 text-cyan-300 px-2.5 py-2 text-base md:text-xs font-mono outline-none focus:border-mars-cyan">
                         ${safeVid ? `<a href="${safeVid}" target="_blank" rel="noopener noreferrer" title="Abrir vídeo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-mars-cyan/15 border border-slate-700 text-cyan-300 text-xs hover:bg-mars-cyan hover:text-black shrink-0">↗</a>` : ''}
                     </div>
+                    ${r2BlockHtml}
                 </td>
                 <td class="block md:table-cell md:p-3 md:align-top whitespace-nowrap pt-1 md:pt-3">
                     <div class="flex items-center gap-1.5">
-                        <button type="button" onclick="ui.saveContestLaunch('${this.escapeJsArg(item.cid)}')"
+                        <button type="button" onclick="ui.saveContestLaunch('${safeCidJs}')"
                             class="flex-1 md:flex-initial min-h-[44px] px-3 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white transition-all">
                             💾 Guardar
                         </button>
                         ${hasEff || vVal ? `
-                            <button type="button" onclick="ui.clearContestLaunch('${this.escapeJsArg(item.cid)}')"
+                            <button type="button" onclick="ui.clearContestLaunch('${safeCidJs}')"
                                 class="min-h-[44px] min-w-[44px] px-2.5 py-2 bg-slate-900 border border-slate-700 text-slate-300 hover:text-mars-magenta hover:border-mars-magenta text-xs font-bold uppercase" title="Borrar registro de vuelo">
                                 ✕
                             </button>` : ''}
@@ -1367,6 +1915,58 @@ Object.assign(ui, {
                 </td>
             </tr>`;
         }).join('');
+
+        const renderWildcardSlotCard = (slotKey, title, critKey, ranking, suggested) => {
+            const curEntry = wildcardList.find(w => w && w.slot === slotKey) || null;
+            const curCid = curEntry?.cid || '';
+            const curCo = curCid ? companies[curCid] : null;
+            const otherSlot = slotKey === 'W1' ? 'W2' : 'W1';
+            const otherCid = (wildcardList.find(w => w && w.slot === otherSlot) || {}).cid || '';
+            const optsList = ranking.filter(r => r.cid !== otherCid);
+            const sugText = suggested
+                ? `${suggested.co.name} (Clase ${suggested.cls} · ${slotKey === 'W1' ? (suggested.bestVerifiedE !== null ? `E=${suggested.bestVerifiedE.toFixed(4)}` : 'sin E verificada') : (suggested.ige !== null ? `IGE=${suggested.ige.toFixed(1)}` : 'sin IGE')})`
+                : 'Sin candidatas elegibles todavía';
+
+            return `
+            <div class="bg-slate-950 border ${curCo ? 'border-amber-400' : 'border-slate-800'} p-4 rounded space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-mono font-black uppercase px-2 py-0.5 bg-black border border-amber-400/60 text-amber-300">🎟️ ${slotKey} · ${title}</span>
+                    <span class="text-xs font-mono ${curCo ? 'text-mars-green font-bold' : 'text-slate-400'}">${curCo ? '✓ Activa' : 'Opcional (libre)'}</span>
+                </div>
+                <div class="text-[11px] text-slate-300 font-sans bg-black/60 border border-slate-800 rounded p-2 flex flex-wrap items-center justify-between gap-2">
+                    <span>Sugerencia automática #1: <strong class="text-white">${this.escapeHTML(sugText)}</strong></span>
+                    ${(suggested && suggested.cid !== curCid && suggested.cid !== otherCid) ? `
+                        <button type="button" onclick="ui.setContestWildcard('${slotKey}', '${this.escapeJsArg(suggested.cid)}', '${critKey}', null)"
+                            class="min-h-[44px] px-2.5 py-1 bg-amber-400 text-black font-black text-[11px] uppercase rounded hover:bg-white shrink-0">
+                            ⚡ Asignar #1
+                        </button>` : ''}
+                </div>
+                <div>
+                    <label for="contest-wc-select-${slotKey}" class="block text-[11px] text-slate-400 uppercase font-bold mb-1">Startup Wildcard ${slotKey}</label>
+                    <select id="contest-wc-select-${slotKey}" onchange="ui.setContestWildcard('${slotKey}', this.value, '${critKey}')"
+                        class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-3 py-2 text-base sm:text-xs font-bold outline-none focus:border-amber-400">
+                        <option value="">-- Plaza ${slotKey} desactivada --</option>
+                        ${optsList.map(r => {
+                            const metricStr = slotKey === 'W1'
+                                ? `E verif: ${r.bestVerifiedE !== null ? r.bestVerifiedE.toFixed(4) : '--'} | IGE: ${r.ige !== null ? r.ige.toFixed(1) : '--'}`
+                                : `IGE: ${r.ige !== null ? r.ige.toFixed(1) : '--'} | E verif: ${r.bestVerifiedE !== null ? r.bestVerifiedE.toFixed(4) : '--'}`;
+                            return `<option value="${this.escapeAttr(r.cid)}" ${curCid === r.cid ? 'selected' : ''}>[${this.escapeHTML(r.cls)}] ${this.escapeHTML(r.co.name)} (${metricStr})</option>`;
+                        }).join('')}
+                    </select>
+                </div>
+                ${(curCid && suggested && curCid !== suggested.cid) ? `
+                <div>
+                    <label for="contest-wc-reason-${slotKey}" class="block text-[11px] text-amber-300 font-bold mb-1">Motivo tipificado de sustitución (#1 → elegida):</label>
+                    <select id="contest-wc-reason-${slotKey}" onchange="ui.setContestWildcard('${slotKey}', '${this.escapeJsArg(curCid)}', '${critKey}', this.value, true)"
+                        class="min-h-[44px] w-full bg-black border border-amber-400/60 text-white px-3 py-2 text-base sm:text-xs outline-none">
+                        <option value="">-- Sin motivo registrado --</option>
+                        ${subReasonsDef.map(sr => `<option value="${sr.id}" ${curEntry?.substituteReason === sr.id ? 'selected' : ''}>${this.escapeHTML(sr.label)}</option>`).join('')}
+                    </select>
+                </div>` : ''}
+            </div>`;
+        };
+
+        const insuredFinalists = activeFinalists.filter(f => f.insurance && f.insurance.tier);
 
         return `
         <div class="space-y-6">
@@ -1379,7 +1979,7 @@ Object.assign(ui, {
                                 ${fc.published ? '🟢 RESULTADOS PUBLICADOS' : '🟡 MODO BORRADOR DE GALA'}
                             </span>
                             <span class="text-xs font-mono text-slate-300 bg-black px-2.5 py-1 border border-slate-800">
-                                Finalistas: <strong class="text-mars-cyan tabular-nums">${selectedFinalistCount}/6 clases (A–F)</strong>
+                                Finalistas: <strong class="text-mars-cyan tabular-nums">${classFinalistCount}/6 clases${wildcardList.length > 0 ? ` + ${wildcardList.length} Wildcard${wildcardList.length > 1 ? 's' : ''}` : ''}</strong>
                             </span>
                             <span class="text-xs font-mono text-slate-300 bg-black px-2.5 py-1 border border-slate-800">
                                 Fecha Oficial: <strong class="text-white">19/05/2027</strong>
@@ -1418,7 +2018,7 @@ Object.assign(ui, {
                 </div>
                 ${!fc.published ? `
                     <div class="mt-3 pt-3 border-t border-slate-800 text-xs text-amber-300 font-mono">
-                        🔒 Privacidad de Gala activa: los alumnos solo ven qué startups son Finalistas (A–F). Alturas, costes, E, vídeos y premios permanecen ocultos hasta pulsar "Publicar Podio y Premios".
+                        🔒 Privacidad de Gala activa: los alumnos solo ven qué startups son Finalistas (A–F y Wildcards). Alturas, costes, E, vídeos y premios permanecen ocultos hasta pulsar "Publicar Podio y Premios".
                     </div>` : ''}
             </div>
 
@@ -1429,10 +2029,72 @@ Object.assign(ui, {
                         <h3 class="text-sm sm:text-base font-orbitron font-black text-white uppercase tracking-wider">1. Finalistas Oficiales por Clase (A–F)</h3>
                         <p class="text-xs text-slate-400 mt-0.5">Compite exactamente 1 startup representante por clase real (TEST queda excluida del certamen oficial).</p>
                     </div>
-                    <span class="text-xs font-mono text-mars-cyan font-bold uppercase">${selectedFinalistCount}/6 designadas</span>
+                    <span class="text-xs font-mono text-mars-cyan font-bold uppercase">${classFinalistCount}/6 clases · ${wildcardList.length}/2 Wildcards</span>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     ${step1CardsHtml}
+                </div>
+
+                <!-- Plazas Extra Meritocráticas: Wildcards (0-2) -->
+                <div class="mt-5 pt-4 border-t border-slate-800 space-y-3">
+                    <div>
+                        <h4 class="text-xs sm:text-sm font-orbitron font-black text-amber-300 uppercase tracking-wider">🎟️ Plazas Extra · Wildcards (0–2 opcionales)</h4>
+                        <p class="text-xs text-slate-400 mt-0.5">Además de la campeona de cada clase (A–F), puedes invitar hasta 2 finalistas extra: W1 por mejor eficiencia E verificada y W2 por mejor IGE Global.</p>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        ${renderWildcardSlotCard('W1', 'Mejor Eficiencia E Verificada', 'BEST_E', wcSuggestions.w1Ranking, wcSuggestions.suggestedW1)}
+                        ${renderWildcardSlotCard('W2', 'Mejor IGE Global', 'BEST_IGE', wcSuggestions.w2Ranking, wcSuggestions.suggestedW2)}
+                    </div>
+                </div>
+
+                <!-- Ventana y Tarifas del Seguro de 2.º Lanzamiento -->
+                <div class="mt-5 pt-4 border-t border-slate-800 space-y-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-xs sm:text-sm font-orbitron font-black text-mars-cyan uppercase tracking-wider">🛡️ Seguro de 2.º Lanzamiento (Ronda 2)</h4>
+                            <p class="text-xs text-slate-400 mt-0.5">Solo contratable por CEO o Finanzas de startups finalistas antes de lanzar. Se cobra en Libro Mayor y <strong>NO suma al coste C del cohete</strong>.</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded text-xs font-mono font-black border shrink-0 ${insCfg.open ? 'bg-emerald-950/60 border-mars-green text-mars-green' : 'bg-slate-900 border-slate-700 text-slate-400'}">
+                            ${insCfg.open ? '🟢 Ventana Abierta' : '🔒 Ventana Cerrada'}
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end bg-slate-950 border border-slate-800 p-3.5 rounded">
+                        <div>
+                            <label for="contest-ins-price-standard" class="block text-[11px] font-mono text-slate-300 uppercase mb-1">🛡️ Estándar · Doble o Nada (€v)</label>
+                            <input type="number" id="contest-ins-price-standard" min="50" max="5000" step="10" value="${this.escapeAttr(insCfg.standardPrice)}"
+                                class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-3 py-2 text-base sm:text-xs font-mono">
+                        </div>
+                        <div>
+                            <label for="contest-ins-price-premium" class="block text-[11px] font-mono text-amber-300 uppercase mb-1">⭐ Premium · Mejor de 2 (€v)</label>
+                            <input type="number" id="contest-ins-price-premium" min="50" max="10000" step="10" value="${this.escapeAttr(insCfg.premiumPrice)}"
+                                class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-3 py-2 text-base sm:text-xs font-mono">
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="ui.saveContestInsuranceConfig(${insCfg.open ? 'false' : 'true'})"
+                                class="flex-1 min-h-[44px] px-3 py-2 rounded font-black text-xs uppercase transition-colors ${insCfg.open ? 'bg-amber-400 text-black hover:bg-white' : 'bg-mars-green text-black hover:bg-white'}">
+                                ${insCfg.open ? '🔒 Cerrar Ventana' : '🟢 Abrir Ventana'}
+                            </button>
+                            <button type="button" onclick="ui.saveContestInsuranceConfig()"
+                                class="min-h-[44px] px-3 py-2 rounded bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase transition-colors">
+                                💾 Tarifas
+                            </button>
+                        </div>
+                    </div>
+                    ${insuredFinalists.length > 0 ? `
+                    <div class="bg-slate-950 border border-slate-800 rounded p-3 space-y-2">
+                        <span class="text-[11px] font-mono font-bold text-slate-300 uppercase block">Pólizas contratadas (${insuredFinalists.length}/${activeFinalists.length} finalistas):</span>
+                        <div class="flex flex-wrap gap-2">
+                            ${insuredFinalists.map(f => {
+                                const hasL = Boolean(fc.launches?.[f.cid]);
+                                return `
+                                <div class="px-2.5 py-1.5 rounded bg-black border ${f.insurance.tier === 'PREMIUM' ? 'border-amber-400/60' : 'border-mars-cyan/60'} flex flex-wrap items-center gap-2 text-xs font-mono w-full sm:w-auto">
+                                    <span class="text-white font-bold">${this.escapeHTML(f.co.name)}</span>
+                                    <span class="${f.insurance.tier === 'PREMIUM' ? 'text-amber-300' : 'text-mars-cyan'}">${f.insurance.tier === 'PREMIUM' ? '⭐ Premium' : '🛡️ Estándar'} (${Number(f.insurance.paidEurV || 0).toFixed(0)} €v)</span>
+                                    ${(!fc.published && !hasL) ? `<button type="button" onclick="ui.confirmRefundContestInsuranceCoord('${this.escapeJsArg(f.cid)}')" class="min-h-[44px] px-2 py-1 rounded bg-slate-900 border border-slate-700 text-red-300 hover:border-red-400 text-[10px] font-bold uppercase">↩️ Reembolsar</button>` : ''}
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    </div>` : ''}
                 </div>
             </div>
 
@@ -1454,7 +2116,7 @@ Object.assign(ui, {
                     <div class="bg-slate-950 border border-dashed border-slate-700 p-6 text-center text-xs text-slate-400">
                         Selecciona al menos una empresa finalista en el Paso 1 para habilitar el marcador de lanzamientos en directo.
                     </div>` : `
-                    <div class="md:overflow-x-auto overscroll-contain border border-mars-border rounded">
+                    <div class="md:overflow-x-auto border border-mars-border rounded">
                         <table class="mars-contest-table w-full text-left border-collapse text-xs block md:table">
                             <thead class="hidden md:table-header-group bg-black text-slate-300 font-mono uppercase border-b border-mars-border sticky top-0 z-10">
                                 <tr>
@@ -1482,7 +2144,7 @@ Object.assign(ui, {
                                 return `
                                 <div class="px-3 py-1.5 bg-black border ${idx === 0 && hasEff ? 'border-mars-yellow text-mars-yellow' : 'border-slate-800 text-slate-300'} text-xs font-mono rounded flex items-center gap-2">
                                     <strong class="tabular-nums">${hasEff ? (idx + 1) + 'º' : '--'}</strong>
-                                    <span>${this.escapeHTML(item.co.name)} (${this.escapeHTML(item.cls)})</span>
+                                    <span>${this.escapeHTML(item.co.name)} (${this.escapeHTML(item.badgeLabel || item.cls)})${item.launch?.secondLaunchActivated ? ' · R2' : ''}</span>
                                     <strong class="tabular-nums ${hasEff ? 'text-mars-green' : 'text-slate-500'}">${hasEff ? Number(item.launch.efficiency).toFixed(4) : 'Sin vuelo'}</strong>
                                 </div>`;
                             }).join('')}
@@ -1495,7 +2157,7 @@ Object.assign(ui, {
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 pb-3 border-b border-mars-border">
                     <div>
                         <h3 class="text-sm sm:text-base font-orbitron font-black text-white uppercase tracking-wider">3. Podio Absoluto y los 6 Galardones Oficiales</h3>
-                        <p class="text-xs text-slate-400 mt-0.5">Solo optan las empresas finalistas (A–F). En el podio (1º, 2º, 3º) no se puede repetir startup; los 5 premios de rol se asignan libremente entre finalistas.</p>
+                        <p class="text-xs text-slate-400 mt-0.5">Solo optan las empresas finalistas (A–F y Wildcards). En el podio (1º, 2º, 3º) no se puede repetir startup; los 5 premios de rol se asignan libremente entre finalistas.</p>
                     </div>
                     ${activeFinalists.length > 0 ? `
                         <button type="button" onclick="ui.suggestContestPodiumFromE()"
@@ -1565,8 +2227,10 @@ Object.assign(ui, {
         const fc = this.getContestState();
         const classes = this.getContestClasses();
         const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
-        const hasAnyFinalist = classes.some(cls => Boolean(fc.finalists?.[cls] && companies[fc.finalists[cls]]));
+        const finIdSet = this.getContestFinalistIdSet(fc);
+        const hasAnyFinalist = Array.from(finIdSet).some(cid => Boolean(companies[cid]));
         const phaseFilter = this.newsPhaseFilter || 'ALL';
+        const wcListNews = Array.isArray(fc.wildcards) ? fc.wildcards.filter(w => w?.cid && companies[w.cid]) : [];
 
         if (!hasAnyFinalist && !fc.published) {
             return '';
@@ -1604,6 +2268,22 @@ Object.assign(ui, {
                                 ${co ? this.escapeHTML(co.name) : 'Pendiente de elección'}
                             </div>
                             ${co && co.slogan ? `<p class="text-xs text-slate-400 mt-1 italic truncate">«${this.escapeHTML(co.slogan)}»</p>` : ''}
+                        </div>`;
+                    }).join('')}
+                    ${wcListNews.map(w => {
+                        const co = companies[w.cid];
+                        const myCid = state.user?.coId || currentCo?.id || '';
+                        const isMine = Boolean(myCid && w.cid && myCid === w.cid);
+                        const critLbl = w.criterion === 'BEST_E' ? 'Mejor E' : (w.criterion === 'BEST_IGE' ? 'Mejor IGE' : 'Wildcard');
+                        return `
+                        <div class="bg-slate-950 p-3.5 rounded border ${isMine ? 'border-mars-yellow bg-amber-400/10' : 'border-amber-400/60'}">
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="text-xs font-mono font-black uppercase text-amber-300">🎟️ ${this.escapeHTML(w.slot || 'W1')} · ${this.escapeHTML(critLbl)}</span>
+                                ${isMine ? '<span class="text-[11px] font-black uppercase text-mars-yellow">★ TU STARTUP</span>' : ''}
+                            </div>
+                            <div class="text-sm font-orbitron font-black text-white uppercase">${this.escapeHTML(co.name)}</div>
+                            <span class="text-[11px] font-mono text-slate-400">Clase ${this.escapeHTML(co.classGroup || 'A')}</span>
+                            ${co.slogan ? `<p class="text-xs text-slate-400 mt-1 italic truncate">«${this.escapeHTML(co.slogan)}»</p>` : ''}
                         </div>`;
                     }).join('')}
                 </div>
@@ -1712,8 +2392,8 @@ Object.assign(ui, {
                                 return `
                                 <tr class="${isMine ? 'bg-amber-400/10' : ''}">
                                     <td class="p-3 font-orbitron font-black tabular-nums ${idx === 0 && hasLaunch ? 'text-mars-yellow' : 'text-white'}">${hasLaunch ? (idx + 1) + 'º' : '--'}</td>
-                                    <td class="p-3 font-mono font-bold text-mars-cyan">Clase ${this.escapeHTML(item.cls)}</td>
-                                    <td class="p-3 font-orbitron font-bold text-white">${this.escapeHTML(item.co.name)} ${isMine ? '<span class="text-mars-yellow text-[11px] font-mono">(TUYA)</span>' : ''}</td>
+                                    <td class="p-3 font-mono font-bold ${item.isWildcard ? 'text-amber-300' : 'text-mars-cyan'}">${this.escapeHTML(item.badgeLabel || ('Clase ' + item.cls))}</td>
+                                    <td class="p-3 font-orbitron font-bold text-white">${this.escapeHTML(item.co.name)} ${isMine ? '<span class="text-mars-yellow text-[11px] font-mono">(TUYA)</span>' : ''}${item.launch?.secondLaunchActivated ? `<span class="ml-1 text-[10px] font-mono text-amber-300">[R2·${item.launch.insuranceTier === 'PREMIUM' ? `Mejor(R${item.launch.officialAttempt || 2})` : 'Doble o Nada'}]</span>` : ''}</td>
                                     <td class="p-3 text-right font-mono tabular-nums text-white">${hasLaunch ? Number(item.launch.heightMm).toLocaleString('es-ES') : '--'}</td>
                                     <td class="p-3 text-right font-mono tabular-nums text-slate-300">${hasLaunch ? Number(item.launch.costEurV).toFixed(2) : '--'}</td>
                                     <td class="p-3 text-right font-orbitron font-black tabular-nums ${hasLaunch ? 'text-mars-green' : 'text-slate-500'}">${hasLaunch ? Number(item.launch.efficiency).toFixed(4) : '--'}</td>
@@ -1731,37 +2411,142 @@ Object.assign(ui, {
         </div>`);
     },
 
-    renderContestDashboardBanner(co) {
+    renderContestInsuranceStudentCard(co, fc, opts = null) {
+        if (!co || !fc || fc.published) return '';
+        const isCompactHome = Boolean(opts && opts.compactHome);
+        const coCid = co.id || state.user?.coId || '';
+        if (!coCid || !this.getContestFinalistIdSet(fc).has(coCid)) return '';
+        const insCfg = fc.insuranceConfig || { open: false, standardPrice: 500, premiumPrice: 900 };
+        const ins = co.contestInsurance || null;
+        const hasLaunched = Boolean(fc.launches?.[coCid]);
+        if (!insCfg.open && !ins) return '';
+
+        const effRole = typeof this.getEffectiveRole === 'function' ? this.getEffectiveRole(co) : String(state.user?.role || '').toUpperCase();
+        const canBuyRole = Boolean(!state.user?.admin && !state.user?.isVip && (effRole === 'CEO' || effRole === 'FINANZAS'));
+        const freeBal = typeof state.getFreeVirtualBalance === 'function' ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
+        const stdP = Number(insCfg.standardPrice || 500);
+        const premP = Number(insCfg.premiumPrice || 900);
+
+        if (ins && String(ins.tier).toUpperCase() === 'PREMIUM') {
+            return `
+            <div id="contest-insurance-card" class="mt-3 pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="space-y-0.5">
+                    <span class="font-orbitron font-black text-amber-300 uppercase">⭐ Seguro Premium (Mejor de 2) Activo</span>
+                    <p class="text-slate-300 font-sans">Abonado: <strong>${Number(ins.paidEurV || premP).toFixed(0)} €v</strong> (no suma al coste C del cohete). Podréis elegir activar Ronda 2 conservando vuestra mejor E.</p>
+                </div>
+                <span class="px-2.5 py-1 rounded bg-emerald-950/60 border border-mars-green text-mars-green font-mono font-bold">✓ Cubiertos</span>
+            </div>`;
+        }
+
+        if (ins && String(ins.tier).toUpperCase() === 'STANDARD') {
+            const upgDiff = Math.max(0, Math.round((premP - Number(ins.paidEurV || stdP)) * 100) / 100);
+            const canAffordUpg = (Math.round((freeBal - upgDiff) * 100) / 100) > 0;
+            return `
+            <div id="contest-insurance-card" class="mt-3 pt-3 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div class="space-y-0.5">
+                    <span class="font-orbitron font-black text-mars-cyan uppercase">🛡️ Seguro Estándar (Doble o Nada) Activo</span>
+                    <p class="text-slate-300 font-sans">Abonado: <strong>${Number(ins.paidEurV || stdP).toFixed(0)} €v</strong>. Si activáis Ronda 2 descarta Ronda 1; podéis ampliar a <strong>Premium (Mejor de 2)</strong> pagando solo la diferencia (+${upgDiff.toFixed(0)} €v).</p>
+                </div>
+                ${(insCfg.open && !hasLaunched) ? (canBuyRole ? `
+                    <button type="button" ${canAffordUpg ? '' : 'disabled'} onclick="ui.confirmBuyContestInsurance('PREMIUM')"
+                        class="min-h-[44px] px-4 py-2 rounded font-black text-xs uppercase shrink-0 transition-colors ${canAffordUpg ? 'bg-amber-400 text-black hover:bg-white' : 'bg-slate-800 text-slate-400 cursor-not-allowed'}">
+                        ${canAffordUpg ? `⭐ Ampliar a Premium (+${upgDiff.toFixed(0)} €v)` : `🔒 Saldo libre insuficiente (${freeBal.toFixed(0)} €v)`}
+                    </button>` : `<span class="text-[11px] font-mono text-slate-400 shrink-0">Ampliación: solo CEO o Finanzas</span>`) : ''}
+            </div>`;
+        }
+
+        if (!insCfg.open || hasLaunched) return '';
+        const canAffordStd = (Math.round((freeBal - stdP) * 100) / 100) > 0;
+        const canAffordPrem = (Math.round((freeBal - premP) * 100) / 100) > 0;
+        const tiersGridHtml = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                <div class="bg-slate-950 border border-mars-cyan/50 rounded p-3 flex flex-col justify-between gap-2">
+                    <div>
+                        <div class="font-bold text-mars-cyan uppercase">🛡️ Estándar · Doble o Nada (${stdP.toFixed(0)} €v)</div>
+                        <p class="text-[11px] text-slate-300 font-sans mt-1">Si activas el 2.º lanzamiento en Ronda 2, el 1.º queda descartado irreversiblemente y solo cuenta el 2.º intento.</p>
+                    </div>
+                    ${canBuyRole ? `
+                        <button type="button" ${canAffordStd ? '' : 'disabled'} onclick="ui.confirmBuyContestInsurance('STANDARD')"
+                            class="min-h-[44px] w-full px-3 py-2 rounded font-black text-xs uppercase transition-colors ${canAffordStd ? 'bg-mars-cyan text-black hover:bg-white' : 'bg-slate-800 text-slate-400 cursor-not-allowed'}">
+                            ${canAffordStd ? `Contratar Estándar (${stdP.toFixed(0)} €v)` : '🔒 Solvencia insuficiente'}
+                        </button>` : `<span class="text-[11px] font-mono text-slate-400">Contratación exclusiva: CEO o Finanzas</span>`}
+                </div>
+                <div class="bg-slate-950 border border-amber-400/60 rounded p-3 flex flex-col justify-between gap-2">
+                    <div>
+                        <div class="font-bold text-amber-300 uppercase">⭐ Premium · Mejor de 2 (${premP.toFixed(0)} €v)</div>
+                        <p class="text-[11px] text-slate-300 font-sans mt-1">Desbloquea un 2.º lanzamiento en Ronda 2 y conserva automáticamente la mejor Eficiencia E entre tus 2 intentos.</p>
+                    </div>
+                    ${canBuyRole ? `
+                        <button type="button" ${canAffordPrem ? '' : 'disabled'} onclick="ui.confirmBuyContestInsurance('PREMIUM')"
+                            class="min-h-[44px] w-full px-3 py-2 rounded font-black text-xs uppercase transition-colors ${canAffordPrem ? 'bg-amber-400 text-black hover:bg-white' : 'bg-slate-800 text-slate-400 cursor-not-allowed'}">
+                            ${canAffordPrem ? `Contratar Premium (${premP.toFixed(0)} €v)` : '🔒 Solvencia insuficiente'}
+                        </button>` : `<span class="text-[11px] font-mono text-slate-400">Contratación exclusiva: CEO o Finanzas</span>`}
+                </div>
+            </div>`;
+        if (isCompactHome) {
+            return `
+            <details id="contest-insurance-card" class="mt-2.5 bg-slate-950/80 border border-slate-800 rounded-lg text-xs">
+                <summary class="min-h-[44px] px-3 py-2 cursor-pointer select-none flex items-center justify-between gap-2 font-bold text-mars-cyan">
+                    <span>🛡️ Seguro opcional de 2.º Lanzamiento (${stdP.toFixed(0)} / ${premP.toFixed(0)} €v)</span>
+                    <span class="text-[11px] font-mono text-slate-300 shrink-0">Ver opciones ▾</span>
+                </summary>
+                <div class="p-3 pt-2 border-t border-slate-800 space-y-2.5">
+                    <div class="text-[11px] font-mono text-slate-300">Saldo libre: <strong class="text-mars-green">${freeBal.toFixed(2)} €v</strong> · NO suma al coste C del cohete</div>
+                    ${tiersGridHtml}
+                </div>
+            </details>`;
+        }
+        return `
+        <div id="contest-insurance-card" class="mt-3 pt-3 border-t border-slate-800 space-y-2.5 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-orbitron font-black text-mars-cyan uppercase">🛡️ Seguro Opcional de 2.º Lanzamiento (Ventana Abierta)</span>
+                <span class="text-[11px] font-mono text-slate-300">Saldo libre: <strong class="text-mars-green">${freeBal.toFixed(2)} €v</strong> · No suma al coste C del cohete</span>
+            </div>
+            ${tiersGridHtml}
+        </div>`;
+    },
+
+    renderContestDashboardBanner(co, opts = null) {
         if (!co) return '';
+        const isCompactHome = Boolean(opts && opts.compactHome);
+        const outerSpacingCls = isCompactHome ? 'rounded-xl' : 'mb-5';
         const fc = this.getContestState();
-        const classes = this.getContestClasses();
         const companies = Object.assign({}, state.data?.publicRoster || {}, state.data?.companies || {});
         const coCid = co.id || state.user?.coId || '';
-        const isFinalist = Boolean(coCid && classes.some(cls => fc.finalists?.[cls] === coCid));
-        const anyFinalist = classes.some(cls => Boolean(fc.finalists?.[cls] && companies[fc.finalists[cls]]));
+        const finIdSet = this.getContestFinalistIdSet(fc);
+        const isFinalist = Boolean(coCid && finIdSet.has(coCid));
+        const anyFinalist = Array.from(finIdSet).some(cid => Boolean(companies[cid]));
+        const myWcEntry = (Array.isArray(fc.wildcards) ? fc.wildcards : []).find(w => w && w.cid === coCid) || null;
 
         if (!fc.published) {
             if (!isFinalist && !anyFinalist) return '';
             if (isFinalist) {
+                const insCardHtml = this.renderContestInsuranceStudentCard(co, fc, opts);
+                const roleTitle = myWcEntry
+                    ? `🎟️ FINALISTA WILDCARD (${this.escapeHTML(myWcEntry.slot || 'W1')} · Clase ${this.escapeHTML(co.classGroup || 'A')})`
+                    : `🌟 STARTUP FINALISTA DE CLASE ${this.escapeHTML(co.classGroup || 'A')}`;
                 return `
-                <div class="terminal-border bg-mars-card p-4 border-l-4 border-mars-green bg-slate-900/80 mb-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                    <div>
-                        <div class="flex items-center gap-2 flex-wrap mb-1">
-                            <span class="text-xs font-black uppercase px-2 py-0.5 bg-black border border-mars-green text-mars-green">FASE V // 19/05/2027</span>
-                            <span class="text-xs font-orbitron font-black text-mars-yellow uppercase">🌟 STARTUP FINALISTA DE CLASE ${this.escapeHTML(co.classGroup || 'A')}</span>
+                <div class="terminal-border bg-mars-card p-4 border-l-4 border-mars-green ${outerSpacingCls}">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap mb-1">
+                                <span class="text-xs font-black uppercase px-2 py-0.5 bg-black border border-mars-green text-mars-green">FASE V // 19/05/2027</span>
+                                <span class="text-xs font-orbitron font-black text-mars-yellow uppercase">${roleTitle}</span>
+                            </div>
+                            <p class="text-xs text-slate-200 leading-relaxed">
+                                Vuestra startup participa oficialmente en el <strong>Concurso Final en directo</strong>. Marcador y veredicto oficial pendientes de proclamación.
+                            </p>
                         </div>
-                        <p class="text-xs text-slate-200 leading-relaxed">
-                            Vuestra startup representa oficialmente a su clase en el <strong>Concurso Final en directo</strong>. Marcador y veredicto oficial pendientes de proclamación.
-                        </p>
+                        <button type="button" onclick="ui.openPhaseVNews()"
+                            class="min-h-[44px] px-4 py-2 bg-mars-green text-black font-black text-xs uppercase hover:bg-white transition-all shrink-0">
+                            🏆 Ver Finalistas (Fase V) ➔
+                        </button>
                     </div>
-                    <button type="button" onclick="ui.openPhaseVNews()"
-                        class="min-h-[44px] px-4 py-2 bg-mars-green text-black font-black text-xs uppercase hover:bg-white transition-all shrink-0">
-                        🏆 Ver Finalistas (Fase V) ➔
-                    </button>
+                    ${insCardHtml}
                 </div>`;
             }
             return `
-            <div class="terminal-border bg-mars-card p-3.5 border-l-4 border-mars-cyan/60 mb-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div class="terminal-border bg-mars-card p-3.5 border-l-4 border-mars-cyan/60 ${outerSpacingCls} flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                 <div class="text-xs text-slate-300">
                     <strong class="text-mars-cyan uppercase">🏆 Concurso Final (19/05/2027):</strong> Candidatas finalistas por clase en publicación. Consulta qué startups representarán a cada clase.
                 </div>
@@ -1775,7 +2560,7 @@ Object.assign(ui, {
         const awards = coCid ? this.getCompanyContestAwards(coCid, false) : [];
         if (awards.length > 0) {
             return `
-            <div class="terminal-border bg-mars-card p-4 border-2 mb-5 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4" style="border-color: #FFD700;">
+            <div class="terminal-border bg-mars-card p-4 border-2 ${outerSpacingCls} flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4" style="border-color: #FFD700;">
                 <div>
                     <span class="text-xs font-mono font-black uppercase text-mars-yellow block mb-1">🏆 PALMARÉS OFICIAL · CONCURSO FINAL FASE V (19/05/2027)</span>
                     <h3 class="text-sm sm:text-base font-orbitron font-black text-white uppercase">¡Enhorabuena, ${this.escapeHTML(co.name)}! Galardones obtenidos:</h3>
@@ -1795,7 +2580,7 @@ Object.assign(ui, {
         }
 
         return `
-        <div class="terminal-border bg-mars-card p-3.5 border-l-4 border-mars-green mb-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <div class="terminal-border bg-mars-card p-3.5 border-l-4 border-mars-green ${outerSpacingCls} flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
             <div class="text-xs text-slate-200">
                 <strong class="text-mars-green uppercase">🏆 Resultados Oficiales Fase V (19/05/2027):</strong> El Podio Absoluto, los 6 Galardones Oficiales y las marcas de E ya están publicados en el Órbita.
             </div>

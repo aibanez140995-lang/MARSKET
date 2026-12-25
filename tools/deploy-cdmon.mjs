@@ -1,21 +1,14 @@
 // tools/deploy-cdmon.mjs
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
-// Credenciales por variables de entorno (en GitHub: Settings > Secrets > Actions).
-const FTP_HOST = process.env.FTP_HOST;
-const FTP_USER = process.env.FTP_USER;
-const FTP_PASS = process.env.FTP_PASS;
+const __filename = fileURLToPath(import.meta.url);
 const BASE_REMOTE = '/web';
 const CURL_BIN = process.platform === 'win32' ? 'curl.exe' : 'curl';
 
-if (!FTP_HOST || !FTP_USER || !FTP_PASS) {
-    console.error('[DEPLOY] Faltan variables de entorno FTP_HOST, FTP_USER o FTP_PASS.');
-    process.exit(1);
-}
-
-const filesToUpload = [
+export const filesToUpload = [
     // Assets & Static
     'logo.png',
     'logo.jpg',
@@ -82,6 +75,7 @@ const filesToUpload = [
     'api/db.php',
     'api/gamification.php',
     'api/contracts.php',
+    'api/peer_eval.php',
     'api/index.php',
     'data/.htaccess',
 
@@ -120,45 +114,162 @@ const filesToUpload = [
     'sw.js'
 ];
 
-console.log(`[DEPLOY] Iniciando despliegue hacia CDMON (${FTP_HOST})...`);
-let successCount = 0;
-let failCount = 0;
-
-for (const relPath of filesToUpload) {
-    if (!fs.existsSync(relPath)) {
-        console.error(`[FAIL] Archivo no existe localmente: ${relPath}`);
-        failCount++;
-        continue;
+function escapeCurlConfigValue(val) {
+    const str = String(val ?? '');
+    if (/[\x00-\x1f\x7f]/.test(str)) {
+        throw new Error('Credenciales FTP contienen caracteres de control no permitidos.');
     }
-    const remoteTarget = `${BASE_REMOTE}/${relPath.replace(/\\/g, '/')}`;
-    const cmd = `${CURL_BIN} -sS --fail --connect-timeout 20 --max-time 60 --ftp-create-dirs -T "${relPath}" -u "${FTP_USER}:${FTP_PASS}" "ftp://${FTP_HOST}${remoteTarget}"`;
-    const maxAttempts = 3;
-    let uploaded = false;
-    let lastError = null;
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        try {
-            execSync(cmd, { stdio: 'pipe', timeout: 70000 });
-            console.log(`[OK] Subido: ${relPath} -> ${remoteTarget}${attempt > 1 ? ` (intento ${attempt})` : ''}`);
-            uploaded = true;
+    return str.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
+function validateSafeRelPath(relPath) {
+    const clean = String(relPath ?? '').replace(/\\/g, '/').trim();
+    if (!clean || clean === '-' || clean.startsWith('/') || clean.startsWith('-') || /(?:^|\/)\.\.(?:\/|$)/.test(clean)) {
+        throw new Error(`Ruta relativa de despliegue inválida: ${relPath}`);
+    }
+    if (/[\x00-\x1f\x7f?#{}[\]]/.test(clean)) {
+        throw new Error(`Ruta relativa de despliegue contiene caracteres no permitidos: ${relPath}`);
+    }
+    return clean;
+}
+
+export function isFtpTlsEnabled(rawValue) {
+    const norm = String(rawValue ?? '').trim().toLowerCase();
+    return norm === '1' || norm === 'true' || norm === 'required' || norm === 'on';
+}
+
+export function buildCurlDeployInvocation({ relPath, ftpHost, ftpUser, ftpPass, ftpTls = false, baseRemote = BASE_REMOTE }) {
+    const cleanHost = String(ftpHost ?? '').trim();
+    if (!cleanHost || !/^[a-zA-Z0-9.-]+(?::\d{1,5})?$/.test(cleanHost)) {
+        throw new Error('FTP_HOST inválido.');
+    }
+    const rawUser = String(ftpUser ?? '');
+    if (rawUser.includes(':')) {
+        throw new Error('FTP_USER no puede contener el carácter ":".');
+    }
+    const cleanUser = escapeCurlConfigValue(rawUser);
+    const cleanPass = escapeCurlConfigValue(ftpPass);
+    if (!cleanUser || !cleanPass) {
+        throw new Error('FTP_USER y FTP_PASS son obligatorios.');
+    }
+    const safeRelPath = validateSafeRelPath(relPath);
+    const cleanBase = String(baseRemote ?? '').replace(/\/+$/, '');
+    if (!cleanBase.startsWith('/') || /[\x00-\x1f\x7f?#{}[\]\s]/.test(cleanBase)) {
+        throw new Error('baseRemote inválido.');
+    }
+    const remoteTarget = `${cleanBase}/${safeRelPath}`;
+    const args = [
+        '-sS',
+        '--fail',
+        '--globoff',
+        '--connect-timeout', '20',
+        '--max-time', '60',
+        '--ftp-create-dirs'
+    ];
+    if (ftpTls) {
+        // FTPS explícito estricto (AUTH TLS sobre puerto 21; nunca deshabilitar verificación CA)
+        args.push('--ssl-reqd');
+    }
+    args.push('-K', '-', '-T', safeRelPath, `ftp://${cleanHost}${remoteTarget}`);
+    const stdinConfig = `user = "${cleanUser}:${cleanPass}"\n`;
+    return { args, stdinConfig, remoteTarget };
+}
+
+function redactSecret(text, secret) {
+    const out = String(text ?? '');
+    if (!secret) return out;
+    return out.split(String(secret)).join('***');
+}
+
+function runDeploy() {
+    // Credenciales por variables de entorno (en GitHub: Settings > Secrets > Actions).
+    const FTP_HOST = process.env.FTP_HOST;
+    const FTP_USER = process.env.FTP_USER;
+    const FTP_PASS = process.env.FTP_PASS;
+    const FTP_TLS = isFtpTlsEnabled(process.env.FTP_TLS);
+
+    if (!FTP_HOST || !FTP_USER || !FTP_PASS) {
+        console.error('[DEPLOY] Faltan variables de entorno FTP_HOST, FTP_USER o FTP_PASS.');
+        process.exit(1);
+    }
+
+    // Pre-validación local completa: si falta cualquier archivo, abortar antes de iniciar ninguna subida
+    const missingFiles = filesToUpload.filter(relPath => !fs.existsSync(relPath));
+    if (missingFiles.length > 0) {
+        console.error(`[FAIL] Archivos faltantes localmente: ${missingFiles.join(', ')}`);
+        console.error('[ABORT] Despliegue detenido tras fallo en pre-validación local para evitar subidas parciales.');
+        process.exit(1);
+    }
+
+    console.log(`[DEPLOY] Iniciando despliegue hacia CDMON (${FTP_HOST}) [TLS=${FTP_TLS ? 'FTPS --ssl-reqd' : 'FTP estándar'}]...`);
+    let successCount = 0;
+    let failCount = 0;
+
+    for (const relPath of filesToUpload) {
+        if (!fs.existsSync(relPath)) {
+            console.error(`[FAIL] Archivo no existe localmente: ${relPath}`);
+            failCount++;
+            console.error(`[ABORT] Despliegue detenido tras fallo en ${relPath} para evitar publicar index.html/sw.js desincronizados.`);
             break;
-        } catch (err) {
-            lastError = err;
-            if (attempt < maxAttempts) {
-                console.warn(`[WARN] Reintentando (${attempt}/${maxAttempts - 1}) ${relPath}...`);
+        }
+        const { args, stdinConfig, remoteTarget } = buildCurlDeployInvocation({
+            relPath,
+            ftpHost: FTP_HOST,
+            ftpUser: FTP_USER,
+            ftpPass: FTP_PASS,
+            ftpTls: FTP_TLS
+        });
+        const maxAttempts = 3;
+        let uploaded = false;
+        let lastErrorMsg = 'error desconocido';
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                execFileSync(CURL_BIN, args, {
+                    input: stdinConfig,
+                    stdio: ['pipe', 'pipe', 'pipe'],
+                    timeout: 70000
+                });
+                console.log(`[OK] Subido: ${relPath} -> ${remoteTarget}${attempt > 1 ? ` (intento ${attempt})` : ''}`);
+                uploaded = true;
+                break;
+            } catch (err) {
+                const stderrText = err?.stderr ? String(err.stderr).trim() : '';
+                lastErrorMsg = redactSecret(
+                    stderrText || (err?.status ? `curl exit code ${err.status}` : 'error de transferencia'),
+                    FTP_PASS
+                );
+                if (attempt < maxAttempts) {
+                    console.warn(`[WARN] Reintentando (${attempt}/${maxAttempts - 1}) ${relPath}...`);
+                }
             }
         }
+        if (uploaded) {
+            successCount++;
+        } else {
+            console.error(`[FAIL] Error subiendo ${relPath}: ${lastErrorMsg}`);
+            failCount++;
+            console.error(`[ABORT] Despliegue detenido tras fallo en ${relPath} para evitar publicar index.html/sw.js desincronizados.`);
+            break;
+        }
     }
-    if (uploaded) {
-        successCount++;
-    } else {
-        console.error(`[FAIL] Error subiendo ${relPath}: ${lastError ? lastError.message : 'error desconocido'}`);
-        failCount++;
-        console.error(`[ABORT] Despliegue detenido tras fallo en ${relPath} para evitar publicar index.html/sw.js desincronizados.`);
-        break;
+
+    console.log(`\n[DEPLOY] Finalizado: ${successCount} archivos subidos con éxito, ${failCount} fallos.`);
+    if (failCount > 0) {
+        process.exit(1);
     }
 }
 
-console.log(`\n[DEPLOY] Finalizado: ${successCount} archivos subidos con éxito, ${failCount} fallos.`);
-if (failCount > 0) {
-    process.exit(1);
+function resolveRealPathSafe(p) {
+    try {
+        return fs.realpathSync(p);
+    } catch (e) {
+        return path.resolve(p);
+    }
+}
+
+const isDirectExecution = Boolean(
+    process.argv[1] && resolveRealPathSafe(process.argv[1]) === resolveRealPathSafe(__filename)
+);
+if (isDirectExecution) {
+    runDeploy();
 }

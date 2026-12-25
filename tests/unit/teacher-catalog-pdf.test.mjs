@@ -179,7 +179,7 @@ test('exportOfficialCatalogCSV mantiene acceso exclusivo de Coordinación', () =
 test('Menú docente y Visor Split-Screen exponen el Catálogo PDF según la política aprobada', () => {
     const moreMenuStart = coreSrc.indexOf('aria-label="Opciones secundarias docentes"');
     assert.ok(moreMenuStart !== -1, 'No se encontró el menú secundario docente');
-    const moreMenuSlice = coreSrc.slice(moreMenuStart, moreMenuStart + 3600);
+    const moreMenuSlice = coreSrc.slice(moreMenuStart, moreMenuStart + 4600);
     assert.match(moreMenuSlice, /ui\.exportOfficialCatalogPDF\(\)/);
     assert.match(moreMenuSlice, /Catálogo Oficial \(PDF A4\)/);
     const catalogBtnPos = moreMenuSlice.indexOf('Catálogo Oficial (PDF A4)');

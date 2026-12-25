@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.71) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.72) ---
 
-const APP_VERSION = "2.1.71";
+const APP_VERSION = "2.1.72";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -136,6 +136,28 @@ const ACHIEVEMENTS_DEF = Object.freeze([
 ]);
 
 const CONTEST_CLASSES = Object.freeze(['A', 'B', 'C', 'D', 'E', 'F']);
+
+const CONTEST_INSURANCE_DEF = Object.freeze({
+    STANDARD: Object.freeze({
+        id: 'STANDARD',
+        label: 'Seguro Estándar (Doble o Nada)',
+        shortLabel: '🛡️ Estándar',
+        defaultPrice: 500,
+        desc: 'Desbloquea un 2.º lanzamiento en Ronda 2. Si lo activas, el 1.º queda descartado irreversiblemente y solo cuenta el 2.º intento.'
+    }),
+    PREMIUM: Object.freeze({
+        id: 'PREMIUM',
+        label: 'Seguro Premium (Mejor de 2)',
+        shortLabel: '⭐ Premium',
+        defaultPrice: 900,
+        desc: 'Desbloquea un 2.º lanzamiento en Ronda 2 y conserva automáticamente la mejor Eficiencia E entre tus 2 intentos.'
+    })
+});
+
+const CONTEST_WILDCARD_SUBSTITUTE_REASONS = Object.freeze([
+    Object.freeze({ id: 'AVERIA_COHETE', label: 'Avería del cohete o imposibilidad técnica' }),
+    Object.freeze({ id: 'RENUNCIA_EQUIPO', label: 'Renuncia del equipo clasificado' })
+]);
 
 const CONTEST_AWARDS_DEF = Object.freeze({
     GOLD: {
@@ -1805,6 +1827,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.72",
+      date: "2026-12-25",
+      title: "Coevaluación por semáforo, acuse confidencial, Liga justa y Gala Fase V en 2 rondas",
+      highlights: [
+        { type: "EQUIPO Y PRIVACIDAD", text: "Nueva Coevaluación de equipo por fase (25 segundos, con semáforo, autoevaluación, motivo desplegable y voto al compañero MVP): 100 % confidencial, sin texto libre y visible solo para el profesorado en un Mapa de Calor orientativo con exportación en tabla. Además, el Buzón Confidencial permite consultar el estado de tus avisos a tutoría de forma discreta y sin alertas emergentes, y al cambiar de usuario en un mismo ordenador la sesión queda completamente limpia." },
+        { type: "LIGA, DUELOS Y GALA FASE V", text: "El cálculo técnico del Índice de Gestión (IGE) se vuelve más justo para toda la clase combinando la referencia del grupo con el mejor vuelo, evitando que un único récord excepcional hunda al resto, y congelando la referencia durante los Duelos de Fase III. En el Concurso Final (Fase V) se añaden hasta 2 plazas Wildcard por méritos y el Seguro opcional de 2.º Lanzamiento en dos modalidades (Estándar Doble o Nada y Premium Mejor de 2), con ampliación por diferencia, reembolso automático si cambia una finalista y sin afectar al coste del cohete ni al IGE." },
+        { type: "ESTABILIDAD Y MÓVIL", text: "Se refuerza la verificación automática antes de cada actualización del servidor para prevenir errores en clase, y se mejora la comodidad en pantallas móviles (tabla de coevaluación con columna fija, aviso discreto de coevaluación abierta y visor de proyector más limpio)." }
+      ]
+    },
     {
       version: "2.1.71",
       date: "2026-12-25",

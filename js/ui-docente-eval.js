@@ -7148,5 +7148,494 @@ Object.assign(ui, {
                 this.render();
             }
         }
+    },
+
+    _getDefaultAdminPeerEvalPhase() {
+        const cfgPh = String(state.data?.config?.peerEvalPhase || 'OFF').trim().toUpperCase();
+        if (['I', 'II', 'III', 'IV'].includes(cfgPh)) return cfgPh;
+        const curPh = typeof this.getCurrentPhaseKey === 'function' ? String(this.getCurrentPhaseKey() || 'I').trim().toUpperCase() : 'I';
+        return ['I', 'II', 'III', 'IV'].includes(curPh) ? curPh : 'I';
+    },
+
+    setAdminPeerEvalPhaseView(phase) {
+        const ph = String(phase || 'I').trim().toUpperCase();
+        if (!['I', 'II', 'III', 'IV'].includes(ph)) return;
+        this._adminPeerEvalPhase = ph;
+        this.render();
+        this.loadAdminPeerEvalReport(ph, false);
+    },
+
+    async loadAdminPeerEvalReport(phase = null, force = false) {
+        if (!state.user?.admin || typeof state.fetchPeerEvalReport !== 'function') return;
+        const ph = String(phase || this._adminPeerEvalPhase || this._getDefaultAdminPeerEvalPhase()).trim().toUpperCase();
+        if (!['I', 'II', 'III', 'IV'].includes(ph)) return;
+        this._peerEvalReportCache = this._peerEvalReportCache || {};
+        this._peerEvalReportLoading = this._peerEvalReportLoading || {};
+        this._peerEvalReportError = this._peerEvalReportError || {};
+        if (!force && this._peerEvalReportCache[ph]) return;
+        if (this._peerEvalReportLoading[ph]) return;
+        const myEpoch = state._sessionEpoch;
+        this._peerEvalReportLoading[ph] = true;
+        delete this._peerEvalReportError[ph];
+        if (force) this.render();
+        try {
+            const res = await state.fetchPeerEvalReport(ph);
+            if (state._sessionEpoch !== myEpoch || !state.user?.admin) return;
+            this._peerEvalReportCache = this._peerEvalReportCache || {};
+            this._peerEvalReportError = this._peerEvalReportError || {};
+            const rep = res && res.ok ? (res.report || res.data || null) : null;
+            if (rep && rep.ok) {
+                this._peerEvalReportCache[ph] = rep;
+                delete this._peerEvalReportError[ph];
+            } else {
+                const errMsg = res?.error || 'No se pudo cargar el informe de coevaluación.';
+                this._peerEvalReportError[ph] = errMsg;
+                if (force) {
+                    this.notify(`⚠️ ${errMsg}`, 'warning');
+                }
+            }
+        } catch (e) {
+            if (state._sessionEpoch !== myEpoch || !state.user?.admin) return;
+            this._peerEvalReportError = this._peerEvalReportError || {};
+            this._peerEvalReportError[ph] = 'Error de red al consultar el informe de coevaluación.';
+            if (force) {
+                this.notify('⚠️ Error de red al consultar el informe de coevaluación.', 'warning');
+            }
+        } finally {
+            if (state._sessionEpoch === myEpoch && this._peerEvalReportLoading) {
+                this._peerEvalReportLoading[ph] = false;
+            }
+            if (state._sessionEpoch === myEpoch && state.user?.admin && this.current === 'admin' && this.adminTab === 'peer_eval') {
+                this.render();
+            }
+        }
+    },
+
+    async setPeerEvalPhaseCoord(nextPhase = null) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const sel = document.getElementById('coord-peer-eval-phase-select');
+        const rawPh = nextPhase !== null ? nextPhase : (sel ? sel.value : 'OFF');
+        const phase = ['OFF', 'I', 'II', 'III', 'IV'].includes(String(rawPh || 'OFF').trim().toUpperCase())
+            ? String(rawPh).trim().toUpperCase()
+            : 'OFF';
+        if (this.acquireActionLock && !this.acquireActionLock('coord-peer-eval-phase', 1500)) return;
+        const token = state.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+        try {
+            const res = await fetch('/api/config/update', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Marsket-Auth': token
+                },
+                body: JSON.stringify({ peerEvalPhase: phase })
+            });
+            const json = await res.json().catch(() => null);
+            if (!res.ok || !json || !json.ok) {
+                return this.notify(`❌ ${(json && (json.message || json.error)) || `HTTP ${res.status}`}`, 'error');
+            }
+            state.data.config = state.data.config || {};
+            state.data.config.peerEvalPhase = json.config?.peerEvalPhase || phase;
+            state.data.config.peerEvalPhaseUpdatedAt = json.config?.peerEvalPhaseUpdatedAt || Date.now();
+            if (typeof state.applyPartialServerVersion === 'function') {
+                state.applyPartialServerVersion(json.version, json.sharedUpdatedAt);
+            }
+            state.saveLocalOnly();
+            if (phase !== 'OFF') {
+                this._adminPeerEvalPhase = phase;
+                this.loadAdminPeerEvalReport(phase, true);
+            }
+            this.notify(phase === 'OFF' ? '🔒 Coevaluación cerrada para el alumnado.' : `🚦 Coevaluación de Fase ${phase} abierta para todo el alumnado.`, 'success');
+            this.render();
+        } catch (e) {
+            this.notify('❌ Error de red al actualizar el estado de coevaluación.', 'error');
+        }
+    },
+
+    confirmReopenPeerEvalRole(companyId, phase, raterRole) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const co = state.data?.companies?.[companyId];
+        const coName = co?.name || companyId;
+        const roleDisp = this.getDeptDisplayName ? this.getDeptDisplayName(raterRole) : raterRole;
+        const doReopen = async () => {
+            if (this.acquireActionLock && !this.acquireActionLock(`reopen-peer-${companyId}-${phase}-${raterRole}`, 2000)) return;
+            const res = await state.reopenPeerEvalRole(companyId, phase, raterRole);
+            if (res && res.ok) {
+                this.notify(`🔓 Envío de ${roleDisp} (${coName} · Fase ${phase}) reabierto.`, 'success');
+                await this.loadAdminPeerEvalReport(phase, true);
+            } else {
+                this.notify(`❌ ${res?.error || 'No se pudo reabrir el envío.'}`, 'error');
+            }
+        };
+        if (typeof this.confirmAction === 'function') {
+            return this.confirmAction(
+                '🔓 Reabrir coevaluación de un puesto',
+                `Se borrará el envío de ${roleDisp} en ${coName} (Fase ${phase}) para que pueda volver a enviarlo si se equivocó al pulsar.\n¿Confirmas?`,
+                doReopen,
+                'Sí, Reabrir puesto'
+            );
+        }
+        return doReopen();
+    },
+
+    exportPeerEvalCSV() {
+        if (!state.user?.admin) return;
+        const ph = this._adminPeerEvalPhase || this._getDefaultAdminPeerEvalPhase();
+        const report = this._peerEvalReportCache?.[ph];
+        if (!report || !report.companies) {
+            return this.notify('Primero carga los datos de la fase antes de exportar CSV.', 'warning');
+        }
+        const esc = (v) => (typeof this.escapeCSVCell === 'function')
+            ? this.escapeCSVCell(v)
+            : `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const isCoord = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
+        const allCos = state.data?.companies || {};
+        const visibleCids = Object.keys(allCos).filter(cid => {
+            const co = allCos[cid];
+            if (!co) return false;
+            const isT = Boolean(co.isTestCompany || co.classGroup === 'TEST');
+            if (!isCoord && isT) return false;
+            return this.matchesClassFilter ? this.matchesClassFilter(co, this.currentClassFilter || 'ALL') : true;
+        }).sort((a, b) => {
+            const ca = allCos[a];
+            const cb = allCos[b];
+            const cmp = String(ca.classGroup || '').localeCompare(String(cb.classGroup || ''));
+            return cmp !== 0 ? cmp : String(ca.name || a).localeCompare(String(cb.name || b));
+        });
+
+        const roleCols = ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR'];
+        const headers = [
+            'Fase', 'Clase', 'Startup', 'ID', 'Participacion',
+            ...roleCols.flatMap(r => [`${r}_MediaRobusta`, `${r}_Auto`, `${r}_MVP`, `${r}_Rojos`]),
+            'Alertas_2_Rojos', 'Senales_Orientativas'
+        ];
+        const rows = [headers.map(esc).join(';')];
+        const reasonLabels = { PUNTUALIDAD: 'Plazos', CALIDAD: 'Calidad', APOYO: 'Apoyo' };
+
+        visibleCids.forEach(cid => {
+            const co = allCos[cid];
+            const entry = report.companies[cid] || null;
+            const expectedN = entry ? Number(entry.expectedCount || 5) : 5;
+            const subN = entry ? Number(entry.submittedCount || 0) : 0;
+            const roleVals = roleCols.flatMap(r => {
+                const rm = entry?.roles?.[r];
+                if (!rm) return ['--', '--', '0', '0'];
+                const meanStr = (rm.robustPeerMean !== null && rm.robustPeerMean !== undefined)
+                    ? String(rm.robustPeerMean).replace('.', ',')
+                    : (rm.vacantCount > 0 ? 'Vacante' : '--');
+                const selfStr = (rm.selfScore !== null && rm.selfScore !== undefined) ? String(rm.selfScore) : '--';
+                return [meanStr, selfStr, String(rm.mvpVotes || 0), String(rm.redPeerCount || 0)];
+            });
+            const redRoles = Array.isArray(entry?.redAlertRoles) ? entry.redAlertRoles.join(', ') : '';
+            const signals = [];
+            if (Array.isArray(entry?.selfGapAlerts)) {
+                entry.selfGapAlerts.forEach(a => signals.push(`${a.type === 'HIGH_GAP' ? 'Brecha alta' : 'Modesto'}:${a.role}`));
+            }
+            if (Array.isArray(entry?.outlierRaters)) {
+                entry.outlierRaters.forEach(o => signals.push(`Emisor atipico:${o.raterRole}`));
+            }
+            if (entry?.silencePact) {
+                signals.push('Revisar pacto de silencio');
+            }
+            roleCols.forEach(r => {
+                const topR = entry?.roles?.[r]?.topReason;
+                if (topR && reasonLabels[topR]) {
+                    signals.push(`Motivo ${r}:${reasonLabels[topR]}`);
+                }
+            });
+            rows.push([
+                `Fase ${ph}`,
+                co.classGroup || 'A',
+                co.name || cid,
+                cid,
+                `${subN}/${expectedN}`,
+                ...roleVals,
+                redRoles,
+                signals.join(' | ')
+            ].map(esc).join(';'));
+        });
+
+        const csvContent = '\uFEFF' + rows.join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `marsket_coevaluacion_fase_${ph}_${(this.currentClassFilter || 'ALL')}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        this.notify(`📊 CSV de coevaluación Fase ${ph} descargado (${visibleCids.length} startups).`, 'success');
+    },
+
+    renderAdminPeerEval() {
+        if (!state.user?.admin) return '';
+        const isCoord = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
+        const activeCfgPhase = ['I', 'II', 'III', 'IV'].includes(String(state.data?.config?.peerEvalPhase || 'OFF').trim().toUpperCase())
+            ? String(state.data.config.peerEvalPhase).trim().toUpperCase()
+            : 'OFF';
+        const selectedPhase = ['I', 'II', 'III', 'IV'].includes(String(this._adminPeerEvalPhase || '').toUpperCase())
+            ? String(this._adminPeerEvalPhase).toUpperCase()
+            : this._getDefaultAdminPeerEvalPhase();
+        this._adminPeerEvalPhase = selectedPhase;
+
+        this._peerEvalReportCache = this._peerEvalReportCache || {};
+        this._peerEvalReportLoading = this._peerEvalReportLoading || {};
+        this._peerEvalReportError = this._peerEvalReportError || {};
+        const report = this._peerEvalReportCache[selectedPhase] || null;
+        const isLoading = Boolean(this._peerEvalReportLoading[selectedPhase]);
+        const reportError = this._peerEvalReportError[selectedPhase] || '';
+
+        if (!report && !isLoading && !reportError) {
+            setTimeout(() => this.loadAdminPeerEvalReport(selectedPhase, false), 0);
+        }
+
+        const allCos = state.data?.companies || {};
+        const visibleCids = Object.keys(allCos).filter(cid => {
+            const co = allCos[cid];
+            if (!co) return false;
+            const isT = Boolean(co.isTestCompany || co.classGroup === 'TEST');
+            if (!isCoord && isT) return false;
+            return this.matchesClassFilter ? this.matchesClassFilter(co, this.currentClassFilter || 'ALL') : true;
+        }).sort((a, b) => {
+            const ca = allCos[a];
+            const cb = allCos[b];
+            const cmp = String(ca.classGroup || '').localeCompare(String(cb.classGroup || ''));
+            return cmp !== 0 ? cmp : String(ca.name || a).localeCompare(String(cb.name || b));
+        });
+
+        let totalSubmittedRoles = 0;
+        let totalExpectedRoles = 0;
+        let redAlertCompanies = 0;
+        let trizSignalCompanies = 0;
+        visibleCids.forEach(cid => {
+            const entry = report?.companies?.[cid];
+            if (!entry) {
+                totalExpectedRoles += (allCos[cid]?.hasActiveAuxiliar ? 6 : 5);
+                return;
+            }
+            totalSubmittedRoles += Number(entry.submittedCount || 0);
+            totalExpectedRoles += Number(entry.expectedCount || 5);
+            if (Array.isArray(entry.redAlertRoles) && entry.redAlertRoles.length > 0) redAlertCompanies++;
+            if ((Array.isArray(entry.selfGapAlerts) && entry.selfGapAlerts.length > 0)
+                || (Array.isArray(entry.outlierRaters) && entry.outlierRaters.length > 0)
+                || entry.silencePact) {
+                trizSignalCompanies++;
+            }
+        });
+
+        const roleHeaders = [
+            { key: 'CEO', short: '👑 CEO' },
+            { key: 'TECNICO', short: '🛠️ Téc.' },
+            { key: 'FINANZAS', short: '💰 Fin.' },
+            { key: 'MARKETING', short: '📢 Mkt.' },
+            { key: 'OPERACIONES_IA', short: '📦 Ops.' },
+            { key: 'AUXILIAR', short: '🤝 Aux.' }
+        ];
+        const reasonShort = { PUNTUALIDAD: 'Plazos', CALIDAD: 'Calidad', APOYO: 'Apoyo' };
+
+        const coordControlHtml = isCoord ? `
+        <div class="terminal-border bg-slate-950/90 border border-mars-cyan/40 p-3.5 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-0.5 min-w-0">
+                <div class="text-xs font-orbitron font-bold text-mars-cyan uppercase">🎛️ Control de Apertura (Solo Coordinación)</div>
+                <p class="text-[11px] text-slate-300 font-sans">Estado actual en aula: <strong class="${activeCfgPhase === 'OFF' ? 'text-slate-300' : 'text-mars-green'}">${activeCfgPhase === 'OFF' ? '🔒 Cerrada (OFF)' : `🟢 Abierta · Fase ${this.escapeHTML(activeCfgPhase)}`}</strong></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <select id="coord-peer-eval-phase-select" aria-label="Fase activa de coevaluación" class="min-h-[44px] bg-slate-900 border border-slate-600 rounded px-3 py-2 text-base sm:text-xs font-mono text-white">
+                    <option value="OFF" ${activeCfgPhase === 'OFF' ? 'selected' : ''}>🔒 Cerrada (OFF)</option>
+                    <option value="I" ${activeCfgPhase === 'I' ? 'selected' : ''}>🟢 Abrir Fase I</option>
+                    <option value="II" ${activeCfgPhase === 'II' ? 'selected' : ''}>🟢 Abrir Fase II</option>
+                    <option value="III" ${activeCfgPhase === 'III' ? 'selected' : ''}>🟢 Abrir Fase III</option>
+                    <option value="IV" ${activeCfgPhase === 'IV' ? 'selected' : ''}>🟢 Abrir Fase IV</option>
+                </select>
+                <button type="button" onclick="ui.setPeerEvalPhaseCoord()" class="min-h-[44px] px-4 py-2 rounded bg-mars-cyan text-black hover:bg-white text-xs font-black uppercase transition-colors">
+                    Aplicar
+                </button>
+            </div>
+        </div>` : '';
+
+        const phaseButtonsHtml = ['I', 'II', 'III', 'IV'].map(ph => {
+            const isSel = (selectedPhase === ph);
+            const isLive = (activeCfgPhase === ph);
+            return `<button type="button" onclick="ui.setAdminPeerEvalPhaseView('${ph}')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3.5 py-2 rounded border text-xs font-bold uppercase transition-colors flex items-center gap-1.5 ${isSel ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-900 text-slate-200 border-slate-700 hover:border-mars-cyan'}">
+                <span>Fase ${ph}</span>
+                ${isLive ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-black ${isSel ? 'bg-black text-mars-green' : 'bg-emerald-500 text-black'}">ABIERTA</span>` : ''}
+            </button>`;
+        }).join('');
+
+        const tableRowsHtml = visibleCids.map(cid => {
+            const co = allCos[cid];
+            const entry = report?.companies?.[cid] || null;
+            const subCount = entry ? Number(entry.submittedCount || 0) : 0;
+            const expCount = entry ? Number(entry.expectedCount || (co.hasActiveAuxiliar ? 6 : 5)) : (co.hasActiveAuxiliar ? 6 : 5);
+            const hasRedAlert = Boolean(entry && Array.isArray(entry.redAlertRoles) && entry.redAlertRoles.length > 0);
+            const submittedRaters = Array.isArray(entry?.submittedRaters) ? entry.submittedRaters : [];
+
+            const roleCellsHtml = roleHeaders.map(rh => {
+                const rm = entry?.roles?.[rh.key];
+                if (!rm) {
+                    return `<td class="px-2.5 py-2.5 text-center text-[11px] font-mono text-slate-600">${rh.key === 'AUXILIAR' ? '—' : '--'}</td>`;
+                }
+                const mean = rm.robustPeerMean;
+                const hasMean = (mean !== null && mean !== undefined);
+                const isRed2 = Number(rm.redPeerCount || 0) >= 2;
+                let pillCls = 'bg-slate-900 border-slate-700 text-slate-400';
+                let dot = '⬜';
+                if (hasMean) {
+                    if (mean >= 2.5) {
+                        pillCls = 'bg-emerald-950/60 border-emerald-500/60 text-emerald-200';
+                        dot = '🟢';
+                    } else if (mean >= 1.75) {
+                        pillCls = 'bg-amber-950/60 border-amber-400/60 text-amber-200';
+                        dot = '🟡';
+                    } else {
+                        pillCls = 'bg-red-950/70 border-red-500 text-red-200';
+                        dot = '🔴';
+                    }
+                }
+                const mainVal = hasMean
+                    ? `${dot} ${Number(mean).toFixed(1).replace('.', ',')}`
+                    : (Number(rm.vacantCount || 0) > 0 ? '⬜ Vac.' : '--');
+                const subParts = [];
+                if (rm.selfScore !== null && rm.selfScore !== undefined) subParts.push(`Auto:${rm.selfScore}`);
+                if (Number(rm.mvpVotes || 0) > 0) subParts.push(`⭐${rm.mvpVotes}`);
+                if (isRed2) subParts.push(`🚨${rm.redPeerCount}R`);
+                const reasonTag = (rm.topReason && reasonShort[rm.topReason]) ? reasonShort[rm.topReason] : '';
+
+                return `
+                <td class="px-2 py-2 text-center align-top">
+                    <div class="inline-flex flex-col items-center gap-0.5 w-20 px-2 py-1 rounded border ${pillCls} ${isRed2 ? 'ring-1 ring-red-500/60' : ''}">
+                        <span class="text-xs font-mono font-bold whitespace-nowrap">${mainVal}</span>
+                        ${subParts.length ? `<span class="text-[10px] font-mono opacity-90 whitespace-nowrap">${this.escapeHTML(subParts.join(' · '))}</span>` : ''}
+                        ${reasonTag ? `<span class="text-[10px] font-sans text-amber-300">${this.escapeHTML(reasonTag)}</span>` : ''}
+                    </div>
+                </td>`;
+            }).join('');
+
+            const badges = [];
+            if (hasRedAlert) {
+                entry.redAlertRoles.forEach(r => {
+                    badges.push(`<span class="inline-block px-2 py-0.5 rounded text-[10px] font-mono font-black bg-red-950/80 border border-red-500 text-red-200">🚨 ≥2 rojos: ${this.escapeHTML(r)}</span>`);
+                });
+            }
+            if (Array.isArray(entry?.selfGapAlerts)) {
+                entry.selfGapAlerts.forEach(a => {
+                    if (a.type === 'HIGH_GAP') {
+                        badges.push(`<span class="inline-block px-2 py-0.5 rounded text-[10px] font-mono bg-amber-950/70 border border-amber-400/60 text-amber-200" title="Autoevaluación muy superior a la media del equipo">🪞 Brecha alta: ${this.escapeHTML(a.role)}</span>`);
+                    } else {
+                        badges.push(`<span class="inline-block px-2 py-0.5 rounded text-[10px] font-mono bg-cyan-950/70 border border-mars-cyan/50 text-cyan-200" title="Se puntúa por debajo de lo que le valora su equipo">💎 Modesto: ${this.escapeHTML(a.role)}</span>`);
+                    }
+                });
+            }
+            if (Array.isArray(entry?.outlierRaters)) {
+                entry.outlierRaters.forEach(o => {
+                    badges.push(`<span class="inline-block px-2 py-0.5 rounded text-[10px] font-mono bg-amber-950/60 border border-amber-500/50 text-amber-300" title="Emisor atípico: sus notas se han ponderado al 50% en la media robusta">⚠️ Atípico: ${this.escapeHTML(o.raterRole)}</span>`);
+                });
+            }
+            if (entry?.silencePact) {
+                badges.push(`<span class="inline-block px-2 py-0.5 rounded text-[10px] font-mono bg-slate-900 border border-slate-500 text-slate-200" title="Todos 🟢 pero hay avisos HR pendientes, entregas retrasadas o un socio sin accesos puntuado 3">🤝 Revisar pacto silencio</span>`);
+            }
+
+            const reopenHtml = (isCoord && submittedRaters.length > 0) ? `
+            <details class="mt-1.5">
+                <summary class="min-h-[44px] flex items-center text-[11px] font-mono text-mars-cyan cursor-pointer select-none hover:underline">🔓 Reabrir puesto (${submittedRaters.length})</summary>
+                <div class="flex flex-wrap gap-1 mt-1">
+                    ${submittedRaters.map(rr => `<button type="button" onclick="ui.confirmReopenPeerEvalRole('${this.escapeJsArg(cid)}', '${this.escapeJsArg(selectedPhase)}', '${this.escapeJsArg(rr)}')" class="min-h-[44px] px-2 py-1 rounded bg-slate-900 border border-slate-700 hover:border-amber-400 text-[10px] font-mono text-slate-200">${this.escapeHTML(rr)} ↺</button>`).join('')}
+                </div>
+            </details>` : '';
+
+            return `
+            <tr class="border-b border-slate-800/90 hover:bg-slate-900/50 ${hasRedAlert ? 'bg-red-950/20' : ''}">
+                <td class="px-3 py-2.5 align-top sticky left-0 z-10 bg-slate-950 border-r border-mars-border/60 max-w-[140px] sm:max-w-[200px]">
+                    <div class="font-bold text-xs text-white truncate" title="${this.escapeAttr(co.name || cid)}">${this.escapeHTML(co.name || cid)}</div>
+                    <div class="text-[10px] font-mono text-slate-400 truncate">Clase ${this.escapeHTML(co.classGroup || 'A')} · ${this.escapeHTML(cid)}</div>
+                    ${reopenHtml}
+                </td>
+                <td class="px-2.5 py-2.5 text-center align-top font-mono text-xs ${subCount >= expCount ? 'text-mars-green font-bold' : (subCount > 0 ? 'text-amber-300' : 'text-slate-500')}">
+                    ${subCount}/${expCount}
+                </td>
+                ${roleCellsHtml}
+                <td class="px-3 py-2.5 align-top min-w-[200px]">
+                    <div class="flex flex-wrap gap-1">
+                        ${badges.length > 0 ? badges.join('') : (subCount > 0 ? '<span class="text-[11px] font-mono text-emerald-300">✅ Sin incidencias</span>' : '<span class="text-[11px] font-mono text-slate-500">Sin envíos aún</span>')}
+                    </div>
+                </td>
+            </tr>`;
+        }).join('');
+
+        return `
+        <div class="space-y-4">
+            <div class="terminal-border bg-mars-card p-4 border-t-4 border-t-mars-cyan space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h3 class="font-orbitron text-mars-cyan text-sm sm:text-base font-bold uppercase tracking-wide">🚦 Coevaluación de Equipo · Mapa de Calor</h3>
+                        <p class="text-xs text-slate-300 font-sans mt-0.5">Herramienta <strong>orientativa de tutoría</strong> (Zero-Text · confidencial). <strong>No modifica automáticamente el Acta ni el IGE.</strong></p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="ui.loadAdminPeerEvalReport('${this.escapeJsArg(selectedPhase)}', true)" class="min-h-[44px] px-3 py-2 rounded bg-slate-900 border border-slate-700 hover:border-mars-cyan text-xs font-bold text-slate-200">
+                            🔄 Actualizar
+                        </button>
+                        <button type="button" onclick="ui.exportPeerEvalCSV()" class="min-h-[44px] px-3.5 py-2 rounded bg-mars-green text-black hover:bg-white text-xs font-black uppercase">
+                            📊 Exportar CSV
+                        </button>
+                    </div>
+                </div>
+
+                ${coordControlHtml}
+
+                <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible items-center gap-2 pt-1">
+                    ${phaseButtonsHtml}
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <div class="terminal-border bg-mars-card p-3">
+                    <div class="text-[10px] font-mono uppercase text-slate-400">Startups en vista</div>
+                    <div class="text-lg font-orbitron font-black text-white mt-0.5">${visibleCids.length}</div>
+                </div>
+                <div class="terminal-border bg-mars-card p-3">
+                    <div class="text-[10px] font-mono uppercase text-slate-400">Participación F-${this.escapeHTML(selectedPhase)}</div>
+                    <div class="text-lg font-orbitron font-black text-mars-cyan mt-0.5">${totalSubmittedRoles}/${totalExpectedRoles}</div>
+                </div>
+                <div class="terminal-border bg-mars-card p-3">
+                    <div class="text-[10px] font-mono uppercase text-slate-400">Alertas 🚨 ≥2 rojos</div>
+                    <div class="text-lg font-orbitron font-black ${redAlertCompanies > 0 ? 'text-red-400' : 'text-mars-green'} mt-0.5">${redAlertCompanies}</div>
+                </div>
+                <div class="terminal-border bg-mars-card p-3">
+                    <div class="text-[10px] font-mono uppercase text-slate-400">Señales tutoría (TRIZ)</div>
+                    <div class="text-lg font-orbitron font-black ${trizSignalCompanies > 0 ? 'text-amber-300' : 'text-slate-300'} mt-0.5">${trizSignalCompanies}</div>
+                </div>
+            </div>
+
+            <div class="terminal-border bg-mars-card overflow-hidden">
+                ${isLoading && !report ? `
+                    <div class="p-8 text-center text-xs font-mono text-mars-cyan">⏳ Cargando mapa de calor de Fase ${this.escapeHTML(selectedPhase)}...</div>
+                ` : (reportError && !report ? `
+                    <div class="p-6 text-center space-y-3">
+                        <div class="text-xs font-mono text-red-300">⚠️ ${this.escapeHTML(reportError)}</div>
+                        <button type="button" onclick="ui.loadAdminPeerEvalReport('${this.escapeJsArg(selectedPhase)}', true)" class="min-h-[44px] px-4 py-2 rounded bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase">
+                            🔄 Reintentar
+                        </button>
+                    </div>
+                ` : (visibleCids.length === 0 ? `
+                    <div class="p-6 text-center text-xs text-slate-400">No hay startups en el filtro de clase actual.</div>
+                ` : `
+                    <div class="table-responsive-container overflow-x-auto overflow-y-auto max-h-[70vh]">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="sticky top-0 z-20 bg-slate-950 border-b border-mars-border text-[11px] font-mono uppercase text-slate-300">
+                                <tr>
+                                    <th class="px-3 py-2.5 sticky left-0 z-20 bg-slate-950 border-r border-mars-border/60">Startup</th>
+                                    <th class="px-2.5 py-2.5 text-center">Part.</th>
+                                    ${roleHeaders.map(rh => `<th class="px-2 py-2.5 text-center whitespace-nowrap">${rh.short}</th>`).join('')}
+                                    <th class="px-3 py-2.5">Diagnóstico orientativo</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${tableRowsHtml}
+                            </tbody>
+                        </table>
+                    </div>
+                `))}
+            </div>
+        </div>`;
     }
 });

@@ -182,9 +182,14 @@ Object.assign(ui, {
         
         co.notifications = co.notifications || [];
         const rawRole = String(state.user.role || '').toUpperCase();
+        const normRawRole = rawRole === 'OPERACIONES' ? 'OPERACIONES_IA' : rawRole;
         const effectiveRole = (typeof this.getEffectiveRole === 'function' ? this.getEffectiveRole(co) : rawRole) || rawRole;
         const myNotifs = co.notifications.filter(n => {
             if (!n) return false;
+            if (n.privateToRole) {
+                const privRole = String(n.privateToRole).toUpperCase() === 'OPERACIONES' ? 'OPERACIONES_IA' : String(n.privateToRole).toUpperCase();
+                return privRole === normRawRole && !n.read;
+            }
             const nRole = String(n.role || '').toUpperCase();
             const isForMe = (nRole === effectiveRole) || (nRole === rawRole) || (nRole === 'ALL') || (effectiveRole === 'OPERACIONES_IA' && nRole === 'OPERACIONES');
             if (!isForMe) return false;
@@ -253,13 +258,18 @@ Object.assign(ui, {
         co.notifications = co.notifications || [];
         state.data.dismissedNotificationIds = state.data.dismissedNotificationIds || [];
         const rawRole = String(state.user.role || '').toUpperCase();
+        const normRawRole = rawRole === 'OPERACIONES' ? 'OPERACIONES_IA' : rawRole;
         const effectiveRole = String((typeof this.getEffectiveRole === 'function' ? this.getEffectiveRole(co) : rawRole) || rawRole).toUpperCase();
         const notif = co.notifications.find(n => n.id === id);
         if (notif) {
+            if (notif.privateToRole) {
+                const privRole = String(notif.privateToRole).toUpperCase() === 'OPERACIONES' ? 'OPERACIONES_IA' : String(notif.privateToRole).toUpperCase();
+                if (privRole !== normRawRole) return;
+            }
             const nRole = String(notif.role || '').toUpperCase();
             const auxDeptNorm = String(co.auxRoleDept || '').toUpperCase();
-            const isSharedDeptWithAux = Boolean(auxDeptNorm) && ((nRole === effectiveRole && auxDeptNorm === effectiveRole) || (effectiveRole === 'OPERACIONES_IA' && nRole === 'OPERACIONES' && (auxDeptNorm === 'OPERACIONES_IA' || auxDeptNorm === 'OPERACIONES')));
-            if (nRole === 'ALL' || isSharedDeptWithAux) {
+            const isSharedDeptWithAux = !notif.privateToRole && Boolean(auxDeptNorm) && ((nRole === effectiveRole && auxDeptNorm === effectiveRole) || (effectiveRole === 'OPERACIONES_IA' && nRole === 'OPERACIONES' && (auxDeptNorm === 'OPERACIONES_IA' || auxDeptNorm === 'OPERACIONES')));
+            if (!notif.privateToRole && (nRole === 'ALL' || isSharedDeptWithAux)) {
                 notif.readBy = notif.readBy || {};
                 notif.readBy[rawRole] = true;
             } else {
@@ -290,10 +300,23 @@ Object.assign(ui, {
         co.notifications = co.notifications || [];
         state.data.dismissedNotificationIds = state.data.dismissedNotificationIds || [];
         const rawRole = String(state.user.role || '').toUpperCase();
+        const normRawRole = rawRole === 'OPERACIONES' ? 'OPERACIONES_IA' : rawRole;
         const effectiveRole = String((typeof this.getEffectiveRole === 'function' ? this.getEffectiveRole(co) : rawRole) || rawRole).toUpperCase();
         const medalItemsDismiss = [];
         (co.notifications || []).forEach(n => {
             if (!n) return;
+            if (n.privateToRole) {
+                const privRole = String(n.privateToRole).toUpperCase() === 'OPERACIONES' ? 'OPERACIONES_IA' : String(n.privateToRole).toUpperCase();
+                if (privRole !== normRawRole) return;
+                if (!n.read) {
+                    n.read = true;
+                    n.updatedAt = Date.now();
+                    if (n.id && !state.data.dismissedNotificationIds.includes(String(n.id))) {
+                        state.data.dismissedNotificationIds.push(String(n.id));
+                    }
+                }
+                return;
+            }
             const nRole = String(n.role || '').toUpperCase();
             const isForMe = (nRole === effectiveRole) || (nRole === rawRole) || (nRole === 'ALL') || (effectiveRole === 'OPERACIONES_IA' && nRole === 'OPERACIONES');
             if (!isForMe) return;
@@ -5952,6 +5975,33 @@ Object.assign(ui, {
                     </div>
                 </section>
             </div>
+
+            ${(() => {
+                const rawPeerPh = String(state.data?.config?.peerEvalPhase || 'OFF').trim().toUpperCase();
+                const validPeerPh = ['I', 'II', 'III', 'IV'].includes(rawPeerPh) ? rawPeerPh : 'OFF';
+                const submittedPeerPhases = Array.isArray(co.myPeerEvalSubmittedPhases) ? co.myPeerEvalSubmittedPhases : [];
+                const canShowPeerBanner = Boolean(validPeerPh !== 'OFF' && !state.user?.admin && !state.user?.isVip && state.user?.role && !submittedPeerPhases.includes(validPeerPh));
+                if (!canShowPeerBanner) return '';
+                return `
+                <section aria-label="Coevaluación de equipo abierta" class="bg-cyan-950/35 border border-mars-cyan/60 rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="min-w-0 space-y-0.5">
+                        <div class="text-xs font-orbitron font-bold text-mars-cyan uppercase tracking-wide">🚦 Coevaluación de Fase ${this.escapeHTML(validPeerPh)} abierta (25 s · confidencial)</div>
+                        <p class="text-xs text-slate-200 font-sans">Valora con semáforo el trabajo de tu equipo y el tuyo propio. Solo el profesorado ve las respuestas.</p>
+                    </div>
+                    <button type="button" onclick="ui.navigate('resolutions', { subTab: 'normas', anchorId: 'peer-eval-card' })" class="min-h-[44px] shrink-0 px-4 py-2 rounded-lg bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase tracking-wide transition-colors whitespace-nowrap">
+                        Completar ahora ➔
+                    </button>
+                </section>`;
+            })()}
+
+            ${(() => {
+                if (typeof this.renderContestDashboardBanner !== 'function') return '';
+                const fcHome = typeof this.getContestState === 'function' ? this.getContestState() : null;
+                const coCidHome = co?.id || state.user?.coId || '';
+                const finSetHome = (fcHome && typeof this.getContestFinalistIdSet === 'function') ? this.getContestFinalistIdSet(fcHome) : new Set();
+                if (!coCidHome || !finSetHome.has(coCidHome) && !(fcHome && fcHome.published)) return '';
+                return this.renderContestDashboardBanner(co, { compactHome: true });
+            })()}
 
             <!-- HERRAMIENTAS DEL PUESTO -->
             ${(() => {

@@ -94,7 +94,7 @@ const ui = {
     selectCoordTab(tabId, opts = null) {
         this.coordMobileDrawerOpen = false;
         const nextTab = tabId || 'home';
-        const nextMode = ['home', 'dash', 'eval', 'contracts', 'hr', 'inbox'].includes(nextTab) ? 'aula' : 'coord';
+        const nextMode = ['home', 'dash', 'eval', 'contracts', 'hr', 'peer_eval', 'inbox'].includes(nextTab) ? 'aula' : 'coord';
         this.navigateAdmin(nextTab, { mode: nextMode, ...(opts && typeof opts === 'object' ? opts : {}) });
     },
 
@@ -2964,12 +2964,17 @@ const ui = {
         co.notifications = co.notifications || [];
         const notif = co.notifications.find(n => n.id === notifId);
         const rawRole = String(state.user.role || '').toUpperCase();
+        const normRawRole = rawRole === 'OPERACIONES' ? 'OPERACIONES_IA' : rawRole;
         const effectiveRole = String(this.getEffectiveRole(co) || rawRole).toUpperCase();
         if (notif) {
+            if (notif.privateToRole) {
+                const privRole = String(notif.privateToRole).toUpperCase() === 'OPERACIONES' ? 'OPERACIONES_IA' : String(notif.privateToRole).toUpperCase();
+                if (privRole !== normRawRole) return;
+            }
             const nRole = String(notif.role || '').toUpperCase();
             const auxDeptNorm = String(co.auxRoleDept || '').toUpperCase();
-            const isSharedDeptWithAux = Boolean(auxDeptNorm) && ((nRole === effectiveRole && auxDeptNorm === effectiveRole) || (effectiveRole === 'OPERACIONES_IA' && nRole === 'OPERACIONES' && (auxDeptNorm === 'OPERACIONES_IA' || auxDeptNorm === 'OPERACIONES')));
-            if (nRole === 'ALL' || isSharedDeptWithAux) {
+            const isSharedDeptWithAux = !notif.privateToRole && Boolean(auxDeptNorm) && ((nRole === effectiveRole && auxDeptNorm === effectiveRole) || (effectiveRole === 'OPERACIONES_IA' && nRole === 'OPERACIONES' && (auxDeptNorm === 'OPERACIONES_IA' || auxDeptNorm === 'OPERACIONES')));
+            if (!notif.privateToRole && (nRole === 'ALL' || isSharedDeptWithAux)) {
                 notif.readBy = notif.readBy || {};
                 notif.readBy[rawRole] = true;
             } else {
@@ -5318,9 +5323,18 @@ const ui = {
         }
 
         const elRes = document.getElementById('badge-resolutions');
-        let pendingRes = 0;
+        const rawPeerPhBadge = String(state.data?.config?.peerEvalPhase || 'OFF').trim().toUpperCase();
+        const activePeerPhBadge = ['I', 'II', 'III', 'IV'].includes(rawPeerPhBadge) ? rawPeerPhBadge : 'OFF';
+        const hasPendingPeerEvalBadge = Boolean(
+            activePeerPhBadge !== 'OFF'
+            && !state.user?.admin
+            && !state.user?.isVip
+            && state.user?.role
+            && !(Array.isArray(co.myPeerEvalSubmittedPhases) && co.myPeerEvalSubmittedPhases.includes(activePeerPhBadge))
+        );
+        const pendingRes = (co.votingMotions || []).filter(m => m.status === 'ABIERTA' && (!m.votes || !m.votes[state.user.role])).length
+            + (hasPendingPeerEvalBadge ? 1 : 0);
         if (elRes) {
-            pendingRes = (co.votingMotions || []).filter(m => m.status === 'ABIERTA' && (!m.votes || !m.votes[state.user.role])).length;
             if (pendingRes > 0) { elRes.innerText = pendingRes; elRes.classList.remove('hidden'); }
             else { elRes.classList.add('hidden'); }
         }
@@ -5613,9 +5627,14 @@ const ui = {
         if (!notifsHtml && !overdueHtml) return '';
 
         const rawRole = String(state.user.role || '').toUpperCase();
+        const normRawRole = rawRole === 'OPERACIONES' ? 'OPERACIONES_IA' : rawRole;
         const effectiveRole = (typeof this.getEffectiveRole === 'function' ? this.getEffectiveRole(co) : rawRole) || rawRole;
         const myNotifs = (co.notifications || []).filter(n => {
             if (!n) return false;
+            if (n.privateToRole) {
+                const privRole = String(n.privateToRole).toUpperCase() === 'OPERACIONES' ? 'OPERACIONES_IA' : String(n.privateToRole).toUpperCase();
+                return privRole === normRawRole && !n.read;
+            }
             const nRole = String(n.role || '').toUpperCase();
             const isForMe = (nRole === effectiveRole) || (nRole === rawRole) || (nRole === 'ALL') || (effectiveRole === 'OPERACIONES_IA' && nRole === 'OPERACIONES');
             if (!isForMe) return false;
@@ -7389,6 +7408,9 @@ const ui = {
     },
 
     closeModal(skipHistory = false) { 
+        if (typeof document !== 'undefined' && document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+            document.exitFullscreen().catch(() => {});
+        }
         const medalQueueSnap = this._medalCelebrationQueue;
         const hadMedalQueue = Boolean(medalQueueSnap);
         this._medalCelebrationQueue = null;

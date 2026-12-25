@@ -30,6 +30,9 @@ const auth = (function() {
     }
 
     async function _doCompleteLogin(userObj, entityName, roleName, verifiedCredential, serverToken = null, serverStamp = null) {
+        if (typeof state !== 'undefined' && typeof state.cancelPendingSyncQueues === 'function') {
+            state.cancelPendingSyncQueues();
+        }
         // G4a: Solución transitoria de sesión. Expira a las 8 horas.
         const exp = Date.now() + (8 * 60 * 60 * 1000);
         const isTeacher = !!userObj.admin;
@@ -77,6 +80,13 @@ const auth = (function() {
         state.user = Object.freeze(sessionPayload);
         state.currentUser = state.user;
         state.pin = '';
+        if (typeof ui !== 'undefined') {
+            ui._peerEvalDraft = null;
+            ui._peerEvalReportCache = null;
+            ui._peerEvalReportLoading = null;
+            ui._peerEvalReportError = null;
+            ui._adminPeerEvalPhase = null;
+        }
 
         // Guardar exclusivamente en sessionStorage, no en localStorage
         try {
@@ -107,16 +117,20 @@ const auth = (function() {
             }
         } else if (!isTeacher && userObj.coId && typeof state.fetchFromCloud === 'function') {
             if (typeof ui !== 'undefined') ui._suppressAutoModalsDuringLogin = true;
-            const prevLocalCo = state.data?.companies?.[userObj.coId];
-            if (!prevLocalCo) {
-                state.data = state.migrate(JSON.parse(JSON.stringify(DEFAULT_STATE)));
-            }
+            // PC compartido: reiniciar siempre state.data en RAM antes de hidratar para impedir que mergeData mezcle startups/secretos de una sesión docente o rival previa
+            const fallbackOwnCoSnap = (state.data?.companies?.[userObj.coId] && typeof state.sanitizeForLocalStorage === 'function')
+                ? state.sanitizeForLocalStorage({ companies: { [userObj.coId]: state.data.companies[userObj.coId] } })?.companies?.[userObj.coId] || null
+                : null;
+            state.data = state.migrate(JSON.parse(JSON.stringify(DEFAULT_STATE)));
             state.lastETag = null;
             state.lastCompanyETag = null;
             await Promise.race([
                 state.fetchFromCloud(true).catch(() => {}),
                 new Promise(r => setTimeout(r, 15000))
             ]);
+            if (!state.data?.companies?.[userObj.coId] && fallbackOwnCoSnap) {
+                state.data.companies[userObj.coId] = fallbackOwnCoSnap;
+            }
         }
 
         if (typeof ui.playLoginAnimation === 'function') {
@@ -772,6 +786,11 @@ const auth = (function() {
                 ui._savingRubricGrader = false;
                 ui._evalDrafts = {};
                 ui._pendingSanctionEvalCtx = null;
+                ui._peerEvalDraft = null;
+                ui._peerEvalReportCache = null;
+                ui._peerEvalReportLoading = null;
+                ui._peerEvalReportError = null;
+                ui._adminPeerEvalPhase = null;
                 const rgOverlay = typeof document !== 'undefined' ? document.getElementById('rubric-grader-overlay') : null;
                 if (rgOverlay) {
                     rgOverlay.classList.add('hidden');
@@ -799,7 +818,9 @@ const auth = (function() {
                 if (typeof state.setOfflineContainment === 'function') {
                     state.setOfflineContainment(false);
                 }
-                if (state.data && typeof state.sanitizeForLocalStorage === 'function') {
+                if (typeof DEFAULT_STATE !== 'undefined' && typeof state.migrate === 'function') {
+                    state.data = state.migrate(JSON.parse(JSON.stringify(DEFAULT_STATE)));
+                } else if (state.data && typeof state.sanitizeForLocalStorage === 'function') {
                     state.data = state.sanitizeForLocalStorage(state.data);
                 }
             }

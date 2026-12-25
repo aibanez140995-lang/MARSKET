@@ -85,8 +85,8 @@ test('La versión coincide en js/config.js, APP_CHANGELOG, index.html, sw.js, .h
     assert.equal(apiIndex.includes(`v${version}`), true, `api/index.php debe incluir v${version}`);
 });
 
-test('Cero funciones PHP duplicadas entre api/db.php, api/gamification.php y api/index.php', () => {
-    const phpFiles = ['api/db.php', 'api/gamification.php', 'api/index.php'];
+test('Cero funciones PHP duplicadas entre todos los módulos de api/*.php', () => {
+    const phpFiles = collectFiles('api', ['.php']);
     const decls = new Map();
 
     for (const rel of phpFiles) {

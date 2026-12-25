@@ -4,22 +4,65 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      ftp_tls:
+        description: 'Activar FTPS cifrado estricto (--ssl-reqd) en esta ejecución'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 concurrency:
   group: deploy-cdmon
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  verify:
+    name: Escudo CI (PHP Lint, Tests y 0 BOM)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Europe/Madrid
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - name: Subir archivos por FTP
+          node-version: 24
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_sqlite, sqlite3, mbstring, curl, json
+          tools: none
+      - name: Verificar sintaxis PHP (api/*.php)
+        run: |
+          shopt -s nullglob
+          php_files=(api/*.php)
+          if [ ${#php_files[@]} -eq 0 ]; then
+            echo "No se encontraron archivos PHP en api/"
+            exit 1
+          fi
+          for f in "${php_files[@]}"; do
+            php -l "$f"
+          done
+      - name: Ejecutar suite completa (tests + integridad + 0 BOM)
+        run: npm run test:all
+
+  deploy:
+    name: Subir archivos a CDMON
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Subir archivos por FTP/FTPS seguro
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASS: ${{ secrets.FTP_PASS }}
+          FTP_TLS: ${{ inputs.ftp_tls && '1' || vars.CDMON_FTP_TLS || '0' }}
         run: node tools/deploy-cdmon.mjs

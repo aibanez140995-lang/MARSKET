@@ -356,7 +356,7 @@ test('T2-07c [S1-ALTO-01]: VERIFY_FLIGHT, RESOLVE_LAUNCH_LICENSE, INVALIDATE_AI_
 // ---------------------------------------------------------------------------
 test('T2-08: sanitizeStateForClient oculta DOC_2/secretos/rivales, segrega ETag por readerScope y sanitizeForLocalStorage limpia claves privadas', () => {
     const php = read('api/index.php');
-    const sanBlock = extractBlock(php, "function sanitizeStateForClient(", 4800);
+    const sanBlock = extractBlock(php, "function sanitizeStateForClient(", 6200);
     assert.equal(sanBlock.includes("unset(\$co['inactivityReports']);"), true);
     assert.equal(sanBlock.includes("unset(\$co['authVault'], \$co['roles'], \$co['accessCode']);"), true);
     assert.equal(sanBlock.includes("unset(\$t['pin']);"), true);

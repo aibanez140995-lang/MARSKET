@@ -287,6 +287,24 @@ function getDatabaseConnection(): PDO {
         $pdo->exec("PRAGMA user_version = 1140;");
     }
 
+    if ($isNewDb || $userVersion < 1141) {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS peer_evaluations (
+                company_id TEXT NOT NULL,
+                phase TEXT NOT NULL,
+                rater_role TEXT NOT NULL,
+                target_role TEXT NOT NULL,
+                score INTEGER NOT NULL,
+                reason_code TEXT DEFAULT NULL,
+                is_mvp INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                PRIMARY KEY (company_id, phase, rater_role, target_role)
+            );
+            CREATE INDEX IF NOT EXISTS idx_peer_eval_phase_co ON peer_evaluations(phase, company_id);
+        ");
+        $pdo->exec("PRAGMA user_version = 1141;");
+    }
+
     return $pdo;
 }
 
@@ -555,7 +573,14 @@ function seedInitialState(PDO $pdo): void {
 function syncStateMeta(PDO $pdo, array $state): void {
     $stmt = $pdo->prepare("
         INSERT OR REPLACE INTO state_meta (id, version, last_updated, config_updated_at, shared_updated_at, reset_epoch)
-        VALUES ('current', :v, :lu, :cu, :su, :re)
+        VALUES (
+            'current',
+            :v,
+            :lu,
+            :cu,
+            MAX(COALESCE((SELECT shared_updated_at FROM state_meta WHERE id = 'current'), 0), :su),
+            :re
+        )
     ");
     $stmt->execute([
         ':v' => (int)($state['version'] ?? 1),

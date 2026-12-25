@@ -510,8 +510,8 @@ Object.assign(ui, {
             const isEval = (currentTab === 'eval');
             const isDash = (currentTab === 'dash');
             const isOrbita = (currentTab === 'orbita');
-            const isMoreActiveTab = (currentTab === 'contracts' || currentTab === 'hr' || currentTab === 'dossier' || currentTab === 'market');
-            const moreActiveLabel = currentTab === 'hr' ? ' · Avisos HR' : (currentTab === 'contracts' ? ' · Contratos' : (currentTab === 'dossier' ? ' · Dossiers' : (currentTab === 'market' ? ' · Mercado' : '')));
+            const isMoreActiveTab = (currentTab === 'contracts' || currentTab === 'hr' || currentTab === 'peer_eval' || currentTab === 'dossier' || currentTab === 'market');
+            const moreActiveLabel = currentTab === 'hr' ? ' · Avisos HR' : (currentTab === 'peer_eval' ? ' · Coevaluación' : (currentTab === 'contracts' ? ' · Contratos' : (currentTab === 'dossier' ? ' · Dossiers' : (currentTab === 'market' ? ' · Mercado' : ''))));
             const moreMenuOpen = Boolean(this.teacherMoreMenuOpen);
             tabsHtml = `
             <div role="tablist" aria-label="Navegación Docente Aula" class="flex flex-wrap items-center gap-2 sm:gap-2.5 mb-3 sm:mb-4 border-b border-mars-border pb-2.5">
@@ -554,7 +554,11 @@ Object.assign(ui, {
                                 : (moreMenuOpen ? 'bg-slate-800 text-white border-mars-pink' : 'bg-mars-card text-mars-pink-soft border-mars-border hover:text-white hover:border-mars-pink/60')
                         }">
                         <span>⋯ Más${moreActiveLabel}</span>
-                        ${pendingHrAll > 0 ? `<span class="${isMoreActiveTab ? 'bg-black/90 text-white border border-white/40' : 'bg-mars-pink text-white'} px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black shrink-0">${pendingHrAll}</span>` : ''}
+                        ${pendingHrAll > 0
+                            ? `<span class="${isMoreActiveTab ? 'bg-black/90 text-white border border-white/40' : 'bg-mars-pink text-white'} px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black shrink-0">${pendingHrAll}</span>`
+                            : (['I', 'II', 'III', 'IV'].includes(String(state.data?.config?.peerEvalPhase || 'OFF').toUpperCase())
+                                ? `<span class="bg-emerald-500 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0" title="Coevaluación abierta">🚦</span>`
+                                : '')}
                         <span aria-hidden="true" class="text-[10px] opacity-80">${moreMenuOpen ? '▴' : '▾'}</span>
                     </button>
                     ${moreMenuOpen ? `
@@ -574,6 +578,12 @@ Object.assign(ui, {
                             class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors ${currentTab === 'hr' ? 'bg-mars-magenta text-white' : 'text-slate-200 hover:bg-slate-800'}">
                             <span>🕊️ Avisos de Participación (HR)</span>
                             ${pendingHrAll > 0 ? `<span class="bg-mars-magenta text-white border border-white/30 px-2 py-0.5 text-[10px] font-black rounded-full">${pendingHrAll}</span>` : ''}
+                        </button>
+                        <button type="button" role="menuitem"
+                            onclick="ui.navigateAdmin('peer_eval')"
+                            class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors ${currentTab === 'peer_eval' ? 'bg-mars-cyan text-black' : 'text-slate-200 hover:bg-slate-800'}">
+                            <span>🚦 Coevaluación de Equipo</span>
+                            ${['I', 'II', 'III', 'IV'].includes(String(state.data?.config?.peerEvalPhase || 'OFF').toUpperCase()) ? `<span class="bg-emerald-500 text-black px-1.5 py-0.5 text-[10px] font-mono font-black rounded">F-${this.escapeHTML(String(state.data.config.peerEvalPhase).toUpperCase())}</span>` : ''}
                         </button>
                         <button type="button" role="menuitem"
                             onclick="ui.navigateAdmin('contracts')"
@@ -632,6 +642,7 @@ Object.assign(ui, {
                     items: [
                         { id: 'inbox', icon: '💡', label: 'Buzón Consultas', badge: activeSuggsCount, tone: 'warning', badgeId: 'tab-badge-inbox' },
                         { id: 'hr', icon: '🕊️', label: 'Avisos HR', badge: pendingHrAll, tone: 'error' },
+                        { id: 'peer_eval', icon: '🚦', label: ['I', 'II', 'III', 'IV'].includes(String(state.data?.config?.peerEvalPhase || 'OFF').toUpperCase()) ? `Coevaluación (F-${String(state.data.config.peerEvalPhase).toUpperCase()})` : 'Coevaluación', badge: 0, tone: 'cyan' },
                         { id: 'startups', icon: '🔑', label: 'Startups y PINs', badge: pendingAuxAll, tone: 'success' },
                         { id: 'finance_admin', icon: '💰', label: 'Finanzas', badge: criticalBalanceCount, tone: 'error', badgeTitle: 'Startups con saldo crítico (< 300 €v)' },
                         { id: 'contracts', icon: '🤝', label: 'Contratos y Ventanas', badge: 0, tone: 'neutral' },
@@ -689,7 +700,7 @@ Object.assign(ui, {
                 activeItemObj = coordPinnedItems[0];
             }
             activeCoordItemLabel = `${activeItemObj.icon} ${activeItemObj.label}`;
-            this.adminMode = ['home', 'dash', 'eval', 'contracts', 'hr', 'inbox'].includes(currentTab) ? 'aula' : 'coord';
+            this.adminMode = ['home', 'dash', 'eval', 'contracts', 'hr', 'peer_eval', 'inbox'].includes(currentTab) ? 'aula' : 'coord';
 
             const renderBadgeSpan = (it, isActive) => {
                 const count = Number(it.badge || 0);
@@ -962,6 +973,7 @@ Object.assign(ui, {
                 case 'startups': subContainer.innerHTML = this.renderAdminStartups(); break;
                 case 'telemetry': subContainer.innerHTML = this.renderAdminTelemetry(); break;
                 case 'hr': subContainer.innerHTML = this.renderAdminHR(); break;
+                case 'peer_eval': subContainer.innerHTML = typeof this.renderAdminPeerEval === 'function' ? this.renderAdminPeerEval() : ''; break;
                 case 'catalog': subContainer.innerHTML = this.renderAdminCatalog(); break;
                 case 'settings': subContainer.innerHTML = this.renderAdminSettings(); break;
                 case 'contract_windows': subContainer.innerHTML = typeof this.renderAdminContractWindowsTab === 'function' ? this.renderAdminContractWindowsTab() : ''; break;
@@ -1600,9 +1612,30 @@ Object.assign(ui, {
         URL.revokeObjectURL(url);
     },
 
-    downloadStateJSON() {
+    async downloadStateJSON() {
+        const dateTag = new Date().toISOString().split('T')[0];
+        const isCoord = Boolean(state.user && (state.user.isCoordinator || (typeof state.user.role === 'string' && state.user.role.startsWith('COORD'))));
+        if (isCoord && typeof fetch === 'function' && typeof state.getAuthToken === 'function') {
+            try {
+                const token = state.getAuthToken(state.user, state.data);
+                const res = await fetch('/api/state?action=get_backup&type=live', {
+                    method: 'GET',
+                    headers: { 'X-Marsket-Auth': token },
+                    cache: 'no-store'
+                });
+                if (res && res.ok) {
+                    const livePayload = await res.json();
+                    if (livePayload && typeof livePayload === 'object' && livePayload.companies) {
+                        this.downloadFile(JSON.stringify(livePayload, null, 2), 'json', `marsket_backup_${dateTag}.json`);
+                        return;
+                    }
+                }
+            } catch (_) {
+                // Respaldo local si no hay conexión
+            }
+        }
         const jsonStr = JSON.stringify(state.data, null, 2);
-        this.downloadFile(jsonStr, 'json', `marsket_backup_${new Date().toISOString().split('T')[0]}.json`);
+        this.downloadFile(jsonStr, 'json', `marsket_backup_${dateTag}.json`);
     },
 
     async forceCloudBackup(type) {
@@ -1672,6 +1705,7 @@ Object.assign(ui, {
                             const errJson = await res.json().catch(() => ({}));
                             throw new Error(errJson.message || errJson.error || `HTTP ${res.status}`);
                         }
+                        delete candidateData._peerEvaluationsBackup;
                         state.data = candidateData;
                         try { localStorage.setItem('marsket_reset_epoch', String(candidateData.resetEpoch || 0)); } catch(e) {}
                         state.saveLocalOnly();

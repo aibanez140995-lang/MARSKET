@@ -1429,6 +1429,12 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
             }
             $coBalance = round($initBal + $deltaSum, 2);
         }
+        $fin04InsPaid = (isset($co['contestInsurance']) && is_array($co['contestInsurance']))
+            ? max(0.0, (float)($co['contestInsurance']['paidEurV'] ?? 0.0))
+            : 0.0;
+        if ($coBalance > 0.0 && $fin04InsPaid > 0.0) {
+            $coBalance = round($coBalance + $fin04InsPaid, 2);
+        }
         if ($coBalance >= 1200.0) {
             $tryGrant('FIN_04', $curPhase, [
                 'balanceEurV' => round($coBalance, 2),
@@ -1737,7 +1743,77 @@ function computeTierFromIgeAndBarsServer(float $ige, array $bars): array {
     ];
 }
 
-function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
+function computeLinearPercentileServer(array $positiveValues, float $p = 0.90): float {
+    $vals = [];
+    foreach ($positiveValues as $v) {
+        $f = (float)$v;
+        if (is_finite($f) && $f > 0.0) {
+            $vals[] = $f;
+        }
+    }
+    $n = count($vals);
+    if ($n === 0) return 0.0;
+    sort($vals, SORT_NUMERIC);
+    if ($n === 1) return (float)$vals[0];
+    $pClamped = max(0.0, min(1.0, $p));
+    $idx = $pClamped * ($n - 1);
+    $lo = (int)floor($idx);
+    $hi = (int)ceil($idx);
+    if ($lo === $hi) return (float)$vals[$lo];
+    $frac = $idx - $lo;
+    return (float)($vals[$lo] + ($frac * ($vals[$hi] - $vals[$lo])));
+}
+
+function computeTechBenchmarksFromSamplesServer(array $hPositiveVals, array $ePositiveVals, string $formulaVersion = 'v2_p90_hybrid'): array {
+    $hVals = [];
+    foreach ($hPositiveVals as $hv) {
+        $f = (float)$hv;
+        if (is_finite($f) && $f > 0.0) $hVals[] = $f;
+    }
+    $eVals = [];
+    foreach ($ePositiveVals as $ev) {
+        $f = (float)$ev;
+        if (is_finite($f) && $f > 0.0) $eVals[] = $f;
+    }
+    $normFormula = ($formulaVersion === 'v1_max') ? 'v1_max' : 'v2_p90_hybrid';
+    $sampleSizeH = count($hVals);
+    $sampleSizeE = count($eVals);
+    $maxH = $sampleSizeH > 0 ? (float)max($hVals) : 0.0;
+    $maxE = $sampleSizeE > 0 ? (float)max($eVals) : 0.0;
+    $p90H = $sampleSizeH > 0 ? computeLinearPercentileServer($hVals, 0.90) : 0.0;
+    $p90E = $sampleSizeE > 0 ? computeLinearPercentileServer($eVals, 0.90) : 0.0;
+
+    $modeH = ($normFormula === 'v1_max')
+        ? 'v1_max'
+        : (($sampleSizeH >= 5 && $p90H > 0.0) ? 'p90_hybrid' : 'max_fallback');
+    $modeE = ($normFormula === 'v1_max')
+        ? 'v1_max'
+        : (($sampleSizeE >= 5 && $p90E > 0.0) ? 'p90_hybrid' : 'max_fallback');
+
+    return [
+        'formulaVersion' => $normFormula,
+        'maxH' => round($maxH, 4),
+        'p90H' => round($p90H, 4),
+        'sampleSizeH' => $sampleSizeH,
+        'modeH' => $modeH,
+        'maxE' => round($maxE, 6),
+        'p90E' => round($p90E, 6),
+        'sampleSizeE' => $sampleSizeE,
+        'modeE' => $modeE
+    ];
+}
+
+function computeHybridP90MaxRatioServer(float $value, float $p90, float $max, int $sampleSize, string $formulaVersion = 'v2_p90_hybrid'): float {
+    if (!is_finite($value) || $value <= 0.0) return 0.0;
+    if ($formulaVersion === 'v1_max' || $sampleSize < 5 || !is_finite($p90) || $p90 <= 0.0) {
+        return (is_finite($max) && $max > 0.0) ? min(1.0, $value / $max) : 0.0;
+    }
+    $rP90 = min(1.0, $value / $p90);
+    $rMax = (is_finite($max) && $max > 0.0) ? min(1.0, $value / $max) : $rP90;
+    return min(1.0, (0.90 * $rP90) + (0.10 * $rMax));
+}
+
+function computeAllCardMetricsServer(?\PDO $pdo, array $state, ?array $fixedTechBenchmarks = null): array {
     $companies = is_array($state['companies'] ?? null) ? $state['companies'] : [];
     if (count($companies) === 0) return [];
 
@@ -1747,55 +1823,57 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
 
     // 1. Lecturas reales en Órbita por empresa desde SQLite
     $orbitaReadsByCo = [];
-    try {
-        $stmtReads = $pdo->query("SELECT company_id, COUNT(DISTINCT article_id) AS cnt FROM orbita_reads GROUP BY company_id");
-        if ($stmtReads) {
-            foreach ($stmtReads->fetchAll(\PDO::FETCH_ASSOC) as $r) {
-                $orbitaReadsByCo[(string)$r['company_id']] = (int)$r['cnt'];
+    if ($pdo !== null) {
+        try {
+            $stmtReads = $pdo->query("SELECT company_id, COUNT(DISTINCT article_id) AS cnt FROM orbita_reads GROUP BY company_id");
+            if ($stmtReads) {
+                foreach ($stmtReads->fetchAll(\PDO::FETCH_ASSOC) as $r) {
+                    $orbitaReadsByCo[(string)$r['company_id']] = (int)$r['cnt'];
+                }
             }
+        } catch (\Throwable $e) {
+            $orbitaReadsByCo = [];
         }
-    } catch (\Throwable $e) {
-        $orbitaReadsByCo = [];
     }
 
-    // 2. Máximos globales de la promoción (excluyendo TEST)
-    $promoMaxE = 0.0;
-    $promoMaxH = 0.0;
-    $flightStatsByCo = [];
-    foreach ($companies as $cid => $co) {
-        if (!is_array($co)) continue;
-        $cidStr = (string)$cid;
-        $bomFloor = calculateBomCostServer($co);
-        $bestE = 0.0;
-        $maxH = 0.0;
-        $verifiedVideoCount = 0;
-        $pendingVideoCount = 0;
-        foreach (($co['flightTests'] ?? []) as $ft) {
-            if (!is_array($ft)) continue;
-            $vUrl = trim((string)($ft['videoUrl'] ?? ''));
-            if ($vUrl === '' || !isValidDriveUrlServer($vUrl)) continue;
-            if (empty($ft['verified'])) {
-                $pendingVideoCount++;
-                continue;
-            }
-            $verifiedVideoCount++;
-            $h = (float)($ft['heightVerifiedMm'] ?? $ft['heightMm'] ?? ($ft['height'] ?? 0));
-            $verC = (float)($ft['costVerifiedEurV'] ?? 0);
-            $c = ($verC > 0.0) ? $verC : max((float)($ft['costEurV'] ?? 0), $bomFloor);
-            $eVal = $c > 0.0 ? ($h / $c) : (float)($ft['efficiency'] ?? 0);
-            if ($h > $maxH) $maxH = $h;
-            if ($eVal > $bestE) $bestE = $eVal;
+    // 2. Referencias globales de la promoción (excluyendo TEST): híbrido 90% P90 + 10% Máximo (o baremo congelado de Duelo)
+    $reqFormula = is_array($fixedTechBenchmarks)
+        ? ((($fixedTechBenchmarks['formulaVersion'] ?? '') === 'v1_max') ? 'v1_max' : 'v2_p90_hybrid')
+        : 'v2_p90_hybrid';
+    $flightPack = computePromoFlightStatsAndBenchmarksServer($state, $reqFormula);
+    $flightStatsByCo = $flightPack['flightStatsByCo'];
+    $liveBench = $flightPack['benchmarks'];
+
+    $effFormula = $liveBench['formulaVersion'];
+    $effMaxH = (float)$liveBench['maxH'];
+    $effP90H = (float)$liveBench['p90H'];
+    $effSampleH = (int)$liveBench['sampleSizeH'];
+    $effModeH = (string)$liveBench['modeH'];
+
+    $effMaxE = (float)$liveBench['maxE'];
+    $effP90E = (float)$liveBench['p90E'];
+    $effSampleE = (int)$liveBench['sampleSizeE'];
+    $effModeE = (string)$liveBench['modeE'];
+
+    if (is_array($fixedTechBenchmarks)) {
+        $freezeZero = !empty($fixedTechBenchmarks['freezeZero']);
+        $snapMaxH = (float)($fixedTechBenchmarks['maxH'] ?? 0.0);
+        if ((is_finite($snapMaxH) && $snapMaxH > 0.0) || ($freezeZero && array_key_exists('maxH', $fixedTechBenchmarks))) {
+            $effMaxH = max(0.0, $snapMaxH);
+            $effP90H = max(0.0, (float)($fixedTechBenchmarks['p90H'] ?? $effMaxH));
+            $effSampleH = max(0, (int)($fixedTechBenchmarks['sampleSizeH'] ?? 0));
+            $effModeH = ($effFormula === 'v1_max')
+                ? 'v1_max'
+                : (($effSampleH >= 5 && $effP90H > 0.0) ? 'p90_hybrid' : 'max_fallback');
         }
-        $flightStatsByCo[$cidStr] = [
-            'bestE' => $bestE,
-            'maxH' => $maxH,
-            'verifiedVideoCount' => $verifiedVideoCount,
-            'pendingVideoCount' => $pendingVideoCount,
-            'bomFloor' => $bomFloor
-        ];
-        if (!isTestCompanyArr($co, $cidStr)) {
-            if ($bestE > $promoMaxE) $promoMaxE = $bestE;
-            if ($maxH > $promoMaxH) $promoMaxH = $maxH;
+        $snapMaxE = (float)($fixedTechBenchmarks['maxE'] ?? 0.0);
+        if ((is_finite($snapMaxE) && $snapMaxE > 0.0) || ($freezeZero && array_key_exists('maxE', $fixedTechBenchmarks))) {
+            $effMaxE = max(0.0, $snapMaxE);
+            $effP90E = max(0.0, (float)($fixedTechBenchmarks['p90E'] ?? $effMaxE));
+            $effSampleE = max(0, (int)($fixedTechBenchmarks['sampleSizeE'] ?? 0));
+            $effModeE = ($effFormula === 'v1_max')
+                ? 'v1_max'
+                : (($effSampleE >= 5 && $effP90E > 0.0) ? 'p90_hybrid' : 'max_fallback');
         }
     }
 
@@ -1852,8 +1930,8 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
 
         // --- Técnico ---
         $fs = $flightStatsByCo[$cidStr] ?? ['bestE' => 0.0, 'maxH' => 0.0, 'verifiedVideoCount' => 0, 'pendingVideoCount' => 0, 'bomFloor' => 0.0];
-        $eRatio = ($promoMaxE > 0.0) ? min(1.0, $fs['bestE'] / $promoMaxE) : 0.0;
-        $hRatio = ($promoMaxH > 0.0) ? min(1.0, $fs['maxH'] / $promoMaxH) : 0.0;
+        $eRatio = computeHybridP90MaxRatioServer((float)$fs['bestE'], $effP90E, $effMaxE, $effSampleE, $effFormula);
+        $hRatio = computeHybridP90MaxRatioServer((float)$fs['maxH'], $effP90H, $effMaxH, $effSampleH, $effFormula);
         $prelimDv = $co['deliverables']['preliminaryReport'] ?? null;
         $hasPrelim = is_array($prelimDv) && !empty($prelimDv['driveUrl']) && ($prelimDv['status'] ?? '') === 'DELIVERED_TO_TEACHER';
         $hojaDv = $co['deliverables']['hoja_taller_fyq'] ?? null;
@@ -1926,7 +2004,14 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
         }
         $hasFirstPurchase = ($approvedPurchasesCount > 0);
         $purchaseActivityFactor = min(1.0, max($approvedPurchasesCount / 3.0, $approvedSpendEurV / 300.0));
+        // Neutralizar en el IGE Económico y barra FIN la póliza activa del Seguro de 2.º Lanzamiento Fase V (si el saldo real sigue > 0 €v)
+        $contestInsPaidEcon = (isset($co['contestInsurance']) && is_array($co['contestInsurance']))
+            ? max(0.0, (float)($co['contestInsurance']['paidEurV'] ?? 0.0))
+            : 0.0;
         $effectiveCapital = ($bal > 0.0) ? ($bal + (0.60 * min(600.0, $approvedSpendEurV))) : 0.0;
+        if ($bal > 0.0 && $contestInsPaidEcon > 0.0) {
+            $effectiveCapital = round($effectiveCapital + $contestInsPaidEcon, 2);
+        }
         $liquidityRatio = ($hasFirstPurchase && $bal > 0.0) ? (min(1.0, $effectiveCapital / 1000.0) * $purchaseActivityFactor) : 0.0;
         $econRatio = min(1.0, (0.40 * $contractsRatio) + (0.35 * $sponsorRatio) + (0.25 * $liquidityRatio));
 
@@ -2329,7 +2414,16 @@ function computeAllCardMetricsServer(\PDO $pdo, array $state): array {
                         'pendingVideoFlights' => (int)($fs['pendingVideoCount'] ?? 0),
                         'tecEarlyRatio' => round($tecEarlyRatio, 4),
                         'eRatio' => round($eRatio, 4),
-                        'hRatio' => round($hRatio, 4)
+                        'hRatio' => round($hRatio, 4),
+                        'promoP90H' => round($effP90H, 1),
+                        'promoMaxH' => round($effMaxH, 1),
+                        'sampleSizeH' => $effSampleH,
+                        'techNormModeH' => $effModeH,
+                        'promoP90E' => round($effP90E, 4),
+                        'promoMaxE' => round($effMaxE, 4),
+                        'sampleSizeE' => $effSampleE,
+                        'techNormModeE' => $effModeE,
+                        'techFormulaVersion' => $effFormula
                     ]
                 ],
                 [
@@ -3397,6 +3491,80 @@ function reconcileDuelExclusiveMedalsServer(array &$state, bool $isTestScope, in
     ];
 }
 
+function computePromoFlightStatsAndBenchmarksServer(array $state, string $formulaVersion = 'v2_p90_hybrid'): array {
+    $companies = is_array($state['companies'] ?? null) ? $state['companies'] : [];
+    $promoHValues = [];
+    $promoEValues = [];
+    $flightStatsByCo = [];
+
+    foreach ($companies as $cid => $co) {
+        if (!is_array($co)) continue;
+        $cidStr = (string)$cid;
+        $bomFloor = calculateBomCostServer($co);
+        $bestE = 0.0;
+        $maxH = 0.0;
+        $verifiedVideoCount = 0;
+        $pendingVideoCount = 0;
+        foreach (($co['flightTests'] ?? []) as $ft) {
+            if (!is_array($ft)) continue;
+            $vUrl = trim((string)($ft['videoUrl'] ?? ''));
+            if ($vUrl === '' || !isValidDriveUrlServer($vUrl)) continue;
+            if (empty($ft['verified'])) {
+                $pendingVideoCount++;
+                continue;
+            }
+            $verifiedVideoCount++;
+            $h = (float)($ft['heightVerifiedMm'] ?? $ft['heightMm'] ?? ($ft['height'] ?? 0));
+            $verC = (float)($ft['costVerifiedEurV'] ?? 0);
+            $c = ($verC > 0.0) ? $verC : max((float)($ft['costEurV'] ?? 0), $bomFloor);
+            $eVal = $c > 0.0 ? ($h / $c) : (float)($ft['efficiency'] ?? 0);
+            if (is_finite($h) && $h > $maxH) $maxH = $h;
+            if (is_finite($eVal) && $eVal > $bestE) $bestE = $eVal;
+        }
+        $flightStatsByCo[$cidStr] = [
+            'bestE' => $bestE,
+            'maxH' => $maxH,
+            'verifiedVideoCount' => $verifiedVideoCount,
+            'pendingVideoCount' => $pendingVideoCount,
+            'bomFloor' => $bomFloor
+        ];
+        if (!isTestCompanyArr($co, $cidStr)) {
+            if ($maxH > 0.0) $promoHValues[] = $maxH;
+            if ($bestE > 0.0) $promoEValues[] = $bestE;
+        }
+    }
+
+    $benchmarks = computeTechBenchmarksFromSamplesServer($promoHValues, $promoEValues, $formulaVersion);
+    return [
+        'flightStatsByCo' => $flightStatsByCo,
+        'benchmarks' => $benchmarks
+    ];
+}
+
+function computePromoTechBenchmarksServer(array $state, string $formulaVersion = 'v2_p90_hybrid'): array {
+    $res = computePromoFlightStatsAndBenchmarksServer($state, $formulaVersion);
+    return $res['benchmarks'];
+}
+
+function resolveDuelWindowCardMetricsServer(?\PDO $pdo, array $state, array $window, ?array $fallbackCardMetrics = null): array {
+    $benchSnap = is_array($window['benchmarkSnap'] ?? null) ? $window['benchmarkSnap'] : null;
+    $winFormula = trim((string)($window['igeFormulaVersion'] ?? ''));
+    if ($benchSnap !== null) {
+        if ($winFormula === '') {
+            $winFormula = (string)($benchSnap['formulaVersion'] ?? 'v2_p90_hybrid');
+        }
+        $fixed = $benchSnap;
+        $fixed['formulaVersion'] = ($winFormula === 'v1_max') ? 'v1_max' : 'v2_p90_hybrid';
+        $fixed['freezeZero'] = (strtolower(trim((string)($window['scope'] ?? ''))) === 'test');
+        return computeAllCardMetricsServer($pdo, $state, $fixed);
+    }
+    // Ventanas heredadas anteriores al Bloque 2 (sin benchmarkSnap ni igeFormulaVersion): respetar v1_max para evitar saltos artificiales de ΔIGE
+    if ($winFormula === '' || $winFormula === 'v1_max') {
+        return computeAllCardMetricsServer($pdo, $state, ['formulaVersion' => 'v1_max']);
+    }
+    return is_array($fallbackCardMetrics) ? $fallbackCardMetrics : computeAllCardMetricsServer($pdo, $state);
+}
+
 function settleDuelWindowServer(\PDO $pdo, array &$state, string $scope, string $windowId, int $nowMs): array {
     $scopeKey = ($scope === 'test') ? 'test' : 'promo';
     $state['duels'] = normalizeDuelsStateServer($state['duels'] ?? []);
@@ -3416,7 +3584,8 @@ function settleDuelWindowServer(\PDO $pdo, array &$state, string $scope, string 
     }
 
     $cardMetrics = computeAllCardMetricsServer($pdo, $state);
-    $live = computeDuelWindowLiveScoresServer($windows[$targetIdx], $state, $cardMetrics, $nowMs);
+    $duelCardMetrics = resolveDuelWindowCardMetricsServer($pdo, $state, $windows[$targetIdx], $cardMetrics);
+    $live = computeDuelWindowLiveScoresServer($windows[$targetIdx], $state, $duelCardMetrics, $nowMs);
     $results = $live['results'];
     $stockOn = isFeatureEnabledServer('stockMarket', $state, null, $scopeKey === 'test' ? 'sandbox_master' : '');
     $modifiedCos = [];
@@ -3519,7 +3688,7 @@ function settleDuelWindowServer(\PDO $pdo, array &$state, string $scope, string 
     ];
 }
 
-function sanitizeDuelsForClientServer(array $state, string $viewerKind, ?string $viewerCompanyId, array $cardMetrics, int $nowMs): array {
+function sanitizeDuelsForClientServer(array $state, string $viewerKind, ?string $viewerCompanyId, array $cardMetrics, int $nowMs, ?\PDO $pdo = null): array {
     $duels = normalizeDuelsStateServer($state['duels'] ?? []);
     $isCoord = ($viewerKind === 'coord');
     $isTeacher = ($viewerKind === 'teacher');
@@ -3570,7 +3739,8 @@ function sanitizeDuelsForClientServer(array $state, string $viewerKind, ?string 
             $resultsOut = [];
             $virtualStatsOut = ['deltaIge' => 0.0, 'deltaIgeCause' => 'NEUTRAL', 'bonusPts' => 0, 'totalPts' => 0.0];
             if ($wStatus === 'OPEN') {
-                $live = computeDuelWindowLiveScoresServer($w, $state, $cardMetrics, $nowMs);
+                $winMetrics = resolveDuelWindowCardMetricsServer($pdo, $state, $w, $cardMetrics);
+                $live = computeDuelWindowLiveScoresServer($w, $state, $winMetrics, $nowMs);
                 $effectiveStatus = $live['effectiveStatus'];
                 $resultsOut = $live['results'];
                 if (is_array($live['virtualStats'] ?? null)) {
@@ -3613,11 +3783,20 @@ function sanitizeDuelsForClientServer(array $state, string $viewerKind, ?string 
                 'settledAt' => $w['settledAt'] ?? null,
                 'groups' => is_array($w['groups'] ?? null) ? $w['groups'] : [],
                 'results' => !empty($sanitizedResults) ? $sanitizedResults : new \stdClass(),
-                'virtualStats' => $virtualStatsOut
+                'virtualStats' => $virtualStatsOut,
+                'igeFormulaVersion' => (string)($w['igeFormulaVersion'] ?? (is_array($w['benchmarkSnap'] ?? null) ? 'v2_p90_hybrid' : 'v1_max')),
+                'benchmarkFrozen' => is_array($w['benchmarkSnap'] ?? null) && (
+                    ((float)($w['benchmarkSnap']['maxH'] ?? 0.0) > 0.0)
+                    || ((float)($w['benchmarkSnap']['maxE'] ?? 0.0) > 0.0)
+                    || ($scKey === 'test')
+                )
             ];
-            // snapshots SOLO visible para Coordinación/Docentes (nunca para alumnos ni VIP-0000)
+            // snapshots y benchmarkSnap SOLO visibles para Coordinación/Docentes (nunca para alumnos ni VIP-0000)
             if ($isCoord || $isTeacher) {
                 $cleanWin['snapshots'] = is_array($w['snapshots'] ?? null) && !empty($w['snapshots']) ? $w['snapshots'] : new \stdClass();
+                if (is_array($w['benchmarkSnap'] ?? null)) {
+                    $cleanWin['benchmarkSnap'] = $w['benchmarkSnap'];
+                }
             }
             if ($isCoord && $wStatus === 'OPEN') {
                 $cleanWin['pendingReview'] = computeDuelPendingReviewCountsServer($state, $scKey === 'test');

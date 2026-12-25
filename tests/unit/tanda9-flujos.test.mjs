@@ -112,7 +112,7 @@ test('T9-01c [C1-11]: LEN y LYE aprueban directamente acciones DOC_12 en cliente
 test('T9-01d [C1-16]: DOC_6 pide confirmación al votar, bloquea cierre 0-0 y AUXILIAR puede reportar a su titular en HR', async () => {
     const php = read('api/index.php');
     const hrBlock = extractBlock(php, "case 'SUBMIT_HR_REPORT':", 1200);
-    assert.equal(hrBlock.includes('if ($reportedDept === strtoupper($rawRole))'), true);
+    assert.equal(hrBlock.includes('if ($reportedDept === normalizeStudentRawRoleServer((string)$rawRole))'), true);
     assert.equal(hrBlock.includes('strtoupper($effectiveRole)'), false);
 
     const motionPost = extractBlock(php, "// Proteger votingMotions:", 2200);

@@ -2220,7 +2220,22 @@ Object.assign(ui, {
         const pen = bd.penalties || { totalPts: 0, capPts: 15, items: [] };
         const formatBlockDetail = (b) => {
             const d = b.detail || {};
-            if (b.key === 'tech') return `Mejor E: ${Number(d.bestE || 0).toFixed(2)} · Altura máx: ${Number(d.maxHeightMm || 0)} mm · Vuelos verif.: ${Number(d.verifiedFlights || 0)}${Number(d.pendingVideoFlights || 0) > 0 ? ` (+${Number(d.pendingVideoFlights)} pend.)` : ''}${d.tecEarlyRatio !== undefined ? ` · Hitos ing.: ${Math.round(Number(d.tecEarlyRatio || 0) * 100)}%` : ''}`;
+            if (b.key === 'tech') {
+                let normSuffix = '';
+                if (d.techNormModeH === 'p90_hybrid' || d.techNormModeE === 'p90_hybrid') {
+                    const hPart = d.techNormModeH === 'p90_hybrid'
+                        ? `H: P90 ${Number(d.promoP90H || 0).toFixed(0)} / Máx ${Number(d.promoMaxH || 0).toFixed(0)} mm [n=${Number(d.sampleSizeH || 0)}]`
+                        : `H: Máx ${Number(d.promoMaxH || 0).toFixed(0)} mm [n=${Number(d.sampleSizeH || 0)}]`;
+                    const ePart = d.techNormModeE === 'p90_hybrid'
+                        ? `E: P90 ${Number(d.promoP90E || 0).toFixed(2)} / Máx ${Number(d.promoMaxE || 0).toFixed(2)} [n=${Number(d.sampleSizeE || 0)}]`
+                        : `E: Máx ${Number(d.promoMaxE || 0).toFixed(2)} [n=${Number(d.sampleSizeE || 0)}]`;
+                    normSuffix = ` · Ref. 90% P90 / 10% Máx (${hPart}; ${ePart})`;
+                } else if (d.sampleSizeH !== undefined) {
+                    const fallbackHint = (d.techNormModeH === 'max_fallback' || d.techNormModeE === 'max_fallback') ? ' < 5' : '';
+                    normSuffix = ` · Ref. Máx (nH=${Number(d.sampleSizeH || 0)}, nE=${Number(d.sampleSizeE || 0)}${fallbackHint})`;
+                }
+                return `Mejor E: ${Number(d.bestE || 0).toFixed(2)} · Altura máx: ${Number(d.maxHeightMm || 0)} mm · Vuelos verif.: ${Number(d.verifiedFlights || 0)}${Number(d.pendingVideoFlights || 0) > 0 ? ` (+${Number(d.pendingVideoFlights)} pend.)` : ''}${d.tecEarlyRatio !== undefined ? ` · Hitos ing.: ${Math.round(Number(d.tecEarlyRatio || 0) * 100)}%` : ''}${normSuffix}`;
+            }
             if (b.key === 'econ') return `Saldo: ${Number(d.balance || 0).toFixed(0)} €v · Contratos: ${d.completedContracts || 0}/${d.contractsDenom || 4}${Number(d.signedContracts || 0) > 0 ? ` (+${Number(d.signedContracts)} en curso)` : ''} · Sponsor: ${d.sponsorTier || 'Ninguno'}${Number(d.activeMktCampaigns || 0) > 0 ? ` · Campañas MKT: ${Number(d.activeMktCampaigns)}` : ''}${d.hasFirstPurchase === false ? ' · Liquidez pendiente de 1.ª compra' : (d.purchaseActivityFactor !== undefined && Number(d.purchaseActivityFactor) < 1 ? ` · Actividad compras: ${Math.round(Number(d.purchaseActivityFactor) * 100)}%` : '')}`;
             if (b.key === 'acad') {
                 const subEntries = Object.entries(d.bySubject || {}).map(([k, v]) => {

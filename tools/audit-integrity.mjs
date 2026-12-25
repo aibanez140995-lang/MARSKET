@@ -32,13 +32,13 @@ const FILES = [
     'js/ui-docente-contest.js'
 ];
 
-// Cargar baseline oficial desde scratch si existe, o usar la línea base validada de ULTIMA_VERSION_BUENA
-const SCRATCH_BASELINE = 'C:/Users/aiban/.gemini/antigravity/brain/24b00a02-2bbb-4d25-b67b-70b9ccb1cfdb/scratch/baseline_inventory.json';
+// Cargar baseline opcional por variable de entorno, o usar la línea base validada embebida
+const ENV_BASELINE_PATH = process.env.MARSKET_BASELINE_PATH ? path.resolve(process.env.MARSKET_BASELINE_PATH) : '';
 let BASELINE_FUNCTIONS = null;
 
-if (fs.existsSync(SCRATCH_BASELINE)) {
+if (ENV_BASELINE_PATH && fs.existsSync(ENV_BASELINE_PATH)) {
     try {
-        const raw = JSON.parse(fs.readFileSync(SCRATCH_BASELINE, 'utf8'));
+        const raw = JSON.parse(fs.readFileSync(ENV_BASELINE_PATH, 'utf8'));
         if (raw && raw.definedFunctions) {
             BASELINE_FUNCTIONS = raw.definedFunctions;
         }
@@ -94,7 +94,73 @@ if (!BASELINE_FUNCTIONS) {
     };
 }
 
-function runAudit() {
+const BOM_TEXT_EXTENSIONS = new Set([
+    '.php', '.js', '.mjs', '.cjs', '.html', '.css', '.json', '.yml', '.yaml', '.md'
+]);
+const BOM_TEXT_BASENAMES = new Set(['.htaccess', '.gitignore']);
+const BOM_IGNORED_DIRS = new Set(['.git', 'node_modules', 'data', 'scratch', 'test-results', 'assets']);
+
+export function scanUtf8Bom(rootDir = ROOT) {
+    const filesWithBom = [];
+    let scannedFilesCount = 0;
+
+    function inspectFile(fullPath) {
+        scannedFilesCount++;
+        try {
+            const fd = fs.openSync(fullPath, 'r');
+            try {
+                const buf = Buffer.alloc(3);
+                const bytesRead = fs.readSync(fd, buf, 0, 3, 0);
+                if (bytesRead === 3 && buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) {
+                    filesWithBom.push(path.relative(rootDir, fullPath).replace(/\\/g, '/'));
+                }
+            } finally {
+                fs.closeSync(fd);
+            }
+        } catch (e) {
+            // Ignorar archivos inaccesibles
+        }
+    }
+
+    function walk(dir) {
+        let entries;
+        try {
+            entries = fs.readdirSync(dir, { withFileTypes: true });
+        } catch (e) {
+            return;
+        }
+        for (const entry of entries) {
+            if (entry.isSymbolicLink()) continue;
+            const fullPath = path.join(dir, entry.name);
+            if (entry.isDirectory()) {
+                if (BOM_IGNORED_DIRS.has(entry.name)) {
+                    // Excepción crítica CDMON: data/.htaccess se despliega a Apache aunque data/ contenga SQLite
+                    if (entry.name === 'data') {
+                        const dataHtaccess = path.join(fullPath, '.htaccess');
+                        try {
+                            if (fs.existsSync(dataHtaccess) && fs.lstatSync(dataHtaccess).isFile()) {
+                                inspectFile(dataHtaccess);
+                            }
+                        } catch (e) {}
+                    }
+                    continue;
+                }
+                walk(fullPath);
+                continue;
+            }
+            if (!entry.isFile()) continue;
+            const ext = path.extname(entry.name).toLowerCase();
+            if (!BOM_TEXT_EXTENSIONS.has(ext) && !BOM_TEXT_BASENAMES.has(entry.name)) continue;
+            inspectFile(fullPath);
+        }
+    }
+
+    walk(rootDir);
+    filesWithBom.sort();
+    return { scannedFilesCount, filesWithBom };
+}
+
+export function runAudit() {
     const report = {
         timestamp: new Date().toISOString(),
         version: '1.0.19b',
@@ -462,19 +528,24 @@ function runAudit() {
         }
     }
 
+    // 5B. AUDITORÍA DE UTF-8 BOM (evita HTTP 500 en Apache/CDMON)
+    report.bomAudit = scanUtf8Bom(ROOT);
+
     // 6. RESUMEN Y CRITERIO DE ACEPTACIÓN
     report.summary.brokenReferencesCount = report.brokenReferences.length;
     report.summary.missingHandlersCount = report.handlers.broken.length;
     report.summary.regressionsCount = report.regressionsVsBaseline.length;
     report.summary.duplicateIdsCount = report.idAudit.duplicateStaticIds.length;
     report.summary.missingReferencedIdsCount = report.idAudit.missingReferencedIds.length;
+    report.summary.bomFilesCount = report.bomAudit.filesWithBom.length;
 
     const isSuccess = (
         report.summary.brokenReferencesCount === 0 &&
         report.summary.missingHandlersCount === 0 &&
         report.summary.regressionsCount === 0 &&
         report.summary.duplicateIdsCount === 0 &&
-        report.summary.missingReferencedIdsCount === 0
+        report.summary.missingReferencedIdsCount === 0 &&
+        report.summary.bomFilesCount === 0
     );
 
     report.summary.status = isSuccess ? 'PASS' : 'FAIL';
@@ -482,9 +553,22 @@ function runAudit() {
     return report;
 }
 
-const audit = runAudit();
-console.log(JSON.stringify(audit, null, 2));
+function resolveRealPathSafe(p) {
+    try {
+        return fs.realpathSync(p);
+    } catch (e) {
+        return path.resolve(p);
+    }
+}
 
-if (audit.summary.status !== 'PASS') {
-    process.exitCode = 1;
+const isDirectExecution = Boolean(
+    process.argv[1] && resolveRealPathSafe(process.argv[1]) === resolveRealPathSafe(__filename)
+);
+if (isDirectExecution) {
+    const audit = runAudit();
+    console.log(JSON.stringify(audit, null, 2));
+
+    if (audit.summary.status !== 'PASS') {
+        process.exitCode = 1;
+    }
 }
