@@ -490,14 +490,17 @@ Object.assign(ui, {
                 ${flightTestsArr.length === 0 ? `<p class="text-slate-400 italic py-2">Aún no hay ensayos de vuelo registrados por I+D.</p>` : `
                 <div class="space-y-2 pt-2">
                     ${flightTestsArr.map((ft, idx) => {
-                        const hMm = ft.heightMm !== undefined ? Number(ft.heightMm) : (Number(ft.heightM || 0) * 1000);
+                        const hRaw = ft.heightMm !== undefined ? Number(ft.heightMm) : (Number(ft.heightM || 0) * 1000);
+                        const hMm = (ft.verified && ft.heightVerifiedMm != null && Number.isFinite(Number(ft.heightVerifiedMm)) && Number(ft.heightVerifiedMm) > 0) ? Number(ft.heightVerifiedMm) : hRaw;
+                        const cVal = (ft.verified && ft.costVerifiedEurV != null && Number.isFinite(Number(ft.costVerifiedEurV)) && Number(ft.costVerifiedEurV) > 0) ? Number(ft.costVerifiedEurV) : Number(ft.costEurV || 0);
+                        const eVal = (ft.verified && cVal > 0) ? (hMm / cVal) : Number(ft.efficiency || 0);
                         return `
                         <div class="bg-black/60 border border-slate-800 p-2.5 rounded flex flex-wrap justify-between items-center gap-2 font-mono">
                             <div class="min-w-0">
-                                <span class="text-white font-bold">#${idx + 1} · ${this.escapeHTML(ft.bottle || 'Cohete')}</span>
-                                <span class="block text-[11px] text-slate-400">${this.escapeHTML(String(ft.date || '').slice(0, 10))} · Altura: ${hMm.toFixed(0)} mm · Coste: ${Number(ft.costEurV || 0).toFixed(2)} €v</span>
+                                <span class="text-white font-bold">#${idx + 1} · ${this.escapeHTML(ft.bottle || 'Cohete')}${ft.verified ? ' <span class="text-emerald-300 font-bold">✅ Oficial</span>' : ''}</span>
+                                <span class="block text-[11px] text-slate-400">${this.escapeHTML(String(ft.date || '').slice(0, 10))} · Altura: ${hMm.toFixed(0)} mm · Coste: ${cVal.toFixed(2)} €v</span>
                             </div>
-                            <span class="text-mars-green font-black">E = ${Number(ft.efficiency || 0).toFixed(2)}</span>
+                            <span class="text-mars-green font-black">E = ${eVal.toFixed(2)}</span>
                         </div>`;
                     }).join('')}
                 </div>`}
@@ -528,7 +531,7 @@ Object.assign(ui, {
         
         const order = co.orders.find(o => String(o.id) === String(oid));
         if(!order) return this.notify("Orden no encontrada.", "error");
-        if (order.status !== 'APROBADO_FINANZAS' && order.status !== 'APROBADO_DOCENTE') {
+        if (order.status !== 'APROBADO_FINANZAS' && order.status !== 'APROBADO_DOCENTE' && order.status !== 'PARCIAL_EJECUTADO') {
             return this.notify("Esta orden ya ha sido ejecutada o aún no está autorizada.", "info");
         }
 
@@ -579,7 +582,8 @@ Object.assign(ui, {
                 }
                 checkedEntries.push({ idx: i, valEur, valShop });
                 const itemQty = Number(origItem.qty) || 1;
-                chargeNowEurV += (Number(origItem.price) || 0) * itemQty;
+                const hasOrigLt = origItem.lineTotal !== undefined && origItem.lineTotal !== null && origItem.lineTotal !== '' && Number.isFinite(Number(origItem.lineTotal));
+                chargeNowEurV += hasOrigLt ? Number(origItem.lineTotal) : ((Number(origItem.price) || 0) * itemQty);
                 realCostsToLog.push({ id: 'RC-' + Date.now() + '-' + i, date: new Date().toLocaleDateString(), item: origItem.name, eur: valEur, shop: valShop, ticketUrl: null, qty: itemQty });
             } else {
                 uncheckedPendingCount++;
@@ -587,6 +591,7 @@ Object.assign(ui, {
         }
 
         if (checkedEntries.length === 0) return this.notify("Debes marcar al menos un componente pendiente como comprado/ensamblado.", "warning");
+        chargeNowEurV = Math.round((chargeNowEurV + Number.EPSILON) * 100) / 100;
         if (!isB2B && co.balance < chargeNowEurV) return this.notify("Fondos virtuales insuficientes en la cuenta de la empresa.", "error");
 
         if (!skipPartialConfirm && typeof this.confirmAction === 'function') {

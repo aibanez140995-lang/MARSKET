@@ -356,7 +356,7 @@ test('REG-S3-05 [S3-ALTO-03]: createStartup valida capital > 0 y rollback si fal
 
     const delIdx = php.indexOf('if (!empty($allDeletedCompanyIds)) {');
     assert.notEqual(delIdx, -1);
-    const delBlock = php.slice(delIdx, delIdx + 4600);
+    const delBlock = php.slice(delIdx, delIdx + 14000);
     assert.equal(delBlock.includes("\$bmRe['status'] = 'EN_VENTA';"), true);
 
     const mgmtJs = read('js/ui-docente-management.js');
@@ -563,7 +563,7 @@ test('REG-S3-15 [S3-DUDA-02 + S3-DUDA-03 + S3-MED-08]: IA solo LYE/COORD, Visor 
 
     const coreJs = read('js/ui-docente-core.js');
     assert.equal(coreJs.includes('🚀 AESA y Vuelos'), true);
-    assert.equal(coreJs.includes('(hasTr && !hasVid && !fl.trigValidated)'), true);
+    assert.equal(coreJs.includes('if (needVid || needTrig) return cnt + 1;'), true);
 });
 test('REG-S3-13 [S3-MED-12]: modalManagePhases y batchSetPhaseState operan en Europe/Madrid y saveDeliverableSchedule rechaza openDate > deadline', async () => {
     const mgmtJs = read('js/ui-docente-management.js');

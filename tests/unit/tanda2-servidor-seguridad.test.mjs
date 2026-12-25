@@ -113,7 +113,7 @@ test('T2-03c [S1-CRIT-01/04]: withdrawB2BOffer no puede borrar b2bStatus en POST
     assert.equal(withdrawBlock.includes('http_response_code(409)'), true);
 
     const studentStateBlock = extractBlock(php, 'if (!$isTeacher && !$isRestoreBackup) {', 55000);
-    assert.equal(studentStateBlock.includes("\$iOrd['items'] = \$sOrdMatch['items'];"), true);
+    assert.equal(studentStateBlock.includes("\$incCo['orders'] = is_array(\$otherCo['orders'] ?? null) ? \$otherCo['orders'] : [];"), true);
     assert.equal(studentStateBlock.includes("\$payload['b2bMarket'] = is_array(\$currentState['b2bMarket'] ?? null) ? \$currentState['b2bMarket'] : [];"), true);
 });
 
@@ -143,7 +143,7 @@ test('T2-04: Venta parcial xN mantiene en BOM solo las unidades activas y excluy
 
 test('T2-04b [S1-CRIT-01]: split de orden y propuesta B2B persisten en servidor mediante acción atómica sin ser revertidos por el bloque !$isCoord', () => {
     const php = read('api/index.php');
-    const splitBlock = extractBlock(php, "} elseif (\$action === 'SPLIT_ORDER_ITEM') {", 6000);
+    const splitBlock = extractBlock(php, "} elseif (\$action === 'SPLIT_ORDER_ITEM') {", 7500);
     assert.equal(splitBlock.includes("\$ordRef['items'][] = \$cloned;"), true);
 
     const proposeBlock = extractBlock(php, "} elseif (\$action === 'PROPOSE_B2B_OFFER') {", 5200);
@@ -345,8 +345,8 @@ test('T2-07c [S1-ALTO-01]: VERIFY_FLIGHT, RESOLVE_LAUNCH_LICENSE, INVALIDATE_AI_
     assert.equal(extractBlock(php, "case 'SUBMIT_DELIVERABLE':", 600).includes('$isAdminOverride = $isCoord;'), true);
     assert.equal(extractBlock(php, "case 'CEO_REVIEW_DELIVERABLE':", 600).includes("\$effectiveRole !== 'CEO' && !\$isCoord"), true);
 
-    const teacherBlock = extractBlock(php, '// Vuelos: solo FYQ, MAT o COORD_*', 8000);
-    assert.equal(teacherBlock.includes("if (!\$isCoord && !in_array(\$teacherRoleState, ['FYQ', 'MAT'], true))"), true);
+    const teacherBlock = extractBlock(php, '// Vuelos: solo lectura para docentes no-COORD en POST /api/state', 8000);
+    assert.equal(teacherBlock.includes("\$co['flightTests'] = \$sCo['flightTests'];"), true);
     assert.equal(teacherBlock.includes("if (!\$isCoord && \$teacherRoleState !== 'LYE')"), true);
     assert.equal(teacherBlock.includes("if (!\$isCoord && !in_array(\$teacherRoleState, ['LEN', 'LYE'], true))"), true);
 });

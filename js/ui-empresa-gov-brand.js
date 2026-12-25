@@ -1877,21 +1877,27 @@ Object.assign(ui, {
 
         let bestFlightHtml = '<p class="text-slate-300 italic text-xs">Aún no hay ensayos de vuelo registrados por el Dpto. Técnico.</p>';
         if (co.flightTests.length > 0) {
-            const bestFlight = [...co.flightTests].sort((a, b) => b.efficiency - a.efficiency)[0];
-            const h_mm = bestFlight.heightMm !== undefined ? bestFlight.heightMm : (bestFlight.heightM * 1000);
+            const mappedFlights = co.flightTests.map(ft => {
+                const hRaw = ft.heightMm !== undefined ? Number(ft.heightMm) : (Number(ft.heightM || 0) * 1000);
+                const hMm = (ft.verified && ft.heightVerifiedMm != null && Number.isFinite(Number(ft.heightVerifiedMm)) && Number(ft.heightVerifiedMm) > 0) ? Number(ft.heightVerifiedMm) : hRaw;
+                const cVal = (ft.verified && ft.costVerifiedEurV != null && Number.isFinite(Number(ft.costVerifiedEurV)) && Number(ft.costVerifiedEurV) > 0) ? Number(ft.costVerifiedEurV) : Number(ft.costEurV || 0);
+                const eVal = (ft.verified && cVal > 0) ? (hMm / cVal) : Number(ft.efficiency || 0);
+                return { ft, hMm, cVal, eVal };
+            }).sort((a, b) => b.eVal - a.eVal);
+            const { ft: bestFlight, hMm: h_mm, cVal: bestCost, eVal: bestEff } = mappedFlights[0];
             const safeBestVideo = this.sanitizeDriveUrl ? this.sanitizeDriveUrl(bestFlight.videoUrl) : '';
             
             bestFlightHtml = `
                 <div class="bg-black p-3 border border-mars-border">
-                    <p class="text-xs text-mars-yellow uppercase font-bold mb-1">Mejor Ensayo Registrado</p>
+                    <p class="text-xs text-mars-yellow uppercase font-bold mb-1">Mejor Ensayo Registrado${bestFlight.verified ? ' · ✅ Oficial' : ''}</p>
                     <div class="flex justify-between items-center gap-2">
                         <div>
                             <p class="text-white font-bold text-xs sm:text-sm break-words">${this.escapeHTML(bestFlight.bottle)}</p>
-                            <p class="text-xs text-slate-300">Coste: ${Number(bestFlight.costEurV).toFixed(2)} €v | Altura: ${Number(h_mm).toFixed(0)} mm</p>
+                            <p class="text-xs text-slate-300">Coste: ${bestCost.toFixed(2)} €v | Altura: ${h_mm.toFixed(0)} mm</p>
                         </div>
                         <div class="text-right shrink-0">
                             <p class="text-xs text-slate-300 uppercase">Eficiencia (E)</p>
-                            <p class="text-mars-green font-mono font-bold text-lg">${Number(bestFlight.efficiency).toFixed(2)}</p>
+                            <p class="text-mars-green font-mono font-bold text-lg">${bestEff.toFixed(2)}</p>
                         </div>
                     </div>
                     ${safeBestVideo ? `<div class="mt-2 pt-2 border-t border-slate-800"><a href="${safeBestVideo}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-cyan-950/70 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded transition-colors">🎥 Ver Vídeo Cálculo E en Drive ↗</a></div>` : ''}

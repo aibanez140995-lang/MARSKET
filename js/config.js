@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.70) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.71) ---
 
-const APP_VERSION = "2.1.70";
+const APP_VERSION = "2.1.71";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1803,8 +1803,18 @@ const AEROSPACE_WHITELIST = [
     'clara', 'angel', 'marcos', 'cortes', 'rojas', 'mora', 'torres', 'castillo'
 ];
 
-// Changelog Oficial de Producción v2.1.70
+// Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.71",
+      date: "2026-12-25",
+      title: "Auditoría de economía, tienda, mercado de 2.ª mano, taller y vuelos",
+      highlights: [
+        { type: "TIENDA, FINANZAS Y 2.ª MANO", text: "El límite de 2 pedidos pendientes en Finanzas se aplica ahora siempre (tanto con precios dinámicos Brent activos como desactivados) para evitar bloqueos en caja. Los avisos de Finanzas diferencian con claridad cuándo se agota el saldo libre reservado para el Taller y cuándo se entra en Números Rojos reales. Al copiar el historial contable en tabla, se protegen los textos frente a fórmulas accidentales, y en las ventas parciales de 2.ª mano se reparte proporcionalmente el coste real y se libera bien la pieza tras una denegación de Aduana." },
+        { type: "TALLER, VUELOS Y ÓRBITA.", text: "En «Quién es quién» de Órbita., el alumnado ya ve correctamente los vuelos verificados y la eficiencia oficial de las demás startups sin exponer los enlaces privados de vídeo. Operaciones y Marketing muestran siempre la altura, coste y eficiencia oficiales verificados por el profesorado, y el Taller suma los lotes separados y en Aduana al céntimo exacto." },
+        { type: "PROFESORADO Y SEGURIDAD", text: "El profesorado de Física y Química y Matemáticas puede corregir la altura oficial de un vuelo ya verificado con el botón «Altura» sin tener que revocarlo ni descongelar el coste del prototipo, y el aviso de vuelos pendientes de Coordinación incluye también los que faltan por validar en Matemáticas. Se refuerza además la protección del historial de caja, pedidos, vuelos, solicitudes de material especial y limpieza completa al borrar o reiniciar startups." }
+      ]
+    },
     {
       version: "2.1.70",
       date: "2026-12-25",

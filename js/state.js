@@ -1053,9 +1053,9 @@ const state = {
         if (!co) return 0;
         const bomKeysSet = new Set(Array.isArray(co.bom) ? co.bom.map(String) : []);
         if (bomKeysSet.size === 0) return 0;
-        const blockedB2B = new Set(['VENDIDO', 'EN_VENTA', 'PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS']);
+        const blockedB2B = new Set(['VENDIDO', 'EN_VENTA', 'EN_ADUANA', 'PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS']);
         let total = 0;
-        (co.orders || []).filter(o => o && (o.status === 'EJECUTADO' || ((o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE') && o.partialExecuted))).forEach(o => {
+        (co.orders || []).filter(o => o && (o.status === 'EJECUTADO' || o.status === 'PARCIAL_EJECUTADO' || ((o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE') && o.partialExecuted))).forEach(o => {
             (o.items || []).forEach((it, idx) => {
                 if (!it) return;
                 const isReceived = (o.status === 'EJECUTADO' || it.executed === true);
@@ -7604,7 +7604,6 @@ const state = {
             this.saveLocalOnly();
         } else {
             this.save(coId);
-            if (typeof this.pushToCloud === 'function') this.pushToCloud(false);
         }
         return f;
     },
@@ -7625,7 +7624,6 @@ const state = {
             this.saveLocalOnly();
         } else {
             this.save(coId);
-            if (typeof this.pushToCloud === 'function') this.pushToCloud(false);
         }
         return true;
     }

@@ -2848,7 +2848,7 @@ Object.assign(ui, {
                     const flights = (Array.isArray(co.flightTests) ? co.flightTests : []).filter(ft => {
                         if (!ft || !ft.verified) return false;
                         const vUrl = String(ft.videoUrl || '').trim();
-                        if (!vUrl) return false;
+                        if (!vUrl) return ft.hasVideo === true;
                         return (typeof gamification !== 'undefined' && typeof gamification._isValidDriveUrl === 'function')
                             ? gamification._isValidDriveUrl(vUrl)
                             : (typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(vUrl));

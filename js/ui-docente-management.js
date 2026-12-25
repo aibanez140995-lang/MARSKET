@@ -5816,7 +5816,7 @@ Object.assign(ui, {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         const req = (state.data.pendingCustom || []).find(p => p.id == pid);
         if (!req) return this.notify("Solicitud no encontrada.", "error");
-        const coName = state.data.companies[req.company]?.name || 'Empresa';
+        const coName = state.data.companies[req.company || req.coId]?.name || 'Empresa';
 
         const html = `
             <div class="space-y-4">
@@ -6225,6 +6225,9 @@ Object.assign(ui, {
             b2bMarket: Array.isArray(state.data.b2bMarket) ? JSON.parse(JSON.stringify(state.data.b2bMarket)) : [],
             pendingCustom: Array.isArray(state.data.pendingCustom) ? JSON.parse(JSON.stringify(state.data.pendingCustom)) : [],
             deletedPendingCustomIds: Array.isArray(state.data.deletedPendingCustomIds) ? [...state.data.deletedPendingCustomIds] : [],
+            catalog: Array.isArray(state.data.catalog) ? JSON.parse(JSON.stringify(state.data.catalog)) : [],
+            deletedCatalogIds: Array.isArray(state.data.deletedCatalogIds) ? [...state.data.deletedCatalogIds] : [],
+            deletedCatalogAt: state.data.deletedCatalogAt ? JSON.parse(JSON.stringify(state.data.deletedCatalogAt)) : {},
             pressReleases: Array.isArray(state.data.pressReleases) ? JSON.parse(JSON.stringify(state.data.pressReleases)) : [],
             suggestionsToAlex: Array.isArray(state.data.suggestionsToAlex) ? JSON.parse(JSON.stringify(state.data.suggestionsToAlex)) : [],
             deletedCompanyIds: Array.isArray(state.data.deletedCompanyIds) ? [...state.data.deletedCompanyIds] : [],
@@ -6253,9 +6256,26 @@ Object.assign(ui, {
                     if (buyerCo) {
                         snapTouched(c.buyerCoId);
                         if (price > 0) {
-                            state.addToLedger(c.buyerCoId, `[REEMBOLSO B2B] Cancelación por baja de empresa vendedora (${coName}): ${c.itemName}`, 'ADUANA_B2B', price);
+                            const refundTxId = `REFUND-DELCO-${c.id}`;
+                            buyerCo.ledger = Array.isArray(buyerCo.ledger) ? buyerCo.ledger : [];
+                            const alreadyRefunded = buyerCo.ledger.some(tx => tx && (String(tx.id || tx.tx_id || '') === refundTxId || String(tx.id || tx.tx_id || '').includes(String(c.id))));
+                            if (!alreadyRefunded) {
+                                buyerCo.ledger.unshift({
+                                    id: refundTxId,
+                                    tx_id: refundTxId,
+                                    date: new Date().toLocaleString(),
+                                    concept: `[REEMBOLSO B2B] Cancelación por baja de empresa vendedora (${coName}): ${c.itemName}`,
+                                    dept: 'ADUANA_B2B',
+                                    delta: Math.round(price * 100) / 100,
+                                    timestamp: now,
+                                    updatedAt: now
+                                });
+                                if (typeof state.recalculateBalance === 'function') state.recalculateBalance(buyerCo);
+                                buyerCo.ledger[0].final = buyerCo.balance;
+                                buyerCo.updatedAt = now;
+                            }
                         }
-                        const buyerOrd = (buyerCo.orders || []).find(o => (o.b2bContractId && o.b2bContractId === c.id) || (o.offerId && o.offerId === c.offerId));
+                        const buyerOrd = (buyerCo.orders || []).find(o => (c.buyerOrderId && String(o.id) === String(c.buyerOrderId)) || (o.b2bContractId && o.b2bContractId === c.id) || (o.offerId && o.offerId === c.offerId));
                         if (buyerOrd) buyerOrd.status = 'CANCELADO_DOCENTE';
                         ui.pushNotification(c.buyerCoId, 'FINANZAS', `La compra B2B de "${c.itemName}" ha sido cancelada por baja de la startup vendedora. Fondos reembolsados (+${price.toFixed(2)} €v).`, 'warning', { view: 'finance' });
                     }
@@ -6320,6 +6340,23 @@ Object.assign(ui, {
             state.data.pendingCustom = state.data.pendingCustom.filter(req => req && req.company !== cid && req.coId !== cid);
         }
 
+        // 3B. Limpieza de ítems exclusivos de catálogo I+D (CUST-*) de la empresa borrada
+        if (Array.isArray(state.data.catalog)) {
+            state.data.deletedCatalogIds = Array.isArray(state.data.deletedCatalogIds) ? state.data.deletedCatalogIds : [];
+            state.data.deletedCatalogAt = (state.data.deletedCatalogAt && typeof state.data.deletedCatalogAt === 'object') ? state.data.deletedCatalogAt : {};
+            state.data.catalog = state.data.catalog.filter(catIt => {
+                if (catIt && String(catIt.exclusiveFor || '') === String(cid)) {
+                    const catId = String(catIt.id || '');
+                    if (catId) {
+                        if (!state.data.deletedCatalogIds.includes(catId)) state.data.deletedCatalogIds.push(catId);
+                        state.data.deletedCatalogAt[catId] = now;
+                    }
+                    return false;
+                }
+                return true;
+            });
+        }
+
         // 4. Limpieza de notas de prensa publicadas
         if (Array.isArray(state.data.pressReleases)) {
             state.data.pressReleases = state.data.pressReleases.filter(pr => pr && pr.authorCoId !== cid && pr.coId !== cid);
@@ -6367,6 +6404,9 @@ Object.assign(ui, {
             state.data.b2bMarket = prevSnapDel.b2bMarket;
             state.data.pendingCustom = prevSnapDel.pendingCustom;
             state.data.deletedPendingCustomIds = prevSnapDel.deletedPendingCustomIds;
+            state.data.catalog = prevSnapDel.catalog;
+            state.data.deletedCatalogIds = prevSnapDel.deletedCatalogIds;
+            state.data.deletedCatalogAt = prevSnapDel.deletedCatalogAt;
             state.data.pressReleases = prevSnapDel.pressReleases;
             state.data.suggestionsToAlex = prevSnapDel.suggestionsToAlex;
             state.data.deletedCompanyIds = prevSnapDel.deletedCompanyIds;

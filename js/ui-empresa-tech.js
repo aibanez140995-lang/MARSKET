@@ -524,7 +524,12 @@ Object.assign(ui, {
         const wrapper = document.createElement('div');
 
         let executedItems = [];
-        co.orders.filter(o => o && (o.status === 'EJECUTADO' || ((o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE') && o.partialExecuted))).forEach(o => {
+        const getLineAmount = (it) => {
+            if (!it) return 0;
+            const hasLt = it.lineTotal !== undefined && it.lineTotal !== null && it.lineTotal !== '' && Number.isFinite(Number(it.lineTotal));
+            return hasLt ? Number(it.lineTotal) : ((Number(it.price) || 0) * (Number(it.qty) || 1));
+        };
+        co.orders.filter(o => o && (o.status === 'EJECUTADO' || o.status === 'PARCIAL_EJECUTADO' || ((o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE') && o.partialExecuted))).forEach(o => {
             (o.items || []).forEach((item, idx) => {
                 if (o.status === 'EJECUTADO' || (item && item.executed === true)) {
                     executedItems.push({ ...item, orderId: o.id, itemIdx: idx, itemKey: `${o.id}-${idx}` });
@@ -538,9 +543,10 @@ Object.assign(ui, {
         executedItems.forEach(item => {
             const isSold = item.b2bStatus === 'VENDIDO';
             const isListed = item.b2bStatus === 'EN_VENTA';
+            const isInCustoms = item.b2bStatus === 'EN_ADUANA';
             const isPendingFin = item.b2bStatus === 'PENDIENTE_FINANZAS';
             const isRejectedFin = item.b2bStatus === 'RECHAZADO_FINANZAS';
-            const isB2BItem = isSold || isListed || isPendingFin || isRejectedFin;
+            const isB2BItem = isSold || isListed || isInCustoms || isPendingFin || isRejectedFin;
             const isChecked = !isB2BItem && co.bom.includes(item.itemKey);
             if (isB2BItem) b2bCount++;
             else if (isChecked) bomCount++;
@@ -598,12 +604,13 @@ Object.assign(ui, {
             const filteredItems = executedItems.filter(item => {
                 const isSold = item.b2bStatus === 'VENDIDO';
                 const isListed = item.b2bStatus === 'EN_VENTA';
+                const isInCustoms = item.b2bStatus === 'EN_ADUANA';
                 const isPendingFin = item.b2bStatus === 'PENDIENTE_FINANZAS';
                 const isRejectedFin = item.b2bStatus === 'RECHAZADO_FINANZAS';
-                const isLocked = isSold || isListed || isPendingFin;
+                const isLocked = isSold || isListed || isInCustoms || isPendingFin;
                 const isChecked = !isLocked && !isRejectedFin && co.bom.includes(item.itemKey);
                 if (wFilter === 'bom') return isChecked;
-                if (wFilter === 'b2b') return isListed || isPendingFin || isSold || isRejectedFin;
+                if (wFilter === 'b2b') return isListed || isInCustoms || isPendingFin || isSold || isRejectedFin;
                 if (wFilter === 'stock') return !isLocked && !isRejectedFin && !isChecked;
                 return true;
             });
@@ -612,20 +619,23 @@ Object.assign(ui, {
                 : filteredItems.map(item => {
                 const isSold = item.b2bStatus === 'VENDIDO';
                 const isListed = item.b2bStatus === 'EN_VENTA';
+                const isInCustoms = item.b2bStatus === 'EN_ADUANA';
                 const isPendingFin = item.b2bStatus === 'PENDIENTE_FINANZAS';
                 const isRejectedFin = item.b2bStatus === 'RECHAZADO_FINANZAS';
-                const isLocked = isSold || isListed || isPendingFin;
+                const isLocked = isSold || isListed || isInCustoms || isPendingFin;
 
                 const isChecked = !isLocked && !isRejectedFin && co.bom.includes(item.itemKey);
                 const itemQty = Number(item.qty) || 1;
-                const unitPrice = Number(item.price) || 0;
-                const totalItemPrice = unitPrice * itemQty;
+                const totalItemPrice = getLineAmount(item);
+                const unitPrice = itemQty > 0 ? (totalItemPrice / itemQty) : (Number(item.price) || 0);
                 
                 if (isChecked) bomTotal += totalItemPrice;
 
                 let statusAction = '';
                 if (isSold) {
                     statusAction = `<span class="text-xs bg-slate-800 text-slate-300 px-2.5 py-1 font-bold uppercase border border-slate-700">TRASPASADO B2B</span>`;
+                } else if (isInCustoms) {
+                    statusAction = `<span class="text-xs bg-amber-950/60 text-amber-300 px-2.5 py-1 font-bold uppercase border border-amber-500/50">🛃 EN ADUANA B2B</span>`;
                 } else if (isListed) {
                     statusAction = `<span class="text-xs bg-mars-yellow/20 text-mars-yellow px-2.5 py-1 font-bold uppercase border border-mars-yellow">EN OFERTA B2B</span>`;
                 } else if (isPendingFin) {
@@ -689,14 +699,14 @@ Object.assign(ui, {
             // Asegura que bomTotal incluya todo el BOM aunque esté filtrado
             if (wFilter !== 'all') {
                 bomTotal = executedItems.reduce((acc, item) => {
-                    const isLocked = item.b2bStatus === 'VENDIDO' || item.b2bStatus === 'EN_VENTA' || item.b2bStatus === 'PENDIENTE_FINANZAS';
+                    const isLocked = item.b2bStatus === 'VENDIDO' || item.b2bStatus === 'EN_VENTA' || item.b2bStatus === 'EN_ADUANA' || item.b2bStatus === 'PENDIENTE_FINANZAS';
                     const isChecked = !isLocked && item.b2bStatus !== 'RECHAZADO_FINANZAS' && co.bom.includes(item.itemKey);
-                    return isChecked ? acc + ((Number(item.price) || 0) * (Number(item.qty) || 1)) : acc;
+                    return isChecked ? acc + getLineAmount(item) : acc;
                 }, 0);
             }
         }
 
-        const totalDevCost = executedItems.reduce((sum, it) => sum + ((Number(it.price) || 0) * (Number(it.qty) || 1)), 0);
+        const totalDevCost = executedItems.reduce((sum, it) => sum + getLineAmount(it), 0);
         const grossCosts = state.getCompanyGrossOperatingCosts ? state.getCompanyGrossOperatingCosts(co) : 0;
         const sponsorAmt = state.getCompanySponsorAmount ? state.getCompanySponsorAmount(co) : 0;
         const opCosts = state.getCompanyOperatingCosts ? state.getCompanyOperatingCosts(co) : { gross: grossCosts, sponsorReduction: sponsorAmt, net: grossCosts };
@@ -988,14 +998,15 @@ Object.assign(ui, {
         if (!co) return;
         const bomKeys = new Set(Array.isArray(co.bom) ? co.bom : []);
         const rows = [];
-        (co.orders || []).filter(o => o && (o.status === 'EJECUTADO' || ((o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE') && o.partialExecuted))).forEach(o => {
+        (co.orders || []).filter(o => o && (o.status === 'EJECUTADO' || o.status === 'PARCIAL_EJECUTADO' || ((o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE') && o.partialExecuted))).forEach(o => {
             (o.items || []).forEach((it, idx) => {
                 if (!(o.status === 'EJECUTADO' || (it && it.executed === true))) return;
-                if (['VENDIDO', 'EN_VENTA', 'PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS'].includes(it.b2bStatus)) return;
+                if (['VENDIDO', 'EN_VENTA', 'EN_ADUANA', 'PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS'].includes(it.b2bStatus)) return;
                 const itemKey = `${o.id}-${idx}`;
                 if (!bomKeys.has(itemKey)) return;
                 const qty = Math.max(1, Number(it.qty) || 1);
-                const price = Number(it.price) || 0;
+                const hasLt = it.lineTotal !== undefined && it.lineTotal !== null && it.lineTotal !== '' && Number.isFinite(Number(it.lineTotal));
+                const price = hasLt ? (Number(it.lineTotal) / qty) : (Number(it.price) || 0);
                 const safeName = this.escapeTSVCell ? this.escapeTSVCell(it.name || 'Pieza') : String(it.name || 'Pieza').replace(/[\t\r\n]+/g, ' ').trim();
                 rows.push(`${safeName}\t${qty}\t${price.toFixed(2).replace('.', ',')}\t\t`);
             });

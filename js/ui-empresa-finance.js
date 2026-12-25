@@ -93,7 +93,7 @@ Object.assign(ui, {
         const sep = mode === 'csv' ? ';' : '\t';
         const cleanCell = (v) => {
             let s = String(v ?? '').replace(/[\r\n\t]+/g, ' ').trim();
-            if (/^[=+\-@\t\r]/.test(s) && mode === 'csv') s = `'${s}`;
+            if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
             return mode === 'csv' ? `"${s.replace(/"/g, '""')}"` : s;
         };
         const headers = ['Fecha', 'Departamento', 'Concepto', 'Importe (€v)', 'Saldo (€v)'];
@@ -1049,15 +1049,8 @@ Object.assign(ui, {
             </div>`;
         });
         const freeBalCart = state.getFreeVirtualBalance ? state.getFreeVirtualBalance(co) : Number(co.balance || 0);
-        const brentInfoCart = (typeof gamification !== 'undefined' && gamification.getBrentInfo)
-            ? gamification.getBrentInfo(state.data?.config, co, co.id)
-            : { active: false };
-        const isBrentActiveCart = Boolean(brentInfoCart && brentInfoCart.active);
-        const nowCartMs = Date.now();
-        const pendingB2CCount = isBrentActiveCart
-            ? (co.orders || []).filter(o => o && o.type === 'B2C_ORDER' && o.status === 'PENDIENTE_FINANZAS' && Number(o.priceLockUntil || 0) > nowCartMs).length
-            : 0;
-        const maxPendingB2CReached = isBrentActiveCart && pendingB2CCount >= 2;
+        const pendingB2CCount = (co.orders || []).filter(o => o && o.type === 'B2C_ORDER' && o.status === 'PENDIENTE_FINANZAS').length;
+        const maxPendingB2CReached = pendingB2CCount >= 2;
         html += `</div>
         <div class="bg-slate-900 p-3 mb-4 border border-mars-cyan space-y-1.5">
             <div class="flex justify-between items-center">
@@ -1073,7 +1066,7 @@ Object.assign(ui, {
         ${maxPendingB2CReached ? `
         <div class="mb-4 p-3 bg-amber-950/50 border border-amber-500 text-amber-200 text-xs font-sans rounded space-y-1">
             <p class="font-bold uppercase text-amber-300">⏳ Límite de 2 pedidos B2C pendientes en Finanzas</p>
-            <p>Ya tenéis <strong>${pendingB2CCount}</strong> pedidos B2C esperando revisión de Finanzas. Para no bloquear los precios Brent indefinidamente, pedid a Finanzas que resuelva alguno antes de enviar otro nuevo.</p>
+            <p>Ya tenéis <strong>${pendingB2CCount}</strong> pedidos B2C esperando revisión de Finanzas. Pedid a Finanzas que resuelva alguno antes de enviar otro nuevo.</p>
         </div>` : ''}
         <details class="bg-slate-950/80 border border-slate-800 rounded mb-4">
             <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer select-none text-xs font-sans text-cyan-300 hover:text-white font-semibold">
@@ -1191,8 +1184,8 @@ Object.assign(ui, {
         const expiryNote = pricing.expired ? `\n⚠️ El bloqueo Brent 72h ha caducado: se aplicará el precio vigente actual (${effectiveTotal.toFixed(2)} €v en lugar de ${pricing.lockedTotal.toFixed(2)} €v).` : '';
         if (!skipLowBalanceConfirm && typeof this.confirmAction === 'function') {
             if (freeAfter <= 0) {
-                const msg = `Esta autorización (${effectiveTotal.toFixed(2)} €v) dejará el saldo libre en 0.00 €v y activará el bloqueo de Números Rojos hasta conseguir nuevos ingresos.${expiryNote} ¿Continuar?`;
-                return this.confirmAction('⚠️ Alerta de Saldo Libre Crítico', msg, () => this.approveOrder(oid, true), 'Autorizar Igualmente', true);
+                const msg = `Esta autorización (${effectiveTotal.toFixed(2)} €v) dejará el Saldo Libre en 0.00 €v (todo el dinero quedará reservado para pedidos en Taller). Cuando Operaciones los reciba y descuente la caja real, entraréis en Números Rojos (≤ 0 €v) hasta conseguir nuevos ingresos.${expiryNote} ¿Continuar?`;
+                return this.confirmAction('⚠️ Saldo Libre Agotado (Reservado)', msg, () => this.approveOrder(oid, true), 'Autorizar Igualmente', true);
             }
             return this.confirmAction(
                 `✓ Confirmar Autorización de Orden #${order.id}`,
@@ -1236,10 +1229,13 @@ Object.assign(ui, {
             return this.notify(`Saldo libre insuficiente (${freeBal.toFixed(2)} €v libres contando pedidos comprometidos en taller; el pack cuesta ${price.toFixed(2)} €v).`, "error");
         }
         const freeAfter = this._round2(freeBal - price);
+        const realBalAfter = this._round2((Number(co.balance) || 0) - price);
         if (!skipLowBalanceConfirm && typeof this.confirmAction === 'function') {
             if (freeAfter <= 0) {
-                const msg = `Contando pedidos aprobados pendientes de taller (${freeBal.toFixed(2)} €v libres), autorizar este pack (-${price.toFixed(2)} €v) dejará el saldo libre en ${freeAfter.toFixed(2)} €v (bloqueo Números Rojos). ¿Continuar?`;
-                return this.confirmAction('⚠️ Alerta de Saldo Libre Crítico', msg, () => this.approveMktCamp(campId, true), 'Autorizar Pack', true);
+                const msg = realBalAfter <= 0
+                    ? `Autorizar este pack (-${price.toFixed(2)} €v) dejará la caja real en ${realBalAfter.toFixed(2)} €v y activará el bloqueo de Números Rojos (≤ 0 €v). ¿Continuar?`
+                    : `Contando pedidos aprobados pendientes de taller (${freeBal.toFixed(2)} €v libres), autorizar este pack (-${price.toFixed(2)} €v) dejará el Saldo Libre en ${freeAfter.toFixed(2)} €v (el resto de la caja quedará reservado para Taller). ¿Continuar?`;
+                return this.confirmAction(realBalAfter <= 0 ? '⚠️ Alerta de Números Rojos' : '⚠️ Saldo Libre Agotado (Reservado)', msg, () => this.approveMktCamp(campId, true), 'Autorizar Pack', true);
             }
             return this.confirmAction(
                 `📢 Confirmar Pack: ${camp.packageName || camp.title || 'Marketing'}`,
@@ -1766,7 +1762,7 @@ Object.assign(ui, {
             </div>` : `
             <div class="mb-4 p-3.5 bg-red-950/50 border border-mars-magenta/70 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs font-sans">
                 <div>
-                    <span class="font-bold text-red-200 uppercase block">🚨 Empresa en Números Rojos (≤ 0 €v libres)</span>
+                    <span class="font-bold text-red-200 uppercase block">🚨 Empresa en Números Rojos (Saldo real ≤ 0 €v)</span>
                     <span class="text-xs text-red-100">Los gastos están bloqueados hasta conseguir nuevos ingresos mediante Contratos, Patrocinios o ventas de 2.ª mano.</span>
                     ${ballLineHtml}
                 </div>
@@ -2351,13 +2347,13 @@ Object.assign(ui, {
             if (freeAfter <= 0) {
                 this._pendingFinReview = { orderId, approvedItems, approvedIndices, rejectedItems, newTotal, partialReason };
                 const warnEl = document.getElementById('fin-lowbal-inline-confirm');
-                const msg = `Esta autorización (-${newTotal.toFixed(2)} €v) dejará el saldo libre en ${freeAfter.toFixed(2)} €v y activará el bloqueo de Números Rojos.`;
+                const msg = `Esta autorización (-${newTotal.toFixed(2)} €v) dejará el Saldo Libre en ${freeAfter.toFixed(2)} €v (todo el dinero quedará reservado para Taller; al recepcionar el material pasaréis a Números Rojos ≤ 0 €v).`;
                 if (warnEl) {
                     warnEl.classList.remove('hidden');
                     warnEl.innerHTML = `
-                        <p class="font-bold text-red-300 uppercase">⚠️ Alerta de Saldo Libre Crítico</p>
+                        <p class="font-bold text-red-300 uppercase">⚠️ Saldo Libre Agotado (Reservado)</p>
                         <p class="text-slate-200 font-sans">${this.escapeHTML(msg)}</p>
-                        <button type="button" onclick="ui.confirmPendingLowBalOrder('${this.escapeJsArg(orderId)}')" class="min-h-[44px] w-full bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 rounded hover:bg-white transition-all">[ ⚠️ Sí, autorizar dejando saldo ≤ 0 €v ]</button>
+                        <button type="button" onclick="ui.confirmPendingLowBalOrder('${this.escapeJsArg(orderId)}')" class="min-h-[44px] w-full bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 rounded hover:bg-white transition-all">[ ⚠️ Sí, autorizar dejando saldo libre en 0 €v ]</button>
                     `;
                     if (warnEl.scrollIntoView) warnEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 } else {
@@ -2484,10 +2480,13 @@ Object.assign(ui, {
             return this.notify(`Saldo libre insuficiente (${freeBal.toFixed(2)} €v libres contando pedidos comprometidos en taller; precio B2B: ${price.toFixed(2)} €v).`, "error");
         }
         const freeAfter = this._round2(freeBal - price);
+        const realBalAfter = this._round2((Number(co.balance) || 0) - price);
         if (!skipLowBalanceConfirm && typeof this.confirmAction === 'function') {
             if (freeAfter <= 0) {
-                const msg = `Autorizar esta compra de 2.ª mano (-${price.toFixed(2)} €v) dejará el saldo libre en ${freeAfter.toFixed(2)} €v y activará el bloqueo de Números Rojos. ¿Continuar?`;
-                return this.confirmAction('⚠️ Alerta de Saldo Libre Crítico', msg, () => this.approveB2BBuyByFinanzas(orderId, true), 'Sí, Aprobar y Bloquear', true);
+                const msg = realBalAfter <= 0
+                    ? `Autorizar esta compra de 2.ª mano (-${price.toFixed(2)} €v) dejará la caja real en ${realBalAfter.toFixed(2)} €v y activará el bloqueo de Números Rojos (≤ 0 €v). ¿Continuar?`
+                    : `Autorizar esta compra de 2.ª mano (-${price.toFixed(2)} €v) dejará el Saldo Libre en ${freeAfter.toFixed(2)} €v (todo el resto de la caja quedará reservado para pedidos ya aprobados en Taller). ¿Continuar?`;
+                return this.confirmAction(realBalAfter <= 0 ? '⚠️ Alerta de Números Rojos' : '⚠️ Saldo Libre Agotado (Reservado)', msg, () => this.approveB2BBuyByFinanzas(orderId, true), 'Sí, Aprobar y Bloquear', true);
             }
             return this.confirmAction(
                 '🤝 Confirmar Compra de 2.ª mano',

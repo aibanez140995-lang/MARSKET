@@ -55,7 +55,7 @@ Object.assign(ui, {
                 const needTrig = hasTr && !fl.trigValidated;
                 if (needVid) coPendingFlightsVideo++;
                 if (needTrig) coPendingFlightsTrig++;
-                if (needVid || (hasTr && !hasVid && !fl.trigValidated)) return cnt + 1;
+                if (needVid || needTrig) return cnt + 1;
                 return cnt;
             }, 0);
 

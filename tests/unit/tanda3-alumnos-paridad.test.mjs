@@ -76,10 +76,10 @@ test('T3-01b [S2-MED-06]: gamification.getNextBrentSessionLabel calcula próximo
     const label = ctx.gamification.getNextBrentSessionLabel();
     assert.match(label, /^(Lun|Mié|Vie) 08:00$/);
 });
-test('T3-01c [S2-MED-07]: ui.modalCheckout solo bloquea por límite de 2 pedidos B2C pendientes cuando Brent está activo y priceLockUntil > Date.now()', () => {
+test('T3-01c [S2-MED-07 / Ola 2]: ui.modalCheckout bloquea siempre por límite de 2 pedidos B2C pendientes en Finanzas (con o sin Brent)', () => {
     const finJs = read('js/ui-empresa-finance.js');
-    assert.equal(finJs.includes('const isBrentActiveCart = Boolean(brentInfoCart && brentInfoCart.active);'), true);
-    assert.equal(finJs.includes('Number(o.priceLockUntil || 0) > nowCartMs'), true);
+    assert.equal(finJs.includes("o.type === 'B2C_ORDER' && o.status === 'PENDIENTE_FINANZAS'"), true);
+    assert.equal(finJs.includes('const maxPendingB2CReached = pendingB2CCount >= 2;'), true);
     const mktJs = read('js/ui-empresa-market.js');
     assert.equal(mktJs.includes('fb > 0 &&'), false);
     assert.equal(mktJs.includes('freeBalMkt > 0'), false);
@@ -677,8 +677,8 @@ test('REG-S2-05 [S2-ALTO-05]: confirmBuyB2B usa prefijo/acción atómica que imp
     assert.equal(reqB2bBlock.includes("'B2B-' . str_pad"), true);
     assert.equal(reqB2bBlock.includes('computeCommittedB2CServer($buyerCo)'), true);
 
-    const stateBlock = extractBlock(php, "if (\$sOrdMatch && (\$sOrdMatch['type'] ?? '') === 'B2C_ORDER') {", 400);
-    assert.equal(stateBlock.includes("\$iOrd['type'] = 'B2C_ORDER';"), true);
+    const stateBlock = extractBlock(php, "// orders es 100% solo lectura para alumnos en POST /api/state", 450);
+    assert.equal(stateBlock.includes("\$incCo['orders'] = is_array(\$otherCo['orders'] ?? null) ? \$otherCo['orders'] : [];"), true);
 
     const mktJs = read('js/ui-empresa-market.js');
     assert.equal(mktJs.includes("state.executeB2BAction('REQUEST_B2B_PURCHASE'"), true);

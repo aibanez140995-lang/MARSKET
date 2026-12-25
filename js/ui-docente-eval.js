@@ -3910,6 +3910,9 @@ Object.assign(ui, {
                 const parsedH = parseFloat(String(hEl.value || '').replace(',', '.'));
                 if (Number.isFinite(parsedH) && parsedH > 0) {
                     payload.heightVerifiedMm = parsedH;
+                } else if (verify === true && trigValidated === null) {
+                    if (this.highlightInvalidField) this.highlightInvalidField('', hEl);
+                    return this.notify('Introduce una altura oficial válida (> 0 mm).', 'warning');
                 }
             }
         }
@@ -3973,7 +3976,7 @@ Object.assign(ui, {
                         <td class="p-2.5 font-bold text-mars-cyan uppercase">${this.escapeHTML(co.name || cid)} <span class="text-[10px] text-slate-400">(${this.escapeHTML(cls)} · F${this.escapeHTML(String(f.phase || 'II'))})</span></td>
                         <td class="p-2.5 font-mono">
                             <div class="flex items-center gap-1.5">
-                                <input type="number" id="${this.escapeAttr(inpId)}" value="${Math.round(hShow)}" min="1" step="1" ${f.verified ? 'disabled' : ''} class="w-24 min-h-[44px] bg-slate-950 border border-slate-700 px-2 text-xs text-white font-mono rounded ${f.verified ? 'opacity-60' : ''}">
+                                <input type="number" id="${this.escapeAttr(inpId)}" value="${Math.round(hShow)}" min="1" step="1" class="w-24 min-h-[44px] bg-slate-950 border border-slate-700 px-2 text-xs text-white font-mono rounded">
                                 <span class="text-[11px] text-slate-400">mm</span>
                             </div>
                         </td>
@@ -3988,6 +3991,7 @@ Object.assign(ui, {
                         <td class="p-2.5">
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 ${safeVideoHref ? `<a href="${safeVideoHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-slate-900/90 border border-slate-700 text-cyan-300 hover:bg-slate-900/90 rounded text-[11px] font-mono font-bold">🎥 Vídeo ↗</a>` : '<span class="text-[10px] text-slate-500 italic">Sin vídeo</span>'}
+                                ${safeVideoHref && f.verified ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(String(f.id || ''))}', true, null, null, '${this.escapeJsArg(inpId)}')" class="min-h-[44px] px-2.5 py-1 text-[11px] font-bold uppercase rounded border bg-slate-900 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black" title="Corregir altura oficial manteniendo congelado el coste BOM">💾 Altura</button>` : ''}
                                 ${safeVideoHref ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(String(f.id || ''))}', ${f.verified ? 'false' : 'true'}, null, null, '${this.escapeJsArg(inpId)}')" class="min-h-[44px] px-2.5 py-1 text-[11px] font-black uppercase rounded border ${f.verified ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300' : 'bg-mars-green text-black border-mars-green hover:bg-white'}">${f.verified ? '✓ Oficial (Revocar)' : '✅ Verificar E'}</button>` : ''}
                                 ${hasTrig ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(String(f.id || ''))}', ${f.verified ? 'true' : 'false'}, ${f.trigValidated ? 'false' : 'true'})" class="min-h-[44px] px-2.5 py-1 text-[11px] font-bold uppercase rounded border ${f.trigValidated ? 'bg-mars-pink text-white border-mars-pink/60' : 'bg-slate-900 border-mars-pink/50 text-mars-pink-soft hover:bg-mars-pink/15'}">${f.trigValidated ? '📐 Trig. Validada' : '📐 Validar Trig.'}</button>` : ''}
                             </div>
@@ -4097,7 +4101,7 @@ Object.assign(ui, {
             const canVerifyEv = Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || ['FYQ', 'MAT'].includes(String(state.user?.role || '').toUpperCase()));
             const verifyActionHtml = hasVideo
                 ? (canVerifyEv
-                    ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(String(f.id || ''))}', ${isVer ? 'false' : 'true'}, null, '${this.escapeJsArg(targetPhase)}', '${this.escapeJsArg(hInpId)}')" class="min-h-[44px] px-2.5 py-1 text-[10px] font-black uppercase rounded border ${isVer ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300' : 'bg-mars-green text-black border-mars-green hover:bg-white'}">${isVer ? '✓ Oficial (Revocar)' : '✅ Verificar E'}</button>`
+                    ? `${isVer ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(String(f.id || ''))}', true, null, '${this.escapeJsArg(targetPhase)}', '${this.escapeJsArg(hInpId)}')" class="min-h-[44px] px-2 py-1 text-[10px] font-bold uppercase rounded border bg-slate-900 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black" title="Corregir altura oficial manteniendo congelado el coste BOM">💾 Altura</button>` : ''}<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(String(f.id || ''))}', ${isVer ? 'false' : 'true'}, null, '${this.escapeJsArg(targetPhase)}', '${this.escapeJsArg(hInpId)}')" class="min-h-[44px] px-2.5 py-1 text-[10px] font-black uppercase rounded border ${isVer ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300' : 'bg-mars-green text-black border-mars-green hover:bg-white'}">${isVer ? '✓ Oficial (Revocar)' : '✅ Verificar E'}</button>`
                     : `<span class="px-2 py-1 text-[10px] font-mono rounded border ${isVer ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300' : 'bg-slate-900 border-slate-700 text-slate-400'}">${isVer ? '✓ Oficial' : 'Pendiente FyQ/MAT'}</span>`)
                 : `<span class="text-slate-500 text-[10px]">Requiere vídeo</span>`;
             const trigActionHtml = (hasTrig && canVerifyEv)
@@ -4108,7 +4112,7 @@ Object.assign(ui, {
                 <td class="py-1.5 pr-2 text-slate-300 font-mono text-[11px]">${this.escapeHTML(f.date || '--')}${stoichInfo}${trigInfo}</td>
                 <td class="py-1.5 pr-2 font-mono text-white font-bold">
                     <div class="inline-flex items-center gap-1">
-                        <input type="number" id="${this.escapeAttr(hInpId)}" value="${Math.round(hVal)}" min="1" step="1" ${isVer ? 'disabled' : ''} class="w-20 min-h-[44px] bg-slate-950 border border-slate-700 px-1.5 text-xs text-white rounded ${isVer ? 'opacity-60' : ''}">
+                        <input type="number" id="${this.escapeAttr(hInpId)}" value="${Math.round(hVal)}" min="1" step="1" class="w-20 min-h-[44px] bg-slate-950 border border-slate-700 px-1.5 text-xs text-white rounded">
                         <span>mm</span>
                     </div>
                 </td>

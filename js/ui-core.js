@@ -7243,7 +7243,16 @@ const ui = {
                             ? `<a href="${safeOrdHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>${isMkt ? 'Abrir documento de Marketing en Docs ↗' : 'Abrir Informe Técnico en Docs ↗'}</span></a>`
                             : `<span class="text-xs text-slate-300 font-mono">${isMkt ? 'Sin documento Drive adjunto' : ((ord.type !== 'B2B_BUY_REQUEST' && !ord.offerId) ? 'Pedido directo a Finanzas (sin documento adjunto)' : '[Documento de orden no adjuntado]')}</span>`;
                     })()}
-                    ${(state.user && state.user.admin && ord.realStore) ? `<p class="text-mars-green text-xs font-bold uppercase mt-2 pt-2 border-t border-slate-800">Comercio Real: ${this.escapeHTML(ord.realStore)} | Coste Físico: ${Number(ord.realCost || 0).toFixed(2)} €</p>` : (ord.realStore ? `<p class="text-mars-green text-xs font-bold uppercase mt-2 pt-2 border-t border-slate-800">Comercio: ${this.escapeHTML(ord.realStore)}</p>` : '')}
+                    ${(() => {
+                        const isCoordDrawer = Boolean(state.user && (state.user.isCoordinator || String(state.user.role || '').toUpperCase().startsWith('COORD')));
+                        if (isCoordDrawer && ord.realStore) {
+                            return `<p class="text-mars-green text-xs font-bold uppercase mt-2 pt-2 border-t border-slate-800">Comercio Real: ${this.escapeHTML(ord.realStore)} | Coste Físico: ${Number(ord.realCost || 0).toFixed(2)} €</p>`;
+                        }
+                        if (ord.realStore) {
+                            return `<p class="text-mars-green text-xs font-bold uppercase mt-2 pt-2 border-t border-slate-800">Comercio: ${this.escapeHTML(ord.realStore)}</p>`;
+                        }
+                        return '';
+                    })()}
                 </div>
             </div>
         `;

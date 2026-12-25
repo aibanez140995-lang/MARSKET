@@ -514,13 +514,13 @@ function calculateBomCostServer(array $co): float {
     foreach ($rawBom as $bk) {
         $bomSet[(string)$bk] = true;
     }
-    $blockedB2B = ['VENDIDO' => true, 'EN_VENTA' => true, 'PENDIENTE_FINANZAS' => true, 'RECHAZADO_FINANZAS' => true];
+    $blockedB2B = ['VENDIDO' => true, 'EN_VENTA' => true, 'EN_ADUANA' => true, 'PENDIENTE_FINANZAS' => true, 'RECHAZADO_FINANZAS' => true];
     $total = 0.0;
     foreach (($co['orders'] ?? []) as $o) {
         if (!is_array($o)) continue;
         $st = (string)($o['status'] ?? '');
         $isExec = ($st === 'EJECUTADO');
-        $isPartial = (($st === 'APROBADO_FINANZAS' || $st === 'APROBADO_DOCENTE') && !empty($o['partialExecuted']));
+        $isPartial = ($st === 'PARCIAL_EJECUTADO') || (($st === 'APROBADO_FINANZAS' || $st === 'APROBADO_DOCENTE') && !empty($o['partialExecuted']));
         if (!$isExec && !$isPartial) continue;
         $oId = (string)($o['id'] ?? '');
         foreach (($o['items'] ?? []) as $idx => $it) {
@@ -708,6 +708,7 @@ function computeRadarForCompanyServer(array $state, array $co, string $cid): arr
     // 4. Vuelos (solo no-secretas: alturas GLB_02..05 y E GLB_06; nunca SEC_02 ni GLB_11)
     $maxVerifiedH = 0.0;
     $bestVerifiedE = 0.0;
+    $bomFloorRadar = calculateBomCostServer($co);
     foreach (($co['flightTests'] ?? []) as $ft) {
         if (!is_array($ft)) continue;
         $rawFtPh = strtoupper(trim((string)($ft['phase'] ?? 'II')));
@@ -716,7 +717,10 @@ function computeRadarForCompanyServer(array $state, array $co, string $cid): arr
         $hasVid = !empty($ft['videoUrl']) && isValidDriveUrlServer((string)$ft['videoUrl']);
         if (!empty($ft['verified']) && $hasVid) {
             $h = (float)($ft['heightVerifiedMm'] ?? $ft['heightMm'] ?? 0);
-            $c = (float)($ft['costVerifiedEurV'] ?? $ft['costEurV'] ?? 0);
+            $verCRadar = (isset($ft['costVerifiedEurV']) && is_numeric($ft['costVerifiedEurV']) && (float)$ft['costVerifiedEurV'] > 0)
+                ? (float)$ft['costVerifiedEurV']
+                : 0.0;
+            $c = $verCRadar > 0 ? $verCRadar : max((float)($ft['costEurV'] ?? 0), $bomFloorRadar);
             $e = $c > 0 ? ($h / $c) : (float)($ft['efficiency'] ?? 0);
             if ($h > $maxVerifiedH) $maxVerifiedH = $h;
             if ($e > $bestVerifiedE) $bestVerifiedE = $e;

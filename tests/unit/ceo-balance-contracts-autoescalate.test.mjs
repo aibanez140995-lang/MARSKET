@@ -333,11 +333,9 @@ test('V2141-04: Margen de 3 h para el CEO en visado automático y blindaje anti-
     const ceoRevBlk = extractBlock(php, "case 'CEO_REVIEW_DELIVERABLE':", 16500);
     assert.equal(ceoRevBlk.includes("\$currentDoc['submittedToCeoAt']"), true);
 
-    // Blindaje POST /api/state: B2B_BUY_REQUEST no puede inyectar partialExecuted y deliverables/pressReleases son 100% solo lectura para alumnos
-    const postB2bBlk = extractBlock(php, "} elseif ((\$iOrd['type'] ?? '') === 'B2B_BUY_REQUEST') {", 3500);
-    assert.equal(postB2bBlk.includes("unset(\$iOrd['partialExecuted'], \$iOrd['lastPartialAt'], \$iOrd['executedAt'], \$iOrd['approvedAt'])"), true);
-    assert.equal(postB2bBlk.includes("'PARCIAL_EJECUTADO'"), true);
-    assert.equal(postB2bBlk.includes("strtoupper(trim("), true);
+    // Blindaje POST /api/state: orders, deliverables y pressReleases son 100% solo lectura para alumnos
+    const postOrdersBlk = extractBlock(php, "// orders es 100% solo lectura para alumnos en POST /api/state", 450);
+    assert.equal(postOrdersBlk.includes("\$incCo['orders'] = is_array(\$otherCo['orders'] ?? null) ? \$otherCo['orders'] : [];"), true);
 
     const postDelivBlk = extractBlock(php, "// ledger, balance, launchLicense, deliverables y pressReleases son 100% solo lectura", 600);
     assert.equal(postDelivBlk.includes("\$incCo['deliverables'] = is_array(\$otherCo['deliverables'] ?? null)"), true);
