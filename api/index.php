@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.72
+// Versión: v2.1.73
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -959,6 +959,24 @@ function getFinalContestAllFinalistIdsServer(array $fc): array {
     return array_keys($ids);
 }
 
+function parseContestInsuranceDateMsServer(string $raw, bool $endOfDayIfDateOnly = false): int {
+    $trim = trim($raw);
+    if ($trim === '') return 0;
+    $tz = new \DateTimeZone('Europe/Madrid');
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $trim)) {
+        $time = $endOfDayIfDateOnly ? '23:59:59' : '00:00:00';
+        $dt = \DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $trim . ' ' . $time, $tz);
+        if (!$dt) return 0;
+        return ($dt->getTimestamp() * 1000) + ($endOfDayIfDateOnly ? 999 : 0);
+    }
+    if (preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}$/', $trim)) {
+        $norm = str_replace('T', ' ', $trim) . ':00';
+        $dt = \DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $norm, $tz);
+        return $dt ? ($dt->getTimestamp() * 1000) : 0;
+    }
+    return 0;
+}
+
 function normalizeFinalContestInsuranceConfigServer($rawCfg): array {
     $cfg = is_array($rawCfg) ? $rawCfg : [];
     $std = isset($cfg['standardPrice']) && is_numeric($cfg['standardPrice']) ? (float)$cfg['standardPrice'] : 500.0;
@@ -967,11 +985,76 @@ function normalizeFinalContestInsuranceConfigServer($rawCfg): array {
     $prem = isset($cfg['premiumPrice']) && is_numeric($cfg['premiumPrice']) ? (float)$cfg['premiumPrice'] : 900.0;
     if (!is_finite($prem) || $prem < $std || $prem > 10000.0) $prem = max(900.0, $std);
     $prem = round($prem, 2);
+
+    $normDate = function ($v): string {
+        $s = is_scalar($v) ? trim((string)$v) : '';
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $s) ? $s : '';
+    };
+    $normDateTime = function ($v): string {
+        $s = is_scalar($v) ? trim((string)$v) : '';
+        if (preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/', $s)) return substr($s, 0, 16);
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $s)) return $s;
+        return '';
+    };
+
+    $noticeOpenDate = array_key_exists('noticeOpenDate', $cfg) ? $normDate($cfg['noticeOpenDate']) : '2027-02-15';
+    $purchaseOpenDate = $normDateTime($cfg['purchaseOpenDate'] ?? '');
+    $purchaseCloseDate = $normDateTime($cfg['purchaseCloseDate'] ?? '');
+    if ($purchaseOpenDate !== '' && $purchaseCloseDate !== '') {
+        $oMs = parseContestInsuranceDateMsServer($purchaseOpenDate, false);
+        $cMs = parseContestInsuranceDateMsServer($purchaseCloseDate, (bool)preg_match('/^\d{4}-\d{2}-\d{2}$/', $purchaseCloseDate));
+        if ($oMs > 0 && $cMs > 0 && $cMs <= $oMs) {
+            $purchaseCloseDate = '';
+        }
+    }
+
+    $rawOv = is_scalar($cfg['override'] ?? null) ? strtolower(trim((string)$cfg['override'])) : '';
+    if (in_array($rawOv, ['auto', 'force_open', 'force_closed'], true)) {
+        $override = $rawOv;
+    } elseif (!empty($cfg['open']) && $purchaseOpenDate === '') {
+        $override = 'force_open';
+    } else {
+        $override = 'auto';
+    }
+
+    $isOpen = ($override === 'force_open') ? true : (($override === 'force_closed') ? false : !empty($cfg['open']));
     return [
-        'open' => !empty($cfg['open']),
+        'open' => $isOpen,
+        'override' => $override,
+        'noticeOpenDate' => $noticeOpenDate,
+        'purchaseOpenDate' => $purchaseOpenDate,
+        'purchaseCloseDate' => $purchaseCloseDate,
         'standardPrice' => $std,
         'premiumPrice' => $prem
     ];
+}
+
+function isContestInsurancePurchaseOpenServer(array $fc, int $nowMs = 0): bool {
+    if (!empty($fc['published'])) return false;
+    if ($nowMs <= 0) $nowMs = (int)round(microtime(true) * 1000);
+    $cfg = normalizeFinalContestInsuranceConfigServer($fc['insuranceConfig'] ?? []);
+    if ($cfg['override'] === 'force_open') return true;
+    if ($cfg['override'] === 'force_closed') return false;
+    if ($cfg['purchaseOpenDate'] === '') return false;
+    $openMs = parseContestInsuranceDateMsServer($cfg['purchaseOpenDate'], false);
+    if ($openMs <= 0) return false;
+    if ($cfg['purchaseCloseDate'] !== '') {
+        $isDateOnly = (bool)preg_match('/^\d{4}-\d{2}-\d{2}$/', $cfg['purchaseCloseDate']);
+        $closeMs = parseContestInsuranceDateMsServer($cfg['purchaseCloseDate'], $isDateOnly);
+        if ($closeMs > $openMs && $nowMs > $closeMs) return false;
+    }
+    return $nowMs >= $openMs;
+}
+
+function isContestInsuranceNoticeActiveServer(array $fc, int $nowMs = 0): bool {
+    if (!empty($fc['published'])) return false;
+    if ($nowMs <= 0) $nowMs = (int)round(microtime(true) * 1000);
+    if (isContestInsurancePurchaseOpenServer($fc, $nowMs)) return true;
+    $cfg = normalizeFinalContestInsuranceConfigServer($fc['insuranceConfig'] ?? []);
+    if ($cfg['noticeOpenDate'] === '') return false;
+    $noticeMs = parseContestInsuranceDateMsServer($cfg['noticeOpenDate'], false);
+    if ($noticeMs <= 0) return false;
+    return $nowMs >= $noticeMs;
 }
 
 function normalizeFinalContestWildcardsServer($rawWildcards, array $finalistsMap, array $companies, array $deletedIds = []): array {
@@ -1161,6 +1244,7 @@ function redactFinalContestForClient(array $fc, bool $includeContestDraft = fals
         ? array_values($fc['wildcards'])
         : [];
     $nextInsCfg = normalizeFinalContestInsuranceConfigServer($fc['insuranceConfig'] ?? []);
+    $nextInsCfg['open'] = isContestInsurancePurchaseOpenServer(array_merge($fc, ['insuranceConfig' => $nextInsCfg]));
     if (!$includeContestDraft && !$isPublished) {
         return [
             'finalists' => $nextFinalists,
@@ -2576,6 +2660,66 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
                             if ($viewerCompanyId === null || (string)$cid !== $viewerCompanyId || $viewerRoleNorm === '') return false;
                             return normalizeStudentRawRoleServer($privRaw) === $viewerRoleNorm;
                         }));
+                    }
+                    // Notificaciones virtuales idempotentes de Seguro de 2.º Lanzamiento (F3+ aviso / F5 compra finalistas)
+                    if ($viewerCompanyId !== null && (string)$cid === $viewerCompanyId && isset($state['finalContest']) && is_array($state['finalContest'])) {
+                        $fcNotif = $state['finalContest'];
+                        $isTestViewerCo = function_exists('isTestCompanyArr')
+                            ? isTestCompanyArr($co, (string)$cid)
+                            : (isBuiltinSandboxCid((string)$cid) || strtoupper((string)($co['classGroup'] ?? '')) === 'TEST' || !empty($co['isTestCompany']));
+                        if (!$isTestViewerCo && empty($fcNotif['published']) && empty($co['contestInsurance'])) {
+                            $nowMsNotif = (int)round(microtime(true) * 1000);
+                            $insCfgNotif = normalizeFinalContestInsuranceConfigServer($fcNotif['insuranceConfig'] ?? []);
+                            $finIdsNotif = getFinalContestAllFinalistIdsServer($fcNotif);
+                            $isFinNotif = in_array((string)$cid, $finIdsNotif, true);
+                            $hasLaunchNotif = !empty($fcNotif['launches'][(string)$cid]);
+                            $isPurchOpenNotif = isContestInsurancePurchaseOpenServer($fcNotif, $nowMsNotif);
+                            $isNoticeOnNotif = isContestInsuranceNoticeActiveServer($fcNotif, $nowMsNotif);
+                            $dismNotifSet = array_flip(array_map('strval', is_array($state['dismissedNotificationIds'] ?? null) ? $state['dismissedNotificationIds'] : []));
+                            $existingNotifIds = [];
+                            $co['notifications'] = is_array($co['notifications'] ?? null) ? $co['notifications'] : [];
+                            foreach ($co['notifications'] as $exN) {
+                                if (is_array($exN) && !empty($exN['id'])) $existingNotifIds[(string)$exN['id']] = true;
+                            }
+                            $stdLbl = number_format((float)$insCfgNotif['standardPrice'], 0, ',', '.');
+                            $premLbl = number_format((float)$insCfgNotif['premiumPrice'], 0, ',', '.');
+                            if ($isPurchOpenNotif && $isFinNotif && !$hasLaunchNotif) {
+                                $openStamp = $insCfgNotif['purchaseOpenDate'] !== '' ? $insCfgNotif['purchaseOpenDate'] : ('MANUAL-' . (int)($fcNotif['updatedAt'] ?? 0));
+                                $openNotifId = 'NOTIF-INS-OPEN-' . preg_replace('/[^A-Za-z0-9_-]/', '', (string)$cid) . '-' . preg_replace('/[^A-Za-z0-9_-]/', '', $openStamp);
+                                if (!isset($dismNotifSet[$openNotifId]) && !isset($existingNotifIds[$openNotifId])) {
+                                    $msgOpen = in_array($viewerRoleNorm, ['CEO', 'FINANZAS'], true)
+                                        ? "🛡️ ¡Ventana de Seguros ABIERTA! Como finalistas, ya podéis contratar el Seguro de 2.º Lanzamiento ({$stdLbl} / {$premLbl} €v) antes de lanzar. No suma al coste C."
+                                        : "🛡️ ¡Ventana de Seguros ABIERTA! Vuestra startup es finalista: avisad a CEO o Finanzas si queréis contratar el Seguro de 2.º Lanzamiento ({$stdLbl} / {$premLbl} €v).";
+                                    array_unshift($co['notifications'], [
+                                        'id' => $openNotifId,
+                                        'role' => 'ALL',
+                                        'message' => $msgOpen,
+                                        'type' => 'success',
+                                        'date' => date('d/m/Y, H:i:s'),
+                                        'timestamp' => $nowMsNotif,
+                                        'updatedAt' => $nowMsNotif,
+                                        'read' => false,
+                                        'target' => ['view' => 'dashboard', 'anchorId' => 'contest-insurance-card']
+                                    ]);
+                                }
+                            } elseif ($isNoticeOnNotif) {
+                                $noticeStamp = $insCfgNotif['noticeOpenDate'] !== '' ? $insCfgNotif['noticeOpenDate'] : 'ACTIVE';
+                                $noticeNotifId = 'NOTIF-INS-NOTICE-' . preg_replace('/[^A-Za-z0-9_-]/', '', (string)$cid) . '-' . preg_replace('/[^A-Za-z0-9_-]/', '', $noticeStamp);
+                                if (!isset($dismNotifSet[$noticeNotifId]) && !isset($existingNotifIds[$noticeNotifId])) {
+                                    array_unshift($co['notifications'], [
+                                        'id' => $noticeNotifId,
+                                        'role' => 'ALL',
+                                        'message' => "🛡️ Aviso Fase V: Las startups finalistas podrán contratar un Seguro de 2.º Lanzamiento ({$stdLbl} €v Estándar / {$premLbl} €v Premium, sin sumar al coste C). ¡Planificad vuestra tesorería!",
+                                        'type' => 'info',
+                                        'date' => date('d/m/Y, H:i:s'),
+                                        'timestamp' => $nowMsNotif,
+                                        'updatedAt' => $nowMsNotif,
+                                        'read' => false,
+                                        'target' => ['view' => 'dashboard', 'anchorId' => 'contest-insurance-notice-banner']
+                                    ]);
+                                }
+                            }
+                        }
                     }
                     if (!$medalsOnForCo || $viewerCompanyId === null || (string)$cid !== $viewerCompanyId) {
                         unset($co['achievements'], $co['achievementsRadar']);
@@ -5212,7 +5356,28 @@ try {
         }
         $fc['finalists'] = $cleanFinalists;
         $fc['wildcards'] = normalizeFinalContestWildcardsServer($fc['wildcards'] ?? [], $cleanFinalists, $companiesMap, $deletedIdsList);
-        $fc['insuranceConfig'] = normalizeFinalContestInsuranceConfigServer($fc['insuranceConfig'] ?? []);
+        $rawInsSave = is_array($fc['insuranceConfig'] ?? null) ? $fc['insuranceConfig'] : [];
+        $rawNoticeSave = is_scalar($rawInsSave['noticeOpenDate'] ?? null) ? trim((string)$rawInsSave['noticeOpenDate']) : '';
+        $rawOpenSave = is_scalar($rawInsSave['purchaseOpenDate'] ?? null) ? trim((string)$rawInsSave['purchaseOpenDate']) : '';
+        $rawCloseSave = is_scalar($rawInsSave['purchaseCloseDate'] ?? null) ? trim((string)$rawInsSave['purchaseCloseDate']) : '';
+        if ($rawOpenSave !== '' && $rawCloseSave !== '') {
+            $oMsVal = parseContestInsuranceDateMsServer($rawOpenSave, false);
+            $cMsVal = parseContestInsuranceDateMsServer($rawCloseSave, (bool)preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawCloseSave));
+            if ($oMsVal > 0 && $cMsVal > 0 && $cMsVal <= $oMsVal) {
+                rollbackQuietly($pdo);
+                http_response_code(400);
+                echo json_encode(['error' => 'INVALID_INSURANCE_DATES', 'message' => 'La fecha de cierre de compra del seguro debe ser posterior a la de apertura.'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
+        if ($rawNoticeSave !== '' && $rawOpenSave !== '' && $rawNoticeSave > substr($rawOpenSave, 0, 10)) {
+            rollbackQuietly($pdo);
+            http_response_code(400);
+            echo json_encode(['error' => 'INVALID_INSURANCE_NOTICE_DATE', 'message' => 'La fecha de aviso informativo (F3+) no puede ser posterior a la apertura de compra (F5).'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $fc['insuranceConfig'] = normalizeFinalContestInsuranceConfigServer($rawInsSave);
+        $fc['insuranceConfig']['open'] = isContestInsurancePurchaseOpenServer($fc, $nowMs);
 
         $nextFinalistIds = getFinalContestAllFinalistIdsServer($fc);
         $nextFinalistSet = array_flip($nextFinalistIds);
@@ -7055,11 +7220,17 @@ try {
                         $ownNotifIdsSet[(string)$ownNtf['id']] = true;
                     }
                 }
+                // Permitir descartar los IDs virtuales de seguro propios de esta startup (evita resurrección y colisión global)
+                $safeOwnCidKey = $studentCoId ? preg_replace('/[^A-Za-z0-9_-]/', '', (string)$studentCoId) : '';
+                $ownInsOpenPrefix = $safeOwnCidKey !== '' ? ('NOTIF-INS-OPEN-' . $safeOwnCidKey . '-') : '';
+                $ownInsNoticePrefix = $safeOwnCidKey !== '' ? ('NOTIF-INS-NOTICE-' . $safeOwnCidKey . '-') : '';
                 $incDismissedStu = is_array($rawPayloadSnapshot['dismissedNotificationIds'] ?? null) ? $rawPayloadSnapshot['dismissedNotificationIds'] : [];
                 $validIncDismissed = [];
                 foreach ($incDismissedStu as $dNid) {
                     $dNidStr = (string)$dNid;
-                    if ($dNidStr !== '' && isset($ownNotifIdsSet[$dNidStr])) {
+                    $isOwnInsVirtual = ($ownInsOpenPrefix !== '' && str_starts_with($dNidStr, $ownInsOpenPrefix))
+                        || ($ownInsNoticePrefix !== '' && str_starts_with($dNidStr, $ownInsNoticePrefix));
+                    if ($dNidStr !== '' && (isset($ownNotifIdsSet[$dNidStr]) || ($isOwnInsVirtual && strlen($dNidStr) <= 120 && preg_match('/^[A-Za-z0-9_-]+$/', $dNidStr)))) {
                         $validIncDismissed[] = $dNidStr;
                     }
                 }
@@ -15324,7 +15495,7 @@ try {
                 $fcIns = ($fcRowIns && !empty($fcRowIns['fc_json'])) ? json_decode($fcRowIns['fc_json'], true) : [];
                 if (!is_array($fcIns)) $fcIns = [];
                 $insCfgSrv = normalizeFinalContestInsuranceConfigServer($fcIns['insuranceConfig'] ?? []);
-                if (empty($insCfgSrv['open']) || !empty($fcIns['published'])) {
+                if (!isContestInsurancePurchaseOpenServer($fcIns, $now) || !empty($fcIns['published'])) {
                     rollbackQuietly($pdo);
                     http_response_code(409);
                     echo json_encode(['error' => 'INSURANCE_WINDOW_CLOSED', 'message' => 'La ventana de contratación de seguros de Fase V no está abierta.'], JSON_UNESCAPED_UNICODE);
@@ -16690,7 +16861,15 @@ try {
             $currentState['finalContest'] = [
                 'finalists' => new \stdClass(),
                 'wildcards' => [],
-                'insuranceConfig' => ['open' => false, 'standardPrice' => 500, 'premiumPrice' => 900],
+                'insuranceConfig' => [
+                    'open' => false,
+                    'override' => 'auto',
+                    'noticeOpenDate' => '2027-02-15',
+                    'purchaseOpenDate' => '',
+                    'purchaseCloseDate' => '',
+                    'standardPrice' => 500,
+                    'premiumPrice' => 900
+                ],
                 'launches' => new \stdClass(),
                 'podium' => ['first' => null, 'second' => null, 'third' => null],
                 'roleAwards' => ['CEO' => null, 'TECNICO' => null, 'FINANZAS' => null, 'MARKETING' => null, 'OPERACIONES' => null],
@@ -17019,6 +17198,8 @@ try {
                 'slotId' => $slotId,
                 'label' => (string)$slotDef['label'],
                 'themeKey' => (string)$slotDef['themeKey'],
+                'groupSize' => $isTestScope ? max(1, count($groups[0]['memberIds'] ?? [])) : 8,
+                'bonusChallengeIds' => resolveDuelWindowChallengeIdsServer($slotDef),
                 'optional' => !empty($slotDef['optional']),
                 'status' => 'OPEN',
                 'opensAt' => (string)$slotDef['opensAt'],

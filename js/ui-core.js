@@ -3625,6 +3625,7 @@ const ui = {
         if (!force && (mode === 'off' || (mode === 'once' && alreadySeen))) {
             setTimeout(() => {
                 if (typeof this.maybeShowPhaseAnnouncement === 'function') this.maybeShowPhaseAnnouncement();
+                if (typeof this.maybeShowContestInsuranceModal === 'function') this.maybeShowContestInsuranceModal();
                 if (typeof this.maybeShowMedalUnlockModal === 'function') this.maybeShowMedalUnlockModal();
             }, 180);
             return;
@@ -3821,6 +3822,7 @@ const ui = {
         }
         setTimeout(() => {
             if (typeof this.maybeShowPhaseAnnouncement === 'function') this.maybeShowPhaseAnnouncement();
+            if (typeof this.maybeShowContestInsuranceModal === 'function') this.maybeShowContestInsuranceModal();
             if (typeof this.maybeShowMedalUnlockModal === 'function') this.maybeShowMedalUnlockModal();
         }, 180);
     },
@@ -7515,11 +7517,11 @@ const ui = {
                 const barShadow = bMeta.glow && bMeta.glow !== 'none' ? `box-shadow:${bMeta.glow};` : '';
                 return `
                 <div style="display:flex;align-items:center;gap:1.6cqw;width:100%;height:18%;">
-                    <span style="width:8.5cqw;font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);line-height:1;font-weight:900;color:#e2e8f0;text-align:left;letter-spacing:0.04em;">${rk}</span>
-                    <div style="flex:1;height:1.9cqw;min-height:4px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.35);border-radius:999px;overflow:hidden;">
+                    <span style="width:9cqw;font-family:monospace;font-size:clamp(8px,2.85cqw,13px);line-height:1;font-weight:900;color:#e2e8f0;text-align:left;letter-spacing:0.04em;">${rk}</span>
+                    <div style="flex:1;height:2.1cqw;min-height:4px;background:rgba(15,23,42,0.88);border:1px solid rgba(148,163,184,0.35);border-radius:999px;overflow:hidden;">
                         <div style="width:${val}%;height:100%;background:${bMeta.bg || bMeta.color};border-radius:999px;${barShadow}"></div>
                     </div>
-                    <span style="width:5.8cqw;font-family:monospace;font-size:clamp(7px,2.7cqw,10.5px);line-height:1;font-weight:900;color:${bMeta.color};text-align:right;font-variant-numeric:tabular-nums;">${val}</span>
+                    <span style="width:6.2cqw;font-family:monospace;font-size:clamp(8px,2.85cqw,13px);line-height:1;font-weight:900;color:${bMeta.color};text-align:right;font-variant-numeric:tabular-nums;">${val}</span>
                 </div>`;
             }).join('');
 
@@ -7528,42 +7530,42 @@ const ui = {
             const maxHStr = maxHm > 0 ? (maxHm / 1000).toFixed(2) + ' m' : '--';
             const sloganLen = sloganText.length;
             const sloganFontSize = sloganLen <= 32
-                ? 'clamp(6.5px,2.6cqw,10.5px)'
+                ? 'clamp(7.5px,2.7cqw,12.5px)'
                 : (sloganLen <= 48
-                    ? 'clamp(6px,2.2cqw,9px)'
-                    : (sloganLen <= 68 ? 'clamp(5.5px,1.9cqw,8px)' : 'clamp(5px,1.65cqw,7px)'));
+                    ? 'clamp(7px,2.3cqw,11px)'
+                    : (sloganLen <= 68 ? 'clamp(6.5px,2cqw,10px)' : 'clamp(6px,1.75cqw,9px)'));
 
             return `
             <div style="position:relative;width:100%;aspect-ratio:3/4;container-type:inline-size;overflow:hidden;border-radius:14px;background:#070b14;color:#ffffff;line-height:1.1;letter-spacing:normal;box-shadow:0 18px 40px rgba(0,0,0,0.6);">
                 <img src="${this.escapeAttr(bgImg)}" alt="Carta ${this.escapeAttr(tierMeta.label)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;">
                 <div style="position:absolute;top:10.1%;left:19%;right:19%;height:4.3%;display:flex;align-items:center;justify-content:center;text-align:center;">
-                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(9px,3.2cqw,13px);letter-spacing:0.08em;text-transform:uppercase;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escapeHTML(co.name || co.id)}</span>
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(10px,3.3cqw,16px);letter-spacing:0.08em;text-transform:uppercase;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escapeHTML(co.name || co.id)}</span>
                 </div>
                 <div style="position:absolute;top:17.6%;left:19%;width:25.8%;height:18.6%;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:10px;background:rgba(2,6,23,0.75);border:1px solid rgba(255,255,255,0.18);">
                     <img src="${this.escapeAttr(coLogoSrc)}" onerror="this.onerror=null;this.src='${this.escapeAttr(logoApp)}';" alt="Logo" style="width:100%;height:100%;object-fit:${hasApprovedLogo ? 'cover' : 'contain'};padding:${hasApprovedLogo ? '0' : '4px'};">
                 </div>
                 <div style="position:absolute;top:17.4%;left:56.8%;width:23.4%;height:19%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.8cqw;line-height:1.05;text-align:center;">
-                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(11px,5.8cqw,24px);line-height:1;white-space:nowrap;color:#ffffff;text-shadow:0 2px 10px rgba(0,0,0,0.8);font-variant-numeric:tabular-nums;">${Number((canSeeBack ? (cm.ige ?? cm.igePublic) : (cm.igePublic ?? cm.ige)) ?? 0).toFixed(1)}</span>
-                    <span style="font-family:monospace;font-size:clamp(5.5px,2.2cqw,9.5px);line-height:1.05;font-weight:800;letter-spacing:0.03em;white-space:nowrap;color:${tierMeta.accentHex};text-transform:uppercase;">IGE · ${this.escapeHTML(tierMeta.label)}</span>
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(13px,6.1cqw,30px);line-height:1;white-space:nowrap;color:#ffffff;text-shadow:0 2px 10px rgba(0,0,0,0.8);font-variant-numeric:tabular-nums;">${Number((canSeeBack ? (cm.ige ?? cm.igePublic) : (cm.igePublic ?? cm.ige)) ?? 0).toFixed(1)}</span>
+                    <span style="font-family:monospace;font-size:clamp(6.5px,2.3cqw,12px);line-height:1.05;font-weight:800;letter-spacing:0.03em;white-space:nowrap;color:${tierMeta.accentHex};text-transform:uppercase;">IGE · ${this.escapeHTML(tierMeta.label)}</span>
                 </div>
                 <div style="position:absolute;top:38.8%;left:16.2%;right:16.2%;height:5.0%;padding:0 1.4cqw;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;">
                     <span title="${this.escapeAttr(sloganText)}" style="font-size:${sloganFontSize};line-height:1.12;font-style:italic;color:#cbd5e1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word;word-break:break-word;">«${this.escapeHTML(sloganText)}»</span>
                 </div>
                 <div style="position:absolute;top:46.2%;left:16.5%;width:31.8%;height:10.2%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.9cqw;line-height:1.05;text-align:center;">
-                    <span style="font-family:monospace;font-size:clamp(6.5px,2.1cqw,10px);line-height:1.05;white-space:nowrap;text-transform:uppercase;color:#94a3b8;">Eficiencia E</span>
-                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(9px,3.6cqw,14.5px);line-height:1.05;white-space:nowrap;color:#00f0ff;font-variant-numeric:tabular-nums;">${this.escapeHTML(bestEStr)}</span>
+                    <span style="font-family:monospace;font-size:clamp(7.5px,2.2cqw,12px);line-height:1.05;white-space:nowrap;text-transform:uppercase;color:#94a3b8;">Eficiencia E</span>
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(10.5px,3.8cqw,18px);line-height:1.05;white-space:nowrap;color:#00f0ff;font-variant-numeric:tabular-nums;">${this.escapeHTML(bestEStr)}</span>
                 </div>
                 <div style="position:absolute;top:46.2%;left:51.7%;width:31.8%;height:10.2%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0.9cqw;line-height:1.05;text-align:center;">
-                    <span style="font-family:monospace;font-size:clamp(6.5px,2.1cqw,10px);line-height:1.05;white-space:nowrap;text-transform:uppercase;color:#94a3b8;">Altura Récord</span>
-                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(9px,3.6cqw,14.5px);line-height:1.05;white-space:nowrap;color:#fbbf24;font-variant-numeric:tabular-nums;">${this.escapeHTML(maxHStr)}</span>
+                    <span style="font-family:monospace;font-size:clamp(7.5px,2.2cqw,12px);line-height:1.05;white-space:nowrap;text-transform:uppercase;color:#94a3b8;">Altura Récord</span>
+                    <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(10.5px,3.8cqw,18px);line-height:1.05;white-space:nowrap;color:#fbbf24;font-variant-numeric:tabular-nums;">${this.escapeHTML(maxHStr)}</span>
                 </div>
                 <div style="position:absolute;top:60.2%;left:17.5%;right:17.5%;height:23.6%;display:flex;flex-direction:column;justify-content:space-between;padding:1% 2%;">
                     ${barsHtml}
                 </div>
                 <div style="position:absolute;top:85.7%;left:18.5%;right:18.5%;height:5.2%;display:flex;align-items:center;justify-content:space-between;padding:0 1%;">
-                    <span style="font-family:monospace;font-size:clamp(6.5px,2.5cqw,10.5px);line-height:1;white-space:nowrap;font-weight:800;color:#fbbf24;">${this.escapeHTML(frontMedalsLabel)}</span>
-                    <img src="${this.escapeAttr(logoApp)}" alt="MARS-KET" style="height:4.8cqw;min-height:12px;max-height:19px;width:auto;object-fit:contain;">
-                    <span style="font-family:monospace;font-size:clamp(6.5px,2.5cqw,10.5px);line-height:1;white-space:nowrap;font-weight:800;color:${tierMeta.accentHex};">N${tierMeta.tier}/4</span>
+                    <span style="font-family:monospace;font-size:clamp(7.5px,2.6cqw,13px);line-height:1;white-space:nowrap;font-weight:800;color:#fbbf24;">${this.escapeHTML(frontMedalsLabel)}</span>
+                    <img src="${this.escapeAttr(logoApp)}" alt="MARS-KET" style="height:5cqw;min-height:13px;max-height:22px;width:auto;object-fit:contain;">
+                    <span style="font-family:monospace;font-size:clamp(7.5px,2.6cqw,13px);line-height:1;white-space:nowrap;font-weight:800;color:${tierMeta.accentHex};">N${tierMeta.tier}/4</span>
                 </div>
             </div>`;
         }
@@ -7618,22 +7620,22 @@ const ui = {
         <div style="position:relative;width:100%;aspect-ratio:3/4;container-type:inline-size;overflow:hidden;border-radius:14px;background:#070b14;color:#ffffff;line-height:1.1;letter-spacing:normal;box-shadow:0 18px 40px rgba(0,0,0,0.6);">
             <img src="${this.escapeAttr(bgImg)}" alt="Reverso ${this.escapeAttr(tierMeta.label)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;">
             <div style="position:absolute;top:10.4%;left:16.5%;right:16.5%;height:7.2%;display:flex;align-items:center;justify-content:center;gap:2cqw;">
-                <img src="${this.escapeAttr(coLogoSrc)}" onerror="this.onerror=null;this.src='${this.escapeAttr(logoApp)}';" alt="Logo" style="width:5.8cqw;height:5.8cqw;border-radius:4px;object-fit:cover;">
-                <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(8px,3.2cqw,13px);text-transform:uppercase;letter-spacing:0.06em;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escapeHTML(co.name || co.id)}</span>
+                <img src="${this.escapeAttr(coLogoSrc)}" onerror="this.onerror=null;this.src='${this.escapeAttr(logoApp)}';" alt="Logo" style="width:6cqw;height:6cqw;border-radius:4px;object-fit:cover;">
+                <span style="font-family:Orbitron,sans-serif;font-weight:900;font-size:clamp(9.5px,3.3cqw,16px);text-transform:uppercase;letter-spacing:0.06em;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.escapeHTML(co.name || co.id)}</span>
             </div>
             <div style="position:absolute;top:22.2%;left:16.5%;right:16.5%;height:54.8%;display:flex;flex-direction:column;padding:1.5%;">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5%;gap:1.5cqw;">
-                    <span style="font-family:Orbitron,sans-serif;font-size:clamp(9px,2.7cqw,10.5px);font-weight:900;letter-spacing:0.12em;color:#e2e8f0;text-transform:uppercase;">VITRINA</span>
+                    <span style="font-family:Orbitron,sans-serif;font-size:clamp(9.5px,2.85cqw,13px);font-weight:900;letter-spacing:0.12em;color:#e2e8f0;text-transform:uppercase;">VITRINA</span>
                     <div style="display:flex;align-items:center;gap:1.5cqw;">
-                        ${((typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('duels', state.data?.config, co, co.id)) || Number(co.duelWins || 0) > 0) ? `<span title="Victorias de duelo permanentes" style="font-family:monospace;font-size:clamp(6px,2.2cqw,9px);font-weight:800;color:#00f0ff;background:rgba(0,240,255,0.12);border:1px solid rgba(0,240,255,0.45);border-radius:999px;padding:0.4cqw 1.4cqw;white-space:nowrap;">⚔️ ×${Math.max(0, Math.floor(Number(co.duelWins || 0)))}</span>` : ''}
-                        <span style="font-family:monospace;font-size:clamp(6px,2.4cqw,9.5px);color:#94a3b8;">🔒 Privado</span>
+                        ${((typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('duels', state.data?.config, co, co.id)) || Number(co.duelWins || 0) > 0) ? `<span title="Victorias de duelo permanentes" style="font-family:monospace;font-size:clamp(7px,2.35cqw,11.5px);font-weight:800;color:#00f0ff;background:rgba(0,240,255,0.12);border:1px solid rgba(0,240,255,0.45);border-radius:999px;padding:0.4cqw 1.4cqw;white-space:nowrap;">⚔️ ×${Math.max(0, Math.floor(Number(co.duelWins || 0)))}</span>` : ''}
+                        <span style="font-family:monospace;font-size:clamp(7px,2.5cqw,11.5px);color:#94a3b8;">🔒 Privado</span>
                     </div>
                 </div>
                 ${showSoonVitrina ? `
                 <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8%;background:rgba(15,23,42,0.72);border:1px dashed rgba(0,240,255,0.45);border-radius:10px;gap:6px;">
-                    <span style="font-size:clamp(18px,6cqw,28px);">🏅</span>
-                    <span style="font-family:Orbitron,sans-serif;font-size:clamp(9px,3.2cqw,13px);font-weight:900;color:#00f0ff;text-transform:uppercase;letter-spacing:0.08em;">Próximamente</span>
-                    <span style="font-family:sans-serif;font-size:clamp(7.5px,2.4cqw,10.5px);color:#cbd5e1;line-height:1.35;">La Vitrina de Medallas se desbloqueará muy pronto desde Coordinación.</span>
+                    <span style="font-size:clamp(20px,6.2cqw,32px);">🏅</span>
+                    <span style="font-family:Orbitron,sans-serif;font-size:clamp(10px,3.3cqw,15.5px);font-weight:900;color:#00f0ff;text-transform:uppercase;letter-spacing:0.08em;">Próximamente</span>
+                    <span style="font-family:sans-serif;font-size:clamp(8.5px,2.5cqw,12.5px);color:#cbd5e1;line-height:1.35;">La Vitrina de Medallas se desbloqueará muy pronto desde Coordinación.</span>
                 </div>
                 ` : `
                 <div style="flex:1;display:grid;grid-template-columns:repeat(${gridCols}, minmax(0, 1fr));gap:1cqw;align-content:start;overflow:hidden;">
@@ -7642,14 +7644,135 @@ const ui = {
                 `}
             </div>
             <div style="position:absolute;top:81.8%;left:16.5%;right:16.5%;height:6.6%;display:flex;align-items:center;justify-content:space-between;padding:0 1%;">
-                <span style="font-family:monospace;font-size:clamp(6.5px,2.5cqw,10.5px);line-height:1;white-space:nowrap;font-weight:800;color:${showSoonVitrina ? '#00f0ff' : '#fbbf24'};">${showSoonVitrina ? '🏅 Próximamente' : `🏅 ${mCount}/${mTotal}`}</span>
-                <img src="${this.escapeAttr(logoApp)}" alt="MARS-KET" style="height:4.8cqw;min-height:12px;max-height:19px;width:auto;object-fit:contain;">
-                <span style="font-family:monospace;font-size:clamp(6.5px,2.5cqw,10.5px);line-height:1;white-space:nowrap;font-weight:800;color:#e2e8f0;">CLASE ${this.escapeHTML(co.classGroup || 'A')}</span>
+                <span style="font-family:monospace;font-size:clamp(7.5px,2.6cqw,13px);line-height:1;white-space:nowrap;font-weight:800;color:${showSoonVitrina ? '#00f0ff' : '#fbbf24'};">${showSoonVitrina ? '🏅 Próximamente' : `🏅 ${mCount}/${mTotal}`}</span>
+                <img src="${this.escapeAttr(logoApp)}" alt="MARS-KET" style="height:5cqw;min-height:13px;max-height:22px;width:auto;object-fit:contain;">
+                <span style="font-family:monospace;font-size:clamp(7.5px,2.6cqw,13px);line-height:1;white-space:nowrap;font-weight:800;color:#e2e8f0;">CLASE ${this.escapeHTML(co.classGroup || 'A')}</span>
             </div>
         </div>`;
     },
 
-    openStudentLeagueView() {
+    showContestInsuranceInfoModal(mode = 'notice', markSeen = true) {
+        if (!state.user || state.user.admin || state.user.isVip) return;
+        const coId = state.user.coId;
+        const co = coId ? state.data?.companies?.[coId] : null;
+        if (!co) return;
+        const fc = state.data?.finalContest;
+        if (!fc || fc.published) return;
+        const insCfg = (typeof state.normalizeContestInsuranceConfig === 'function')
+            ? state.normalizeContestInsuranceConfig(fc.insuranceConfig)
+            : (fc.insuranceConfig || { standardPrice: 500, premiumPrice: 900, purchaseOpenDate: '', purchaseCloseDate: '', noticeOpenDate: '' });
+        const stdP = Number(insCfg.standardPrice || 500);
+        const premP = Number(insCfg.premiumPrice || 900);
+        const isOpenMode = (mode === 'open');
+        const effRole = typeof this.getEffectiveRole === 'function' ? this.getEffectiveRole(co) : String(state.user.role || '').toUpperCase();
+        const canBuyRole = (effRole === 'CEO' || effRole === 'FINANZAS');
+
+        if (markSeen) {
+            try {
+                const stampRaw = isOpenMode
+                    ? (insCfg.purchaseOpenDate || ('MANUAL-' + String(fc.updatedAt || 0)))
+                    : (insCfg.noticeOpenDate || 'ACTIVE');
+                const safeStamp = String(stampRaw).replace(/[^A-Za-z0-9_-]/g, '');
+                const seenKey = `marsket_seen_ins_${isOpenMode ? 'open' : 'notice'}_${coId}_${state.user.role || 'role'}_${safeStamp}`;
+                if (typeof localStorage !== 'undefined') localStorage.setItem(seenKey, '1');
+            } catch (e) {}
+        }
+
+        const closeTxt = insCfg.purchaseCloseDate
+            ? `Cierre programado: <strong class="text-white">${this.escapeHTML(String(insCfg.purchaseCloseDate).replace('T', ' '))}</strong> (hora de Madrid).`
+            : 'Sin cierre automático fijado (Coordinación avisará al cerrar).';
+        const html = `
+        <div class="space-y-4 font-sans text-xs text-slate-200">
+            <div class="p-4 rounded bg-slate-900 border ${isOpenMode ? 'border-mars-green' : 'border-mars-cyan/60'} space-y-1.5">
+                <span class="inline-block px-2 py-0.5 text-[10px] font-mono font-black uppercase rounded ${isOpenMode ? 'bg-mars-green text-black' : 'bg-mars-cyan text-black'}">
+                    ${isOpenMode ? 'FASE V · VENTANA ABIERTA' : 'COMUNICADO AEE · GALA FINAL FASE V'}
+                </span>
+                <h3 class="text-base font-orbitron font-black text-white uppercase">
+                    ${isOpenMode ? '🛡️ ¡Ya podéis contratar el Seguro de 2.º Lanzamiento!' : '🛡️ Seguro Opcional de 2.º Lanzamiento'}
+                </h3>
+                <p class="text-slate-200 leading-relaxed">
+                    ${isOpenMode
+                        ? `Vuestra startup es finalista. Podéis proteger vuestro lanzamiento en la Gala antes de realizar el 1.er intento. ${closeTxt}`
+                        : 'Las startups que lleguen a la <strong>Gala Final (Fase V)</strong> podrán contratar un seguro opcional para tener un 2.º intento si algo falla en directo.'}
+                </p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="p-3.5 rounded bg-slate-950 border border-mars-cyan/50 space-y-1">
+                    <div class="font-orbitron font-black text-mars-cyan uppercase">🛡️ Estándar · ${stdP.toFixed(0)} €v</div>
+                    <p class="text-slate-300 leading-relaxed"><strong>Doble o Nada:</strong> activar la Ronda 2 descarta irreversiblemente la Ronda 1 y solo cuenta el 2.º intento.</p>
+                </div>
+                <div class="p-3.5 rounded bg-slate-950 border border-amber-400/60 space-y-1">
+                    <div class="font-orbitron font-black text-amber-300 uppercase">⭐ Premium · ${premP.toFixed(0)} €v</div>
+                    <p class="text-slate-300 leading-relaxed"><strong>Mejor de 2:</strong> desbloquea la Ronda 2 y conserva automáticamente la mejor Eficiencia E entre ambos intentos.</p>
+                </div>
+            </div>
+            <div class="p-3 rounded bg-black/70 border border-slate-800 text-[11px] font-mono text-slate-300">
+                ${isOpenMode
+                    ? (canBuyRole
+                        ? '💡 Como CEO o Finanzas, podéis contratarlo ahora desde vuestro panel de Inicio. <strong>NO suma al coste C del cohete.</strong>'
+                        : '💡 La contratación es exclusiva de <strong>CEO o Finanzas</strong>. ¡Comentadlo en equipo antes del cierre! <strong>NO suma al coste C del cohete.</strong>')
+                    : '💡 <strong>NO suma al coste C del cohete</strong> ni penaliza el IGE. Consejo para Finanzas: reservad liquidez si queréis optar a él en la Gala.'}
+            </div>
+        </div>`;
+
+        const actions = (isOpenMode && canBuyRole)
+            ? `<div class="flex flex-wrap items-center justify-end gap-2 w-full">
+                   <button type="button" onclick="ui.closeModal(); ui.navigate('dashboard', { anchorId: 'contest-insurance-card' })" class="min-h-[44px] px-4 py-2 bg-mars-green text-black hover:bg-white font-black text-xs uppercase rounded">🛡️ Ir a contratar ahora ➔</button>
+                   <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-slate-600 text-white hover:bg-slate-700 font-bold text-xs uppercase rounded">✓ Entendido</button>
+               </div>`
+            : `<button type="button" onclick="ui.closeModal()" class="min-h-[44px] w-full sm:w-auto px-5 py-2 bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase rounded">✓ Entendido</button>`;
+
+        this.showModal(
+            isOpenMode ? '🛡️ Ventana de Seguros ABIERTA' : '📢 Aviso: Seguro de 2.º Lanzamiento',
+            html,
+            actions,
+            'max-w-xl'
+        );
+    },
+
+    maybeShowContestInsuranceModal() {
+        const ob = document.getElementById('onboarding-overlay');
+        if (ob && !ob.classList.contains('hidden')) return;
+        const mo = document.getElementById('modal-overlay');
+        if (mo && !mo.classList.contains('hidden')) return;
+        if (!state.user || state.user.admin || state.user.isVip) return;
+        const coId = state.user.coId;
+        const co = coId ? state.data?.companies?.[coId] : null;
+        if (!co) return;
+        const isTestCo = Boolean(co.isTestCompany || String(co.classGroup || '').toUpperCase() === 'TEST' || String(coId).startsWith('TEST-'));
+        if (isTestCo) return;
+        const fc = state.data?.finalContest;
+        if (!fc || fc.published || co.contestInsurance) return;
+        const insCfg = (typeof state.normalizeContestInsuranceConfig === 'function')
+            ? state.normalizeContestInsuranceConfig(fc.insuranceConfig)
+            : null;
+        if (!insCfg) return;
+        const finSet = (typeof this.getContestFinalistIdSet === 'function') ? this.getContestFinalistIdSet(fc) : new Set();
+        const isFinalist = finSet.has(String(coId));
+        const hasLaunched = Boolean(fc.launches && fc.launches[coId]);
+        const isPurchaseOpen = (typeof state.isContestInsurancePurchaseOpen === 'function') && state.isContestInsurancePurchaseOpen(fc);
+        const isNoticeActive = (typeof state.isContestInsuranceNoticeActive === 'function') && state.isContestInsuranceNoticeActive(fc);
+
+        if (isPurchaseOpen && isFinalist && !hasLaunched) {
+            try {
+                const stampRaw = insCfg.purchaseOpenDate || ('MANUAL-' + String(fc.updatedAt || 0));
+                const seenKey = `marsket_seen_ins_open_${coId}_${state.user.role || 'role'}_${String(stampRaw).replace(/[^A-Za-z0-9_-]/g, '')}`;
+                if (typeof localStorage !== 'undefined' && localStorage.getItem(seenKey) === '1') return;
+            } catch (e) {}
+            this.showContestInsuranceInfoModal('open', true);
+            return;
+        }
+        if (isNoticeActive) {
+            try {
+                const stampRaw = insCfg.noticeOpenDate || 'ACTIVE';
+                const seenKey = `marsket_seen_ins_notice_${coId}_${state.user.role || 'role'}_${String(stampRaw).replace(/[^A-Za-z0-9_-]/g, '')}`;
+                if (typeof localStorage !== 'undefined' && localStorage.getItem(seenKey) === '1') return;
+            } catch (e) {}
+            this.showContestInsuranceInfoModal('notice', true);
+        }
+    },
+
+    openStudentLeagueView(preferredSubTab = null) {
         if (!state.user || state.user.admin || state.user.isVip) return;
         const co = state.data?.companies?.[state.user.coId] || null;
         const leagueOn = Boolean(co && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('league', state.data?.config, co, state.user.coId));
@@ -7657,7 +7780,11 @@ const ui = {
         if (!leagueOn && !duelsOn) {
             return this.notify("La Clasificación de la Liga Aeroespacial aún no está activa.", "info");
         }
-        const targetSub = (!leagueOn && duelsOn) ? 'duels' : (this.leagueSubTab === 'duels' && duelsOn ? 'duels' : 'ranking');
+        const pref = (preferredSubTab === 'duels' || preferredSubTab === 'ranking') ? preferredSubTab : null;
+        let targetSub = 'ranking';
+        if (pref === 'duels' && duelsOn) targetSub = 'duels';
+        else if (pref === 'ranking' && leagueOn) targetSub = 'ranking';
+        else targetSub = (!leagueOn && duelsOn) ? 'duels' : (this.leagueSubTab === 'duels' && duelsOn ? 'duels' : 'ranking');
         this.navigate('contracts', { subTab: 'league', leagueSubTab: targetSub });
     },
 
@@ -7710,9 +7837,9 @@ const ui = {
         const tierReserve = tierProgressHtml ? (curTierNum < 4 ? 82 : 42) : 0;
         const blockedReserve = blocked ? 42 : 0;
         const radarReserve = radarList.length > 0 ? 38 : 0;
-        const chromeReserve = (canSeeBack && isCoordUser) ? 235 : 220;
-        const cardWidthExpr = `min(360px, 100%, max(168px, calc((90dvh - ${chromeReserve + tierReserve + blockedReserve + radarReserve}px) * 0.75)))`;
-        const bannerWidthExpr = 'min(460px, 100%)';
+        const chromeReserve = (canSeeBack && isCoordUser) ? 205 : 195;
+        const cardWidthExpr = `min(460px, 100%, max(180px, calc((90dvh - ${chromeReserve + tierReserve + blockedReserve + radarReserve}px) * 0.75)))`;
+        const bannerWidthExpr = 'min(480px, 100%)';
 
         const html = `
         <div class="space-y-1.5 pb-1">
@@ -7731,14 +7858,21 @@ const ui = {
             </div>` : ''}
         </div>`;
 
+        const igeBtnHtml = (isCoordUser && co.cardMetrics?.igeBreakdown)
+            ? `<button type="button" onclick="ui.openIgeBreakdownModal('${this.escapeJsArg(co.id)}')" class="min-h-[44px] whitespace-nowrap px-2 sm:px-3 py-1.5 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-bold uppercase rounded w-full sm:w-auto">🔍 Desglose IGE</button>`
+            : ((!isCoordUser && co.cardMetrics)
+                ? `<button type="button" onclick="ui.openStudentIgeBreakdownModal('${this.escapeJsArg(co.id)}')" class="min-h-[44px] whitespace-nowrap px-2 sm:px-3 py-1.5 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-bold uppercase rounded w-full sm:w-auto">${state.user?.admin ? '📊 Ver IGE' : '📊 Mi IGE'}</button>`
+                : '');
         const actions = canSeeBack
-            ? `<button type="button" onclick="ui.toggleCompanyCardFlip()" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-white text-xs font-bold uppercase rounded">🔄 Girar Carta</button>
-               ${(isCoordUser && co.cardMetrics?.igeBreakdown) ? `<button type="button" onclick="ui.openIgeBreakdownModal('${this.escapeJsArg(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-bold uppercase rounded">🔍 Desglose IGE</button>` : ''}
-               ${(!isCoordUser && co.cardMetrics) ? `<button type="button" onclick="ui.openStudentIgeBreakdownModal('${this.escapeJsArg(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-bold uppercase rounded">${state.user?.admin ? '📊 Ver IGE' : '📊 Mi IGE'}</button>` : ''}
-               <button type="button" onclick="ui.exportCompanyCardPDF('${this.escapeJsArg(co.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black text-xs font-black uppercase rounded">📄 Descargar PDF</button>`
+            ? `<div class="grid grid-cols-2 sm:flex sm:flex-nowrap items-center justify-end gap-2 w-full">
+                   <button type="button" onclick="ui.toggleCompanyCardFlip()" class="min-h-[44px] whitespace-nowrap px-2 sm:px-3 py-1.5 bg-slate-800 border border-slate-600 text-white hover:bg-slate-700 text-xs font-bold uppercase rounded w-full sm:w-auto">🔄 Girar Carta</button>
+                   ${igeBtnHtml}
+                   <button type="button" onclick="ui.exportCompanyCardPDF('${this.escapeJsArg(co.id)}')" class="min-h-[44px] whitespace-nowrap px-2 sm:px-3 py-1.5 bg-mars-cyan text-black hover:bg-white text-xs font-black uppercase rounded w-full sm:w-auto">📄 Descargar PDF</button>
+                   <button type="button" onclick="ui.closeModal()" class="min-h-[44px] whitespace-nowrap px-3 sm:px-4 py-1.5 bg-slate-800 border border-slate-600 text-white hover:bg-slate-700 text-xs font-bold uppercase rounded w-full sm:w-auto">Cerrar</button>
+               </div>`
             : '';
 
-        this.showModal(`🃏 Carta Oficial // ${co.name || co.id}`, html, actions, 'max-w-xl');
+        this.showModal(`🃏 Carta Oficial // ${co.name || co.id}`, html, actions, 'max-w-2xl');
     },
 
     openStudentIgeBreakdownModal(cid) {

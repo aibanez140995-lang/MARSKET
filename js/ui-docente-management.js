@@ -2378,7 +2378,7 @@ Object.assign(ui, {
             { key: 'cards', icon: '🃏', title: 'Cartas F1 (4 Niveles)', desc: 'Anverso público y reverso privado de vitrina + lámina PDF.' },
             { key: 'league', icon: '🏆', title: 'Liga Aeroespacial (IGE)', desc: 'Clasificación global 0–100 y reparto de dividendos.' },
             { key: 'brent', icon: '🛢️', title: 'Índice Energético Brent', desc: 'Precios B2C vinculados al petróleo (L/X/V + lock 72h).' },
-            { key: 'duels', icon: '⚔️', title: 'Duelos Generales (Fase III)', desc: '8 divisiones de 4, puntuación ΔIGE + Bonus (0–4 pt) y 2 medallas robables.' }
+            { key: 'duels', icon: '⚔️', title: 'Duelos Generales (Fase III)', desc: '4 divisiones de 8 (IGE puro), 2 retos elegibles (+4 pt) y 2 medallas robables.' }
         ];
         const testCo = state.data.companies?.sandbox_master || { id: 'sandbox_master', isTestCompany: true, classGroup: 'TEST' };
         const realCo = { id: 'astra', isTestCompany: false, classGroup: 'A' };
@@ -2457,6 +2457,37 @@ Object.assign(ui, {
                     </div>`;
                 }).join('')}
             </div>
+            ${(() => {
+                const fcSum = state.data?.finalContest || {};
+                const insSum = (typeof state.normalizeContestInsuranceConfig === 'function')
+                    ? state.normalizeContestInsuranceConfig(fcSum.insuranceConfig)
+                    : { open: Boolean(fcSum.insuranceConfig?.open), override: 'auto', noticeOpenDate: '2027-02-15', purchaseOpenDate: '', purchaseCloseDate: '', standardPrice: 500, premiumPrice: 900 };
+                const isOpenSum = (typeof state.isContestInsurancePurchaseOpen === 'function') ? state.isContestInsurancePurchaseOpen(fcSum) : Boolean(insSum.open);
+                const isNoticeSum = (typeof state.isContestInsuranceNoticeActive === 'function') ? state.isContestInsuranceNoticeActive(fcSum) : false;
+                const finSetSum = (typeof this.getContestFinalistIdSet === 'function') ? this.getContestFinalistIdSet(fcSum) : new Set();
+                const insuredCnt = Array.from(finSetSum).filter(cid => Boolean(state.data?.companies?.[cid]?.contestInsurance)).length;
+                const statusBadge = isOpenSum
+                    ? '<span class="px-2 py-0.5 text-[10px] font-mono bg-emerald-950/60 border border-mars-green text-mars-green rounded uppercase font-black">🟢 Compra Abierta</span>'
+                    : (isNoticeSum
+                        ? '<span class="px-2 py-0.5 text-[10px] font-mono bg-cyan-950/60 border border-mars-cyan text-mars-cyan rounded uppercase font-black">📢 Aviso F3 Activo</span>'
+                        : '<span class="px-2 py-0.5 text-[10px] font-mono bg-slate-800 border border-slate-600 text-slate-300 rounded uppercase">🔒 Cerrada</span>');
+                return `
+            <div class="mt-4 bg-slate-900/90 border border-mars-cyan/40 p-3.5 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="space-y-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h4 class="text-xs font-orbitron font-bold text-white uppercase">🛡️ Seguro de 2.º Lanzamiento (Fase V)</h4>
+                        ${statusBadge}
+                    </div>
+                    <p class="text-[11px] text-slate-300 font-mono">
+                        Tarifas: <strong>${Number(insSum.standardPrice || 500).toFixed(0)} / ${Number(insSum.premiumPrice || 900).toFixed(0)} €v</strong> · Pólizas: <strong>${insuredCnt}/${finSetSum.size}</strong> · Aviso F3+: <strong>${this.escapeHTML(insSum.noticeOpenDate || 'Off')}</strong>
+                    </p>
+                </div>
+                <button type="button" onclick="ui.navigateAdmin('contest', { anchorId: 'contest-insurance-admin-panel' })"
+                    class="min-h-[44px] w-full sm:w-auto px-4 py-2 bg-slate-950 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-black text-xs uppercase rounded transition-colors shrink-0">
+                    🏆 Gestionar en Fase V ➔
+                </button>
+            </div>`;
+            })()}
             <div class="mt-4 bg-slate-900/90 border border-slate-700 p-3.5 rounded space-y-2.5">
                 <div>
                     <h4 class="text-xs font-orbitron font-bold text-white uppercase">👋 Mensaje de inicio de sesión</h4>
@@ -2810,7 +2841,9 @@ Object.assign(ui, {
             const allRows = [];
             groups.forEach(grp => {
                 const divNum = Number(grp.division || 1);
-                const groupRows = (Array.isArray(grp.memberIds) ? grp.memberIds : []).map(rawMid => {
+                const memberListAdm = Array.isArray(grp.memberIds) ? grp.memberIds : [];
+                const defRankAdm = Math.max(1, memberListAdm.length || 8);
+                const groupRows = memberListAdm.map(rawMid => {
                     const mid = String(rawMid || '');
                     const isVirtual = mid === 'AEE_INDEX_VIRTUAL';
                     const coItem = isVirtual ? null : (state.data?.companies?.[mid] || null);
@@ -2819,7 +2852,7 @@ Object.assign(ui, {
                     return {
                         mid,
                         divNum,
-                        rank: isVirtual ? 4 : Number(rData.rank || 4),
+                        rank: isVirtual ? defRankAdm : Number(rData.rank || defRankAdm),
                         name: isVirtual ? 'Índice AEE (Virtual)' : String(coItem?.name || mid),
                         cls,
                         coItem,
@@ -2880,8 +2913,8 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-mars-cyan space-y-4">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-mars-border pb-3">
                     <div>
-                        <h3 class="font-orbitron text-mars-cyan text-sm uppercase tracking-widest font-bold">⚔️ Duelos Generales de Fase III (8 Divisiones)</h3>
-                        <p class="text-xs text-slate-300 mt-0.5">Gestiona ventanas quincenales, cierre semiasistido y liquidación atómica de primas (+50 / +25 €v) y medallas robables.</p>
+                        <h3 class="font-orbitron text-mars-cyan text-sm uppercase tracking-widest font-bold">⚔️ Duelos Generales de Fase III (4 Divisiones de 8)</h3>
+                        <p class="text-xs text-slate-300 mt-0.5">Reparto 100 % por IGE público, cierre semiasistido y liquidación atómica de primas (+60 / +40 / +25 / +15 €v · 2 suben / 2 bajan) y medallas robables.</p>
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <button type="button" onclick="ui.setAdminDuelsScope('promo')" class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors ${!isTestScope ? 'bg-emerald-400 border-emerald-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">🟢 Promoción (A–F)</button>
@@ -2938,11 +2971,24 @@ Object.assign(ui, {
                         <span class="shrink-0">▾</span>
                     </summary>
                     <div class="px-3 pb-3 pt-2 border-t border-slate-800 space-y-3">
-                        ${duelWindows.map(dw => `
+                        ${duelWindows.map(dw => {
+                            const used = existingSlotIds.has(String(dw.id));
+                            const chList = (typeof gamification !== 'undefined' && gamification.getDuelChallengesForWindow)
+                                ? gamification.getDuelChallengesForWindow(dw)
+                                : [];
+                            return `
                         <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-end bg-slate-950/70 border border-slate-800 p-3 rounded">
-                            <div class="md:col-span-4">
+                            <div class="md:col-span-4 space-y-1.5">
                                 <div class="text-xs font-bold text-white">${this.escapeHTML(dw.label || dw.id)}</div>
-                                ${dw.optional ? `<label class="inline-flex items-center gap-2 mt-1 min-h-[44px] cursor-pointer text-[11px] font-mono text-mars-yellow"><input type="checkbox" id="duel-win-enabled-${this.escapeAttr(dw.id)}" ${dw.enabled ? 'checked' : ''} class="w-5 h-5"> Habilitar ventana opcional (Fase IV)</label>` : `<span class="text-[10px] font-mono text-slate-400">Ventana obligatoria</span>`}
+                                <div class="flex flex-wrap gap-1">
+                                    ${chList.map(ch => `<span class="px-2 py-0.5 text-[10px] font-mono bg-cyan-950/60 border border-mars-cyan/50 text-mars-cyan rounded">${this.escapeHTML(ch.icon)} ${this.escapeHTML(ch.shortLabel || ch.title)}</span>`).join('')}
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button" ${used ? 'disabled' : `onclick="ui.openDuelChallengesModal('${this.escapeJsArg(dw.id)}')"`} class="min-h-[44px] px-2.5 py-1.5 text-[11px] font-mono font-bold uppercase rounded border transition-colors ${used ? 'bg-slate-900 border-slate-800 text-slate-500 cursor-not-allowed' : 'bg-slate-900 border-mars-cyan/70 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">
+                                        🎯 Elegir Desafíos
+                                    </button>
+                                    ${dw.optional ? `<label class="inline-flex items-center gap-2 min-h-[44px] cursor-pointer text-[11px] font-mono text-mars-yellow"><input type="checkbox" id="duel-win-enabled-${this.escapeAttr(dw.id)}" ${dw.enabled ? 'checked' : ''} class="w-5 h-5"> Opcional (F4)</label>` : `<span class="text-[10px] font-mono text-slate-400">Obligatoria</span>`}
+                                </div>
                             </div>
                             <div class="md:col-span-4">
                                 <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Apertura</label>
@@ -2952,7 +2998,8 @@ Object.assign(ui, {
                                 <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Cierre</label>
                                 <input type="datetime-local" id="duel-win-end-${this.escapeAttr(dw.id)}" value="${this.escapeAttr(String(dw.endsAt || '').slice(0, 16))}" style="font-size:16px;" class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono rounded">
                             </div>
-                        </div>`).join('')}
+                        </div>`;
+                        }).join('')}
                         <div class="flex justify-end">
                             <button type="button" onclick="ui.saveAdminDuelConfig()" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black hover:bg-white text-xs font-orbitron font-black uppercase rounded">💾 Guardar Calendario</button>
                         </div>
@@ -2997,6 +3044,131 @@ Object.assign(ui, {
         </div>`;
     },
 
+    openDuelChallengesModal(slotId) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const base = Array.isArray(state.data?.config?.duelWindows) ? state.data.config.duelWindows : [];
+        const dw = base.find(w => w && String(w.id) === String(slotId));
+        if (!dw) return;
+        const initialIds = (typeof gamification !== 'undefined' && gamification.resolveDuelWindowChallengeIds)
+            ? gamification.resolveDuelWindowChallengeIds(dw)
+            : ['f3_flights', 'eff_boost'];
+        this._duelChallengeDraft = { slotId: String(dw.id), ids: [...initialIds] };
+        this._renderDuelChallengesModalBody(dw);
+    },
+
+    _renderDuelChallengesModalBody(dw) {
+        const draft = this._duelChallengeDraft || { slotId: dw.id, ids: [] };
+        const selected = new Set(draft.ids || []);
+        const catalog = (typeof gamification !== 'undefined' && gamification.getDuelChallengesCatalog)
+            ? gamification.getDuelChallengesCatalog()
+            : [];
+        const presets = (typeof DUEL_CHALLENGE_PRESETS !== 'undefined')
+            ? Object.values(DUEL_CHALLENGE_PRESETS)
+            : [
+                { id: 'engineering', label: 'Ingeniería', icon: '🚀', ids: ['f3_flights', 'eff_boost'] },
+                { id: 'commercial', label: 'Comercial', icon: '♻️', ids: ['b2b_trade', 'deliverables_on_time'] },
+                { id: 'final_sprint', label: 'Sprint Final', icon: '📣', ids: ['mkt_or_orbita', 'deliverables_on_time'] }
+            ];
+        const countSel = selected.size;
+        const html = `
+        <div class="space-y-3 text-xs">
+            <div class="bg-slate-900/90 border border-slate-800 rounded p-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <div class="font-bold text-white">${this.escapeHTML(dw.label || dw.id)}</div>
+                    <p class="text-[11px] text-slate-300">Elige exactamente <strong>2 desafíos</strong> (+2 pt cada uno, tope <strong>+4 pt</strong>). Se congelarán al abrir la ventana.</p>
+                </div>
+                <span class="px-2.5 py-1 rounded font-mono font-black border ${countSel === 2 ? 'bg-emerald-950/60 border-mars-green text-mars-green' : 'bg-amber-950/60 border-amber-400 text-amber-300'}">${countSel}/2</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[10px] font-mono uppercase text-slate-400 mr-1">Packs rápidos:</span>
+                ${presets.map(p => `<button type="button" onclick="ui._applyDuelChallengePreset('${this.escapeJsArg(p.id)}')" class="min-h-[44px] px-2.5 py-1 text-[11px] font-mono font-bold uppercase rounded bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan">${this.escapeHTML(p.icon)} ${this.escapeHTML(p.label)}</button>`).join('')}
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                ${catalog.map(ch => {
+                    const isSel = selected.has(ch.id);
+                    return `
+                    <button type="button" onclick="ui._toggleDuelChallengePick('${this.escapeJsArg(ch.id)}')" class="min-h-[44px] text-left p-3 rounded border transition-colors ${isSel ? 'bg-cyan-950/50 border-mars-cyan text-white' : 'bg-black/60 border-slate-800 text-slate-300 hover:border-slate-600'}">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-xs">${this.escapeHTML(ch.icon)} ${this.escapeHTML(ch.title)}</span>
+                            <span class="text-[10px] font-mono font-black px-1.5 py-0.5 rounded shrink-0 ${isSel ? 'bg-mars-cyan text-black' : 'bg-slate-900 text-slate-400'}">${isSel ? '✓ +2 pt' : '+2 pt'}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-300 mt-1 leading-snug">${this.escapeHTML(ch.rule)}</p>
+                    </button>`;
+                }).join('')}
+            </div>
+        </div>`;
+        const actions = `
+        <div class="flex flex-wrap items-center justify-end gap-2 w-full">
+            <button type="button" ${countSel === 2 ? '' : 'disabled'} onclick="ui.saveDuelChallengesFromModal('${this.escapeJsArg(dw.id)}')" class="min-h-[44px] px-4 py-2 font-black text-xs uppercase rounded ${countSel === 2 ? 'bg-mars-cyan text-black hover:bg-white' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}">💾 Guardar Desafíos (${countSel}/2)</button>
+            <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-slate-600 text-white hover:bg-slate-700 font-bold text-xs uppercase rounded">Cancelar</button>
+        </div>`;
+        this.showModal('🎯 Elegir Desafíos de Duelo', html, actions, 'max-w-2xl');
+    },
+
+    _toggleDuelChallengePick(chId) {
+        if (!this._duelChallengeDraft) return;
+        const base = Array.isArray(state.data?.config?.duelWindows) ? state.data.config.duelWindows : [];
+        const dw = base.find(w => w && String(w.id) === String(this._duelChallengeDraft.slotId));
+        if (!dw) return;
+        const idStr = String(chId || '').trim();
+        const cur = Array.isArray(this._duelChallengeDraft.ids) ? [...this._duelChallengeDraft.ids] : [];
+        const idx = cur.indexOf(idStr);
+        if (idx >= 0) {
+            cur.splice(idx, 1);
+        } else if (cur.length < 2) {
+            cur.push(idStr);
+        } else {
+            return this.notify('Solo puedes elegir 2 desafíos por ventana (desmarca uno primero).', 'warning');
+        }
+        this._duelChallengeDraft.ids = cur;
+        this._renderDuelChallengesModalBody(dw);
+    },
+
+    _applyDuelChallengePreset(presetKey) {
+        if (!this._duelChallengeDraft) return;
+        const base = Array.isArray(state.data?.config?.duelWindows) ? state.data.config.duelWindows : [];
+        const dw = base.find(w => w && String(w.id) === String(this._duelChallengeDraft.slotId));
+        if (!dw) return;
+        const map = {
+            engineering: ['f3_flights', 'eff_boost'],
+            commercial: ['b2b_trade', 'deliverables_on_time'],
+            final_sprint: ['mkt_or_orbita', 'deliverables_on_time']
+        };
+        const presetIds = (typeof DUEL_CHALLENGE_PRESETS !== 'undefined' && DUEL_CHALLENGE_PRESETS[presetKey])
+            ? [...DUEL_CHALLENGE_PRESETS[presetKey].ids]
+            : (map[presetKey] || null);
+        if (!presetIds) return;
+        this._duelChallengeDraft.ids = presetIds.slice(0, 2);
+        this._renderDuelChallengesModalBody(dw);
+    },
+
+    async saveDuelChallengesFromModal(slotId) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (this.acquireActionLock && !this.acquireActionLock('duels-save-challenges', 1000)) return;
+        const draft = this._duelChallengeDraft;
+        if (!draft || String(draft.slotId) !== String(slotId) || !Array.isArray(draft.ids) || draft.ids.length !== 2) {
+            return this.notify('Selecciona exactamente 2 desafíos.', 'warning');
+        }
+        const base = Array.isArray(state.data?.config?.duelWindows) ? state.data.config.duelWindows : [];
+        const next = base.map(dw => ({
+            id: dw.id,
+            opensAt: dw.opensAt,
+            endsAt: dw.endsAt,
+            enabled: dw.optional ? Boolean(dw.enabled) : true,
+            bonusChallengeIds: String(dw.id) === String(slotId)
+                ? draft.ids.slice(0, 2)
+                : ((typeof gamification !== 'undefined' && gamification.resolveDuelWindowChallengeIds) ? gamification.resolveDuelWindowChallengeIds(dw) : dw.bonusChallengeIds)
+        }));
+        const res = await state.saveDuelConfig(next);
+        if (res && res.ok) {
+            this.closeModal();
+            this.notify('🎯 Desafíos de la ventana guardados.', 'success');
+            this.render();
+        } else {
+            this.notify(`❌ ${res?.error || 'No se pudieron guardar los desafíos.'}`, 'error');
+        }
+    },
+
     async saveAdminDuelConfig() {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
         if (this.acquireActionLock && !this.acquireActionLock('duels-save-cfg', 1000)) return;
@@ -3009,7 +3181,10 @@ Object.assign(ui, {
                 id: dw.id,
                 opensAt: openEl ? String(openEl.value || dw.opensAt) : dw.opensAt,
                 endsAt: endEl ? String(endEl.value || dw.endsAt) : dw.endsAt,
-                enabled: dw.optional ? Boolean(enEl ? enEl.checked : dw.enabled) : true
+                enabled: dw.optional ? Boolean(enEl ? enEl.checked : dw.enabled) : true,
+                bonusChallengeIds: (typeof gamification !== 'undefined' && gamification.resolveDuelWindowChallengeIds)
+                    ? gamification.resolveDuelWindowChallengeIds(dw)
+                    : dw.bonusChallengeIds
             };
         });
         const res = await state.saveDuelConfig(next);
@@ -3062,7 +3237,7 @@ Object.assign(ui, {
             : '';
         this.confirmAction(
             '🏁 Cerrar y Liquidar Ventana',
-            `Se cerrará y liquidará la ventana en ${scopeLabel}: se abonarán las primas (+50 / +25 €v), se actualizarán las victorias permanentes y se reconciliarán las medallas robables.${warnPend}`,
+            `Se cerrará y liquidará la ventana en ${scopeLabel}: se abonarán las primas (Top 4: +60 / +40 / +25 / +15 €v), se actualizarán las victorias permanentes y se reconciliarán las medallas robables.${warnPend}`,
             async () => {
                 if (this.acquireActionLock && !this.acquireActionLock('duels-close', 1500)) return;
                 const res = await state.closeDuelWindow(scope, windowId);

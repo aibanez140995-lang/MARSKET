@@ -20,8 +20,9 @@ test('Duelos: config por defecto, flag duels apagado y EXC_06/EXC_07 condicional
     assert.equal(DUEL_WINDOWS_DEFAULT[2].optional, true);
     assert.equal(DUEL_WINDOWS_DEFAULT[2].enabled, false);
 
-    assert.deepEqual([...DUEL_REWARDS_DEF.prizeEurV], [50, 25, 0, 0]);
-    assert.deepEqual([...DUEL_REWARDS_DEF.stockDeltaPct], [6, 2, 0, -3]);
+    assert.deepEqual([...DUEL_REWARDS_DEF.prizeEurV], [60, 40, 25, 15, 0, 0, 0, 0]);
+    assert.deepEqual([...DUEL_REWARDS_DEF.stockDeltaPct], [6, 4, 2, 1, 0, 0, -2, -4]);
+    assert.deepEqual([...DUEL_REWARDS_DEF.movement], ['UP', 'UP', 'STAY', 'STAY', 'STAY', 'STAY', 'DOWN', 'DOWN']);
     assert.equal(DUEL_BONUS_RULES.maxBonusPts, 4);
     assert.equal(DUEL_BONUS_RULES.minB2bPriceEurV, 10);
     assert.equal(DUEL_BONUS_RULES.f3DeliverableKeys.length, 6);

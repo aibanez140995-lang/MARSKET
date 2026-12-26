@@ -135,11 +135,12 @@ test('Tanda 13 [T13-MEJ-01]: buildPhaseDeliverablesReportData agrupa por clase, 
     assert.equal(repTest.groups[0].classGroup, 'TEST');
 });
 
-test('Tanda 13 [T13-BUG-02]: Modal de Carta Oficial usa max-w-xl, reserva vertical completa y eslogan adaptable sin nowrap', () => {
+test('Tanda 13 [T13-BUG-02] / [NEXT-UX-01]: Modal de Carta Oficial usa max-w-2xl, reserva vertical completa y eslogan adaptable sin nowrap', () => {
     const uiCore = fs.readFileSync('js/ui-core.js', 'utf8');
-    assert.ok(uiCore.includes("this.showModal(`🃏 Carta Oficial // ${co.name || co.id}`, html, actions, 'max-w-xl');"));
+    assert.ok(uiCore.includes("this.showModal(`🃏 Carta Oficial // ${co.name || co.id}`, html, actions, 'max-w-2xl');"));
     assert.ok(uiCore.includes('const tierReserve = tierProgressHtml ? (curTierNum < 4 ? 82 : 42) : 0;'));
-    assert.ok(uiCore.includes("const bannerWidthExpr = 'min(460px, 100%)';"));
+    assert.ok(uiCore.includes("const bannerWidthExpr = 'min(480px, 100%)';"));
+    assert.ok(uiCore.includes('min(460px, 100%, max(180px,'));
     assert.ok(uiCore.includes('-webkit-line-clamp:2;'));
     assert.ok(uiCore.includes('const sloganFontSize = sloganLen <= 32'));
 

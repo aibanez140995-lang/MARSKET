@@ -6,6 +6,16 @@
 
 ---
 
+## Próxima Actualización — Mejoras Pendientes 📝
+
+### 🎨 UI/UX
+- [x] `[NEXT-UX-01]` **Modal de Carta Oficial más grande, contenido interior más legible y 4 botones en 1 sola fila (`js/ui-core.js`):**
+  - Ampliar el modal de `openCompanyCardModal` de `max-w-xl` (`576px`) a `max-w-2xl` (`672px`), subir el tope de ancho de la carta de `360px` a `460px` y recalibrar `chromeReserve` al eliminar la segunda fila de botones.
+  - Aumentar proporcionalmente los tamaños (`cqw` y techos `clamp(...)`) del anverso (nombre, IGE, eslogan, `Eficiencia E`, `Altura Récord`, barras `CEO–MKT` y pie) y del reverso (*Vitrina*) en `_buildCompanyCardFaceHtml`, verificando también la vista PDF (`exportCompanyCardPDF`).
+  - Integrar los 4 botones (`🔄 Girar Carta`, `🔍 Desglose IGE` / `📊 Mi IGE`, `📄 Descargar PDF`, `Cerrar`) en una sola fila equilibrada en escritorio/tablet (`sm+`, usando clases compiladas en `css/tailwind.css` como `flex-wrap sm:flex-nowrap`, sin `sm:grid-cols-4`) y en 2×2 limpia en móvil `360px`, manteniendo `min-h-[44px]` y sin duplicar el botón `Cerrar`.
+
+---
+
 ## Tanda 15 — Completada ✅ (`v2.1.57` · 2026-12-21)
 
 ### 🐛 Correcciones de Integración (`v2.1.48 → v2.1.56`)

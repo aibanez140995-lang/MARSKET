@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.72) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.73) ---
 
-const APP_VERSION = "2.1.72";
+const APP_VERSION = "2.1.73";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -19,11 +19,87 @@ const FEATURE_FLAGS_DEFAULT = Object.freeze({
     duels: 'off'
 });
 
+const DUEL_GROUP_SIZE = 8;
+
+const DUEL_CHALLENGES_CATALOG = Object.freeze([
+    Object.freeze({
+        id: 'f3_flights',
+        icon: '🚀',
+        title: 'Vuelos F3 verificados',
+        shortLabel: 'Vuelos F3',
+        rule: '+1 pt por cada vuelo nuevo verificado de Fase III con vídeo Drive único (máx. +2 pt).',
+        maxPts: 2
+    }),
+    Object.freeze({
+        id: 'eff_boost',
+        icon: '📈',
+        title: 'Salto de Eficiencia E',
+        shortLabel: 'Salto E',
+        rule: '+2 pt si mejoras tu mejor eficiencia verificada E un ≥ 10 % (o logras E ≥ 15 en tu 1.er vuelo).',
+        maxPts: 2
+    }),
+    Object.freeze({
+        id: 'b2b_trade',
+        icon: '♻️',
+        title: 'Operación B2B',
+        shortLabel: 'B2B ≥10 €v',
+        rule: '+2 pt por cerrar al menos 1 compraventa B2B válida (≥ 10 €v) en Aduana.',
+        maxPts: 2
+    }),
+    Object.freeze({
+        id: 'deliverables_on_time',
+        icon: '📄',
+        title: 'Entregables en plazo (F3/F4)',
+        shortLabel: 'Entregas en plazo',
+        rule: '+1 pt por cada entregable nuevo de F3 o F4 entregado al Claustro en plazo y sin devolución (máx. +2 pt).',
+        maxPts: 2
+    }),
+    Object.freeze({
+        id: 'mkt_or_orbita',
+        icon: '📣',
+        title: 'Marketing u Órbita.',
+        shortLabel: 'MKT / Órbita',
+        rule: '+2 pt por lograr al menos 1 acción de Marketing aprobada o 1 publicación nueva en Órbita.',
+        maxPts: 2
+    }),
+    Object.freeze({
+        id: 'ai_prompts',
+        icon: '🤖',
+        title: 'Bitácora IA validada',
+        shortLabel: 'IA validada',
+        rule: '+1 pt por cada ficha nueva de uso ético de IA validada con enlace Drive único (máx. +2 pt).',
+        maxPts: 2
+    }),
+    Object.freeze({
+        id: 'finance_discipline',
+        icon: '💰',
+        title: 'Disciplina Financiera',
+        shortLabel: 'Disciplina €v',
+        rule: '+2 pt si mantienes saldo libre > 0 €v, 0 sanciones AEE nuevas y actividad verificada en la ventana.',
+        maxPts: 2
+    }),
+    Object.freeze({
+        id: 'workshop_ops',
+        icon: '🛠️',
+        title: 'Actividad de Taller (DOC_10)',
+        shortLabel: 'Taller / Órdenes',
+        rule: '+2 pt por registrar al menos 1 nueva iteración en Hoja de Taller o ejecutar 1 compra sin rechazos.',
+        maxPts: 2
+    })
+]);
+
+const DUEL_CHALLENGE_PRESETS = Object.freeze({
+    engineering: Object.freeze({ id: 'engineering', label: 'Ingeniería', icon: '🚀', ids: Object.freeze(['f3_flights', 'eff_boost']) }),
+    commercial: Object.freeze({ id: 'commercial', label: 'Comercial', icon: '♻️', ids: Object.freeze(['b2b_trade', 'deliverables_on_time']) }),
+    final_sprint: Object.freeze({ id: 'final_sprint', label: 'Sprint Final', icon: '📣', ids: Object.freeze(['mkt_or_orbita', 'deliverables_on_time']) })
+});
+
 const DUEL_WINDOWS_DEFAULT = Object.freeze([
     Object.freeze({
         id: 'w1',
         label: 'Ventana 1 · Desafío de Ingeniería y Taller',
         themeKey: 'engineering',
+        bonusChallengeIds: Object.freeze(['f3_flights', 'eff_boost']),
         opensAt: '2027-02-15T08:00',
         endsAt: '2027-03-01T23:59',
         optional: false,
@@ -33,6 +109,7 @@ const DUEL_WINDOWS_DEFAULT = Object.freeze([
         id: 'w2',
         label: 'Ventana 2 · Desafío Comercial y de Gestión',
         themeKey: 'commercial',
+        bonusChallengeIds: Object.freeze(['b2b_trade', 'deliverables_on_time']),
         opensAt: '2027-03-15T08:00',
         endsAt: '2027-03-31T23:59',
         optional: false,
@@ -42,6 +119,7 @@ const DUEL_WINDOWS_DEFAULT = Object.freeze([
         id: 'w3',
         label: 'Ventana 3 · Sprint Rumbo a la Final',
         themeKey: 'final_sprint',
+        bonusChallengeIds: Object.freeze(['mkt_or_orbita', 'deliverables_on_time']),
         opensAt: '2027-04-15T08:00',
         endsAt: '2027-04-30T23:59',
         optional: true,
@@ -50,9 +128,9 @@ const DUEL_WINDOWS_DEFAULT = Object.freeze([
 ]);
 
 const DUEL_REWARDS_DEF = Object.freeze({
-    prizeEurV: Object.freeze([50, 25, 0, 0]),
-    stockDeltaPct: Object.freeze([6, 2, 0, -3]),
-    movement: Object.freeze(['UP', 'STAY', 'STAY', 'DOWN'])
+    prizeEurV: Object.freeze([60, 40, 25, 15, 0, 0, 0, 0]),
+    stockDeltaPct: Object.freeze([6, 4, 2, 1, 0, 0, -2, -4]),
+    movement: Object.freeze(['UP', 'UP', 'STAY', 'STAY', 'STAY', 'STAY', 'DOWN', 'DOWN'])
 });
 
 const DUEL_BONUS_RULES = Object.freeze({
@@ -1827,6 +1905,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.73",
+      date: "2026-12-26",
+      title: "Carta Oficial más grande, Seguros de Fase V con avisos y Duelos en 4 divisiones de 8",
+      highlights: [
+        { type: "CARTA Y GALA FINAL", text: "La Carta Oficial se abre ahora más grande y legible en pantalla y PDF, con sus 4 botones en una sola fila en ordenador (2×2 en móvil). Además, se corrige la cabecera del panel del Concurso Final (Fase V) para que el título y los botones queden siempre alineados." },
+        { type: "SEGUROS DE 2.º LANZAMIENTO", text: "Coordinación puede programar la fecha de aviso informativo desde Fase III y la ventana de compra de Fase V (hora de Madrid) junto a un control manual de tres posiciones (Automático, Abierta o Cerrada). Todas las startups ven un aviso inicial de estreno (una sola vez) y las finalistas reciben la tarjeta desplegada para decidir antes de lanzar. También aparece un resumen directo en Gamificación." },
+        { type: "ACCESO RÁPIDO DEL CEO", text: "El segundo acceso directo de la pantalla de inicio del CEO se adapta a cada fase: permiso de vuelo en Fases I–II (o si aún falta aprobarlo), Duelos en Fases III–IV y Seguro de 2.º Lanzamiento en Fase V." },
+        { type: "DUELOS 4×8 Y RETOS ELEGIBLES", text: "Los Duelos pasan a 4 divisiones de 8 equipos repartidas de forma 100 % justa por puntuación global (sin suavizado entre clases), con premios para los 4 primeros (+60 / +40 / +25 / +15 €v), 2 ascensos y 2 descensos equilibrados, grupo único limpio en pruebas y un selector en Coordinación para elegir 2 de 8 retos objetivos por ventana." }
+      ]
+    },
     {
       version: "2.1.72",
       date: "2026-12-25",

@@ -27,7 +27,15 @@ const DEFAULT_STATE = {
     finalContest: {
         finalists: { A: null, B: null, C: null, D: null, E: null, F: null },
         wildcards: [],
-        insuranceConfig: { open: false, standardPrice: 500, premiumPrice: 900 },
+        insuranceConfig: {
+            open: false,
+            override: 'auto',
+            noticeOpenDate: '2027-02-15',
+            purchaseOpenDate: '',
+            purchaseCloseDate: '',
+            standardPrice: 500,
+            premiumPrice: 900
+        },
         launches: {},
         podium: { first: null, second: null, third: null },
         roleAwards: { CEO: null, TECNICO: null, FINANZAS: null, MARKETING: null, OPERACIONES: null },
@@ -1304,22 +1312,47 @@ const state = {
             };
         }
         const defaultDuelWinList = (typeof DUEL_WINDOWS_DEFAULT !== 'undefined' && Array.isArray(DUEL_WINDOWS_DEFAULT))
-            ? DUEL_WINDOWS_DEFAULT.map(w => ({ ...w }))
+            ? DUEL_WINDOWS_DEFAULT.map(w => ({ ...w, bonusChallengeIds: Array.isArray(w.bonusChallengeIds) ? [...w.bonusChallengeIds] : undefined }))
             : [
-                { id: 'w1', label: 'Ventana 1 · Desafío de Ingeniería y Taller', themeKey: 'engineering', opensAt: '2027-02-15T08:00', endsAt: '2027-03-01T23:59', optional: false, enabled: true },
-                { id: 'w2', label: 'Ventana 2 · Desafío Comercial y de Gestión', themeKey: 'commercial', opensAt: '2027-03-15T08:00', endsAt: '2027-03-31T23:59', optional: false, enabled: true },
-                { id: 'w3', label: 'Ventana 3 · Sprint Rumbo a la Final', themeKey: 'final_sprint', opensAt: '2027-04-15T08:00', endsAt: '2027-04-30T23:59', optional: true, enabled: false }
+                { id: 'w1', label: 'Ventana 1 · Desafío de Ingeniería y Taller', themeKey: 'engineering', bonusChallengeIds: ['f3_flights', 'eff_boost'], opensAt: '2027-02-15T08:00', endsAt: '2027-03-01T23:59', optional: false, enabled: true },
+                { id: 'w2', label: 'Ventana 2 · Desafío Comercial y de Gestión', themeKey: 'commercial', bonusChallengeIds: ['b2b_trade', 'deliverables_on_time'], opensAt: '2027-03-15T08:00', endsAt: '2027-03-31T23:59', optional: false, enabled: true },
+                { id: 'w3', label: 'Ventana 3 · Sprint Rumbo a la Final', themeKey: 'final_sprint', bonusChallengeIds: ['mkt_or_orbita', 'deliverables_on_time'], opensAt: '2027-04-15T08:00', endsAt: '2027-04-30T23:59', optional: true, enabled: false }
             ];
+        const validDuelChIds = new Set(
+            (typeof DUEL_CHALLENGES_CATALOG !== 'undefined' && Array.isArray(DUEL_CHALLENGES_CATALOG))
+                ? DUEL_CHALLENGES_CATALOG.map(c => String(c.id))
+                : ['f3_flights', 'eff_boost', 'b2b_trade', 'deliverables_on_time', 'mkt_or_orbita', 'ai_prompts', 'finance_discipline', 'workshop_ops']
+        );
+        const normChallengeIds = (rawIds, fallbackIds) => {
+            const out = [];
+            if (Array.isArray(rawIds)) {
+                for (const id of rawIds) {
+                    const s = String(id || '').trim();
+                    if (s && validDuelChIds.has(s) && !out.includes(s)) out.push(s);
+                    if (out.length >= 2) break;
+                }
+            }
+            if (out.length < 2) {
+                const fb = Array.isArray(fallbackIds) ? fallbackIds : ['f3_flights', 'eff_boost'];
+                for (const id of fb) {
+                    const s = String(id || '').trim();
+                    if (s && validDuelChIds.has(s) && !out.includes(s)) out.push(s);
+                    if (out.length >= 2) break;
+                }
+            }
+            return out.slice(0, 2);
+        };
         const rawDuelWinArr = Array.isArray(d.config.duelWindows) ? d.config.duelWindows : [];
         d.config.duelWindows = defaultDuelWinList.map(defW => {
             const match = rawDuelWinArr.find(it => it && typeof it === 'object' && String(it.id || '') === defW.id);
-            if (!match) return { ...defW };
+            if (!match) return { ...defW, bonusChallengeIds: normChallengeIds(defW.bonusChallengeIds, defW.bonusChallengeIds) };
             const opensAt = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(match.opensAt || '').trim()) ? String(match.opensAt).trim().slice(0, 16) : defW.opensAt;
             const endsAt = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(match.endsAt || '').trim()) ? String(match.endsAt).trim().slice(0, 16) : defW.endsAt;
             return {
                 id: defW.id,
                 label: defW.label,
                 themeKey: defW.themeKey,
+                bonusChallengeIds: normChallengeIds(match.bonusChallengeIds, defW.bonusChallengeIds),
                 opensAt,
                 endsAt,
                 optional: defW.optional,
@@ -7685,7 +7718,15 @@ const state = {
         return {
             finalists: { A: null, B: null, C: null, D: null, E: null, F: null },
             wildcards: [],
-            insuranceConfig: { open: false, standardPrice: 500, premiumPrice: 900 },
+            insuranceConfig: {
+                open: false,
+                override: 'auto',
+                noticeOpenDate: '2027-02-15',
+                purchaseOpenDate: '',
+                purchaseCloseDate: '',
+                standardPrice: 500,
+                premiumPrice: 900
+            },
             launches: {},
             podium: { first: null, second: null, third: null },
             roleAwards: { CEO: null, TECNICO: null, FINANZAS: null, MARKETING: null, OPERACIONES: null },
@@ -7693,6 +7734,85 @@ const state = {
             publishedAt: 0,
             updatedAt: 0
         };
+    },
+
+    normalizeContestInsuranceConfig(rawCfg) {
+        const cfg = (rawCfg && typeof rawCfg === 'object') ? rawCfg : {};
+        const stdP = Number(cfg.standardPrice);
+        const premP = Number(cfg.premiumPrice);
+        const standardPrice = (isFinite(stdP) && stdP >= 50 && stdP <= 5000) ? Math.round(stdP * 100) / 100 : 500;
+        const premiumPrice = (isFinite(premP) && premP >= standardPrice && premP <= 10000) ? Math.round(premP * 100) / 100 : Math.max(900, standardPrice);
+
+        const normDate = (val) => {
+            const s = String(val || '').trim();
+            return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+        };
+        const normDateTime = (val) => {
+            const s = String(val || '').trim();
+            if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) return s.slice(0, 16);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+            return '';
+        };
+
+        const noticeOpenDate = Object.prototype.hasOwnProperty.call(cfg, 'noticeOpenDate')
+            ? normDate(cfg.noticeOpenDate)
+            : '2027-02-15';
+        const purchaseOpenDate = normDateTime(cfg.purchaseOpenDate);
+        let purchaseCloseDate = normDateTime(cfg.purchaseCloseDate);
+        if (purchaseOpenDate && purchaseCloseDate) {
+            const oMs = this._parseMadridDateMs ? this._parseMadridDateMs(purchaseOpenDate, false) : NaN;
+            const cMs = this._parseMadridDateMs ? this._parseMadridDateMs(purchaseCloseDate, /^\d{4}-\d{2}-\d{2}$/.test(purchaseCloseDate)) : NaN;
+            if (isFinite(oMs) && isFinite(cMs) && cMs <= oMs) {
+                purchaseCloseDate = '';
+            }
+        }
+
+        const rawOv = String(cfg.override || '').trim().toLowerCase();
+        let override = 'auto';
+        if (rawOv === 'auto' || rawOv === 'force_open' || rawOv === 'force_closed') {
+            override = rawOv;
+        } else if (Boolean(cfg.open) && !purchaseOpenDate) {
+            override = 'force_open';
+        }
+
+        return {
+            open: override === 'force_open' ? true : (override === 'force_closed' ? false : Boolean(cfg.open)),
+            override,
+            noticeOpenDate,
+            purchaseOpenDate,
+            purchaseCloseDate,
+            standardPrice,
+            premiumPrice
+        };
+    },
+
+    isContestInsurancePurchaseOpen(fc, nowMs = Date.now()) {
+        if (!fc || typeof fc !== 'object' || fc.published) return false;
+        const cfg = this.normalizeContestInsuranceConfig(fc.insuranceConfig);
+        if (cfg.override === 'force_open') return true;
+        if (cfg.override === 'force_closed') return false;
+        if (!cfg.purchaseOpenDate) return false;
+        const openMs = this._parseMadridDateMs ? this._parseMadridDateMs(cfg.purchaseOpenDate, false) : NaN;
+        if (!isFinite(openMs) || openMs <= 0) return false;
+        let closeMs = Infinity;
+        if (cfg.purchaseCloseDate) {
+            const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(cfg.purchaseCloseDate);
+            const parsedClose = this._parseMadridDateMs ? this._parseMadridDateMs(cfg.purchaseCloseDate, isDateOnly) : NaN;
+            if (isFinite(parsedClose) && parsedClose > openMs) {
+                closeMs = parsedClose;
+            }
+        }
+        return nowMs >= openMs && nowMs <= closeMs;
+    },
+
+    isContestInsuranceNoticeActive(fc, nowMs = Date.now()) {
+        if (!fc || typeof fc !== 'object' || fc.published) return false;
+        if (this.isContestInsurancePurchaseOpen(fc, nowMs)) return true;
+        const cfg = this.normalizeContestInsuranceConfig(fc.insuranceConfig);
+        if (!cfg.noticeOpenDate) return false;
+        const noticeMs = this._parseMadridDateMs ? this._parseMadridDateMs(cfg.noticeOpenDate, false) : NaN;
+        if (!isFinite(noticeMs) || noticeMs <= 0) return false;
+        return nowMs >= noticeMs;
     },
 
     _normalizeContestAttempt(raw) {
@@ -7802,16 +7922,7 @@ const state = {
         }
 
         // Configuración de ventana de seguros de 2.º lanzamiento
-        const rawInsCfg = (src.insuranceConfig && typeof src.insuranceConfig === 'object') ? src.insuranceConfig : {};
-        const stdP = Number(rawInsCfg.standardPrice);
-        const premP = Number(rawInsCfg.premiumPrice);
-        const standardPrice = (isFinite(stdP) && stdP >= 50 && stdP <= 5000) ? Math.round(stdP * 100) / 100 : 500;
-        const premiumPrice = (isFinite(premP) && premP >= standardPrice && premP <= 10000) ? Math.round(premP * 100) / 100 : Math.max(900, standardPrice);
-        base.insuranceConfig = {
-            open: Boolean(rawInsCfg.open),
-            standardPrice,
-            premiumPrice
-        };
+        base.insuranceConfig = this.normalizeContestInsuranceConfig(src.insuranceConfig);
 
         const srcLaunches = (src.launches && typeof src.launches === 'object') ? src.launches : {};
         Object.keys(srcLaunches).forEach(cid => {

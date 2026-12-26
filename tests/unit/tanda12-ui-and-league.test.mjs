@@ -82,7 +82,7 @@ test('Tanda 12 — Acceso rápido Clasificación (Opción B: pestaña Liga), Ór
 
     assert.equal(indexHtml.includes('id="hud-btn-league"'), false, 'La cabecera superior no debe tener #hud-btn-league');
     assert.match(authSrc, /id="nav-tab-league"/);
-    assert.match(uiCoreSrc, /openStudentLeagueView\(\)/);
+    assert.match(uiCoreSrc, /openStudentLeagueView\(/);
     assert.match(uiCoreSrc, /isLeagueTabActive/);
     const empresaCoreSrc = fs.readFileSync('js/ui-empresa-core.js', 'utf8');
     assert.match(empresaCoreSrc, /activeSubTab === 'league'\s*\?\s*`<div class="space-y-4">\$\{leagueTabHtml\}<\/div>`/);

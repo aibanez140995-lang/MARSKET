@@ -573,36 +573,69 @@ Object.assign(ui, {
         return true;
     },
 
-    async saveContestInsuranceConfig(overrideOpen = null) {
+    async saveContestInsuranceConfig(overrideMode = null) {
         if (!this.checkCoordinatorAccess()) return false;
         if (this.acquireActionLock && !this.acquireActionLock('contest-ins-cfg', 1500)) return false;
         const fc = this.getContestState();
         this._captureStep2And3FromDOM(fc);
+        const curCfg = (typeof state.normalizeContestInsuranceConfig === 'function')
+            ? state.normalizeContestInsuranceConfig(fc.insuranceConfig)
+            : (fc.insuranceConfig || { open: false, override: 'auto', noticeOpenDate: '2027-02-15', purchaseOpenDate: '', purchaseCloseDate: '', standardPrice: 500, premiumPrice: 900 });
         const stdEl = document.getElementById('contest-ins-price-standard');
         const premEl = document.getElementById('contest-ins-price-premium');
-        const stdVal = stdEl ? Number(String(stdEl.value || '').trim().replace(',', '.')) : Number(fc.insuranceConfig?.standardPrice ?? 500);
-        const premVal = premEl ? Number(String(premEl.value || '').trim().replace(',', '.')) : Number(fc.insuranceConfig?.premiumPrice ?? 900);
+        const noticeEl = document.getElementById('contest-ins-notice-date');
+        const openEl = document.getElementById('contest-ins-purchase-open');
+        const closeEl = document.getElementById('contest-ins-purchase-close');
+
+        const stdVal = stdEl ? Number(String(stdEl.value || '').trim().replace(',', '.')) : Number(curCfg.standardPrice ?? 500);
+        const premVal = premEl ? Number(String(premEl.value || '').trim().replace(',', '.')) : Number(curCfg.premiumPrice ?? 900);
+        const noticeOpenDate = noticeEl ? String(noticeEl.value || '').trim() : String(curCfg.noticeOpenDate || '');
+        const purchaseOpenDate = openEl ? String(openEl.value || '').trim() : String(curCfg.purchaseOpenDate || '');
+        const purchaseCloseDate = closeEl ? String(closeEl.value || '').trim() : String(curCfg.purchaseCloseDate || '');
+
         if (!isFinite(stdVal) || stdVal < 50 || stdVal > 5000) {
             return this.notify("Precio del Seguro Estándar inválido (50–5000 €v).", "error");
         }
         if (!isFinite(premVal) || premVal < stdVal || premVal > 10000) {
             return this.notify("El precio del Seguro Premium debe ser mayor o igual que el Estándar (máx. 10000 €v).", "error");
         }
-        const nextOpen = overrideOpen !== null ? Boolean(overrideOpen) : Boolean(fc.insuranceConfig?.open);
+        if (purchaseOpenDate && purchaseCloseDate) {
+            const oMs = state._parseMadridDateMs ? state._parseMadridDateMs(purchaseOpenDate, false) : NaN;
+            const cMs = state._parseMadridDateMs ? state._parseMadridDateMs(purchaseCloseDate, /^\d{4}-\d{2}-\d{2}$/.test(purchaseCloseDate)) : NaN;
+            if (isFinite(oMs) && isFinite(cMs) && cMs <= oMs) {
+                return this.notify("La fecha de cierre de compra debe ser posterior a la de apertura.", "error");
+            }
+        }
+        if (noticeOpenDate && purchaseOpenDate && noticeOpenDate > purchaseOpenDate.slice(0, 10)) {
+            return this.notify("La fecha de aviso informativo (F3+) no puede ser posterior a la apertura de compra (F5).", "error");
+        }
+
+        let nextOverride = curCfg.override || 'auto';
+        if (overrideMode === 'auto' || overrideMode === 'force_open' || overrideMode === 'force_closed') {
+            nextOverride = overrideMode;
+        }
         fc.insuranceConfig = {
-            open: nextOpen,
+            open: nextOverride === 'force_open',
+            override: nextOverride,
+            noticeOpenDate,
+            purchaseOpenDate,
+            purchaseCloseDate,
             standardPrice: Math.round(stdVal * 100) / 100,
             premiumPrice: Math.round(premVal * 100) / 100
         };
+        if (typeof state.isContestInsurancePurchaseOpen === 'function') {
+            fc.insuranceConfig.open = state.isContestInsurancePurchaseOpen(fc);
+        }
         const persistRes = await this.persistContestState(fc);
         if (!persistRes || !persistRes.ok) {
             this.render();
             return false;
         }
+        const modeMsg = nextOverride === 'force_open'
+            ? '🟢 Compra FORZADA ABIERTA (Manual)'
+            : (nextOverride === 'force_closed' ? '🔒 Compra FORZADA CERRADA (Manual)' : '🤖 Modo AUTOMÁTICO por fechas');
         this.notify(
-            nextOpen
-                ? `🛡️ Ventana de Seguro de 2.º Lanzamiento ABIERTA (Estándar ${fc.insuranceConfig.standardPrice} €v · Premium ${fc.insuranceConfig.premiumPrice} €v).`
-                : `🔒 Ventana de Seguro de 2.º Lanzamiento CERRADA (tarifas guardadas).`,
+            `🛡️ Seguro guardado · ${modeMsg} (Estándar ${fc.insuranceConfig.standardPrice} €v · Premium ${fc.insuranceConfig.premiumPrice} €v).`,
             "success"
         );
         this.render();
@@ -642,8 +675,13 @@ Object.assign(ui, {
             return this.notify("Solo el CEO o Finanzas de la startup finalista pueden contratar el seguro.", "warning");
         }
         const fc = this.getContestState();
-        const insCfg = fc.insuranceConfig || { open: false, standardPrice: 500, premiumPrice: 900 };
-        if (!insCfg.open || fc.published) {
+        const insCfg = (typeof state.normalizeContestInsuranceConfig === 'function')
+            ? state.normalizeContestInsuranceConfig(fc.insuranceConfig)
+            : (fc.insuranceConfig || { open: false, standardPrice: 500, premiumPrice: 900 });
+        const isInsOpen = (typeof state.isContestInsurancePurchaseOpen === 'function')
+            ? state.isContestInsurancePurchaseOpen(fc)
+            : Boolean(insCfg.open);
+        if (!isInsOpen || fc.published) {
             return this.notify("La ventana de contratación de seguros está cerrada.", "warning");
         }
         const reqTier = String(tier || '').toUpperCase();
@@ -1972,8 +2010,8 @@ Object.assign(ui, {
         <div class="space-y-6">
             <!-- Cabecera y Estado de Publicación -->
             <div class="terminal-border bg-mars-card p-5 border-l-4 ${fc.published ? 'border-mars-green' : 'border-amber-400'}">
-                <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-                    <div>
+                <div class="flex flex-col gap-3">
+                    <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2 mb-1">
                             <span class="text-xs font-mono font-black uppercase px-2.5 py-1 border ${fc.published ? 'bg-mars-green/20 border-mars-green text-mars-green' : 'bg-amber-400/15 border-amber-400 text-amber-400'}">
                                 ${fc.published ? '🟢 RESULTADOS PUBLICADOS' : '🟡 MODO BORRADOR DE GALA'}
@@ -1988,11 +2026,11 @@ Object.assign(ui, {
                         <h2 class="text-lg sm:text-xl font-orbitron font-black text-white uppercase tracking-wider mt-1">
                             🏆 Gestión del Concurso Final (Fase V)
                         </h2>
-                        <p class="text-xs text-slate-300 mt-1 max-w-3xl leading-relaxed">
-                            Selecciona <strong>1 startup finalista por clase (A–F)</strong> elegida en Fase IV, registra los lanzamientos en directo y su vídeo demostrativo de <code class="text-mars-cyan">E = Altura / Coste</code>, y proclama el Podio más los 6 Galardones Oficiales. <strong>No suma nota al Acta General (100%).</strong>
+                        <p class="text-xs text-slate-300 mt-1 max-w-4xl leading-relaxed">
+                            Selecciona <strong>1 startup finalista por clase (A–F)</strong> elegida en Fase IV (más <strong>0–2 Wildcards</strong> opcionales), registra los <strong>lanzamientos en 2 Rondas</strong> (con Seguro opcional) y su vídeo demostrativo de <code class="text-mars-cyan">E = Altura / Coste</code>, y proclama el Podio más los 6 Galardones Oficiales. <strong>No suma nota al Acta General (100%).</strong>
                         </p>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2 shrink-0 w-full lg:w-auto">
+                    <div class="flex flex-wrap items-center gap-2 pt-1 w-full">
                         <button type="button" onclick="ui.openContestProjectorModal('launches')"
                             class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase transition-all">
                             🖥️ Modo Proyector / Gala
@@ -2048,38 +2086,86 @@ Object.assign(ui, {
                 </div>
 
                 <!-- Ventana y Tarifas del Seguro de 2.º Lanzamiento -->
-                <div class="mt-5 pt-4 border-t border-slate-800 space-y-3">
+                ${(() => {
+                    const insNorm = (typeof state.normalizeContestInsuranceConfig === 'function')
+                        ? state.normalizeContestInsuranceConfig(insCfg)
+                        : { open: Boolean(insCfg.open), override: insCfg.open ? 'force_open' : 'auto', noticeOpenDate: '2027-02-15', purchaseOpenDate: '', purchaseCloseDate: '', standardPrice: insCfg.standardPrice ?? 500, premiumPrice: insCfg.premiumPrice ?? 900 };
+                    const effOpen = (typeof state.isContestInsurancePurchaseOpen === 'function') ? state.isContestInsurancePurchaseOpen(fc) : Boolean(insNorm.open);
+                    const effNotice = (typeof state.isContestInsuranceNoticeActive === 'function') ? state.isContestInsuranceNoticeActive(fc) : false;
+                    const statusBadgeCls = effOpen
+                        ? 'bg-emerald-950/60 border-mars-green text-mars-green'
+                        : (effNotice ? 'bg-cyan-950/60 border-mars-cyan text-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-400');
+                    const statusBadgeTxt = effOpen
+                        ? '🟢 Compra Abierta'
+                        : (effNotice ? '📢 Aviso F3 Activo' : '🔒 Ventana Cerrada');
+                    const ovMode = insNorm.override || 'auto';
+                    return `
+                <div id="contest-insurance-admin-panel" class="mt-5 pt-4 border-t border-slate-800 space-y-3">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div>
-                            <h4 class="text-xs sm:text-sm font-orbitron font-black text-mars-cyan uppercase tracking-wider">🛡️ Seguro de 2.º Lanzamiento (Ronda 2)</h4>
+                            <h4 class="text-xs sm:text-sm font-orbitron font-black text-mars-cyan uppercase tracking-wider">🛡️ Seguro de 2.º Lanzamiento (Aviso F3+ · Compra F5)</h4>
                             <p class="text-xs text-slate-400 mt-0.5">Solo contratable por CEO o Finanzas de startups finalistas antes de lanzar. Se cobra en Libro Mayor y <strong>NO suma al coste C del cohete</strong>.</p>
                         </div>
-                        <span class="px-2.5 py-1 rounded text-xs font-mono font-black border shrink-0 ${insCfg.open ? 'bg-emerald-950/60 border-mars-green text-mars-green' : 'bg-slate-900 border-slate-700 text-slate-400'}">
-                            ${insCfg.open ? '🟢 Ventana Abierta' : '🔒 Ventana Cerrada'}
-                        </span>
+                        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                            ${ovMode !== 'auto' ? '<span class="px-2 py-1 rounded text-[10px] font-mono font-black border bg-amber-950/60 border-amber-400 text-amber-300 uppercase">Manual</span>' : ''}
+                            <span class="px-2.5 py-1 rounded text-xs font-mono font-black border ${statusBadgeCls}">
+                                ${statusBadgeTxt}
+                            </span>
+                        </div>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end bg-slate-950 border border-slate-800 p-3.5 rounded">
-                        <div>
-                            <label for="contest-ins-price-standard" class="block text-[11px] font-mono text-slate-300 uppercase mb-1">🛡️ Estándar · Doble o Nada (€v)</label>
-                            <input type="number" id="contest-ins-price-standard" min="50" max="5000" step="10" value="${this.escapeAttr(insCfg.standardPrice)}"
-                                class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-3 py-2 text-base sm:text-xs font-mono">
+                    <div class="bg-slate-950 border border-slate-800 p-3.5 rounded space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                            <div>
+                                <label for="contest-ins-notice-date" class="block text-[11px] font-mono text-mars-cyan uppercase mb-1">📢 Inicio Aviso (F3+)</label>
+                                <input type="date" id="contest-ins-notice-date" value="${this.escapeAttr(insNorm.noticeOpenDate || '')}"
+                                    class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-2.5 py-2 text-base sm:text-xs font-mono">
+                            </div>
+                            <div>
+                                <label for="contest-ins-purchase-open" class="block text-[11px] font-mono text-mars-green uppercase mb-1">🟢 Apertura Compra (F5)</label>
+                                <input type="datetime-local" id="contest-ins-purchase-open" value="${this.escapeAttr(insNorm.purchaseOpenDate || '')}"
+                                    class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-2.5 py-2 text-base sm:text-xs font-mono">
+                            </div>
+                            <div>
+                                <label for="contest-ins-purchase-close" class="block text-[11px] font-mono text-amber-300 uppercase mb-1">🔒 Cierre Compra (F5)</label>
+                                <input type="datetime-local" id="contest-ins-purchase-close" value="${this.escapeAttr(insNorm.purchaseCloseDate || '')}"
+                                    class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-2.5 py-2 text-base sm:text-xs font-mono">
+                            </div>
+                            <div>
+                                <label for="contest-ins-price-standard" class="block text-[11px] font-mono text-slate-300 uppercase mb-1">🛡️ Estándar (€v)</label>
+                                <input type="number" id="contest-ins-price-standard" min="50" max="5000" step="10" value="${this.escapeAttr(insNorm.standardPrice)}"
+                                    class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-2.5 py-2 text-base sm:text-xs font-mono">
+                            </div>
+                            <div>
+                                <label for="contest-ins-price-premium" class="block text-[11px] font-mono text-amber-300 uppercase mb-1">⭐ Premium (€v)</label>
+                                <input type="number" id="contest-ins-price-premium" min="50" max="10000" step="10" value="${this.escapeAttr(insNorm.premiumPrice)}"
+                                    class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-2.5 py-2 text-base sm:text-xs font-mono">
+                            </div>
                         </div>
-                        <div>
-                            <label for="contest-ins-price-premium" class="block text-[11px] font-mono text-amber-300 uppercase mb-1">⭐ Premium · Mejor de 2 (€v)</label>
-                            <input type="number" id="contest-ins-price-premium" min="50" max="10000" step="10" value="${this.escapeAttr(insCfg.premiumPrice)}"
-                                class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-3 py-2 text-base sm:text-xs font-mono">
-                        </div>
-                        <div class="flex flex-wrap gap-2">
-                            <button type="button" onclick="ui.saveContestInsuranceConfig(${insCfg.open ? 'false' : 'true'})"
-                                class="flex-1 min-h-[44px] px-3 py-2 rounded font-black text-xs uppercase transition-colors ${insCfg.open ? 'bg-amber-400 text-black hover:bg-white' : 'bg-mars-green text-black hover:bg-white'}">
-                                ${insCfg.open ? '🔒 Cerrar Ventana' : '🟢 Abrir Ventana'}
-                            </button>
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 w-full sm:w-auto">
+                                <button type="button" onclick="ui.saveContestInsuranceConfig('auto')"
+                                    class="min-h-[44px] px-3 py-2 rounded font-mono font-bold text-xs uppercase border transition-colors ${ovMode === 'auto' ? 'bg-mars-cyan border-mars-cyan text-black font-black' : 'bg-black border-slate-700 text-slate-300 hover:border-slate-500'}">
+                                    🤖 Auto (Fechas)
+                                </button>
+                                <button type="button" onclick="ui.saveContestInsuranceConfig('force_open')"
+                                    class="min-h-[44px] px-3 py-2 rounded font-mono font-bold text-xs uppercase border transition-colors ${ovMode === 'force_open' ? 'bg-mars-green border-mars-green text-black font-black' : 'bg-black border-slate-700 text-slate-300 hover:border-slate-500'}">
+                                    🟢 Forzar Abierta
+                                </button>
+                                <button type="button" onclick="ui.saveContestInsuranceConfig('force_closed')"
+                                    class="min-h-[44px] px-3 py-2 rounded font-mono font-bold text-xs uppercase border transition-colors ${ovMode === 'force_closed' ? 'bg-amber-400 border-amber-300 text-black font-black' : 'bg-black border-slate-700 text-slate-300 hover:border-slate-500'}">
+                                    🔒 Forzar Cerrada
+                                </button>
+                            </div>
                             <button type="button" onclick="ui.saveContestInsuranceConfig()"
-                                class="min-h-[44px] px-3 py-2 rounded bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase transition-colors">
-                                💾 Tarifas
+                                class="min-h-[44px] w-full sm:w-auto px-4 py-2 rounded bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase transition-colors">
+                                💾 Guardar Fechas y Tarifas
                             </button>
                         </div>
-                    </div>
+                        <p class="text-[11px] font-mono text-slate-400">
+                            Hora oficial: <strong>Europe/Madrid</strong>. El aviso F3+ salta 1 sola vez (modal + campana) a todas las startups reales; la compra F5 solo a las finalistas.
+                        </p>
+                    </div>`;
+                })()}
                     ${insuredFinalists.length > 0 ? `
                     <div class="bg-slate-950 border border-slate-800 rounded p-3 space-y-2">
                         <span class="text-[11px] font-mono font-bold text-slate-300 uppercase block">Pólizas contratadas (${insuredFinalists.length}/${activeFinalists.length} finalistas):</span>
@@ -2413,13 +2499,17 @@ Object.assign(ui, {
 
     renderContestInsuranceStudentCard(co, fc, opts = null) {
         if (!co || !fc || fc.published) return '';
-        const isCompactHome = Boolean(opts && opts.compactHome);
         const coCid = co.id || state.user?.coId || '';
         if (!coCid || !this.getContestFinalistIdSet(fc).has(coCid)) return '';
-        const insCfg = fc.insuranceConfig || { open: false, standardPrice: 500, premiumPrice: 900 };
+        const insCfg = (typeof state.normalizeContestInsuranceConfig === 'function')
+            ? state.normalizeContestInsuranceConfig(fc.insuranceConfig)
+            : (fc.insuranceConfig || { open: false, standardPrice: 500, premiumPrice: 900, purchaseCloseDate: '' });
+        const isPurchOpen = (typeof state.isContestInsurancePurchaseOpen === 'function')
+            ? state.isContestInsurancePurchaseOpen(fc)
+            : Boolean(insCfg.open);
         const ins = co.contestInsurance || null;
         const hasLaunched = Boolean(fc.launches?.[coCid]);
-        if (!insCfg.open && !ins) return '';
+        if (!isPurchOpen && !ins) return '';
 
         const effRole = typeof this.getEffectiveRole === 'function' ? this.getEffectiveRole(co) : String(state.user?.role || '').toUpperCase();
         const canBuyRole = Boolean(!state.user?.admin && !state.user?.isVip && (effRole === 'CEO' || effRole === 'FINANZAS'));
@@ -2447,7 +2537,7 @@ Object.assign(ui, {
                     <span class="font-orbitron font-black text-mars-cyan uppercase">🛡️ Seguro Estándar (Doble o Nada) Activo</span>
                     <p class="text-slate-300 font-sans">Abonado: <strong>${Number(ins.paidEurV || stdP).toFixed(0)} €v</strong>. Si activáis Ronda 2 descarta Ronda 1; podéis ampliar a <strong>Premium (Mejor de 2)</strong> pagando solo la diferencia (+${upgDiff.toFixed(0)} €v).</p>
                 </div>
-                ${(insCfg.open && !hasLaunched) ? (canBuyRole ? `
+                ${(isPurchOpen && !hasLaunched) ? (canBuyRole ? `
                     <button type="button" ${canAffordUpg ? '' : 'disabled'} onclick="ui.confirmBuyContestInsurance('PREMIUM')"
                         class="min-h-[44px] px-4 py-2 rounded font-black text-xs uppercase shrink-0 transition-colors ${canAffordUpg ? 'bg-amber-400 text-black hover:bg-white' : 'bg-slate-800 text-slate-400 cursor-not-allowed'}">
                         ${canAffordUpg ? `⭐ Ampliar a Premium (+${upgDiff.toFixed(0)} €v)` : `🔒 Saldo libre insuficiente (${freeBal.toFixed(0)} €v)`}
@@ -2455,9 +2545,12 @@ Object.assign(ui, {
             </div>`;
         }
 
-        if (!insCfg.open || hasLaunched) return '';
+        if (!isPurchOpen || hasLaunched) return '';
         const canAffordStd = (Math.round((freeBal - stdP) * 100) / 100) > 0;
         const canAffordPrem = (Math.round((freeBal - premP) * 100) / 100) > 0;
+        const closeBadge = insCfg.purchaseCloseDate
+            ? `<span class="px-2 py-0.5 rounded bg-emerald-950/60 border border-mars-green/60 text-mars-green font-mono text-[11px] font-bold">Cierra: ${this.escapeHTML(String(insCfg.purchaseCloseDate).replace('T', ' '))}</span>`
+            : '';
         const tiersGridHtml = `
             <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 <div class="bg-slate-950 border border-mars-cyan/50 rounded p-3 flex flex-col justify-between gap-2">
@@ -2483,24 +2576,17 @@ Object.assign(ui, {
                         </button>` : `<span class="text-[11px] font-mono text-slate-400">Contratación exclusiva: CEO o Finanzas</span>`}
                 </div>
             </div>`;
-        if (isCompactHome) {
-            return `
-            <details id="contest-insurance-card" class="mt-2.5 bg-slate-950/80 border border-slate-800 rounded-lg text-xs">
-                <summary class="min-h-[44px] px-3 py-2 cursor-pointer select-none flex items-center justify-between gap-2 font-bold text-mars-cyan">
-                    <span>🛡️ Seguro opcional de 2.º Lanzamiento (${stdP.toFixed(0)} / ${premP.toFixed(0)} €v)</span>
-                    <span class="text-[11px] font-mono text-slate-300 shrink-0">Ver opciones ▾</span>
-                </summary>
-                <div class="p-3 pt-2 border-t border-slate-800 space-y-2.5">
-                    <div class="text-[11px] font-mono text-slate-300">Saldo libre: <strong class="text-mars-green">${freeBal.toFixed(2)} €v</strong> · NO suma al coste C del cohete</div>
-                    ${tiersGridHtml}
-                </div>
-            </details>`;
-        }
         return `
-        <div id="contest-insurance-card" class="mt-3 pt-3 border-t border-slate-800 space-y-2.5 text-xs">
+        <div id="contest-insurance-card" class="mt-3 pt-3 border-t border-mars-green/40 space-y-2.5 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="font-orbitron font-black text-mars-cyan uppercase">🛡️ Seguro Opcional de 2.º Lanzamiento (Ventana Abierta)</span>
-                <span class="text-[11px] font-mono text-slate-300">Saldo libre: <strong class="text-mars-green">${freeBal.toFixed(2)} €v</strong> · No suma al coste C del cohete</span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-mars-green text-black font-mono font-black text-[10px] uppercase">🆕 Ventana Abierta</span>
+                    <span class="font-orbitron font-black text-mars-cyan uppercase">🛡️ Seguro Opcional de 2.º Lanzamiento</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    ${closeBadge}
+                    <span class="text-[11px] font-mono text-slate-300">Saldo libre: <strong class="text-mars-green">${freeBal.toFixed(2)} €v</strong> · No suma al coste C</span>
+                </div>
             </div>
             ${tiersGridHtml}
         </div>`;
@@ -2519,7 +2605,26 @@ Object.assign(ui, {
         const myWcEntry = (Array.isArray(fc.wildcards) ? fc.wildcards : []).find(w => w && w.cid === coCid) || null;
 
         if (!fc.published) {
-            if (!isFinalist && !anyFinalist) return '';
+            const isTestBannerCo = Boolean(co.isTestCompany || String(co.classGroup || '').toUpperCase() === 'TEST' || String(coCid).startsWith('TEST-'));
+            const insNormBanner = (typeof state.normalizeContestInsuranceConfig === 'function')
+                ? state.normalizeContestInsuranceConfig(fc.insuranceConfig)
+                : { standardPrice: 500, premiumPrice: 900 };
+            const insNoticeOn = !isTestBannerCo && (typeof state.isContestInsuranceNoticeActive === 'function') && state.isContestInsuranceNoticeActive(fc);
+            const insPurchOpen = !isTestBannerCo && (typeof state.isContestInsurancePurchaseOpen === 'function') && state.isContestInsurancePurchaseOpen(fc);
+            const insNoticeBannerHtml = (insNoticeOn && !(isFinalist && (insPurchOpen || co.contestInsurance)))
+                ? `
+                <div id="contest-insurance-notice-banner" class="terminal-border bg-mars-card p-3.5 border-l-4 border-mars-cyan ${outerSpacingCls} flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                    <div class="text-xs text-slate-200 min-w-0">
+                        <strong class="text-mars-cyan uppercase">🛡️ Próximo en Fase V · Seguro de 2.º Lanzamiento:</strong>
+                        Estándar <strong>${Number(insNormBanner.standardPrice || 500).toFixed(0)} €v</strong> / Premium <strong>${Number(insNormBanner.premiumPrice || 900).toFixed(0)} €v</strong> (solo finalistas antes de lanzar · no suma al coste C).
+                    </div>
+                    <button type="button" onclick="ui.showContestInsuranceInfoModal('notice', false)"
+                        class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase transition-all shrink-0">
+                        ℹ️ Ver detalles
+                    </button>
+                </div>`
+                : '';
+            if (!isFinalist && !anyFinalist) return insNoticeBannerHtml;
             if (isFinalist) {
                 const insCardHtml = this.renderContestInsuranceStudentCard(co, fc, opts);
                 const roleTitle = myWcEntry
@@ -2543,7 +2648,7 @@ Object.assign(ui, {
                         </button>
                     </div>
                     ${insCardHtml}
-                </div>`;
+                </div>${insNoticeBannerHtml}`;
             }
             return `
             <div class="terminal-border bg-mars-card p-3.5 border-l-4 border-mars-cyan/60 ${outerSpacingCls} flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
@@ -2554,7 +2659,7 @@ Object.assign(ui, {
                     class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase transition-all shrink-0">
                     🏆 Ver Finalistas ➔
                 </button>
-            </div>`;
+            </div>${insNoticeBannerHtml}`;
         }
 
         const awards = coCid ? this.getCompanyContestAwards(coCid, false) : [];

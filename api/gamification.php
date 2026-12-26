@@ -124,7 +124,7 @@ function getAchievementCatalogServer(): array {
         'EXC_03' => ['name' => 'Ingeniero de Reacción Exprés', 'desc' => 'Una de las 3 primeras startups de su clase en validar en Fase II un lanzamiento con ajuste estequiométrico <= ±10 %.', 'dept' => 'EXC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
         'EXC_04' => ['name' => 'Edición Especial (Portada n.º 1)', 'desc' => 'Primera startup en lograr que se publique una noticia suya en el periódico Órbita.', 'dept' => 'EXC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
         'EXC_05' => ['name' => 'Oro Olimpo', 'desc' => 'Conseguir el patrocinio máximo (ORO: +500 €v) en el Micro-Pitch de Inglés.', 'dept' => 'EXC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
-        'EXC_06' => ['name' => 'Corona de los Duelos', 'desc' => 'Robable: pertenece a la startup con más duelos ganados en toda la promoción (División 1 a 8).', 'dept' => 'EXC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => true, 'requiresFeature' => 'duels'],
+        'EXC_06' => ['name' => 'Corona de los Duelos', 'desc' => 'Robable: pertenece a la startup con más duelos ganados en toda la promoción (División 1 a 4).', 'dept' => 'EXC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => true, 'requiresFeature' => 'duels'],
         'EXC_07' => ['name' => 'Trono de División 1', 'desc' => 'Robable: pertenece al campeón vigente (1.º) de División 1 tras el último duelo liquidado.', 'dept' => 'EXC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => true, 'requiresFeature' => 'duels'],
         'SEC_01' => ['name' => '¿Qué hace este botón?', 'desc' => 'Todos los miembros de la startup realizan una acción útil dentro de las primeras 48 horas tras lanzarse la Fase II.', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
         'SEC_02' => ['name' => 'Resiliencia Apolo 13', 'desc' => 'Conseguir 8 o más vuelos verificados acumulados (Fases II–III) con vídeos únicos en Google Drive.', 'dept' => 'SEC', 'roleBonusDept' => null, 'repeatable' => false, 'stealable' => false, 'requiresFeature' => null],
@@ -2545,8 +2545,48 @@ function computeAllCardMetricsServer(?\PDO $pdo, array $state, ?array $fixedTech
 }
 
 // =============================================================================
-// MOTOR PURO DE DUELOS GENERALES DE FASE III (8 DIVISIONES, +4 PT, EXC_06/EXC_07)
+// MOTOR PURO DE DUELOS GENERALES DE FASE III (4 DIVISIONES DE 8, +4 PT, EXC_06/EXC_07)
 // =============================================================================
+
+function getDuelChallengesCatalogServer(): array {
+    return [
+        ['id' => 'f3_flights', 'icon' => '🚀', 'title' => 'Vuelos F3 verificados', 'maxPts' => 2],
+        ['id' => 'eff_boost', 'icon' => '📈', 'title' => 'Salto de Eficiencia E', 'maxPts' => 2],
+        ['id' => 'b2b_trade', 'icon' => '♻️', 'title' => 'Operación B2B', 'maxPts' => 2],
+        ['id' => 'deliverables_on_time', 'icon' => '📄', 'title' => 'Entregables en plazo (F3/F4)', 'maxPts' => 2],
+        ['id' => 'mkt_or_orbita', 'icon' => '📣', 'title' => 'Marketing u Órbita.', 'maxPts' => 2],
+        ['id' => 'ai_prompts', 'icon' => '🤖', 'title' => 'Bitácora IA validada', 'maxPts' => 2],
+        ['id' => 'finance_discipline', 'icon' => '💰', 'title' => 'Disciplina Financiera', 'maxPts' => 2],
+        ['id' => 'workshop_ops', 'icon' => '🛠️', 'title' => 'Actividad de Taller (DOC_10)', 'maxPts' => 2]
+    ];
+}
+
+function resolveDuelWindowChallengeIdsServer(array $win): array {
+    $validSet = [];
+    foreach (getDuelChallengesCatalogServer() as $ch) {
+        $validSet[(string)$ch['id']] = true;
+    }
+    $rawIds = is_array($win['bonusChallengeIds'] ?? null) ? $win['bonusChallengeIds'] : [];
+    $out = [];
+    foreach ($rawIds as $r) {
+        $s = is_scalar($r) ? trim((string)$r) : '';
+        if ($s !== '' && isset($validSet[$s]) && !in_array($s, $out, true)) {
+            $out[] = $s;
+        }
+        if (count($out) >= 2) break;
+    }
+    if (count($out) < 2) {
+        $tk = strtolower(trim((string)($win['themeKey'] ?? 'engineering')));
+        $fallback = ($tk === 'commercial')
+            ? ['b2b_trade', 'deliverables_on_time']
+            : (($tk === 'final_sprint') ? ['mkt_or_orbita', 'deliverables_on_time'] : ['f3_flights', 'eff_boost']);
+        foreach ($fallback as $fid) {
+            if (!in_array($fid, $out, true)) $out[] = $fid;
+            if (count($out) >= 2) break;
+        }
+    }
+    return array_slice($out, 0, 2);
+}
 
 function getDuelBonusRulesServer(): array {
     return [
@@ -2559,11 +2599,18 @@ function getDuelBonusRulesServer(): array {
     ];
 }
 
-function getDuelRewardsDefServer(): array {
+function getDuelRewardsDefServer(int $groupSize = 8): array {
+    if ($groupSize === 4) {
+        return [
+            'prizeEurV' => [50.0, 25.0, 0.0, 0.0],
+            'stockDeltaPct' => [6.0, 2.0, 0.0, -3.0],
+            'movement' => ['UP', 'STAY', 'STAY', 'DOWN']
+        ];
+    }
     return [
-        'prizeEurV' => [50.0, 25.0, 0.0, 0.0],
-        'stockDeltaPct' => [6.0, 2.0, 0.0, -3.0],
-        'movement' => ['UP', 'STAY', 'STAY', 'DOWN']
+        'prizeEurV' => [60.0, 40.0, 25.0, 15.0, 0.0, 0.0, 0.0, 0.0],
+        'stockDeltaPct' => [6.0, 4.0, 2.0, 1.0, 0.0, 0.0, -2.0, -4.0],
+        'movement' => ['UP', 'UP', 'STAY', 'STAY', 'STAY', 'STAY', 'DOWN', 'DOWN']
     ];
 }
 
@@ -2573,6 +2620,7 @@ function getDefaultDuelWindowsServer(): array {
             'id' => 'w1',
             'label' => 'Ventana 1 · Desafío de Ingeniería y Taller',
             'themeKey' => 'engineering',
+            'bonusChallengeIds' => ['f3_flights', 'eff_boost'],
             'opensAt' => '2027-02-15T08:00',
             'endsAt' => '2027-03-01T23:59',
             'optional' => false,
@@ -2582,6 +2630,7 @@ function getDefaultDuelWindowsServer(): array {
             'id' => 'w2',
             'label' => 'Ventana 2 · Desafío Comercial y de Gestión',
             'themeKey' => 'commercial',
+            'bonusChallengeIds' => ['b2b_trade', 'deliverables_on_time'],
             'opensAt' => '2027-03-15T08:00',
             'endsAt' => '2027-03-31T23:59',
             'optional' => false,
@@ -2591,6 +2640,7 @@ function getDefaultDuelWindowsServer(): array {
             'id' => 'w3',
             'label' => 'Ventana 3 · Sprint Rumbo a la Final',
             'themeKey' => 'final_sprint',
+            'bonusChallengeIds' => ['mkt_or_orbita', 'deliverables_on_time'],
             'opensAt' => '2027-04-15T08:00',
             'endsAt' => '2027-04-30T23:59',
             'optional' => true,
@@ -2622,10 +2672,15 @@ function normalizeDuelWindowsServer($raw): array {
             $opensAt = $def['opensAt'];
             $endsAt = $def['endsAt'];
         }
+        $chIds = resolveDuelWindowChallengeIdsServer([
+            'themeKey' => $def['themeKey'],
+            'bonusChallengeIds' => $cand['bonusChallengeIds'] ?? $def['bonusChallengeIds']
+        ]);
         $out[] = [
             'id' => $id,
             'label' => $def['label'],
             'themeKey' => $def['themeKey'],
+            'bonusChallengeIds' => $chIds,
             'opensAt' => $opensAt,
             'endsAt' => $endsAt,
             'optional' => (bool)$def['optional'],
@@ -2701,56 +2756,32 @@ function computeDuelGroupsInitialServer(array $companies, array $cardMetrics, bo
     }
     if (empty($list)) return [];
 
+    // Reparto 100 % meritocrático por IGE público descendente (sin suavizado anti-monoclase)
     usort($list, function ($a, $b) {
         if ($a['igePublic'] !== $b['igePublic']) return $b['igePublic'] <=> $a['igePublic'];
         return strcmp($a['cid'], $b['cid']);
     });
 
-    // Suavizado local anti-monoclase (UNA sola pasada, ±2 puestos, solo en Ventana 1)
-    if (!$isTestScope && count($list) >= 8) {
-        $numGroups = (int)ceil(count($list) / 4);
-        for ($g = 0; $g < $numGroups; $g++) {
-            $start = $g * 4;
-            $end = min(count($list), $start + 4);
-            $clsCounts = [];
-            for ($i = $start; $i < $end; $i++) {
-                $clsCounts[$list[$i]['cls']] = ($clsCounts[$list[$i]['cls']] ?? 0) + 1;
-            }
-            $heavyCls = '';
-            foreach ($clsCounts as $cKey => $cnt) {
-                if ($cnt >= 3) {
-                    $heavyCls = $cKey;
-                    break;
-                }
-            }
-            if ($heavyCls === '') continue;
-            // Buscar candidato del mismo bloque (borde) y candidato adyacente de otra clase a máx ±2 puestos
-            $swapped = false;
-            for ($i = $end - 1; $i >= $start && !$swapped; $i--) {
-                if ($list[$i]['cls'] !== $heavyCls) continue;
-                for ($dist = 1; $dist <= 2 && !$swapped; $dist++) {
-                    foreach ([$end - 1 + $dist, $start - $dist] as $j) {
-                        if ($j < 0 || $j >= count($list)) continue;
-                        if ($j >= $start && $j < $end) continue;
-                        if ($list[$j]['cls'] === $heavyCls) continue;
-                        if (abs($i - $j) > 2) continue;
-                        $tmp = $list[$i];
-                        $list[$i] = $list[$j];
-                        $list[$j] = $tmp;
-                        $swapped = true;
-                        break;
-                    }
-                }
-            }
+    // Ámbito TEST: 1 único grupo con las empresas reales sin bots artificiales (solo 1 bot si N === 1)
+    if ($isTestScope) {
+        $memberIds = array_map(fn($x) => $x['cid'], $list);
+        if (count($memberIds) === 1) {
+            $memberIds[] = 'AEE_INDEX_VIRTUAL';
         }
+        return [[
+            'division' => 1,
+            'memberIds' => $memberIds
+        ]];
     }
 
+    // Ámbito Promoción: bloques de 8 equipos (4 divisiones para 32 empresas) sin relleno múltiple de bots
     $groups = [];
     $div = 1;
-    for ($i = 0; $i < count($list); $i += 4) {
-        $chunk = array_slice($list, $i, 4);
+    $groupSize = 8;
+    for ($i = 0; $i < count($list); $i += $groupSize) {
+        $chunk = array_slice($list, $i, $groupSize);
         $memberIds = array_map(fn($x) => $x['cid'], $chunk);
-        while (count($memberIds) < 4) {
+        if (count($memberIds) === 1) {
             $memberIds[] = 'AEE_INDEX_VIRTUAL';
         }
         $groups[] = [
@@ -2791,7 +2822,7 @@ function computeNextDuelGroupsFromSettledServer(array $prevWindow, array $compan
             $buckets[$targetDiv][] = [
                 'cid' => $mStr,
                 'prio' => $prio,
-                'rank' => (int)($res['rank'] ?? 4)
+                'rank' => (int)($res['rank'] ?? 8)
             ];
             $placed[$mStr] = true;
         }
@@ -2833,11 +2864,22 @@ function computeNextDuelGroupsFromSettledServer(array $prevWindow, array $compan
     }
     if (empty($ordered)) return [];
 
+    if ($isTestScope) {
+        if (count($ordered) === 1) {
+            $ordered[] = 'AEE_INDEX_VIRTUAL';
+        }
+        return [[
+            'division' => 1,
+            'memberIds' => $ordered
+        ]];
+    }
+
     $groups = [];
     $div = 1;
-    for ($i = 0; $i < count($ordered); $i += 4) {
-        $chunk = array_slice($ordered, $i, 4);
-        while (count($chunk) < 4) {
+    $groupSize = 8;
+    for ($i = 0; $i < count($ordered); $i += $groupSize) {
+        $chunk = array_slice($ordered, $i, $groupSize);
+        if (count($chunk) === 1) {
             $chunk[] = 'AEE_INDEX_VIRTUAL';
         }
         $groups[] = [
@@ -2966,6 +3008,46 @@ function getDuelCompanyCountersServer(array $co, string $cid, array $state, arra
         $sanctionsCount++;
     }
 
+    // 7. Fichas de Bitácora IA validadas con URL Drive única
+    $validAiPromptNorms = [];
+    $invalidAiStatuses = ['ANULADO', 'ANULADA', 'RECHAZADO', 'RECHAZADA', 'ARCHIVADO_SUBSANADO', 'PENDIENTE', 'INVALIDADO', 'INVALIDADA'];
+    foreach (($co['aiPrompts'] ?? []) as $pr) {
+        if (!is_array($pr)) continue;
+        $pSt = strtoupper(trim((string)($pr['status'] ?? '')));
+        if (in_array($pSt, $invalidAiStatuses, true)) continue;
+        if (!empty($pr['invalidated']) || !empty($pr['archived'])) continue;
+        $isVal = in_array($pSt, ['VALIDADO', 'VALIDADA', 'APROBADO', 'APROBADA', 'VERIFICADO', 'VERIFICADA'], true) || !empty($pr['validated']);
+        if (!$isVal) continue;
+        $pUrl = trim((string)($pr['driveUrl'] ?? $pr['url'] ?? ''));
+        if ($pUrl === '' || !isValidDriveUrlServer($pUrl)) continue;
+        $pNorm = normalizeDriveUrlServer($pUrl);
+        if ($pNorm !== '' && !in_array($pNorm, $validAiPromptNorms, true)) {
+            $validAiPromptNorms[] = $pNorm;
+        }
+    }
+    sort($validAiPromptNorms);
+
+    // 8. Saldo libre (€v) para Disciplina Financiera
+    $balEurV = function_exists('recalculateCompanyBalanceServer')
+        ? recalculateCompanyBalanceServer($co)
+        : (float)($co['balance'] ?? 0.0);
+    $committedB2C = function_exists('computeCommittedB2CServer') ? (float)computeCommittedB2CServer($co) : 0.0;
+    $freeBalanceEurV = round($balEurV - $committedB2C, 2);
+
+    // 9. Actividad de Taller (iteraciones DOC_10 + compras ejecutadas sin rechazo)
+    $hojaHistoryArr = (isset($co['deliverables']['hoja_taller_fyq']['history']) && is_array($co['deliverables']['hoja_taller_fyq']['history']))
+        ? $co['deliverables']['hoja_taller_fyq']['history']
+        : [];
+    $executedCleanOrdersCount = 0;
+    foreach (($co['orders'] ?? []) as $ord) {
+        if (!is_array($ord)) continue;
+        $oSt = strtoupper(trim((string)($ord['status'] ?? '')));
+        if ($oSt === 'EJECUTADO' && empty($ord['rejected']) && empty($ord['cancelled'])) {
+            $executedCleanOrdersCount++;
+        }
+    }
+    $workshopOpsCount = count($hojaHistoryArr) + $executedCleanOrdersCount;
+
     $igePublic = round((float)($cardMetrics[$cid]['public']['ige'] ?? 0.0), 1);
 
     return [
@@ -2977,7 +3059,10 @@ function getDuelCompanyCountersServer(array $co, string $cid, array $state, arra
         'deliveredF4Keys' => $deliveredF4,
         'approvedMktActionsCount' => $approvedMktCount,
         'publishedOrbitaCount' => $pubOrbitaCount,
-        'sanctionsCount' => $sanctionsCount
+        'sanctionsCount' => $sanctionsCount,
+        'validAiPromptNorms' => $validAiPromptNorms,
+        'freeBalanceEurV' => $freeBalanceEurV,
+        'workshopOpsCount' => $workshopOpsCount
     ];
 }
 
@@ -2987,12 +3072,15 @@ function captureDuelSnapshotForCompanyServer(array $co, string $cid, array $stat
 
 function computeDuelWindowLiveScoresServer(array $window, array $state, array $cardMetrics, int $nowMs): array {
     $rules = getDuelBonusRulesServer();
-    $rewards = getDuelRewardsDefServer();
+    $groups = is_array($window['groups'] ?? null) ? $window['groups'] : [];
+    $firstGroupCnt = (!empty($groups[0]['memberIds']) && is_array($groups[0]['memberIds'])) ? count($groups[0]['memberIds']) : 8;
+    $winGroupSize = (int)($window['groupSize'] ?? (($firstGroupCnt <= 4 && !empty($window['settledAt'])) ? 4 : 8));
+    $rewards = getDuelRewardsDefServer($winGroupSize);
     $deletedMap = array_fill_keys(array_map('strval', is_array($state['deletedCompanyIds'] ?? null) ? $state['deletedCompanyIds'] : []), true);
     $companies = is_array($state['companies'] ?? null) ? $state['companies'] : [];
     $snapshots = is_array($window['snapshots'] ?? null) ? $window['snapshots'] : [];
     $themeKey = strtolower(trim((string)($window['themeKey'] ?? 'engineering')));
-    $groups = is_array($window['groups'] ?? null) ? $window['groups'] : [];
+    $challengeIds = resolveDuelWindowChallengeIdsServer($window);
 
     $endMs = parseDuelMadridToMsServer((string)($window['endsAt'] ?? ''));
     $rawStatus = strtoupper(trim((string)($window['status'] ?? 'SCHEDULED')));
@@ -3023,40 +3111,84 @@ function computeDuelWindowLiveScoresServer(array $window, array $state, array $c
                 $deltaIgeCause = ($newSanctions > 0) ? 'SANCTION' : 'RECORDS';
             }
 
-            $bonusPts = 0;
-            $breakdown = [];
-            if ($themeKey === 'engineering') {
-                $prevVideos = is_array($snap['f3VerifiedVideoNorms'] ?? null) ? $snap['f3VerifiedVideoNorms'] : [];
-                $newVideos = array_values(array_diff($cur['f3VerifiedVideoNorms'], $prevVideos));
-                $flightsPts = min(2, count($newVideos));
-                $prevBestE = (float)($snap['bestVerifiedE'] ?? 0.0);
-                $effPts = 0;
-                if ($prevBestE > 0.0) {
-                    $needed = $prevBestE * (1.0 + ((float)$rules['minEfficiencyDeltaPct'] / 100.0));
-                    if ($cur['bestVerifiedE'] + 1e-9 >= $needed) $effPts = 2;
-                } else {
-                    if ($cur['bestVerifiedE'] >= (float)$rules['firstFlightMinE']) $effPts = 2;
-                }
-                $bonusPts = min((int)$rules['maxBonusPts'], $flightsPts + $effPts);
-                $breakdown = ['flightsPts' => $flightsPts, 'efficiencyPts' => $effPts];
-            } elseif ($themeKey === 'commercial') {
-                $newB2b = max(0, $cur['b2bValidCount'] - (int)($snap['b2bValidCount'] ?? 0));
-                $b2bPts = $newB2b >= 1 ? 2 : 0;
-                $prevDelF3 = is_array($snap['deliveredF3Keys'] ?? null) ? $snap['deliveredF3Keys'] : [];
-                $newDelF3 = array_values(array_diff($cur['deliveredF3Keys'], $prevDelF3));
-                $delPts = min(2, count($newDelF3));
-                $bonusPts = min((int)$rules['maxBonusPts'], $b2bPts + $delPts);
-                $breakdown = ['b2bPts' => $b2bPts, 'deliverablesPts' => $delPts];
-            } elseif ($themeKey === 'final_sprint') {
-                $newMkt = max(0, $cur['approvedMktActionsCount'] - (int)($snap['approvedMktActionsCount'] ?? 0));
-                $newOrb = max(0, $cur['publishedOrbitaCount'] - (int)($snap['publishedOrbitaCount'] ?? 0));
-                $mktOrOrbPts = ($newMkt >= 1 || $newOrb >= 1) ? 2 : 0;
-                $prevDelF4 = is_array($snap['deliveredF4Keys'] ?? null) ? $snap['deliveredF4Keys'] : [];
-                $newDelF4 = array_values(array_diff($cur['deliveredF4Keys'], $prevDelF4));
-                $delPts = min(2, count($newDelF4));
-                $bonusPts = min((int)$rules['maxBonusPts'], $mktOrOrbPts + $delPts);
-                $breakdown = ['mktOrOrbitaPts' => $mktOrOrbPts, 'deliverablesPts' => $delPts];
+            // Precalcular cada reto del catálogo de forma independiente (0..2 pt c/u)
+            $prevVideos = is_array($snap['f3VerifiedVideoNorms'] ?? null) ? $snap['f3VerifiedVideoNorms'] : [];
+            $newVideos = array_values(array_diff($cur['f3VerifiedVideoNorms'], $prevVideos));
+            $flightsPtsAll = min(2, count($newVideos));
+
+            $prevBestE = (float)($snap['bestVerifiedE'] ?? 0.0);
+            $effPtsAll = 0;
+            if ($prevBestE > 0.0) {
+                $needed = $prevBestE * (1.0 + ((float)$rules['minEfficiencyDeltaPct'] / 100.0));
+                if ($cur['bestVerifiedE'] + 1e-9 >= $needed) $effPtsAll = 2;
+            } else {
+                if ($cur['bestVerifiedE'] >= (float)$rules['firstFlightMinE']) $effPtsAll = 2;
             }
+
+            $newB2b = max(0, $cur['b2bValidCount'] - (int)($snap['b2bValidCount'] ?? 0));
+            $b2bPtsAll = $newB2b >= 1 ? 2 : 0;
+
+            $prevDelF3 = is_array($snap['deliveredF3Keys'] ?? null) ? $snap['deliveredF3Keys'] : [];
+            $newDelF3 = array_values(array_diff($cur['deliveredF3Keys'], $prevDelF3));
+            $prevDelF4 = is_array($snap['deliveredF4Keys'] ?? null) ? $snap['deliveredF4Keys'] : [];
+            $newDelF4 = array_values(array_diff($cur['deliveredF4Keys'], $prevDelF4));
+            if ($themeKey === 'final_sprint') {
+                $delPtsAll = min(2, count($newDelF4));
+            } else {
+                $delPtsAll = min(2, count($newDelF3) + count($newDelF4));
+            }
+
+            $newMkt = max(0, $cur['approvedMktActionsCount'] - (int)($snap['approvedMktActionsCount'] ?? 0));
+            $newOrb = max(0, $cur['publishedOrbitaCount'] - (int)($snap['publishedOrbitaCount'] ?? 0));
+            $mktOrOrbPtsAll = ($newMkt >= 1 || $newOrb >= 1) ? 2 : 0;
+
+            $prevAi = is_array($snap['validAiPromptNorms'] ?? null) ? $snap['validAiPromptNorms'] : [];
+            $newAi = array_values(array_diff($cur['validAiPromptNorms'], $prevAi));
+            $aiPtsAll = min(2, count($newAi));
+
+            $newWorkshop = max(0, $cur['workshopOpsCount'] - (int)($snap['workshopOpsCount'] ?? 0));
+            $workshopPtsAll = $newWorkshop >= 1 ? 2 : 0;
+
+            $ptsCatalog = [
+                'f3_flights' => $flightsPtsAll,
+                'eff_boost' => $effPtsAll,
+                'b2b_trade' => $b2bPtsAll,
+                'deliverables_on_time' => $delPtsAll,
+                'mkt_or_orbita' => $mktOrOrbPtsAll,
+                'ai_prompts' => $aiPtsAll,
+                'workshop_ops' => $workshopPtsAll
+            ];
+
+            // Evaluar primero los retos activos distintos de finance_discipline (anti-exploit de inactividad)
+            $otherChallengePts = 0;
+            $byChallenge = [];
+            foreach ($challengeIds as $chId) {
+                if ($chId === 'finance_discipline') continue;
+                $cPts = (int)($ptsCatalog[$chId] ?? 0);
+                $byChallenge[$chId] = $cPts;
+                $otherChallengePts += $cPts;
+            }
+            if (in_array('finance_discipline', $challengeIds, true)) {
+                $finOk = ($cur['freeBalanceEurV'] > 0.0) && ($newSanctions === 0) && ($deltaIge > 0.0 || $otherChallengePts >= 1);
+                $byChallenge['finance_discipline'] = $finOk ? 2 : 0;
+            }
+
+            $bonusSum = 0;
+            foreach ($challengeIds as $chId) {
+                $bonusSum += (int)($byChallenge[$chId] ?? 0);
+            }
+            $bonusPts = min((int)$rules['maxBonusPts'], $bonusSum);
+            $breakdown = [
+                'flightsPts' => (int)($byChallenge['f3_flights'] ?? 0),
+                'efficiencyPts' => (int)($byChallenge['eff_boost'] ?? 0),
+                'b2bPts' => (int)($byChallenge['b2b_trade'] ?? 0),
+                'deliverablesPts' => (int)($byChallenge['deliverables_on_time'] ?? 0),
+                'mktOrOrbitaPts' => (int)($byChallenge['mkt_or_orbita'] ?? 0),
+                'aiPromptsPts' => (int)($byChallenge['ai_prompts'] ?? 0),
+                'financePts' => (int)($byChallenge['finance_discipline'] ?? 0),
+                'workshopPts' => (int)($byChallenge['workshop_ops'] ?? 0),
+                'byChallenge' => $byChallenge
+            ];
 
             $totalPts = round($deltaIge + $bonusPts, 1);
             $realDeltaIges[] = $deltaIge;
@@ -3085,15 +3217,17 @@ function computeDuelWindowLiveScoresServer(array $window, array $state, array $c
     $medBonus = (int)round($median($realBonuses));
     $medTotal = round($medDelta + $medBonus, 1);
 
-    // Segunda pasada: ordenar cada grupo de 4 con desempates en cascada y asignar movimientos/premios
+    // Segunda pasada: ordenar cada división con desempates en cascada y asignar premios/movimientos solo sobre índices reales
     $maxDiv = count($groups);
     $results = [];
     $groupRows = [];
     foreach ($groups as $g) {
         $div = (int)($g['division'] ?? 1);
+        $memberList = is_array($g['memberIds'] ?? null) ? $g['memberIds'] : [];
+        $fallbackRank = max(1, count($memberList));
         $rows = [];
         $activeRealCount = 0;
-        foreach (($g['memberIds'] ?? []) as $mid) {
+        foreach ($memberList as $mid) {
             $mStr = (string)$mid;
             if ($mStr === 'AEE_INDEX_VIRTUAL') {
                 $rows[] = [
@@ -3114,7 +3248,7 @@ function computeDuelWindowLiveScoresServer(array $window, array $state, array $c
             if (!empty($st['retired'])) {
                 $results[$mStr] = [
                     'division' => $div,
-                    'rank' => 4,
+                    'rank' => $fallbackRank,
                     'retired' => true,
                     'deltaIge' => 0.0,
                     'deltaIgeCause' => 'NEUTRAL',
@@ -3144,7 +3278,13 @@ function computeDuelWindowLiveScoresServer(array $window, array $state, array $c
             return strcmp((string)$a['cid'], (string)$b['cid']);
         });
 
+        $maxPaidSlots = ($winGroupSize === 4)
+            ? min(2, max(1, (int)floor($activeRealCount / 2)))
+            : min(4, max(1, (int)floor($activeRealCount / 2)));
+        $moveSlots = ($maxDiv <= 1) ? 0 : (($winGroupSize === 4) ? 1 : (($activeRealCount >= 6) ? 2 : 1));
+
         $rankedGroup = [];
+        $realIdx = 0;
         foreach ($rows as $idx => $row) {
             $rank = $idx + 1;
             $rCid = (string)$row['cid'];
@@ -3176,11 +3316,13 @@ function computeDuelWindowLiveScoresServer(array $window, array $state, array $c
                 ? ($row['bonusPts'] >= 1)
                 : ($row['totalPts'] > 0 || $row['bonusPts'] >= 1);
 
-            $basePrize = (float)($rewards['prizeEurV'][$idx] ?? 0.0);
-            $baseStock = (float)($rewards['stockDeltaPct'][$idx] ?? 0.0);
-            $baseMove = (string)($rewards['movement'][$idx] ?? 'STAY');
-            if ($baseMove === 'UP' && $div === 1) $baseMove = 'STAY';
-            if ($baseMove === 'DOWN' && $div >= $maxDiv) $baseMove = 'STAY';
+            $basePrize = ($realIdx < $maxPaidSlots) ? (float)($rewards['prizeEurV'][$realIdx] ?? 0.0) : 0.0;
+            $baseStock = (float)($rewards['stockDeltaPct'][$realIdx] ?? 0.0);
+            $baseMove = 'STAY';
+            if ($moveSlots > 0) {
+                if ($div > 1 && $realIdx < $moveSlots) $baseMove = 'UP';
+                elseif ($div < $maxDiv && $realIdx >= max(0, $activeRealCount - $moveSlots)) $baseMove = 'DOWN';
+            }
 
             $prize = $qualified ? $basePrize : 0.0;
             $move = ($baseMove === 'UP' && !$qualified) ? 'STAY' : $baseMove;
@@ -3204,32 +3346,57 @@ function computeDuelWindowLiveScoresServer(array $window, array $state, array $c
             ];
             $results[$rCid] = $entry;
             $rankedGroup[] = array_merge(['cid' => $rCid, 'isVirtual' => false], $entry);
+            $realIdx++;
         }
         $groupRows[$div] = $rankedGroup;
     }
 
-    // Emparejamiento adyacente: si ningún equipo real asciende desde d+1, nadie desciende desde d
+    // Emparejamiento adyacente exacto K↔K: K = min(UP reales en d+1, DOWN reales en d)
     for ($d = 1; $d < $maxDiv; $d++) {
-        $hasUpBelow = false;
-        foreach (($groupRows[$d + 1] ?? []) as $rowBelow) {
+        $upIndicesBelow = [];
+        foreach (($groupRows[$d + 1] ?? []) as $idxBelow => $rowBelow) {
             if (!empty($rowBelow['isVirtual']) || !empty($rowBelow['retired'])) continue;
             if (strtoupper((string)($rowBelow['movement'] ?? '')) === 'UP') {
-                $hasUpBelow = true;
-                break;
+                $upIndicesBelow[] = $idxBelow;
             }
         }
-        if (!$hasUpBelow && isset($groupRows[$d]) && is_array($groupRows[$d])) {
-            foreach ($groupRows[$d] as &$rowCur) {
-                if (!empty($rowCur['isVirtual']) || !empty($rowCur['retired'])) continue;
-                if (strtoupper((string)($rowCur['movement'] ?? '')) === 'DOWN') {
-                    $rowCur['movement'] = 'STAY';
-                    $cIdFix = (string)($rowCur['cid'] ?? '');
-                    if ($cIdFix !== '' && isset($results[$cIdFix])) {
-                        $results[$cIdFix]['movement'] = 'STAY';
-                    }
+        $downIndices = [];
+        foreach (($groupRows[$d] ?? []) as $idxCur => $rowCur) {
+            if (!empty($rowCur['isVirtual']) || !empty($rowCur['retired'])) continue;
+            if (strtoupper((string)($rowCur['movement'] ?? '')) === 'DOWN') {
+                $downIndices[] = $idxCur;
+            }
+        }
+        $pairK = min(count($upIndicesBelow), count($downIndices));
+        if (count($downIndices) > $pairK) {
+            // Ordenar por rank DESC para mantener el descenso solo en los K peores puestos (ej. #8 antes que #7)
+            usort($downIndices, function ($ia, $ib) use ($groupRows, $d) {
+                return ((int)($groupRows[$d][$ib]['rank'] ?? 0)) <=> ((int)($groupRows[$d][$ia]['rank'] ?? 0));
+            });
+            $keepDown = array_fill_keys(array_slice($downIndices, 0, $pairK), true);
+            foreach ($downIndices as $idxDown) {
+                if (isset($keepDown[$idxDown])) continue;
+                $groupRows[$d][$idxDown]['movement'] = 'STAY';
+                $cIdFix = (string)($groupRows[$d][$idxDown]['cid'] ?? '');
+                if ($cIdFix !== '' && isset($results[$cIdFix])) {
+                    $results[$cIdFix]['movement'] = 'STAY';
                 }
             }
-            unset($rowCur);
+        }
+        if (count($upIndicesBelow) > $pairK) {
+            // Ordenar por rank ASC para mantener el ascenso solo en los K mejores puestos (ej. #1 antes que #2)
+            usort($upIndicesBelow, function ($ia, $ib) use ($groupRows, $d) {
+                return ((int)($groupRows[$d + 1][$ia]['rank'] ?? 99)) <=> ((int)($groupRows[$d + 1][$ib]['rank'] ?? 99));
+            });
+            $keepUp = array_fill_keys(array_slice($upIndicesBelow, 0, $pairK), true);
+            foreach ($upIndicesBelow as $idxUp) {
+                if (isset($keepUp[$idxUp])) continue;
+                $groupRows[$d + 1][$idxUp]['movement'] = 'STAY';
+                $cIdFix = (string)($groupRows[$d + 1][$idxUp]['cid'] ?? '');
+                if ($cIdFix !== '' && isset($results[$cIdFix])) {
+                    $results[$cIdFix]['movement'] = 'STAY';
+                }
+            }
         }
     }
 
@@ -3775,6 +3942,8 @@ function sanitizeDuelsForClientServer(array $state, string $viewerKind, ?string 
                 'slotId' => (string)($w['slotId'] ?? ''),
                 'label' => (string)($w['label'] ?? ''),
                 'themeKey' => (string)($w['themeKey'] ?? 'engineering'),
+                'groupSize' => (int)($w['groupSize'] ?? ((!empty($w['groups'][0]['memberIds']) && count($w['groups'][0]['memberIds']) <= 4 && !empty($w['settledAt'])) ? 4 : 8)),
+                'bonusChallengeIds' => resolveDuelWindowChallengeIdsServer($w),
                 'optional' => !empty($w['optional']),
                 'status' => $wStatus,
                 'effectiveStatus' => $effectiveStatus,

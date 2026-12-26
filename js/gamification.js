@@ -1158,30 +1158,109 @@ const gamification = {
         return `${sign}${Math.abs(rounded).toFixed(1).replace('.', ',')}`;
     },
 
-    getDuelBonusNextStepHint(themeKey, breakdown) {
-        const key = String(themeKey || 'engineering').toLowerCase();
+    getDuelChallengesCatalog() {
+        return (typeof DUEL_CHALLENGES_CATALOG !== 'undefined' && Array.isArray(DUEL_CHALLENGES_CATALOG))
+            ? DUEL_CHALLENGES_CATALOG
+            : [
+                { id: 'f3_flights', icon: '🚀', title: 'Vuelos F3 verificados', shortLabel: 'Vuelos F3', rule: '+1 pt por cada vuelo nuevo verificado de Fase III con vídeo Drive único (máx. +2 pt).', maxPts: 2 },
+                { id: 'eff_boost', icon: '📈', title: 'Salto de Eficiencia E', shortLabel: 'Salto E', rule: '+2 pt si mejoras tu mejor eficiencia verificada E un ≥ 10 % (o logras E ≥ 15 en tu 1.er vuelo).', maxPts: 2 },
+                { id: 'b2b_trade', icon: '♻️', title: 'Operación B2B', shortLabel: 'B2B ≥10 €v', rule: '+2 pt por cerrar al menos 1 compraventa B2B válida (≥ 10 €v) en Aduana.', maxPts: 2 },
+                { id: 'deliverables_on_time', icon: '📄', title: 'Entregables en plazo (F3/F4)', shortLabel: 'Entregas en plazo', rule: '+1 pt por cada entregable nuevo de F3 o F4 entregado al Claustro en plazo y sin devolución (máx. +2 pt).', maxPts: 2 },
+                { id: 'mkt_or_orbita', icon: '📣', title: 'Marketing u Órbita.', shortLabel: 'MKT / Órbita', rule: '+2 pt por lograr al menos 1 acción de Marketing aprobada o 1 publicación nueva en Órbita.', maxPts: 2 },
+                { id: 'ai_prompts', icon: '🤖', title: 'Bitácora IA validada', shortLabel: 'IA validada', rule: '+1 pt por cada ficha nueva de uso ético de IA validada con enlace Drive único (máx. +2 pt).', maxPts: 2 },
+                { id: 'finance_discipline', icon: '💰', title: 'Disciplina Financiera', shortLabel: 'Disciplina €v', rule: '+2 pt si mantienes saldo libre > 0 €v, 0 sanciones AEE nuevas y actividad verificada en la ventana.', maxPts: 2 },
+                { id: 'workshop_ops', icon: '🛠️', title: 'Actividad de Taller (DOC_10)', shortLabel: 'Taller / Órdenes', rule: '+2 pt por registrar al menos 1 nueva iteración en Hoja de Taller o ejecutar 1 compra sin rechazos.', maxPts: 2 }
+            ];
+    },
+
+    resolveDuelWindowChallengeIds(win) {
+        const catalog = this.getDuelChallengesCatalog();
+        const validSet = new Set(catalog.map(c => c.id));
+        const rawIds = (win && Array.isArray(win.bonusChallengeIds)) ? win.bonusChallengeIds : [];
+        const out = [];
+        for (const r of rawIds) {
+            const s = String(r || '').trim();
+            if (s && validSet.has(s) && !out.includes(s)) out.push(s);
+            if (out.length >= 2) break;
+        }
+        if (out.length < 2) {
+            const tk = String(win?.themeKey || 'engineering').toLowerCase();
+            const fallback = tk === 'commercial'
+                ? ['b2b_trade', 'deliverables_on_time']
+                : (tk === 'final_sprint' ? ['mkt_or_orbita', 'deliverables_on_time'] : ['f3_flights', 'eff_boost']);
+            for (const fId of fallback) {
+                if (!out.includes(fId)) out.push(fId);
+                if (out.length >= 2) break;
+            }
+        }
+        return out.slice(0, 2);
+    },
+
+    getDuelChallengesForWindow(win) {
+        const catalog = this.getDuelChallengesCatalog();
+        const byId = new Map(catalog.map(c => [c.id, c]));
+        return this.resolveDuelWindowChallengeIds(win).map(id => byId.get(id)).filter(Boolean);
+    },
+
+    getDuelChallengeScoreFromBreakdown(challengeId, breakdown) {
         const b = (breakdown && typeof breakdown === 'object') ? breakdown : {};
-        if (key === 'engineering') {
-            const fPts = Number(b.flightsPts || 0);
-            const ePts = Number(b.efficiencyPts || 0);
-            if (fPts < 2) return 'Siguiente paso: +1 pt por cada vuelo verificado nuevo de Fase III (máx. +2 pt).';
-            if (ePts < 2) return 'Siguiente paso: +2 pt si mejoras tu mejor eficiencia E verificada un 10 % (o logras E ≥ 15 en tu primer vuelo).';
-            return 'Bonus temático completo (4/4 pt) en Ingeniería y Taller.';
+        if (b.byChallenge && typeof b.byChallenge === 'object' && Object.prototype.hasOwnProperty.call(b.byChallenge, challengeId)) {
+            return Math.max(0, Math.min(2, Number(b.byChallenge[challengeId] || 0)));
         }
-        if (key === 'commercial') {
-            const b2bPts = Number(b.b2bPts || 0);
-            const delPts = Number(b.deliverablesPts || 0);
-            if (b2bPts < 2) return 'Siguiente paso: +2 pt por una compra o venta B2B validada en Aduana (mín. 10 €v).';
-            if (delPts < 2) return 'Siguiente paso: +1 pt por entregable de Fase III enviado en plazo sin devolución (máx. +2 pt).';
-            return 'Bonus temático completo (4/4 pt) en Comercial y Gestión.';
+        switch (challengeId) {
+            case 'f3_flights': return Number(b.flightsPts || 0);
+            case 'eff_boost': return Number(b.efficiencyPts || 0);
+            case 'b2b_trade': return Number(b.b2bPts || 0);
+            case 'deliverables_on_time': return Number(b.deliverablesPts || 0);
+            case 'mkt_or_orbita': return Number(b.mktOrOrbitaPts || 0);
+            case 'ai_prompts': return Number(b.aiPromptsPts || 0);
+            case 'finance_discipline': return Number(b.financePts || 0);
+            case 'workshop_ops': return Number(b.workshopPts || 0);
+            default: return 0;
         }
-        if (key === 'final_sprint') {
-            const mktPts = Number(b.mktOrOrbitaPts || 0);
-            const delPts = Number(b.deliverablesPts || 0);
-            if (mktPts < 2) return 'Siguiente paso: +2 pt por acción de Marketing aprobada o publicación en Órbita.';
-            if (delPts < 2) return 'Siguiente paso: +1 pt por entregable de Fase IV enviado en plazo sin devolución (máx. +2 pt).';
-            return 'Bonus temático completo (4/4 pt) en Sprint Rumbo a la Final.';
+    },
+
+    getDuelPrizesLabelForGroupSize(realCount, groupSize = 8) {
+        const n = Math.max(0, Math.floor(Number(realCount) || 0));
+        if (groupSize === 4 && n <= 4) {
+            return n <= 1 ? '1.º +50 €v' : '1.º +50 · 2.º +25 €v';
         }
-        return 'Suma una acción verificada de la ventana para activar tu Bonus.';
+        const rewards = (typeof DUEL_REWARDS_DEF !== 'undefined' && Array.isArray(DUEL_REWARDS_DEF.prizeEurV))
+            ? DUEL_REWARDS_DEF.prizeEurV
+            : [60, 40, 25, 15, 0, 0, 0, 0];
+        const maxPaid = n > 0 ? Math.min(4, Math.max(1, Math.floor(n / 2))) : 4;
+        const parts = [];
+        for (let i = 0; i < maxPaid; i++) {
+            const val = Number(rewards[i] || 0);
+            if (val > 0) parts.push(`${i + 1}.º +${val}`);
+        }
+        return parts.length > 0 ? `${parts.join(' · ')} €v` : 'Sin prima';
+    },
+
+    getDuelBonusNextStepHint(themeKey, breakdown, bonusChallengeIds = null) {
+        const b = (breakdown && typeof breakdown === 'object') ? breakdown : {};
+        const ids = this.resolveDuelWindowChallengeIds({ themeKey, bonusChallengeIds });
+        const hints = {
+            f3_flights: 'Siguiente paso: +1 pt por cada vuelo verificado nuevo de Fase III con vídeo único (máx. +2 pt).',
+            eff_boost: 'Siguiente paso: +2 pt si mejoras tu mejor eficiencia E verificada un 10 % (o logras E ≥ 15 en tu primer vuelo).',
+            b2b_trade: 'Siguiente paso: +2 pt por una compra o venta B2B validada en Aduana (mín. 10 €v).',
+            deliverables_on_time: String(themeKey || '').toLowerCase() === 'final_sprint'
+                ? 'Siguiente paso: +1 pt por entregable de Fase IV enviado en plazo sin devolución (máx. +2 pt).'
+                : 'Siguiente paso: +1 pt por entregable de Fase III/IV enviado en plazo sin devolución (máx. +2 pt).',
+            mkt_or_orbita: 'Siguiente paso: +2 pt por acción de Marketing aprobada o publicación en Órbita.',
+            ai_prompts: 'Siguiente paso: +1 pt por cada ficha de uso ético de IA validada nueva (máx. +2 pt).',
+            finance_discipline: 'Siguiente paso: +2 pt si mantienes saldo libre > 0 €v, 0 sanciones nuevas y actividad verificada.',
+            workshop_ops: 'Siguiente paso: +2 pt por registrar 1 iteración en Hoja de Taller o ejecutar 1 compra sin rechazos.'
+        };
+        for (const chId of ids) {
+            if (this.getDuelChallengeScoreFromBreakdown(chId, b) < 2) {
+                return hints[chId] || 'Suma una acción verificada de la ventana para activar tu Bonus.';
+            }
+        }
+        const key = String(themeKey || 'engineering').toLowerCase();
+        if (key === 'commercial') return 'Bonus temático completo (4/4 pt) en Comercial y Gestión.';
+        if (key === 'final_sprint') return 'Bonus temático completo (4/4 pt) en Sprint Rumbo a la Final.';
+        if (key === 'engineering') return 'Bonus temático completo (4/4 pt) en Ingeniería y Taller.';
+        return 'Bonus temático completo (4/4 pt) en esta ventana.';
     }
 };

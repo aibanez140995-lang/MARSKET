@@ -4480,7 +4480,7 @@ Object.assign(ui, {
                     <span class="px-2.5 py-1 text-xs font-mono font-bold rounded bg-slate-900 border border-mars-cyan/50 text-mars-cyan whitespace-nowrap">⚔️ ×${myDuelWins} · Permanente</span>
                 </div>
                 <p class="text-xs text-slate-300 leading-relaxed">
-                    Próximamente arrancarán las ventanas de duelo en <strong>grupos de 4 startups</strong> (<strong>División 1</strong> a <strong>División 8</strong>).
+                    Próximamente arrancarán las ventanas de duelo en <strong>divisiones de 8 startups</strong> (<strong>División 1</strong> a <strong>División 4</strong>, reparto 100 % por IGE público).
                     Puntúan la mejora real de tu <strong>IGE público</strong> más el <strong>Bonus Temático (0–4 pt)</strong>. Perder nunca resta dinero del taller.
                 </p>
                 ${isAux ? `<p class="text-[11px] font-mono text-mars-cyan bg-cyan-950/30 border border-mars-cyan/30 rounded px-3 py-2">🤝 Como rol Auxiliar, tus acciones suman y participan igual en el marcador de tu grupo.</p>` : ''}
@@ -4528,8 +4528,11 @@ Object.assign(ui, {
         const myRes = resultsMap[myCid] || null;
         const myBonus = Math.max(0, Math.min(4, Math.floor(Number(myRes?.bonusPts || 0))));
         const myBonusPct = Math.round((myBonus / 4) * 100);
+        const activeChallenges = (typeof gamification !== 'undefined' && gamification.getDuelChallengesForWindow)
+            ? gamification.getDuelChallengesForWindow(selectedWin)
+            : [];
         const nextHint = (typeof gamification !== 'undefined' && gamification.getDuelBonusNextStepHint)
-            ? gamification.getDuelBonusNextStepHint(selectedWin.themeKey, myRes?.bonusBreakdown)
+            ? gamification.getDuelBonusNextStepHint(selectedWin.themeKey, myRes?.bonusBreakdown, selectedWin.bonusChallengeIds)
             : 'Suma una acción verificada de la ventana para activar tu Bonus.';
         const showInactiveWarn = (effStatus === 'OPEN' || effStatus === 'PENDING_SETTLEMENT')
             && myRes
@@ -4541,12 +4544,13 @@ Object.assign(ui, {
 
         const buildGroupRowsHtml = (grp) => {
             const members = Array.isArray(grp.memberIds) ? grp.memberIds : [];
+            const defRank = Math.max(1, members.length || 8);
             const rows = members.map((rawMid) => {
                 const mid = String(rawMid || '');
                 const isVirtual = mid === 'AEE_INDEX_VIRTUAL';
                 const rCo = isVirtual ? null : (state.data?.companies?.[mid] || null);
                 const rData = isVirtual ? null : (resultsMap[mid] || null);
-                const rank = isVirtual ? 4 : Number(rData?.rank || 4);
+                const rank = isVirtual ? defRank : Number(rData?.rank || defRank);
                 const deltaIge = isVirtual ? Number(vStats.deltaIge || 0) : Number(rData?.deltaIge || 0);
                 const deltaCause = isVirtual ? String(vStats.deltaIgeCause || 'NEUTRAL').toUpperCase() : String(rData?.deltaIgeCause || 'NEUTRAL').toUpperCase();
                 const bonusPts = isVirtual ? Number(vStats.bonusPts || 0) : Number(rData?.bonusPts || 0);
@@ -4690,6 +4694,16 @@ Object.assign(ui, {
                 <div class="w-full h-2 bg-slate-900 border border-slate-700 rounded overflow-hidden">
                     <div class="h-full bg-mars-cyan transition-all" style="width:${myBonusPct}%;"></div>
                 </div>
+                ${activeChallenges.length > 0 ? `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-0.5">
+                    ${activeChallenges.map(ch => {
+                        const cPts = (typeof gamification !== 'undefined' && gamification.getDuelChallengeScoreFromBreakdown)
+                            ? gamification.getDuelChallengeScoreFromBreakdown(ch.id, myRes?.bonusBreakdown)
+                            : 0;
+                        const done = cPts >= 2;
+                        return `<div class="px-2.5 py-1.5 rounded border text-[11px] font-mono flex items-center justify-between gap-2 ${done ? 'bg-emerald-950/40 border-mars-green/60 text-mars-green' : 'bg-slate-950/70 border-slate-800 text-slate-200'}"><span class="truncate">${this.escapeHTML(ch.icon)} ${this.escapeHTML(ch.shortLabel || ch.title)}</span><strong class="shrink-0 tabular-nums">${cPts}/2</strong></div>`;
+                    }).join('')}
+                </div>` : ''}
                 <p class="text-[11px] text-slate-300">${this.escapeHTML(nextHint)}</p>
             </div>
 
@@ -4698,11 +4712,11 @@ Object.assign(ui, {
                 Suma al menos 1 acción verificada para poder cobrar prima o ascender.
             </div>` : ''}
 
-            <!-- Tu grupo de 4 en filas-tarjeta de 2 líneas -->
+            <!-- Tu división en filas-tarjeta compactas -->
             <div class="space-y-2">
-                <div class="flex items-center justify-between text-[10px] font-mono uppercase text-slate-400 px-1">
-                    <span>Tu grupo (${this.escapeHTML(myDivLabel)})</span>
-                    <span>1.º +50 €v · 2.º +25 €v</span>
+                <div class="flex flex-wrap items-center justify-between gap-1 text-[10px] font-mono uppercase text-slate-400 px-1">
+                    <span>Tu división (${this.escapeHTML(myDivLabel)})</span>
+                    <span>${this.escapeHTML((typeof gamification !== 'undefined' && gamification.getDuelPrizesLabelForGroupSize) ? gamification.getDuelPrizesLabelForGroupSize((myGroup?.memberIds || []).filter(m => String(m) !== 'AEE_INDEX_VIRTUAL').length, Number(selectedWin.groupSize || 8)) : '1.º +60 · 2.º +40 · 3.º +25 · 4.º +15 €v')}</span>
                 </div>
                 ${myGroup ? buildGroupRowsHtml(myGroup) : `<div class="text-xs text-slate-400 font-mono p-4 text-center border border-slate-800 rounded">Grupo pendiente de asignación.</div>`}
             </div>
@@ -5679,9 +5693,54 @@ Object.assign(ui, {
                 const ctrHomeDesc = hasSignedCtr
                     ? `${signedCtr.company || 'Contrato'} — ${signedCtr.title || ('Fase ' + targetCtrPhase)}${ctrMoneyStr}`
                     : 'Elige y sigue el reto de fase';
+                const phaseKeyCeo = String(phaseInfo.key || 'I').toUpperCase();
+                const duelsOnCeo = Boolean(co && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('duels', state.data?.config, co, co.id));
+                const leagueOnCeo = Boolean(co && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('league', state.data?.config, co, co.id));
+                const fcCeo = state.data?.finalContest || {};
+                const finSetCeo = (typeof this.getContestFinalistIdSet === 'function') ? this.getContestFinalistIdSet(fcCeo) : new Set();
+                const isFinCeo = Boolean(co?.id && finSetCeo.has(String(co.id)));
+                const isInsOpenCeo = (typeof state.isContestInsurancePurchaseOpen === 'function') ? state.isContestInsurancePurchaseOpen(fcCeo) : Boolean(fcCeo?.insuranceConfig?.open);
+                const hasInsCeo = Boolean(co?.contestInsurance);
+
+                let dynamicSlot2 = { id: 'aesa', icon: '🛫', title: 'Permiso de Vuelo (AESA)', desc: hasLicense ? 'Descargar licencia oficial en PDF' : 'Licencia de lanzamiento', badge: licenseBadgeHome, action: licenseActionHome };
+                if (phaseKeyCeo === 'V') {
+                    const insBadgeCeo = hasInsCeo ? '✓ Cubiertos' : (isFinCeo ? (isInsOpenCeo ? '🟢 Abierta' : 'Cerrada') : 'Solo Finalistas');
+                    const insActionCeo = (isFinCeo && (isInsOpenCeo || hasInsCeo))
+                        ? "ui.navigate('dashboard', { anchorId: 'contest-insurance-card' })"
+                        : "ui.showContestInsuranceInfoModal('notice', false)";
+                    dynamicSlot2 = {
+                        id: 'insurance',
+                        icon: '🛡️',
+                        title: 'Seguro de 2.º Lanzamiento',
+                        desc: hasInsCeo ? 'Póliza activa para Ronda 2' : (isFinCeo && isInsOpenCeo ? 'Ventana abierta antes de lanzar' : 'Cobertura opcional Gala Final'),
+                        badge: insBadgeCeo,
+                        action: insActionCeo
+                    };
+                } else if ((phaseKeyCeo === 'III' || phaseKeyCeo === 'IV') && hasLicense) {
+                    if (duelsOnCeo) {
+                        dynamicSlot2 = {
+                            id: 'duels',
+                            icon: '⚔️',
+                            title: `Duelos Fase ${phaseKeyCeo}`,
+                            desc: 'Clasificación y retos de tu división',
+                            badge: 'Activo',
+                            action: "ui.openStudentLeagueView('duels')"
+                        };
+                    } else if (leagueOnCeo) {
+                        dynamicSlot2 = {
+                            id: 'league',
+                            icon: '🏆',
+                            title: 'Liga Aeroespacial',
+                            desc: 'Clasificación global (IGE)',
+                            badge: 'Ranking',
+                            action: "ui.openStudentLeagueView('ranking')"
+                        };
+                    }
+                }
+
                 const items = [
                     { id: 'tray', icon: '📥', title: 'Bandeja de Visados', desc: 'Revisa y eleva entregas del equipo', badge: pendingVisados > 0 ? `${pendingVisados} pend.` : 'Al día', action: "ui.navigate('dashboard', { anchorId: 'ceo-executive-tray' })" },
-                    { id: 'aesa', icon: '🛫', title: 'Permiso de Vuelo (AESA)', desc: hasLicense ? 'Descargar licencia oficial en PDF' : 'Licencia de lanzamiento', badge: licenseBadgeHome, action: licenseActionHome }
+                    dynamicSlot2
                 ];
                 if (isCtrOpen || hasSignedCtr) {
                     items.push({ id: 'contracts', icon: '🤝', title: hasSignedCtr ? `Contrato F-${targetCtrPhase}` : 'Contratos Comerciales', desc: ctrHomeDesc, badge: ctrHomeBadge, alertCount: unsignedCtrPhases.length, alertUrgent: isCtrUrgent, action: `ui.contractsPhaseTab='${this.escapeJsArg(targetCtrPhase)}'; ui.navigate('contracts', { subTab: 'contracts' })` });
