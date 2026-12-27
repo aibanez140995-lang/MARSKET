@@ -202,30 +202,31 @@ test('mergeData conserva brandApproval con timestamp monotónico más reciente',
     assert.equal(merged.companies.co_a1.brandUpdatedAt, 3000);
 });
 
-test('getStudentNextStep prioriza entregables a < 7 días en los 5 roles sobre carrito, packs y trámites', () => {
+test('getStudentNextStep prioriza entregables a < 3 días sobre desbloqueos y 3–7 días detrás de desbloqueos', () => {
     const ctx = createMarsketContext();
     const { state, ui } = ctx;
-    const in3DaysIso = new Date(Date.now() + 3 * 86400000).toISOString();
+    const in2DaysIso = new Date(Date.now() + 2 * 86400000).toISOString();
+    const in5DaysIso = new Date(Date.now() + 5 * 86400000).toISOString();
     const in20DaysIso = new Date(Date.now() + 20 * 86400000).toISOString();
     const pastOpenIso = new Date(Date.now() - 10 * 86400000).toISOString();
 
     state.data.config = {
         currentPhase: 'I',
         deliverableSchedule: {
-            preliminaryReport: { phase: 'I', openDate: pastOpenIso, deadline: in3DaysIso },
-            budgetInitial: { phase: 'I', openDate: pastOpenIso, deadline: in3DaysIso },
-            brandIdentity_dec: { phase: 'I', openDate: pastOpenIso, deadline: in3DaysIso },
-            decisionDiary_dec: { phase: 'I', openDate: pastOpenIso, deadline: in3DaysIso },
-            lenPressRelease: { phase: 'I', openDate: pastOpenIso, deadline: in3DaysIso },
-            goniometerEvidence: { phase: 'I', openDate: pastOpenIso, deadline: in3DaysIso }
+            preliminaryReport: { phase: 'I', openDate: pastOpenIso, deadline: in2DaysIso },
+            budgetInitial: { phase: 'I', openDate: pastOpenIso, deadline: in2DaysIso },
+            brandIdentity_dec: { phase: 'I', openDate: pastOpenIso, deadline: in2DaysIso },
+            decisionDiary_dec: { phase: 'I', openDate: pastOpenIso, deadline: in2DaysIso },
+            lenPressRelease: { phase: 'I', openDate: pastOpenIso, deadline: in2DaysIso },
+            goniometerEvidence: { phase: 'I', openDate: pastOpenIso, deadline: in2DaysIso }
         },
         deadlines: {
-            preliminaryReport: in3DaysIso,
-            budgetInitial: in3DaysIso,
-            brandIdentity_dec: in3DaysIso,
-            decisionDiary_dec: in3DaysIso,
-            lenPressRelease: in3DaysIso,
-            goniometerEvidence: in3DaysIso
+            preliminaryReport: in2DaysIso,
+            budgetInitial: in2DaysIso,
+            brandIdentity_dec: in2DaysIso,
+            decisionDiary_dec: in2DaysIso,
+            lenPressRelease: in2DaysIso,
+            goniometerEvidence: in2DaysIso
         }
     };
 
@@ -239,34 +240,56 @@ test('getStudentNextStep prioriza entregables a < 7 días en los 5 roles sobre c
         deliverables: {}
     };
 
-    // 1. Técnico con carrito pendiente pero entregable < 7 días -> prioriza entregable
+    // 1. Técnico con carrito pendiente pero entregable < 3 días -> prioriza entregable (Escalón 1)
     state.user = { admin: false, coId: 'co_prio', role: 'TECNICO' };
     let step = ui.getStudentNextStep(co);
     assert.equal(step.directActionView, 'role_deliverables');
-    assert.equal(step.missionLabel.includes('< 7 días'), true);
+    assert.equal(step.missionLabel.includes('< 3 días'), true);
 
-    // 2. Finanzas con órdenes pendientes pero entregable < 7 días -> prioriza entregable
+    // 2. Finanzas con órdenes pendientes pero entregable < 3 días -> prioriza entregable (Escalón 1)
     state.user = { admin: false, coId: 'co_prio', role: 'FINANZAS' };
     step = ui.getStudentNextStep(co);
     assert.equal(step.directActionView, 'role_deliverables');
 
-    // 3. Marketing sin DOC_11 pero entregable < 7 días -> prioriza entregable
+    // 3. Marketing sin DOC_11 pero entregable < 3 días -> prioriza entregable (Escalón 1)
     state.user = { admin: false, coId: 'co_prio', role: 'MARKETING' };
     step = ui.getStudentNextStep(co);
     assert.equal(step.directActionView, 'role_deliverables');
 
-    // 4. Operaciones con AI pendiente pero entregable < 7 días -> prioriza entregable
+    // 4. Operaciones con AI pendiente pero entregable < 3 días -> prioriza entregable (Escalón 1)
     state.user = { admin: false, coId: 'co_prio', role: 'OPERACIONES_IA' };
     step = ui.getStudentNextStep(co);
     assert.equal(step.directActionView, 'role_deliverables');
 
-    // 5. CEO con entregable propio < 7 días y trámite de marca -> prioriza entregable propio sobre trámite ordinario
+    // 5. CEO con entregable propio < 3 días y trámite de marca -> prioriza entregable propio sobre trámite ordinario
     co.brandApproval = { status: 'PENDIENTE_CEO', driveUrl: 'https://docs.google.com/document/d/1abc' };
     state.user = { admin: false, coId: 'co_prio', role: 'CEO' };
     step = ui.getStudentNextStep(co);
     assert.equal(step.directActionView, 'role_deliverables');
 
-    // 6. Si el entregable está a > 7 días (20 días), Técnico vuelve a priorizar el carrito sin enviar
+    // 6. Entregable a +5 días (Escalón 3) -> desbloqueos de Escalón 2 ganan
+    state.data.config.deliverableSchedule.preliminaryReport.deadline = in5DaysIso;
+    state.data.config.deadlines.preliminaryReport = in5DaysIso;
+    state.user = { admin: false, coId: 'co_prio', role: 'TECNICO' };
+    step = ui.getStudentNextStep(co);
+    assert.equal(step.directActionView, 'market');
+
+    state.data.config.deliverableSchedule.budgetInitial.deadline = in5DaysIso;
+    state.data.config.deadlines.budgetInitial = in5DaysIso;
+    state.user = { admin: false, coId: 'co_prio', role: 'FINANZAS' };
+    step = ui.getStudentNextStep(co);
+    assert.equal(step.directActionView, 'finance');
+
+    state.data.config.deliverableSchedule.decisionDiary_dec.deadline = in5DaysIso;
+    state.data.config.deadlines.decisionDiary_dec = in5DaysIso;
+    state.data.config.deliverableSchedule.lenPressRelease.deadline = in5DaysIso;
+    state.data.config.deadlines.lenPressRelease = in5DaysIso;
+    state.user = { admin: false, coId: 'co_prio', role: 'CEO' };
+    step = ui.getStudentNextStep(co);
+    assert.equal(step.directActionView, 'dashboard');
+    assert.equal(step.anchorId, 'ceo-executive-tray');
+
+    // 7. Si el entregable está a > 7 días (20 días), Técnico vuelve a priorizar el carrito sin enviar
     state.data.config.deliverableSchedule.preliminaryReport.deadline = in20DaysIso;
     state.data.config.deadlines.preliminaryReport = in20DaysIso;
     state.user = { admin: false, coId: 'co_prio', role: 'TECNICO' };

@@ -6030,6 +6030,7 @@ Object.assign(ui, {
                             if (step.workshopTab) homeOpts.push(`workshopTab: '${this.escapeJsArg(step.workshopTab)}'`);
                             if (step.subTab) homeOpts.push(`subTab: '${this.escapeJsArg(step.subTab)}'`);
                             else if (step.directActionView === 'contracts') homeOpts.push(`subTab: 'contracts'`);
+                            if (step.leagueSubTab) homeOpts.push(`leagueSubTab: '${this.escapeJsArg(step.leagueSubTab)}'`);
                             if (step.directActionView === 'role_deliverables') homeOpts.push(`section: 'deliverables'`);
                             if (step.directActionView === 'role_deliverables' && step.phase) homeOpts.push(`phase: '${this.escapeJsArg(step.phase)}'`);
                             if (step.anchorId) homeOpts.push(`anchorId: '${this.escapeJsArg(step.anchorId)}'`);

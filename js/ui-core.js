@@ -3747,6 +3747,7 @@ const ui = {
             if (step.workshopTab) onbNavOptsParts.push(`workshopTab: '${this.escapeJsArg(step.workshopTab)}'`);
             if (step.subTab) onbNavOptsParts.push(`subTab: '${this.escapeJsArg(step.subTab)}'`);
             else if (step.directActionView === 'contracts') onbNavOptsParts.push(`subTab: 'contracts'`);
+            if (step.leagueSubTab) onbNavOptsParts.push(`leagueSubTab: '${this.escapeJsArg(step.leagueSubTab)}'`);
             if (step.directActionView === 'role_deliverables') onbNavOptsParts.push(`section: 'deliverables'`);
             if (step.directActionView === 'role_deliverables' && step.phase) onbNavOptsParts.push(`phase: '${this.escapeJsArg(step.phase)}'`);
             if (step.anchorId) onbNavOptsParts.push(`anchorId: '${this.escapeJsArg(step.anchorId)}'`);
@@ -4708,8 +4709,113 @@ const ui = {
         let dlBadge = dlDate ? this.getDeadlineStatus(dlDate) : null;
         const nextPendingDlTs = nextPending ? getDlTs(nextPending) : Number.MAX_SAFE_INTEGER;
         const daysToNextPending = nextPending ? ((nextPendingDlTs - Date.now()) / 86400000) : Infinity;
-        const isUrgentDeliverable = Boolean(nextPending && (isNextPendingPrevPhase || (Number.isFinite(daysToNextPending) && daysToNextPending < 7)));
+        const isImminentDeliverable = Boolean(nextPending && (isNextPendingPrevPhase || (Number.isFinite(daysToNextPending) && daysToNextPending < 3)));
+        const isSoonDeliverable = Boolean(nextPending && !isImminentDeliverable && Number.isFinite(daysToNextPending) && daysToNextPending < 7);
         const coName = co?.name || 'TU EMPRESA';
+        const myCid = String(co?.id || state.user?.coId || '');
+        const isTestCo = Boolean(co?.isTestCompany || String(co?.classGroup || '').toUpperCase() === 'TEST' || myCid.startsWith('TEST-'));
+
+        // --- Helpers transversales (4 escalones) ---
+        const rawPeerPh = String(state.data?.config?.peerEvalPhase || 'OFF').trim().toUpperCase();
+        const activePeerPh = ['I', 'II', 'III', 'IV'].includes(rawPeerPh) ? rawPeerPh : 'OFF';
+        const hasPendingPeerEval = Boolean(
+            activePeerPh !== 'OFF'
+            && !state.user?.admin
+            && !state.user?.isVip
+            && rawRole
+            && !(Array.isArray(co?.myPeerEvalSubmittedPhases) && co.myPeerEvalSubmittedPhases.includes(activePeerPh))
+        );
+
+        const voterRoleKey = rawRole || effectiveRole;
+        const openOwnMotions = (co?.votingMotions || []).filter(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes[voterRoleKey]));
+
+        const contestInsuranceTask = (() => {
+            if (state.user?.admin || state.user?.isVip || isTestCo || (effectiveRole !== 'CEO' && effectiveRole !== 'FINANZAS')) return null;
+            const fc = state.data?.finalContest;
+            if (!fc || fc.published || co?.contestInsurance) return null;
+            const finSet = (typeof this.getContestFinalistIdSet === 'function') ? this.getContestFinalistIdSet(fc) : new Set();
+            if (!myCid || !finSet.has(myCid)) return null;
+            if (fc.launches && fc.launches[myCid]) return null;
+            const isOpen = (typeof state.isContestInsurancePurchaseOpen === 'function') && state.isContestInsurancePurchaseOpen(fc);
+            if (!isOpen) return null;
+            const insCfg = (typeof state.normalizeContestInsuranceConfig === 'function')
+                ? state.normalizeContestInsuranceConfig(fc.insuranceConfig)
+                : (fc.insuranceConfig || {});
+            let isImminent = false;
+            let closeDateRaw = insCfg?.purchaseCloseDate || '';
+            if (closeDateRaw) {
+                const trimmedClose = String(closeDateRaw).trim();
+                const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(trimmedClose);
+                const closeMs = (typeof state._parseMadridDateMs === 'function')
+                    ? state._parseMadridDateMs(trimmedClose, isDateOnly)
+                    : new Date(isDateOnly ? `${trimmedClose}T23:59:59` : trimmedClose).getTime();
+                if (Number.isFinite(closeMs)) {
+                    isImminent = ((closeMs - Date.now()) / 86400000) < 3;
+                }
+            }
+            return { isImminent, closeDateRaw };
+        })();
+
+        const activeDuelChallengeTask = (() => {
+            if (state.user?.admin || state.user?.isVip || !myCid) return null;
+            const duelsOn = Boolean(co && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('duels', state.data?.config, co, myCid));
+            if (!duelsOn) return null;
+            const scopeKey = (typeof gamification.getDuelScopeKeyForCompany === 'function')
+                ? gamification.getDuelScopeKeyForCompany(co, myCid)
+                : (isTestCo ? 'test' : 'promo');
+            const scopeObj = state.data?.duels?.scopes?.[scopeKey];
+            const windows = Array.isArray(scopeObj?.windows) ? scopeObj.windows.filter(w => w && typeof w === 'object') : [];
+            if (windows.length === 0) return null;
+            let activeWin = scopeObj?.activeWindowId
+                ? (windows.find(w => String(w.id || '') === String(scopeObj.activeWindowId)) || null)
+                : null;
+            if (!activeWin) {
+                activeWin = windows.find(w => {
+                    const effSt = (typeof gamification.getDuelWindowEffectiveStatus === 'function')
+                        ? gamification.getDuelWindowEffectiveStatus(w)
+                        : String(w.effectiveStatus || w.status || '').toUpperCase();
+                    return effSt === 'OPEN';
+                }) || null;
+            }
+            if (!activeWin) return null;
+            const winEffSt = (typeof gamification.getDuelWindowEffectiveStatus === 'function')
+                ? gamification.getDuelWindowEffectiveStatus(activeWin)
+                : String(activeWin.effectiveStatus || activeWin.status || '').toUpperCase();
+            if (winEffSt !== 'OPEN') return null;
+            const groups = Array.isArray(activeWin.groups) ? activeWin.groups : [];
+            const inGroup = groups.some(g => Array.isArray(g?.memberIds) && g.memberIds.map(String).includes(myCid));
+            if (!inGroup) return null;
+            const challenges = (typeof gamification.getDuelChallengesForWindow === 'function')
+                ? gamification.getDuelChallengesForWindow(activeWin)
+                : [];
+            if (challenges.length === 0) return null;
+            const myRes = activeWin.results?.[myCid] || null;
+            const pending = challenges.filter(ch => {
+                const pts = (typeof gamification.getDuelChallengeScoreFromBreakdown === 'function')
+                    ? gamification.getDuelChallengeScoreFromBreakdown(ch.id, myRes?.bonusBreakdown)
+                    : 0;
+                return pts < 2;
+            });
+            if (pending.length === 0) return null;
+            return {
+                count: pending.length,
+                firstTitle: pending[0].shortLabel || pending[0].title || 'Bonus'
+            };
+        })();
+
+        const lenPrKeyMap = { I: 'lenPressRelease', III: 'lenReportage', IV: 'lenNews' };
+        const returnedPressForMkt = (() => {
+            const prObj = (co?.pressReleases && typeof co.pressReleases === 'object') ? co.pressReleases : {};
+            for (const ph of ['I', 'III', 'IV']) {
+                const p = prObj[ph];
+                if (p && p.status === 'RETURNED') {
+                    const dKey = lenPrKeyMap[ph];
+                    const def = defs.find(d => d.key === dKey) || null;
+                    return { ph, p, def };
+                }
+            }
+            return null;
+        })();
 
         let missionLabel = isNextPendingPrevPhase
             ? `Entrega atrasada (Fase ${nextPendingPhase})`
@@ -4726,20 +4832,89 @@ const ui = {
         let directMarketTab = null;
         let directWorkshopTab = null;
         let directSubTab = null;
+        let directLeagueSubTab = null;
         let directAnchorId = null;
         let directPhase = nextPending ? nextPendingPhase : null;
         let isWaitingTurn = false;
 
+        const applyPeerEvalTask = () => {
+            dlBadge = null;
+            missionLabel = 'Coevaluación de equipo (25 s)';
+            missionValue = `🤝 Evalúa el trabajo de tus socios (Fase ${this.escapeHTML(activePeerPh)})`;
+            directActionView = 'resolutions';
+            directSubTab = 'normas';
+            directLeagueSubTab = null;
+            directAnchorId = 'peer-eval-card';
+            directActionLabel = '⚡ Hacer Coevaluación ➔';
+            tip = 'Es rápida y confidencial: semáforo de participación para cada socio.';
+        };
+        const applyMotionVoteTask = () => {
+            dlBadge = null;
+            missionLabel = 'Asamblea de Socios';
+            missionValue = `🗳️ Tienes ${openOwnMotions.length} moción(es) pendiente(s) de tu voto`;
+            directActionView = 'resolutions';
+            directSubTab = 'decisiones';
+            directLeagueSubTab = null;
+            directAnchorId = 'resolutions-motions-panel';
+            directActionLabel = '⚡ Ir a Votar ➔';
+            tip = 'Tu voto ayuda a desbloquear el acuerdo de la empresa.';
+        };
+        const applyInsuranceTask = () => {
+            dlBadge = contestInsuranceTask.closeDateRaw ? this.getDeadlineStatus(contestInsuranceTask.closeDateRaw) : null;
+            missionLabel = contestInsuranceTask.isImminent ? 'Seguro Fase V urgente (< 3 días)' : 'Seguro de 2.º Lanzamiento (Fase V)';
+            missionValue = '🛡️ Ventana abierta: decide si contratas seguro para la Gala Final';
+            directActionView = 'dashboard';
+            directSubTab = null;
+            directLeagueSubTab = null;
+            directAnchorId = 'contest-insurance-card';
+            directActionLabel = '⚡ Ver Seguro Fase V ➔';
+            tip = 'Solo CEO o Finanzas pueden contratar o ampliar la cobertura antes de lanzar.';
+        };
+        const applyDuelTask = () => {
+            dlBadge = null;
+            missionLabel = 'Duelos Fase III · Desafío activo';
+            missionValue = `⚔️ Completa ${activeDuelChallengeTask.count} desafío(s) en tu división (${this.escapeHTML(activeDuelChallengeTask.firstTitle)})`;
+            directActionView = 'contracts';
+            directSubTab = 'league';
+            directLeagueSubTab = 'duels';
+            directAnchorId = 'student-duels-panel';
+            directActionLabel = '⚡ Ver Duelos ➔';
+            tip = 'Cada desafío completado suma +2 puntos de Bonus Temático en tu división.';
+        };
+        const applyDeliverableTask = (docDef, labelText, valueText, btnLabel, tipText = '') => {
+            const dDate = getDlDateFor(docDef);
+            dlBadge = dDate ? this.getDeadlineStatus(dDate) : null;
+            missionLabel = labelText;
+            missionValue = valueText;
+            directActionView = 'role_deliverables';
+            directSubTab = null;
+            directLeagueSubTab = null;
+            directAnchorId = null;
+            directPhase = getPhaseFor(docDef);
+            directActionLabel = btnLabel;
+            tip = tipText;
+        };
+
         if (effectiveRole === 'CEO') {
             const sum = this.getCeoPendingSummary(co);
-            const urgentSubmittedCeoDef = sum.submittedCeoDefs.find(d => ((getDlTs(d) - Date.now()) / 86400000) < 7);
-            const ownUrgentCeoDef = pendingDocs.find(d => d.role === 'CEO' && ((getDlTs(d) - Date.now()) / 86400000) < 7);
+            const imminentSubmittedCeoDef = sum.submittedCeoDefs.find(d => ((getDlTs(d) - Date.now()) / 86400000) < 3);
             const prevOwnCeoDef = prevPhasePendingDefs.find(d => d.role === 'CEO');
+            const ownCeoDocs = pendingDocs.filter(d => d.role === 'CEO');
+            const ownImminentCeoDef = ownCeoDocs.find(d => {
+                const phOrd = phaseOrdMap[getPhaseFor(d)] || 9;
+                return phOrd < curPhaseOrd || ((getDlTs(d) - Date.now()) / 86400000) < 3;
+            });
+            const ownSoonCeoDef = ownCeoDocs.find(d => {
+                const daysLeft = (getDlTs(d) - Date.now()) / 86400000;
+                return Number.isFinite(daysLeft) && daysLeft >= 3 && daysLeft < 7;
+            });
+            const ownNormalCeoDef = ownCeoDocs[0] || null;
             const prevTeamDef = prevPhasePendingDefs[0];
+
             if (sum.teacherReturnedDefs.length > 0 || sum.returnedPress.length > 0) {
                 const firstRet = sum.teacherReturnedDefs[0];
                 const firstRetDoc = firstRet ? co?.deliverables?.[firstRet.key] : null;
-                const firstPrRet = !firstRet ? sum.returnedPress[0]?.p : null;
+                const firstPrRet = !firstRet ? sum.returnedPress[0] : null;
                 const subDlDate = (firstRetDoc?.subsanacionDeadline) || (firstPrRet?.subsanacionDeadline) || (firstRet ? getDlDateFor(firstRet) : null);
                 dlBadge = subDlDate ? this.getDeadlineStatus(subDlDate) : null;
                 const subDlTxt = (subDlDate && typeof state.formatSubsanacionDeadlineLabel === 'function') ? state.formatSubsanacionDeadlineLabel(subDlDate) : '';
@@ -4750,36 +4925,37 @@ const ui = {
                 directActionLabel = '⚡ Subsanar Ahora ➔';
                 const retDept = firstRet ? (firstRet.role || '').replace('_', ' ') : 'MARKETING';
                 tip = `El profesorado pidió correcciones${subDlTxt ? ` (límite: ${subDlTxt})` : ''}. Revisa el enlace o avisa a ${retDept || 'tu equipo'} antes de reenviar.`;
-            } else if (urgentSubmittedCeoDef) {
-                const urgDl = getDlDateFor(urgentSubmittedCeoDef);
+            } else if (imminentSubmittedCeoDef) {
+                const urgDl = getDlDateFor(imminentSubmittedCeoDef);
                 dlBadge = urgDl ? this.getDeadlineStatus(urgDl) : null;
-                missionLabel = 'Visado urgente (< 7 días)';
-                missionValue = `⏰ Visar: ${this.escapeHTML(urgentSubmittedCeoDef.shortName || urgentSubmittedCeoDef.name)}`;
+                missionLabel = 'Visado urgente (< 3 días)';
+                missionValue = `⏰ Visar: ${this.escapeHTML(imminentSubmittedCeoDef.shortName || imminentSubmittedCeoDef.name)}`;
                 directActionView = 'dashboard';
                 directAnchorId = 'ceo-executive-tray';
                 directActionLabel = '⚡ Visar Ahora ➔';
                 tip = 'Tu equipo ya subió el Drive. Revísalo y pulsa Visar; si faltan < 24 h se elevará solo tras 3 h de margen (o al cierre).';
             } else if (prevOwnCeoDef) {
                 const prevPh = getPhaseFor(prevOwnCeoDef);
-                const prevDl = getDlDateFor(prevOwnCeoDef);
-                dlBadge = prevDl ? this.getDeadlineStatus(prevDl) : null;
-                missionLabel = `Entrega atrasada (Fase ${prevPh})`;
-                missionValue = `🚨 Completar entrega atrasada: ${this.escapeHTML(prevOwnCeoDef.shortName || prevOwnCeoDef.name)}`;
-                directActionView = 'role_deliverables';
-                directPhase = prevPh;
-                directActionLabel = '⚡ Completar ahora ➔';
-                tip = 'Este documento pertenece a una fase anterior y sigue sin entregarse. Súbelo cuanto antes.';
-            } else if (ownUrgentCeoDef) {
-                const ownDl = getDlDateFor(ownUrgentCeoDef);
-                dlBadge = ownDl ? this.getDeadlineStatus(ownDl) : null;
-                missionLabel = 'Entregable propio urgente (< 7 días)';
-                missionValue = `⏰ Entregar: ${this.escapeHTML(ownUrgentCeoDef.shortName || ownUrgentCeoDef.name)}`;
-                directActionView = 'role_deliverables';
-                directPhase = getPhaseFor(ownUrgentCeoDef);
-                directActionLabel = '⚡ Entregar ➔';
-                tip = 'Comprueba que el Google Doc tenga permiso «Fomento centros de enseñanza (Lector)».';
+                applyDeliverableTask(
+                    prevOwnCeoDef,
+                    `Entrega atrasada (Fase ${prevPh})`,
+                    `🚨 Completar entrega atrasada: ${this.escapeHTML(prevOwnCeoDef.shortName || prevOwnCeoDef.name)}`,
+                    '⚡ Completar ahora ➔',
+                    'Este documento pertenece a una fase anterior y sigue sin entregarse. Súbelo cuanto antes.'
+                );
+            } else if (ownImminentCeoDef) {
+                applyDeliverableTask(
+                    ownImminentCeoDef,
+                    'Entregable propio urgente (< 3 días)',
+                    `⏰ Entregar: ${this.escapeHTML(ownImminentCeoDef.shortName || ownImminentCeoDef.name)}`,
+                    '⚡ Entregar ➔',
+                    'Comprueba que el Google Doc tenga permiso «Fomento centros de enseñanza (Lector)».'
+                );
+            } else if (contestInsuranceTask && contestInsuranceTask.isImminent) {
+                applyInsuranceTask();
             } else if (sum.totalVisados > 0) {
                 const firstLabel = sum.submittedCeoDefs[0] ? (sum.submittedCeoDefs[0].shortName || sum.submittedCeoDefs[0].name) : (sum.pendingSlogan ? 'Eslogan y Logo' : (sum.pendingMktActions.length ? 'Creatividad de Marketing' : 'Material Especial I+D'));
+                dlBadge = null;
                 missionLabel = `Visado CEO pendiente (${sum.totalVisados})`;
                 missionValue = `✍️ Visar: ${this.escapeHTML(firstLabel)}`;
                 directActionView = 'dashboard';
@@ -4787,6 +4963,7 @@ const ui = {
                 directActionLabel = `⚡ Visar (${sum.totalVisados}) ➔`;
                 tip = 'Tienes envíos del equipo esperando tu visto bueno en la Bandeja Ejecutiva.';
             } else if (sum.aesaUnlockedPending) {
+                dlBadge = null;
                 missionLabel = 'Permiso de Vuelo (AESA) desbloqueado';
                 missionValue = '🚀 Solicita el Permiso de Vuelo (AESA)';
                 directActionView = 'resolutions';
@@ -4802,21 +4979,27 @@ const ui = {
                 directSubTab = 'contracts';
                 directActionLabel = '⚡ Elegir Contrato ➔';
                 tip = 'Consensúa con Finanzas y Técnico qué objetivo podéis cumplir antes del cierre.';
-            } else if (nextPending && nextPending.role === 'CEO') {
-                missionLabel = `Entregable propio (CEO)`;
-                missionValue = this.escapeHTML(nextPending.shortName || nextPending.name);
-                directActionView = 'role_deliverables';
-                directPhase = getPhaseFor(nextPending);
-                directActionLabel = `⚡ Entregar ➔`;
-            } else if ((co?.votingMotions || []).some(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes[state.user?.role || 'CEO']))) {
-                dlBadge = null;
-                missionLabel = 'Asamblea de Socios';
-                missionValue = '🗳️ Tienes una moción abierta pendiente de tu voto en Trámites';
-                directActionView = 'resolutions';
-                directSubTab = 'decisiones';
-                directAnchorId = 'resolutions-motions-panel';
-                directActionLabel = '⚡ Ir a Votar ➔';
-                tip = 'Avisa a los socios que aún no hayan votado para cerrar la moción.';
+            } else if (contestInsuranceTask) {
+                applyInsuranceTask();
+            } else if (hasPendingPeerEval) {
+                applyPeerEvalTask();
+            } else if (openOwnMotions.length > 0) {
+                applyMotionVoteTask();
+            } else if (ownSoonCeoDef) {
+                applyDeliverableTask(
+                    ownSoonCeoDef,
+                    'Entregable propio próximo (3–7 días)',
+                    `📅 Entregar: ${this.escapeHTML(ownSoonCeoDef.shortName || ownSoonCeoDef.name)}`,
+                    '⚡ Entregar ➔',
+                    'Comprueba que el Google Doc tenga permiso «Fomento centros de enseñanza (Lector)».'
+                );
+            } else if (ownNormalCeoDef) {
+                applyDeliverableTask(
+                    ownNormalCeoDef,
+                    'Entregable propio (CEO)',
+                    this.escapeHTML(ownNormalCeoDef.shortName || ownNormalCeoDef.name),
+                    '⚡ Entregar ➔'
+                );
             } else if (prevTeamDef) {
                 const prevPh = getPhaseFor(prevTeamDef);
                 const prevDl = getDlDateFor(prevTeamDef);
@@ -4829,6 +5012,8 @@ const ui = {
                 directPhase = prevPh;
                 directActionLabel = '⚡ Ver Entregas Atrasadas ➔';
                 tip = `Queda pendiente un documento de una fase anterior. Avisa a ${roleTxt} para que suba el enlace Drive cuanto antes.`;
+            } else if (activeDuelChallengeTask) {
+                applyDuelTask();
             } else {
                 isWaitingTurn = true;
                 missionLabel = `Estado del equipo (Fase ${curPhaseKey})`;
@@ -4844,18 +5029,13 @@ const ui = {
             }
         } else if (isUnassignedAux) {
             const req = co?.auxRoleRequest;
-            const openAuxMotions = (co?.votingMotions || []).filter(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes['AUXILIAR']));
-            missionLabel = 'Socio Auxiliar (Apoyo General)';
-            if (openAuxMotions.length > 0) {
-                dlBadge = null;
-                missionLabel = 'Votación abierta (Auxiliar)';
-                missionValue = `⚖️ Tienes ${openAuxMotions.length} moción(es) pendiente(s) de tu voto en Asamblea`;
-                directActionView = 'resolutions';
-                directSubTab = 'decisiones';
-                directAnchorId = 'resolutions-motions-panel';
-                directActionLabel = '⚡ Ir a Votar ➔';
+            if (hasPendingPeerEval) {
+                applyPeerEvalTask();
+            } else if (openOwnMotions.length > 0) {
+                applyMotionVoteTask();
             } else {
                 dlBadge = null;
+                missionLabel = 'Socio Auxiliar (Apoyo General)';
                 if (req && req.status === 'PENDIENTE') {
                     missionValue = `⏳ Vinculación a ${this.escapeHTML(req.dept)} solicitada (pendiente docente).`;
                     tip = 'Avisa al profe en clase para que valide tu vinculación mientras apoyas al departamento.';
@@ -4877,6 +5057,11 @@ const ui = {
             const returnedSpecial = (co?.specialItemRequests || []).some(r => r && r.status === 'DEVUELTO_CEO');
             const cartCount = (co?.cart || []).length;
             const hasOrders = (co?.orders || []).length > 0;
+            const hasAesaApproved = Boolean(co?.launchLicense?.status === 'APROBADA' || co?.deliverables?.aesa_license?.status === 'APROBADO');
+            const currentBomCost = (typeof state !== 'undefined' && typeof state.calculateBomCost === 'function') ? state.calculateBomCost(co) : 0;
+            const hasFlightInCurPhase = Array.isArray(co?.flightTests) && co.flightTests.some(ft => ft && String(ft.phase || '').toUpperCase() === curPhaseKey);
+            const needsFlightTestTech = Boolean(['II', 'III', 'IV'].includes(curPhaseKey) && hasAesaApproved && currentBomCost > 0 && !hasFlightInCurPhase);
+
             if (ownTeacherRetTech) {
                 const retDoc = co?.deliverables?.[ownTeacherRetTech.key];
                 const subDl = retDoc?.subsanacionDeadline || getDlDateFor(ownTeacherRetTech);
@@ -4894,14 +5079,16 @@ const ui = {
                 }
                 directActionLabel = '⚡ Ir a subsanar ➔';
                 tip = `El profesorado devolvió este entregable${subDlTxt ? ` (límite: ${subDlTxt})` : ''}. Corrígelo y reenvíalo.`;
-            } else if (isUrgentDeliverable && !(nextPending.key === 'hoja_taller_fyq' && returnedHoja)) {
-                missionLabel = isNextPendingPrevPhase ? `Entrega atrasada (Fase ${nextPendingPhase})` : 'Entregable prioritario (< 7 días)';
-                missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
-                directActionView = 'role_deliverables';
-                directActionLabel = '⚡ Ir a entregar ➔';
-                tip = 'Al enviarlo pasará al CEO para visado; si faltan < 24 h del cierre, se elevará automático tras 3 h de margen (o al cierre).';
+            } else if (isImminentDeliverable && !(nextPending.key === 'hoja_taller_fyq' && returnedHoja)) {
+                applyDeliverableTask(
+                    nextPending,
+                    isNextPendingPrevPhase ? `Entrega atrasada (Fase ${nextPendingPhase})` : 'Entregable prioritario (< 3 días)',
+                    `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`,
+                    '⚡ Ir a entregar ➔',
+                    'Al enviarlo pasará al CEO para visado; si faltan < 24 h del cierre, se elevará automático tras 3 h de margen (o al cierre).'
+                );
             } else if (returnedHoja) {
-                if (!isUrgentDeliverable) dlBadge = null;
+                if (!isImminentDeliverable) dlBadge = null;
                 missionLabel = 'Hoja de Taller devuelta';
                 missionValue = '🔧 Corrige la Hoja de Taller en Taller';
                 directActionView = 'tech_workshop';
@@ -4925,17 +5112,40 @@ const ui = {
                 directActionView = 'market';
                 directActionLabel = '⚡ Ir al Carrito ➔';
                 tip = 'El carrito es solo borrador: pulsa enviar para que Finanzas pueda autorizar el gasto.';
+            } else if (hasPendingPeerEval) {
+                applyPeerEvalTask();
+            } else if (openOwnMotions.length > 0) {
+                applyMotionVoteTask();
+            } else if (isSoonDeliverable) {
+                applyDeliverableTask(
+                    nextPending,
+                    'Entregable próximo (3–7 días)',
+                    `📅 Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`,
+                    '⚡ Ir a entregar ➔',
+                    'Al enviarlo pasará al CEO para visado antes del cierre.'
+                );
+            } else if (needsFlightTestTech) {
+                dlBadge = null;
+                missionLabel = `Banco de Vuelos (Fase ${curPhaseKey})`;
+                missionValue = '🚀 Registra tu primer ensayo de vuelo en el Banco I+D';
+                directActionView = 'tech';
+                directActionLabel = '⚡ Ir al Banco de Vuelos ➔';
+                tip = 'Ya tenéis AESA aprobada y piezas en Taller. Registra la prueba para medir vuestra eficiencia.';
             } else if (nextPending) {
-                missionLabel = `Entregable I+D (${nextPending.subject || 'FYQ'})`;
-                missionValue = this.escapeHTML(nextPending.shortName || nextPending.name);
-                directActionView = 'role_deliverables';
-                directActionLabel = `⚡ Ir a entregar ➔`;
+                applyDeliverableTask(
+                    nextPending,
+                    `Entregable I+D (${nextPending.subject || 'FYQ'})`,
+                    this.escapeHTML(nextPending.shortName || nextPending.name),
+                    '⚡ Ir a entregar ➔'
+                );
             } else if (!hasOrders) {
                 dlBadge = null;
                 missionLabel = 'Primer paso I+D';
                 missionValue = '🛒 Elige los materiales de tu cohete en SUPER-MARSKET';
                 directActionView = 'market';
                 directActionLabel = '⚡ Ir a SUPER-MARSKET ➔';
+            } else if (activeDuelChallengeTask) {
+                applyDuelTask();
             } else {
                 const waitingFinOrders = (co?.orders || []).some(o => o && o.type !== 'MARKETING' && o.status === 'PENDIENTE_FINANZAS');
                 const waitingOpsOrders = (co?.orders || []).some(o => o && o.type !== 'MARKETING' && (o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE'));
@@ -4981,7 +5191,9 @@ const ui = {
             const opsDocDlDate = opsDocForPriority ? getDlDateFor(opsDocForPriority) : null;
             const opsDocDlTs = opsDocForPriority ? getDlTs(opsDocForPriority) : Number.MAX_SAFE_INTEGER;
             const opsDocDaysLeft = opsDocForPriority ? ((opsDocDlTs - Date.now()) / 86400000) : Infinity;
-            const opsDocIsUrgent = Boolean(opsDocForPriority && (opsDocIsPrevPhase || (Number.isFinite(opsDocDaysLeft) && opsDocDaysLeft < 7)));
+            const opsDocIsImminent = Boolean(opsDocForPriority && (opsDocIsPrevPhase || (Number.isFinite(opsDocDaysLeft) && opsDocDaysLeft < 3)));
+            const opsDocIsSoon = Boolean(opsDocForPriority && !opsDocIsImminent && Number.isFinite(opsDocDaysLeft) && opsDocDaysLeft < 7);
+
             if (ownTeacherRetOps) {
                 const retDoc = co?.deliverables?.[ownTeacherRetOps.key];
                 const subDl = retDoc?.subsanacionDeadline || getDlDateFor(ownTeacherRetOps);
@@ -4998,16 +5210,16 @@ const ui = {
                 }
                 directActionLabel = '⚡ Ir a subsanar ➔';
                 tip = `El profesorado devolvió este entregable${subDlTxt ? ` (límite: ${subDlTxt})` : ''}. Corrígelo y reenvíalo.`;
-            } else if (opsDocIsUrgent && opsDocForPriority) {
+            } else if (opsDocIsImminent && opsDocForPriority) {
                 dlBadge = opsDocDlDate ? this.getDeadlineStatus(opsDocDlDate) : null;
                 if (opsDocForPriority.key === 'hoja_taller_fyq' && hojaPending) {
-                    missionLabel = 'Hoja de Taller prioritaria (< 7 días)';
+                    missionLabel = 'Hoja de Taller prioritaria (< 3 días)';
                     missionValue = '⏰ Verifica el montaje en Taller';
                     directActionView = 'cart';
                     directAnchorId = 'ops-hoja-taller-panel';
                     directActionLabel = '⚡ Revisar Hoja ➔';
                 } else {
-                    missionLabel = opsDocIsPrevPhase ? `Entrega atrasada (Fase ${opsDocPhase})` : 'Entregable prioritario (< 7 días)';
+                    missionLabel = opsDocIsPrevPhase ? `Entrega atrasada (Fase ${opsDocPhase})` : 'Entregable prioritario (< 3 días)';
                     missionValue = `⏰ Entregar: ${this.escapeHTML(opsDocForPriority.shortName || opsDocForPriority.name)}`;
                     directActionView = 'role_deliverables';
                     directPhase = opsDocPhase;
@@ -5038,13 +5250,27 @@ const ui = {
                 directAnchorId = 'ailog-section';
                 directActionLabel = `⚡ Auditar IA (${pendingAi}) ➔`;
                 tip = 'Revisa que la bitácora Drive del compañero tenga acceso de lectura antes de validarla.';
+            } else if (hasPendingPeerEval) {
+                applyPeerEvalTask();
+            } else if (openOwnMotions.length > 0) {
+                applyMotionVoteTask();
+            } else if (opsDocIsSoon && nextOpsDeliverable) {
+                applyDeliverableTask(
+                    nextOpsDeliverable,
+                    'Entregable próximo (3–7 días)',
+                    `📅 Entregar: ${this.escapeHTML(nextOpsDeliverable.shortName || nextOpsDeliverable.name)}`,
+                    '⚡ Ir a entregar ➔',
+                    'Comprueba que el Google Doc esté compartido como «Fomento centros de enseñanza (Lector)».'
+                );
             } else if (nextOpsDeliverable) {
-                dlBadge = opsDocDlDate ? this.getDeadlineStatus(opsDocDlDate) : null;
-                missionLabel = `Entregable (${nextOpsDeliverable.subject || 'MAT'})`;
-                missionValue = this.escapeHTML(nextOpsDeliverable.shortName || nextOpsDeliverable.name);
-                directActionView = 'role_deliverables';
-                directPhase = opsDocPhase;
-                directActionLabel = '⚡ Ir a entregar ➔';
+                applyDeliverableTask(
+                    nextOpsDeliverable,
+                    `Entregable (${nextOpsDeliverable.subject || 'MAT'})`,
+                    this.escapeHTML(nextOpsDeliverable.shortName || nextOpsDeliverable.name),
+                    '⚡ Ir a entregar ➔'
+                );
+            } else if (activeDuelChallengeTask) {
+                applyDuelTask();
             } else {
                 const waitingCeoDoc = roleDefs.find(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO');
                 const waitingOrders = (co?.orders || []).some(o => o && o.type !== 'MARKETING' && (o.status === 'PENDIENTE_FINANZAS' || o.status === 'PENDIENTE_DOCENTE'));
@@ -5089,12 +5315,16 @@ const ui = {
                 directPhase = getPhaseFor(ownTeacherRetFin);
                 directActionLabel = '⚡ Ir a subsanar ➔';
                 tip = `El profesorado devolvió este entregable${subDlTxt ? ` (límite: ${subDlTxt})` : ''}. Corrígelo y reenvíalo.`;
-            } else if (isUrgentDeliverable) {
-                missionLabel = isNextPendingPrevPhase ? `Entrega atrasada (Fase ${nextPendingPhase})` : 'Entregable prioritario (< 7 días)';
-                missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
-                directActionView = 'role_deliverables';
-                directActionLabel = '⚡ Ir a entregar ➔';
-                tip = 'Asegúrate de exportar/enlazar el cálculo sin fórmulas erróneas y enviarlo al CEO.';
+            } else if (isImminentDeliverable) {
+                applyDeliverableTask(
+                    nextPending,
+                    isNextPendingPrevPhase ? `Entrega atrasada (Fase ${nextPendingPhase})` : 'Entregable prioritario (< 3 días)',
+                    `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`,
+                    '⚡ Ir a entregar ➔',
+                    'Asegúrate de exportar/enlazar el cálculo sin fórmulas erróneas y enviarlo al CEO.'
+                );
+            } else if (contestInsuranceTask && contestInsuranceTask.isImminent) {
+                applyInsuranceTask();
             } else if (typeof state !== 'undefined' && typeof state.isCompanyBankrupt === 'function' && state.isCompanyBankrupt(co)) {
                 dlBadge = null;
                 if (pendingB2BSales > 0) {
@@ -5120,7 +5350,30 @@ const ui = {
                 directAnchorId = 'finance-pending-inbox';
                 directActionLabel = `⚡ Autorizar en Finanzas (${totalFin}) ➔`;
                 tip = 'Fíjate en la previsualización del saldo libre para no dejar la empresa en ≤ 0 €v.';
-            } else if (!nextPending) {
+            } else if (contestInsuranceTask) {
+                applyInsuranceTask();
+            } else if (hasPendingPeerEval) {
+                applyPeerEvalTask();
+            } else if (openOwnMotions.length > 0) {
+                applyMotionVoteTask();
+            } else if (isSoonDeliverable) {
+                applyDeliverableTask(
+                    nextPending,
+                    'Entregable próximo (3–7 días)',
+                    `📅 Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`,
+                    '⚡ Ir a entregar ➔',
+                    'Asegúrate de exportar/enlazar el cálculo sin fórmulas erróneas y enviarlo al CEO.'
+                );
+            } else if (nextPending) {
+                applyDeliverableTask(
+                    nextPending,
+                    `Entregable (${nextPending.subject || 'ECO'})`,
+                    this.escapeHTML(nextPending.shortName || nextPending.name),
+                    '⚡ Ir a entregar ➔'
+                );
+            } else if (activeDuelChallengeTask) {
+                applyDuelTask();
+            } else {
                 const waitingCeoEco = roleDefs.find(d => co?.deliverables?.[d.key]?.status === 'SUBMITTED_TO_CEO');
                 if (waitingCeoEco) {
                     dlBadge = null;
@@ -5150,23 +5403,37 @@ const ui = {
             const activeIncomplete = mktCamps.find(c => c && c.status === 'ACTIVO' && (c.executedActions || []).length < (Number(c.totalActions) || 0));
             const waitingCeoActions = mktCamps.some(c => c && c.status === 'ACTIVO' && (c.executedActions || []).some(a => a && a.status === 'PENDIENTE_CEO'));
             const waitingCoordActions = mktCamps.some(c => c && c.status === 'ACTIVO' && (c.executedActions || []).some(a => a && a.status === 'VALIDADO_CEO'));
-            if (ownTeacherRetMkt) {
-                const retDoc = co?.deliverables?.[ownTeacherRetMkt.key];
-                const subDl = retDoc?.subsanacionDeadline || getDlDateFor(ownTeacherRetMkt);
-                dlBadge = subDl ? this.getDeadlineStatus(subDl) : null;
-                const subDlTxt = (subDl && typeof state.formatSubsanacionDeadlineLabel === 'function') ? state.formatSubsanacionDeadlineLabel(subDl) : '';
-                missionLabel = 'Subsanación docente';
-                missionValue = `↩️ Subsanar: ${this.escapeHTML(ownTeacherRetMkt.shortName || ownTeacherRetMkt.name)}`;
-                directActionView = 'role_deliverables';
-                directPhase = getPhaseFor(ownTeacherRetMkt);
-                directActionLabel = '⚡ Ir a subsanar ➔';
-                tip = `El profesorado devolvió este entregable${subDlTxt ? ` (límite: ${subDlTxt})` : ''}. Corrígelo y reenvíalo.`;
-            } else if (isUrgentDeliverable) {
-                missionLabel = isNextPendingPrevPhase ? `Entrega atrasada (Fase ${nextPendingPhase})` : 'Entregable prioritario (< 7 días)';
-                missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
-                directActionView = 'role_deliverables';
-                directActionLabel = '⚡ Ir a entregar ➔';
-                tip = 'Sube tu enlace Drive y avisa al CEO para que lo vise a tiempo.';
+            if (ownTeacherRetMkt || returnedPressForMkt) {
+                if (ownTeacherRetMkt) {
+                    const retDoc = co?.deliverables?.[ownTeacherRetMkt.key];
+                    const subDl = retDoc?.subsanacionDeadline || getDlDateFor(ownTeacherRetMkt);
+                    dlBadge = subDl ? this.getDeadlineStatus(subDl) : null;
+                    const subDlTxt = (subDl && typeof state.formatSubsanacionDeadlineLabel === 'function') ? state.formatSubsanacionDeadlineLabel(subDl) : '';
+                    missionLabel = 'Subsanación docente';
+                    missionValue = `↩️ Subsanar: ${this.escapeHTML(ownTeacherRetMkt.shortName || ownTeacherRetMkt.name)}`;
+                    directActionView = 'role_deliverables';
+                    directPhase = getPhaseFor(ownTeacherRetMkt);
+                    directActionLabel = '⚡ Ir a subsanar ➔';
+                    tip = `El profesorado devolvió este entregable${subDlTxt ? ` (límite: ${subDlTxt})` : ''}. Corrígelo y reenvíalo.`;
+                } else {
+                    const subDl = returnedPressForMkt.p?.subsanacionDeadline || getDlDateFor(returnedPressForMkt.def);
+                    dlBadge = subDl ? this.getDeadlineStatus(subDl) : null;
+                    const subDlTxt = (subDl && typeof state.formatSubsanacionDeadlineLabel === 'function') ? state.formatSubsanacionDeadlineLabel(subDl) : '';
+                    missionLabel = 'Subsanación docente';
+                    missionValue = `↩️ Subsanar Nota de Prensa (Fase ${this.escapeHTML(returnedPressForMkt.ph)})`;
+                    directActionView = 'role_deliverables';
+                    directPhase = returnedPressForMkt.def ? getPhaseFor(returnedPressForMkt.def) : returnedPressForMkt.ph;
+                    directActionLabel = '⚡ Ir a subsanar ➔';
+                    tip = `El profesorado devolvió la Nota de Prensa${subDlTxt ? ` (límite: ${subDlTxt})` : ''}. Corrígela y reenvíala.`;
+                }
+            } else if (isImminentDeliverable) {
+                applyDeliverableTask(
+                    nextPending,
+                    isNextPendingPrevPhase ? `Entrega atrasada (Fase ${nextPendingPhase})` : 'Entregable prioritario (< 3 días)',
+                    `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`,
+                    '⚡ Ir a entregar ➔',
+                    'Sube tu enlace Drive y avisa al CEO para que lo vise a tiempo.'
+                );
             } else if (returnedBrand) {
                 dlBadge = null;
                 missionLabel = brandSt === 'RECHAZADO' ? 'Marca rechazada' : (co?.brandApproval?.withdrawnByMkt ? 'Marca en edición' : 'Eslogan y Logo devueltos');
@@ -5183,6 +5450,18 @@ const ui = {
                 directAnchorId = 'mkt-campaigns-section';
                 directActionLabel = '⚡ Revisar Campañas ➔';
                 tip = rejectedAction ? 'Corrige la creatividad y reenvíala al CEO.' : 'Habla con Finanzas para ajustar el presupuesto del pack.';
+            } else if (hasPendingPeerEval) {
+                applyPeerEvalTask();
+            } else if (openOwnMotions.length > 0) {
+                applyMotionVoteTask();
+            } else if (isSoonDeliverable) {
+                applyDeliverableTask(
+                    nextPending,
+                    'Entregable próximo (3–7 días)',
+                    `📅 Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`,
+                    '⚡ Ir a entregar ➔',
+                    'Sube tu enlace Drive y avisa al CEO para que lo vise a tiempo.'
+                );
             } else if (activeIncomplete) {
                 dlBadge = null;
                 const nextIdx = (activeIncomplete.executedActions || []).length + 1;
@@ -5200,10 +5479,14 @@ const ui = {
                 directActionLabel = '⚡ Ir a Marketing ➔';
                 tip = 'Tener el Logo y Eslogan aprobados activa vuestra identidad oficial en la Carta y en «Órbita.».';
             } else if (nextPending) {
-                missionLabel = `Entregable Marketing (${nextPending.subject || 'LYE'})`;
-                missionValue = this.escapeHTML(nextPending.shortName || nextPending.name);
-                directActionView = 'role_deliverables';
-                directActionLabel = '⚡ Ir a entregar ➔';
+                applyDeliverableTask(
+                    nextPending,
+                    `Entregable Marketing (${nextPending.subject || 'LYE'})`,
+                    this.escapeHTML(nextPending.shortName || nextPending.name),
+                    '⚡ Ir a entregar ➔'
+                );
+            } else if (activeDuelChallengeTask) {
+                applyDuelTask();
             } else {
                 const waitingPack = mktCamps.some(c => c && c.status === 'PENDIENTE_FINANZAS');
                 const waitingCoordBrand = (brandSt === 'PENDIENTE');
@@ -5233,20 +5516,6 @@ const ui = {
             }
         }
 
-        if (!isUrgentDeliverable && (isWaitingTurn || !nextPending) && !isUnassignedAux && state.user?.role === 'AUXILIAR' && Boolean(co?.auxRoleDept)) {
-            const openAuxVotes = (co?.votingMotions || []).filter(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes['AUXILIAR']));
-            if (openAuxVotes.length > 0 && directActionView !== 'resolutions') {
-                dlBadge = null;
-                isWaitingTurn = false;
-                missionLabel = 'Voto propio (6.º socio)';
-                missionValue = `⚖️ Tienes ${openAuxVotes.length} moción(es) abierta(s) pendiente(s) de tu voto`;
-                directActionView = 'resolutions';
-                directSubTab = 'decisiones';
-                directAnchorId = 'resolutions-motions-panel';
-                directActionLabel = '⚡ Ir a Votar ➔';
-            }
-        }
-
         return {
             rawRole,
             effectiveRole,
@@ -5266,6 +5535,7 @@ const ui = {
             marketTab: typeof directMarketTab !== 'undefined' ? directMarketTab : null,
             workshopTab: typeof directWorkshopTab !== 'undefined' ? directWorkshopTab : null,
             subTab: typeof directSubTab !== 'undefined' ? directSubTab : null,
+            leagueSubTab: typeof directLeagueSubTab !== 'undefined' ? directLeagueSubTab : null,
             anchorId: typeof directAnchorId !== 'undefined' ? directAnchorId : null,
             phase: directActionView === 'role_deliverables' ? (directPhase || nextPendingPhase || curPhaseKey) : null
         };
@@ -5295,8 +5565,8 @@ const ui = {
         const alreadyThere = (this.current === step.directActionView
                 && (!step.marketTab || this.marketTab === step.marketTab)
                 && (!step.workshopTab || this.workshopTab === step.workshopTab)
-                && (!step.subTab || (step.directActionView === 'resolutions' ? (this.resolutionsSubTab || 'decisiones') === step.subTab : (step.directActionView === 'contracts' ? (this.contractsSubTab || 'contracts') === step.subTab : (step.directActionView === 'finance' ? (this.financeSubTab || 'approve') === step.subTab : true))))
-                && (step.directActionView !== 'contracts' || this.contractsSubTab !== 'league')
+                && (!step.subTab || (step.directActionView === 'resolutions' ? (this.resolutionsSubTab || 'decisiones') === step.subTab : (step.directActionView === 'contracts' ? (this.contractsSubTab || 'contracts') === step.subTab && (!step.leagueSubTab || (this.leagueSubTab || 'ranking') === step.leagueSubTab) : (step.directActionView === 'finance' ? (this.financeSubTab || 'approve') === step.subTab : true))))
+                && (step.directActionView !== 'contracts' || step.subTab === 'league' || this.contractsSubTab !== 'league')
                 && (step.directActionView !== 'role_deliverables' || ((this.roleDeliverablesSection || 'deliverables') === 'deliverables' && (!step.phase || this.roleDeliverablesPhase === step.phase) && (!step.directScope || (this.roleDeliverablesScope || 'MY_ROLE') === step.directScope))))
             || (this.current === 'engineering' && this.engineeringSubTab === step.directActionView && (!step.marketTab || this.marketTab === step.marketTab) && (!step.workshopTab || this.workshopTab === step.workshopTab))
             || (this.current === 'cart' && this.isOpsHubRole(co) && (this.opsSubTab || 'cart') === step.directActionView)
@@ -5306,6 +5576,7 @@ const ui = {
         if (step.workshopTab) navOptsParts.push(`workshopTab: '${this.escapeJsArg(step.workshopTab)}'`);
         if (step.subTab) navOptsParts.push(`subTab: '${this.escapeJsArg(step.subTab)}'`);
         else if (step.directActionView === 'contracts') navOptsParts.push(`subTab: 'contracts'`);
+        if (step.leagueSubTab) navOptsParts.push(`leagueSubTab: '${this.escapeJsArg(step.leagueSubTab)}'`);
         if (step.directActionView === 'role_deliverables') navOptsParts.push(`section: 'deliverables'`);
         if (step.directActionView === 'role_deliverables' && step.phase) navOptsParts.push(`phase: '${this.escapeJsArg(step.phase)}'`);
         if (step.anchorId) navOptsParts.push(`anchorId: '${this.escapeJsArg(step.anchorId)}'`);

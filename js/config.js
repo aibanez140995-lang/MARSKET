@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.74) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.75) ---
 
-const APP_VERSION = "2.1.74";
+const APP_VERSION = "2.1.75";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1905,6 +1905,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.75",
+      date: "2026-12-27",
+      title: "Nuevo orden inteligente en «¿Qué tengo que hacer ahora?» con 4 niveles y 6 avisos nuevos",
+      highlights: [
+        { type: "4 NIVELES DE PRIORIDAD", text: "La guía de tareas del alumnado se reorganiza en 4 escalones claros: primero emergencias (subsanaciones docentes, entregas atrasadas o a menos de 3 días), segundo trámites rápidos para desbloquear al equipo, tercero entregables de la semana (3 a 7 días) y cuarto tareas operativas y entregas con más margen." },
+        { type: "AVISOS QUE FALTABAN", text: "Ahora todos los puestos (incluido Auxiliar) ven las votaciones abiertas de la Asamblea y la Coevaluación de equipo cuando está activa. Marketing también recibe el aviso directo si el profesorado devuelve una Nota de Prensa para corregir, con su fecha real." },
+        { type: "SEGURO, VUELOS Y DUELOS", text: "El CEO y Finanzas reciben recordatorio del Seguro de 2.º Lanzamiento en Fase V (prioritario si cierra en menos de 3 días). El Técnico recibe aviso del Banco de Vuelos en Fases II–IV cuando ya tiene permiso de vuelo y piezas montadas. Todos los puestos ven si hay retos pendientes en los Duelos de Fase III." }
+      ]
+    },
     {
       version: "2.1.74",
       date: "2026-12-27",
