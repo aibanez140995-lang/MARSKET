@@ -7579,7 +7579,7 @@ Object.assign(ui, {
                 const effMs = gamification.computeEffectiveDelayMs(dlTs, endTs);
                 const effHours = effMs / 3600000;
                 const effLbl = gamification.formatEffectiveDelayLabel(effMs);
-                suggestedFineAmt = effHours <= 24 ? -10 : (effHours <= 72 ? -100 : -200);
+                suggestedFineAmt = effHours <= 24 ? -10 : (effHours <= 168 ? -100 : -200);
                 effectiveDelayBannerHtml = `
                 <div class="bg-cyan-950/40 border border-mars-cyan/50 p-2.5 text-xs font-mono text-cyan-200 rounded">
                     ⏱️ Retraso efectivo calculado: <strong class="text-white">${this.escapeHTML(effLbl)}</strong> <span class="text-slate-300">(fines de semana = 24 h)</span> · Tramo sugerido: <strong class="text-amber-300">${suggestedFineAmt} €v</strong>
@@ -7610,7 +7610,7 @@ Object.assign(ui, {
                 <div>
                     <label for="aee-article" class="text-xs text-mars-magenta uppercase font-bold block mb-1">Infracción Tipificada</label>
                     <select id="aee-article" class="min-h-[44px] w-full bg-slate-900 border border-mars-magenta/50 p-2.5 text-xs text-white uppercase outline-none focus:border-mars-magenta">
-                        <option value="Art. 12: Incumplimiento de cronograma y plazos oficiales de entrega" ${this._pendingSanctionEvalCtx ? 'selected' : ''}>Art. 12: Incumplimiento de Plazos (&lt;24h, 24-72h, &gt;72h)</option>
+                        <option value="Art. 12: Incumplimiento de cronograma y plazos oficiales de entrega" ${this._pendingSanctionEvalCtx ? 'selected' : ''}>Art. 12: Incumplimiento de Plazos (&lt;24h, 24h-7d, &gt;7d)</option>
                         <option value="Art. 12-B: Documento de Google Drive inaccesible o sin permisos de lectura del centro">Art. 12-B: Documento Drive Inaccesible / Sin Permisos</option>
                         <option value="Art. 09: Uso de lenguaje no profesional o vulneración del filtro léxico">Art. 09: Filtro Léxico y Tono Formal</option>
                         <option value="Art. 18: Inconsistencia o falta de justificación en la memoria técnica">Art. 18: Defecto en Memoria Técnica</option>
@@ -7625,9 +7625,9 @@ Object.assign(ui, {
                 <div>
                     <label for="aee-amount" class="text-xs text-mars-magenta uppercase font-bold block mb-1">Cuantía de la Multa (€v)</label>
                     <select id="aee-amount" class="min-h-[44px] w-full bg-slate-900 border border-mars-magenta/50 p-2.5 text-xs text-white uppercase outline-none focus:border-mars-magenta">
-                        <option value="-10" ${suggestedFineAmt === -10 ? 'selected' : ''}>-10 €v (Leve // Retraso &lt; 24h / Advertencia)</option>
-                        <option value="-100" ${suggestedFineAmt === -100 ? 'selected' : ''}>-100 €v (Moderada // Retraso 24-72h / Falta de rigor)</option>
-                        <option value="-200" ${suggestedFineAmt === -200 ? 'selected' : ''}>-200 €v (Grave // Retraso &gt; 72h / Falta crítica)</option>
+                        <option value="-10" ${suggestedFineAmt === -10 ? 'selected' : ''}>-10 €v (Leve // Retraso &le; 24h / Advertencia)</option>
+                        <option value="-100" ${suggestedFineAmt === -100 ? 'selected' : ''}>-100 €v (Moderada // Retraso 24h–7d / Falta de rigor)</option>
+                        <option value="-200" ${suggestedFineAmt === -200 ? 'selected' : ''}>-200 €v (Grave // Retraso &gt; 7d / Sin entrega &gt; 7d)</option>
                     </select>
                 </div>
                 ${gradePenaltyHtml}
@@ -7956,6 +7956,23 @@ Object.assign(ui, {
             .map(([cid, co]) => `<option value="${this.escapeAttr(cid)}">[${this.escapeHTML(co.classGroup || 'A')}] ${this.escapeHTML(co.name || cid)}</option>`)
             .join('');
 
+        const isCoordSanc = Boolean(this.checkCoordinatorAccess && this.checkCoordinatorAccess());
+        const autoLateOn = Boolean(state.data?.config?.autoLateSanctions);
+        const autoLateBarHtml = isCoordSanc ? `
+                <div class="bg-slate-950/90 border border-mars-cyan/40 p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded">
+                    <div class="space-y-0.5 min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-mono font-bold uppercase text-mars-cyan">🤖 Sanciones Automáticas Art. 12</span>
+                            <span class="px-2 py-0.5 text-[10px] font-mono font-black uppercase rounded border ${autoLateOn ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/60' : 'bg-slate-900 text-slate-300 border-slate-600'}">${autoLateOn ? 'ACTIVADAS' : 'PAUSADAS'}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-300 font-sans">Al entregar tarde: &le;24h (-10 €v) · 24h–7d (-100 €v) · &gt;7d (-200 €v). Sin entregar: solo -200 €v tras &gt;7d efectivos (fines de semana = 24h).</p>
+                    </div>
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+                        <button type="button" onclick="ui.toggleAutoLateSanctions()" class="min-h-[44px] px-3.5 py-2 text-xs font-black uppercase rounded border transition-colors ${autoLateOn ? 'bg-emerald-950/70 border-emerald-500 text-emerald-200 hover:bg-emerald-900 hover:text-white' : 'bg-slate-900 border-slate-500 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan'}">${autoLateOn ? '⏸️ Pausar Automático' : '▶️ Activar Automático'}</button>
+                        <button type="button" onclick="ui.openRetroactiveLateSanctionsModal()" class="min-h-[44px] px-3.5 py-2 bg-mars-cyan text-black hover:bg-white text-xs font-black uppercase rounded transition-colors">🔍 Escáner Retroactivo (Plazos)</button>
+                    </div>
+                </div>` : '';
+
         return `
             <div class="terminal-border bg-mars-card p-4 sm:p-5 space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-mars-border pb-3">
@@ -7965,6 +7982,7 @@ Object.assign(ui, {
                     </div>
                     <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-1.5 pb-1 sm:pb-0">${filterPills}</div>
                 </div>
+                ${autoLateBarHtml}
                 <div class="bg-slate-950/80 border border-mars-magenta/40 p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
                     <span class="text-xs font-mono text-red-300 uppercase font-bold">⚡ Emitir sanción directa:</span>
                     <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 sm:max-w-lg justify-end">
@@ -7993,6 +8011,198 @@ Object.assign(ui, {
                     </table>
                 </div>
             </div>`;
+    },
+
+    async toggleAutoLateSanctions() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (this.acquireActionLock && !this.acquireActionLock('toggle-auto-late-sanctions', 1500)) return;
+        const nextEnabled = !Boolean(state.data?.config?.autoLateSanctions);
+        try {
+            const headers = this._getCoordAuthHeaders ? this._getCoordAuthHeaders() : { 'Content-Type': 'application/json' };
+            const res = await fetch('/api/admin/late-sanctions', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ op: 'SET_AUTO', enabled: nextEnabled })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+                return this.notify('❌ ' + (data.message || data.error || 'No se pudo actualizar el interruptor automático.'), 'error');
+            }
+            if (!state.data.config) state.data.config = {};
+            state.data.config.autoLateSanctions = Boolean(data.autoEnabled);
+            await state.fetchFromCloud(true);
+            this.render();
+            this.notify(nextEnabled ? '✅ Sanciones automáticas Art. 12 ACTIVADAS.' : '⏸️ Sanciones automáticas Art. 12 PAUSADAS.', 'success');
+        } catch (_) {
+            this.notify('❌ Error de red al actualizar las sanciones automáticas.', 'error');
+        }
+    },
+
+    async openRetroactiveLateSanctionsModal() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (this.acquireActionLock && !this.acquireActionLock('scan-late-sanctions', 1500)) return;
+        this.showModal(
+            '🔍 Escáner Retroactivo de Plazos (Art. 12)',
+            '<div id="retro-late-sanctions-body" class="text-xs font-mono text-mars-cyan p-4 text-center">⏳ Analizando entregables vencidos y entregas tardías...</div>',
+            '<div id="retro-late-sanctions-actions" class="flex flex-wrap items-center gap-2"></div>'
+        );
+        try {
+            const headers = this._getCoordAuthHeaders ? this._getCoordAuthHeaders() : { 'Content-Type': 'application/json' };
+            const res = await fetch('/api/admin/late-sanctions', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ op: 'SCAN' })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+                const bodyEl = document.getElementById('retro-late-sanctions-body');
+                if (bodyEl) bodyEl.innerHTML = `<div class="p-3 bg-red-950/60 border border-red-500 text-red-200 rounded font-sans">❌ ${this.escapeHTML(data.message || data.error || 'No se pudo completar el escaneo.')}</div>`;
+                return;
+            }
+            const candidates = Array.isArray(data.candidates) ? data.candidates : [];
+            const selectedIds = new Set(candidates.filter(c => c && !c.hasManualArt12).map(c => String(c.sancId)));
+            this._retroLateSanctionsState = { candidates, selectedIds, applying: false };
+            this.renderRetroactiveLateSanctionsModalBody();
+        } catch (_) {
+            const bodyEl = document.getElementById('retro-late-sanctions-body');
+            if (bodyEl) bodyEl.innerHTML = `<div class="p-3 bg-red-950/60 border border-red-500 text-red-200 rounded font-sans">❌ Error de red al escanear plazos vencidos.</div>`;
+        }
+    },
+
+    toggleRetroLateSanctionItem(sancId, checked) {
+        const st = this._retroLateSanctionsState;
+        if (!st || !st.selectedIds) return;
+        const key = String(sancId || '');
+        if (checked) st.selectedIds.add(key);
+        else st.selectedIds.delete(key);
+        this.renderRetroactiveLateSanctionsModalBody();
+    },
+
+    selectRetroLateSanctionsPreset(mode) {
+        const st = this._retroLateSanctionsState;
+        if (!st || !Array.isArray(st.candidates)) return;
+        if (mode === 'ALL') {
+            st.selectedIds = new Set(st.candidates.map(c => String(c.sancId)));
+        } else if (mode === 'NONE') {
+            st.selectedIds = new Set();
+        } else {
+            st.selectedIds = new Set(st.candidates.filter(c => !c.hasManualArt12).map(c => String(c.sancId)));
+        }
+        this.renderRetroactiveLateSanctionsModalBody();
+    },
+
+    renderRetroactiveLateSanctionsModalBody() {
+        const st = this._retroLateSanctionsState;
+        const bodyEl = document.getElementById('retro-late-sanctions-body');
+        const actionsEl = document.getElementById('retro-late-sanctions-actions');
+        if (!bodyEl || !st) return;
+
+        const cands = Array.isArray(st.candidates) ? st.candidates : [];
+        if (cands.length === 0) {
+            bodyEl.innerHTML = `<div class="p-4 bg-emerald-950/50 border border-emerald-500/60 text-emerald-200 rounded font-sans text-center">🟢 No hay entregables pendientes de sanción automática Art. 12 en este momento.</div>`;
+            if (actionsEl) actionsEl.innerHTML = '';
+            return;
+        }
+
+        const selCount = st.selectedIds ? st.selectedIds.size : 0;
+        const lateCount = cands.filter(c => c.mode === 'DELIVERED_LATE').length;
+        const missingCount = cands.filter(c => c.mode === 'MISSING_OVER_7D').length;
+        const manualWarnCount = cands.filter(c => c.hasManualArt12).length;
+
+        const rowsHtml = cands.map(c => {
+            const checked = st.selectedIds.has(String(c.sancId));
+            const modeLbl = c.mode === 'MISSING_OVER_7D' ? 'Sin entregar (>7d)' : 'Entrega tardía';
+            const modeCls = c.mode === 'MISSING_OVER_7D' ? 'text-red-300 bg-red-950/60 border-red-500/50' : 'text-amber-300 bg-amber-950/50 border-amber-500/50';
+            return `
+                <tr class="border-b border-slate-800 hover:bg-slate-900/60">
+                    <td class="p-2">
+                        <label class="mars-checkbox-label flex items-center gap-2 cursor-pointer min-h-[44px]">
+                            <input type="checkbox" class="mars-touch-input" ${checked ? 'checked' : ''} onchange="ui.toggleRetroLateSanctionItem('${this.escapeJsArg(c.sancId)}', this.checked)">
+                            <span class="mars-checkbox-visual shrink-0"></span>
+                            <span class="min-w-0 font-sans">
+                                <strong class="text-white block text-xs">${this.escapeHTML(c.companyName || c.cid)}</strong>
+                                <span class="text-[10px] font-mono text-slate-400">Clase ${this.escapeHTML(c.classGroup || 'A')}</span>
+                            </span>
+                        </label>
+                    </td>
+                    <td class="p-2 text-xs text-slate-200">
+                        <div class="font-bold">${this.escapeHTML(c.docLabel || c.docKey)}</div>
+                        <div class="text-[10px] font-mono text-slate-400">${this.escapeHTML(c.subject || '')} · F-${this.escapeHTML(c.phase || 'I')}</div>
+                    </td>
+                    <td class="p-2 text-xs font-mono">
+                        <span class="inline-block px-1.5 py-0.5 text-[10px] rounded border ${modeCls}">${modeLbl}</span>
+                        <div class="text-slate-200 mt-0.5">+${this.escapeHTML(c.delayLabel || '')}</div>
+                        ${c.hasManualArt12 ? `<div class="text-[10px] text-amber-300 font-bold mt-0.5">⚠️ Ya tiene Art. 12 manual</div>` : ''}
+                    </td>
+                    <td class="p-2 text-right font-mono font-black text-red-300 whitespace-nowrap">${Number(c.amount || 0)} €v</td>
+                </tr>`;
+        }).join('');
+
+        bodyEl.innerHTML = `
+            <div class="space-y-3 text-left font-sans text-xs">
+                <div class="bg-slate-950 border border-slate-700 p-2.5 rounded flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-slate-200">Detectados: <strong class="text-white">${cands.length}</strong> (${lateCount} tardíos · ${missingCount} sin entregar &gt;7d${manualWarnCount > 0 ? ` · <span class="text-amber-300">${manualWarnCount} con Art. 12 previo</span>` : ''})</span>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="ui.selectRetroLateSanctionsPreset('NEW_ONLY')" class="min-h-[44px] sm:min-h-[36px] px-2.5 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-[11px] font-bold rounded">Solo nuevos</button>
+                        <button type="button" onclick="ui.selectRetroLateSanctionsPreset('ALL')" class="min-h-[44px] sm:min-h-[36px] px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-white text-[11px] font-bold rounded">Todos</button>
+                        <button type="button" onclick="ui.selectRetroLateSanctionsPreset('NONE')" class="min-h-[44px] sm:min-h-[36px] px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-white text-[11px] font-bold rounded">Ninguno</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto overflow-y-auto overscroll-contain max-h-80 border border-slate-800 rounded">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="sticky top-0 z-10 bg-slate-950 text-[10px] font-mono uppercase text-slate-300 border-b border-slate-700">
+                            <tr>
+                                <th class="p-2">Startup</th>
+                                <th class="p-2">Entregable</th>
+                                <th class="p-2">Retraso efectivo</th>
+                                <th class="p-2 text-right">Multa</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+            </div>`;
+
+        if (actionsEl) {
+            actionsEl.innerHTML = `<button type="button" ${selCount === 0 || st.applying ? 'disabled' : ''} onclick="ui.applyRetroactiveLateSanctions()" class="min-h-[44px] px-4 py-2 bg-red-700 hover:bg-white hover:text-red-700 border border-red-500 text-white disabled:opacity-50 disabled:cursor-not-allowed text-xs font-black uppercase rounded transition-colors">${st.applying ? '⏳ Aplicando...' : `⚖️ Aplicar sanciones seleccionadas (${selCount})`}</button>`;
+        }
+    },
+
+    async applyRetroactiveLateSanctions() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const st = this._retroLateSanctionsState;
+        if (!st || st.applying || !st.selectedIds || st.selectedIds.size === 0) return;
+        if (this.acquireActionLock && !this.acquireActionLock('apply-retro-late-sanctions', 3000)) return;
+        const items = (st.candidates || [])
+            .filter(c => c && st.selectedIds.has(String(c.sancId)))
+            .map(c => ({ cid: c.cid, docKey: c.docKey }));
+        if (items.length === 0) return;
+
+        st.applying = true;
+        this.renderRetroactiveLateSanctionsModalBody();
+        try {
+            const headers = this._getCoordAuthHeaders ? this._getCoordAuthHeaders() : { 'Content-Type': 'application/json' };
+            const res = await fetch('/api/admin/late-sanctions', {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ op: 'APPLY_RETROACTIVE', items })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+                st.applying = false;
+                this.renderRetroactiveLateSanctionsModalBody();
+                return this.notify('❌ ' + (data.message || data.error || 'No se pudieron aplicar las sanciones.'), 'error');
+            }
+            this._retroLateSanctionsState = null;
+            this.closeModal();
+            await state.fetchFromCloud(true);
+            this.render();
+            this.notify(`✅ Sanciones aplicadas: ${Number(data.appliedCount || 0)} (omitidas: ${Number(data.skippedCount || 0)}).`, 'success');
+        } catch (_) {
+            st.applying = false;
+            this.renderRetroactiveLateSanctionsModalBody();
+            this.notify('❌ Error de red al aplicar las sanciones retroactivas.', 'error');
+        }
     },
 
     getRoleMetadata(role) {

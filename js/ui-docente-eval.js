@@ -156,7 +156,14 @@ Object.assign(ui, {
 
             let deadlineText = 'Pendiente';
             if (isObj && rawDoc?.returnByTeacher && (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO')) {
-                deadlineText = (deadlineTs < 9999999999999 && Date.now() > deadlineTs) ? 'Fuera de plazo (Subsanación)' : 'En subsanación';
+                const subDlRow = rawDoc?.subsanacionDeadline ? String(rawDoc.subsanacionDeadline) : '';
+                const subDlTsRow = subDlRow
+                    ? ((typeof state._parseMadridDateMs === 'function') ? state._parseMadridDateMs(subDlRow, true) : Date.parse(subDlRow))
+                    : deadlineTs;
+                const shortSubRow = subDlRow.length >= 10 ? `${subDlRow.slice(8, 10)}/${subDlRow.slice(5, 7)}` : '';
+                deadlineText = (Number.isFinite(subDlTsRow) && subDlTsRow < 9999999999999 && Date.now() > subDlTsRow)
+                    ? `Fuera de plazo (Subsanación${shortSubRow ? ' · ' + shortSubRow : ''})`
+                    : `En subsanación${shortSubRow ? ' · hasta ' + shortSubRow : ''}`;
             } else if (!hasActiveDelivery || !safeUrl) {
                 deadlineText = (deadlineTs < 9999999999999 && Date.now() > deadlineTs) ? 'Vencido sin entregar' : 'Pendiente';
             } else if (deadlineTs >= 9999999999999) {
@@ -2636,6 +2643,7 @@ Object.assign(ui, {
                         ${optionsHtml}
                     </select>
                 </div>
+                ${this.renderSubsanacionDaysPickerHtml ? this.renderSubsanacionDaysPickerHtml('teacher-return-pr-days', 'teacher-return-pr-deadline-preview', 3, `<input type="number" id="teacher-return-pr-days" min="3" max="45" step="1" value="3" oninput="ui.updateSubsanacionDeadlinePreview('teacher-return-pr-days', 'teacher-return-pr-deadline-preview')" class="w-20 min-h-[44px] sm:min-h-[36px] bg-black border border-mars-cyan/60 text-white text-center font-mono text-sm font-bold px-2 py-1 rounded outline-none focus:border-white">`) : ''}
                 <div>
                     <label for="teacher-return-pr-drive-url" class="text-xs text-mars-cyan uppercase font-bold block mb-1">2. Documento con Correcciones Docentes (Opcional)</label>
                     <div class="flex flex-col sm:flex-row gap-2">
@@ -2664,6 +2672,15 @@ Object.assign(ui, {
         const matchedReason = reasonsList.find(r => r.id === rawReasonVal || r.label === rawReasonVal);
         const reasonId = matchedReason ? matchedReason.id : (rawReasonVal || 'REVISION_PENDIENTE');
         const reason = matchedReason ? matchedReason.label : (rawReasonVal || 'Subsanación requerida por el docente.');
+        const elPrDays = document.getElementById('teacher-return-pr-days');
+        const subsanacionDays = elPrDays ? parseInt(elPrDays.value, 10) : 3;
+        if (!Number.isFinite(subsanacionDays) || subsanacionDays < 3) {
+            return this.notify('El plazo mínimo de subsanación es de 3 días.', 'error');
+        }
+        const safeSubDays = Math.min(45, subsanacionDays);
+        const subDlStr = typeof state.computeMadridSubsanacionDeadline === 'function'
+            ? state.computeMadridSubsanacionDeadline(safeSubDays)
+            : '';
         const driveInputEl = document.getElementById('teacher-return-pr-drive-url');
         const rawUrl = driveInputEl ? driveInputEl.value.trim() : '';
 
@@ -2699,7 +2716,8 @@ Object.assign(ui, {
                 reasonId,
                 reasonText: reason,
                 returnDriveUrl: validatedUrl,
-                returnByTeacherRole: teacherName
+                returnByTeacherRole: teacherName,
+                subsanacionDays: safeSubDays
             });
         } catch (_) {
             res = { ok: false, success: false, error: 'Error de conexión' };
@@ -2730,6 +2748,12 @@ Object.assign(ui, {
         livePr.returnReason = reason;
         livePr.returnDriveUrl = validatedUrl || null;
         livePr.returnedByTeacher = teacherName;
+        const serverPrSubDl = res?.company?.deliverables?.[dKey]?.subsanacionDeadline || subDlStr;
+        const serverPrSubDays = Number(res?.company?.deliverables?.[dKey]?.subsanacionDays) >= 3
+            ? Number(res.company.deliverables[dKey].subsanacionDays)
+            : safeSubDays;
+        livePr.subsanacionDays = serverPrSubDays;
+        if (serverPrSubDl) livePr.subsanacionDeadline = serverPrSubDl;
         livePr.returnedAt = nowTs;
         livePr.updatedAt = nowTs;
         liveCo.deliverables = liveCo.deliverables || {};
@@ -2745,6 +2769,9 @@ Object.assign(ui, {
             returnDriveUrl: validatedUrl || null,
             resubmittedAfterTeacherReturn: false,
             wasTeacherReturned: false,
+            subsanacionDays: serverPrSubDays,
+            ...(serverPrSubDl ? { subsanacionDeadline: serverPrSubDl } : {}),
+            returnedAt: new Date(nowTs).toISOString(),
             updatedAt: new Date(nowTs).toISOString()
         };
 
@@ -2763,7 +2790,10 @@ Object.assign(ui, {
 
         const isMarketingPhase = String(phaseKey) === 'II';
         const pieceLabel = isMarketingPhase ? 'el Anuncio publicitario de Fase II' : `la Nota de Prensa de Fase ${phaseKey} (DOC_15)`;
-        const notifMsg = `El docente (${teacherName}) requiere subsanar ${pieceLabel}. Motivo: ${reason}`;
+        const prDlLabel = (serverPrSubDl && typeof state.formatSubsanacionDeadlineLabel === 'function')
+            ? state.formatSubsanacionDeadlineLabel(serverPrSubDl)
+            : serverPrSubDl;
+        const notifMsg = `El docente (${teacherName}) requiere subsanar ${pieceLabel}.${prDlLabel ? ` Plazo hasta el ${prDlLabel} (${serverPrSubDays} días).` : ''} Motivo: ${reason}`;
         const delivTarget = { view: 'role_deliverables', section: 'deliverables', docKey: dKey, phase: phaseKey };
         this.pushNotification(coId, 'CEO', notifMsg, 'warning', delivTarget);
         this.pushNotification(coId, 'MARKETING', notifMsg, 'warning', delivTarget);
@@ -5038,7 +5068,7 @@ Object.assign(ui, {
         return items;
     },
 
-    async _returnDeliverableForDrivePerms(item) {
+    async _returnDeliverableForDrivePerms(item, subsanacionDays = 3) {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) {
             return { ok: false, error: 'Acceso restringido a Coordinación.' };
         }
@@ -5051,6 +5081,10 @@ Object.assign(ui, {
                 return { ok: false, error: 'Este entregable ya fue calificado, devuelto o publicado.' };
             }
         }
+        const safeSubDays = Math.max(3, Math.min(45, parseInt(subsanacionDays, 10) || 3));
+        const subDlStr = typeof state.computeMadridSubsanacionDeadline === 'function'
+            ? state.computeMadridSubsanacionDeadline(safeSubDays)
+            : '';
         const reasonId = 'PERMISOS_BLOQUEADOS';
         const reasonText = 'Documento sin permisos de acceso/lectura para el equipo docente';
         const teacherRoleLabel = state.user?.role || 'COORD';
@@ -5065,6 +5099,7 @@ Object.assign(ui, {
                 reasonText,
                 returnDriveUrl: '',
                 returnByTeacherRole: teacherRoleLabel,
+                subsanacionDays: safeSubDays,
                 onlyIfUngradedPending: true
             });
         } catch (e) {
@@ -5076,6 +5111,10 @@ Object.assign(ui, {
         }
 
         const liveCo = state.data?.companies?.[item.cid];
+        const serverSubDl = revRes?.company?.deliverables?.[item.docKey]?.subsanacionDeadline || subDlStr;
+        const serverSubDays = Number(revRes?.company?.deliverables?.[item.docKey]?.subsanacionDays) >= 3
+            ? Number(revRes.company.deliverables[item.docKey].subsanacionDays)
+            : safeSubDays;
         if (liveCo) {
             liveCo.deliverables = liveCo.deliverables || {};
             const prevDoc = liveCo.deliverables[item.docKey];
@@ -5097,6 +5136,9 @@ Object.assign(ui, {
                 resubmittedAfterTeacherReturn: false,
                 resubmittedAt: null,
                 wasTeacherReturned: false,
+                subsanacionDays: serverSubDays,
+                ...(serverSubDl ? { subsanacionDeadline: serverSubDl } : {}),
+                returnedAt: new Date(monoMs).toISOString(),
                 updatedAt: new Date(monoMs).toISOString()
             };
             if (item.isPressRelease && item.prPhase) {
@@ -5110,6 +5152,8 @@ Object.assign(ui, {
                     returnDriveUrl: null,
                     returnedByTeacher: teacherRoleLabel,
                     resubmittedAfterTeacherReturn: false,
+                    subsanacionDays: serverSubDays,
+                    ...(serverSubDl ? { subsanacionDeadline: serverSubDl } : {}),
                     returnedAt: monoMs,
                     updatedAt: monoMs
                 };
@@ -5126,11 +5170,15 @@ Object.assign(ui, {
         const docName = def ? (def.shortName || def.name) : (item.docLabel || item.docKey);
         const targetRole = def ? (def.role === 'OPERACIONES' ? 'OPERACIONES_IA' : def.role) : null;
         if (typeof this.pushNotification === 'function') {
+            const driveSubDlLbl = (serverSubDl && typeof state.formatSubsanacionDeadlineLabel === 'function')
+                ? state.formatSubsanacionDeadlineLabel(serverSubDl)
+                : serverSubDl;
+            const driveDeadlineTxt = driveSubDlLbl ? ` Plazo hasta el ${driveSubDlLbl} (${serverSubDays} días).` : '';
             if (targetRole && targetRole !== 'CEO') {
                 this.pushNotification(
                     item.cid,
                     targetRole,
-                    `Coordinación (${teacherRoleLabel}) ha devuelto "${docName}" para subsanación por permisos de Google Drive incorrectos. Pon acceso «Fomento centros de enseñanza (Lector)» y reenvía.`,
+                    `Coordinación (${teacherRoleLabel}) ha devuelto "${docName}" para subsanación por permisos de Google Drive incorrectos.${driveDeadlineTxt} Pon acceso «Fomento centros de enseñanza (Lector)» y reenvía.`,
                     'error',
                     { view: 'role_deliverables', section: 'deliverables', docKey: item.docKey }
                 );
@@ -5138,7 +5186,7 @@ Object.assign(ui, {
             this.pushNotification(
                 item.cid,
                 'CEO',
-                `Coordinación (${teacherRoleLabel}) ha devuelto "${docName}" por permisos de Google Drive incorrectos. Revisa que esté en «Fomento centros de enseñanza (Lector)».`,
+                `Coordinación (${teacherRoleLabel}) ha devuelto "${docName}" por permisos de Google Drive incorrectos.${driveDeadlineTxt} Revisa que esté en «Fomento centros de enseñanza (Lector)».`,
                 'error',
                 { view: 'role_deliverables', section: 'deliverables', docKey: item.docKey }
             );
@@ -5351,6 +5399,7 @@ Object.assign(ui, {
         if (!st.disabled && st.broken.length > 0 && !st.returnReport) {
             html += `
             <div class="space-y-2">
+                ${this.renderSubsanacionDaysPickerHtml ? this.renderSubsanacionDaysPickerHtml('coord-drive-audit-days', 'coord-drive-audit-days-preview', st.subsanacionDays || 3, `<input type="number" id="coord-drive-audit-days" min="3" max="45" step="1" value="${Math.max(3, Math.min(45, parseInt(st.subsanacionDays, 10) || 3))}" oninput="ui.updateSubsanacionDeadlinePreview('coord-drive-audit-days', 'coord-drive-audit-days-preview')" class="w-20 min-h-[44px] sm:min-h-[36px] bg-black border border-mars-cyan/60 text-white text-center font-mono text-sm font-bold px-2 py-1 rounded outline-none focus:border-white">`) : ''}
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="font-bold text-red-300 uppercase text-[11px] font-mono">🔴 Entregables con permisos bloqueados o enlace roto (${st.broken.length})</span>
                     <div class="flex items-center gap-1.5">
@@ -5473,9 +5522,13 @@ Object.assign(ui, {
         const runSnapId = st ? st.runId : null;
         let okCount = 0;
         const failedItems = [];
+        const elBulkDays = document.getElementById('coord-drive-audit-days');
+        const bulkDaysRaw = elBulkDays ? parseInt(elBulkDays.value, 10) : (st?.subsanacionDays || 3);
+        const safeBulkDays = Math.max(3, Math.min(45, Number.isFinite(bulkDaysRaw) ? bulkDaysRaw : 3));
+        if (st) st.subsanacionDays = safeBulkDays;
         for (const item of targetsSnap) {
             if (runSnapId && (this._coordDriveAuditState?.runId !== runSnapId || this._coordDriveAuditState?.cancelled)) break;
-            const r = await this._returnDeliverableForDrivePerms(item);
+            const r = await this._returnDeliverableForDrivePerms(item, safeBulkDays);
             if (r && r.ok) okCount++;
             else failedItems.push(item);
         }
@@ -5534,7 +5587,7 @@ Object.assign(ui, {
                 : '';
             return this.confirmAction(
                 '↩️ Devolver por permisos de Drive',
-                `${item.companyName} · ${item.docLabel} (${statusDesc}).\nSe devolverá con el motivo oficial «Documento sin permisos de acceso/lectura para el equipo docente» y se avisará al CEO y al departamento.${dirtyWarn}`,
+                `${item.companyName} · ${item.docLabel} (${statusDesc}).\nSe devolverá con el motivo oficial «Documento sin permisos de acceso/lectura para el equipo docente» (plazo mínimo: 3 días para subsanar) y se avisará al CEO y al departamento.${dirtyWarn}`,
                 () => this.coordExpressReturnDrivePerms(true),
                 'Sí, Devolver por Permisos',
                 true

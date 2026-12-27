@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.73
+// Versión: v2.1.74
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -140,6 +140,19 @@ function parseMadridDeadlineMsServer($val): int {
         return $dt ? (($dt->getTimestamp() * 1000) + 999) : 0;
     }
     return parseMsTimestamp($trim);
+}
+
+/**
+ * Calcula la fecha límite de subsanación en Europe/Madrid (mín. 3 días, máx. 45),
+ * cerrando siempre a las 23:59 del día resultante (formato YYYY-MM-DDTHH:MM).
+ */
+function computeMadridSubsanacionDeadlineServer(int $fromMs, int $days): string {
+    $safeDays = max(3, min(45, $days));
+    $tz = new \DateTimeZone('Europe/Madrid');
+    $sec = $fromMs > 0 ? intdiv($fromMs, 1000) : time();
+    $dt = (new \DateTimeImmutable('@' . $sec))->setTimezone($tz);
+    $target = $dt->modify('+' . $safeDays . ' days')->setTime(23, 59, 0);
+    return $target->format('Y-m-d\TH:i');
 }
 
 function isoFromMsServer(int $ms): string {
@@ -1317,7 +1330,7 @@ function syncCompanyLenDeliverablesServer(array &$co, string $cid = ''): void {
         if ($deliv && ($delivUrl !== '' || !empty($deliv['returnByTeacher'])) && (!$pr || $prUrl === '' || $delivMs >= $prMs)) {
             $effPrUrl = $delivUrl !== '' ? $delivUrl : $prUrl;
             if (!empty($deliv['returnByTeacher'])) {
-                $co['pressReleases'][$ph] = array_merge($pr ?? [], [
+                $prMergedRet = array_merge($pr ?? [], [
                     'id' => $pr['id'] ?? ('PR-' . ($cid !== '' ? $cid : 'CO') . '-' . $ph),
                     'phase' => $ph,
                     'status' => 'RETURNED',
@@ -1329,10 +1342,21 @@ function syncCompanyLenDeliverablesServer(array &$co, string $cid = ''): void {
                     'resubmittedAfterTeacherReturn' => false,
                     'updatedAt' => $delivMs > 0 ? $delivMs : (int)round(microtime(true) * 1000)
                 ]);
+                if (!empty($deliv['subsanacionDeadline'])) {
+                    $prMergedRet['subsanacionDeadline'] = (string)$deliv['subsanacionDeadline'];
+                } elseif (!empty($pr['subsanacionDeadline'])) {
+                    $prMergedRet['subsanacionDeadline'] = (string)$pr['subsanacionDeadline'];
+                }
+                if (isset($deliv['subsanacionDays']) && (int)$deliv['subsanacionDays'] >= 3) {
+                    $prMergedRet['subsanacionDays'] = (int)$deliv['subsanacionDays'];
+                } elseif (isset($pr['subsanacionDays']) && (int)$pr['subsanacionDays'] >= 3) {
+                    $prMergedRet['subsanacionDays'] = (int)$pr['subsanacionDays'];
+                }
+                $co['pressReleases'][$ph] = $prMergedRet;
             } elseif (($deliv['status'] ?? '') === 'DELIVERED_TO_TEACHER' && $effPrUrl !== '') {
                 $keepPublished = ($pr && ($pr['status'] ?? '') === 'PUBLISHED' && $prUrl === $effPrUrl);
                 $tsUse = $delivMs > 0 ? $delivMs : (int)round(microtime(true) * 1000);
-                $co['pressReleases'][$ph] = array_merge($pr ?? [], [
+                $prMergedOk = array_merge($pr ?? [], [
                     'id' => $pr['id'] ?? ('PR-' . ($cid !== '' ? $cid : 'CO') . '-' . $ph),
                     'phase' => $ph,
                     'status' => $keepPublished ? 'PUBLISHED' : 'PENDING_REVIEW',
@@ -1346,6 +1370,17 @@ function syncCompanyLenDeliverablesServer(array &$co, string $cid = ''): void {
                     'publishedDate' => $pr['publishedDate'] ?? date('d/m/Y', (int)floor($tsUse / 1000)),
                     'updatedAt' => $tsUse
                 ]);
+                unset($prMergedOk['subsanacionDeadline'], $prMergedOk['subsanacionDays']);
+                if (array_key_exists('resubmittedOnTime', $deliv)) {
+                    $prMergedOk['resubmittedOnTime'] = (bool)$deliv['resubmittedOnTime'];
+                }
+                if (array_key_exists('subsanacionDelayMs', $deliv)) {
+                    $prMergedOk['subsanacionDelayMs'] = (int)$deliv['subsanacionDelayMs'];
+                }
+                if (!empty($deliv['subsanacionDeadlineUsed'])) {
+                    $prMergedOk['subsanacionDeadlineUsed'] = (string)$deliv['subsanacionDeadlineUsed'];
+                }
+                $co['pressReleases'][$ph] = $prMergedOk;
             }
         } elseif ($pr && $prUrl !== '' && (!$deliv || $delivUrl === '' || $prMs > $delivMs)) {
             $isRet = in_array((string)($pr['status'] ?? ''), ['RETURNED', 'RETURNED_BY_TEACHER'], true);
@@ -1375,6 +1410,23 @@ function syncCompanyLenDeliverablesServer(array &$co, string $cid = ''): void {
                 $resubMs = parseMsTimestamp($pr['resubmittedAt']);
                 if ($resubMs > 0) {
                     $mergedD['resubmittedAt'] = isoFromMsServer($resubMs);
+                }
+            }
+            if ($isRet) {
+                $subDlSync = (string)($pr['subsanacionDeadline'] ?? ($deliv['subsanacionDeadline'] ?? ''));
+                if ($subDlSync !== '') $mergedD['subsanacionDeadline'] = $subDlSync;
+                $subDaysSync = (int)($pr['subsanacionDays'] ?? ($deliv['subsanacionDays'] ?? 0));
+                if ($subDaysSync >= 3) $mergedD['subsanacionDays'] = $subDaysSync;
+            } else {
+                unset($mergedD['subsanacionDeadline'], $mergedD['subsanacionDays']);
+                if (array_key_exists('resubmittedOnTime', $pr)) {
+                    $mergedD['resubmittedOnTime'] = (bool)$pr['resubmittedOnTime'];
+                }
+                if (array_key_exists('subsanacionDelayMs', $pr)) {
+                    $mergedD['subsanacionDelayMs'] = (int)$pr['subsanacionDelayMs'];
+                }
+                if (!empty($pr['subsanacionDeadlineUsed'])) {
+                    $mergedD['subsanacionDeadlineUsed'] = (string)$pr['subsanacionDeadlineUsed'];
                 }
             }
             $co['deliverables'][$dKey] = $mergedD;
@@ -1469,7 +1521,11 @@ function autoEscalateCompanyDeliverablesServer(array &$co, array $config, int $n
         if ($driveUrl === '' || !isValidDriveUrlServer($driveUrl)) continue;
         if (!isDeliverableUnlockedServer($docKey, $co, $config, $nowMs)) continue;
 
-        $schedDl = $config['deliverableSchedule'][$docKey]['deadline'] ?? ($config['deadlines'][$docKey] ?? ($ownerDef['defaultDate'] ?? ''));
+        $cameFromTeacher = !empty($doc['returnByTeacher']) || !empty($doc['wasTeacherReturned']);
+        $subDlAuto = ($cameFromTeacher && !empty($doc['subsanacionDeadline'])) ? trim((string)$doc['subsanacionDeadline']) : '';
+        $schedDl = $subDlAuto !== ''
+            ? $subDlAuto
+            : ($config['deliverableSchedule'][$docKey]['deadline'] ?? ($config['deadlines'][$docKey] ?? ($ownerDef['defaultDate'] ?? '')));
         $dlMs = parseMadridDeadlineMsServer($schedDl);
         if ($dlMs <= 0) continue;
         if (($dlMs - $nowMs) >= 86400000) continue;
@@ -1482,7 +1538,6 @@ function autoEscalateCompanyDeliverablesServer(array &$co, array $config, int $n
         $prevMs = parseMsTimestamp($doc['updatedAt'] ?? 0);
         $effMs = max($nowMs, $prevMs + 1);
         $monoIso = isoFromMsServer($effMs);
-        $cameFromTeacher = !empty($doc['returnByTeacher']) || !empty($doc['wasTeacherReturned']);
 
         $doc['status'] = 'DELIVERED_TO_TEACHER';
         $doc['autoEscalatedByDeadline'] = true;
@@ -1494,8 +1549,16 @@ function autoEscalateCompanyDeliverablesServer(array &$co, array $config, int $n
         if ($cameFromTeacher) {
             $doc['resubmittedAfterTeacherReturn'] = true;
             $doc['resubmittedAt'] = $monoIso;
+            if ($subDlAuto !== '') {
+                $subDlAutoMs = parseMadridDeadlineMsServer($subDlAuto);
+                if ($subDlAutoMs > 0) {
+                    $doc['resubmittedOnTime'] = ($effMs <= $subDlAutoMs);
+                    $doc['subsanacionDeadlineUsed'] = $subDlAuto;
+                    $doc['subsanacionDelayMs'] = $effMs > $subDlAutoMs ? computeEffectiveDelayMsServer($subDlAutoMs, $effMs) : 0;
+                }
+            }
         }
-        unset($doc['returnReasonId'], $doc['returnReason'], $doc['returnDriveUrl'], $doc['returnByTeacher'], $doc['returnByTeacherRole'], $doc['wasTeacherReturned']);
+        unset($doc['returnReasonId'], $doc['returnReason'], $doc['returnDriveUrl'], $doc['returnByTeacher'], $doc['returnByTeacherRole'], $doc['wasTeacherReturned'], $doc['subsanacionDeadline'], $doc['subsanacionDays']);
         $co['deliverables'][$docKey] = $doc;
         if ($docKey === 'brandIdentity_dec' || $docKey === 'brandIdentity_apr') {
             $curBSt = strtoupper(trim((string)($co['brandApproval']['status'] ?? '')));
@@ -1566,7 +1629,12 @@ function maybeAutoEscalateDeliverablesServer(PDO $pdo, array &$decoded, ?int $no
             $u = trim((string)($d['driveUrl'] ?? ($d['url'] ?? '')));
             if ($u === '' || !isValidDriveUrlServer($u)) continue;
             if (!isDeliverableUnlockedServer($dk, $coCheck, $cfgCheck, $nowCheck)) continue;
-            $dlMs = parseMadridDeadlineMsServer($cfgCheck['deliverableSchedule'][$dk]['deadline'] ?? ($cfgCheck['deadlines'][$dk] ?? ($def['defaultDate'] ?? '')));
+            $cameTeacherCand = !empty($d['returnByTeacher']) || !empty($d['wasTeacherReturned']);
+            $subDlCand = ($cameTeacherCand && !empty($d['subsanacionDeadline'])) ? trim((string)$d['subsanacionDeadline']) : '';
+            $effDlCand = $subDlCand !== ''
+                ? $subDlCand
+                : ($cfgCheck['deliverableSchedule'][$dk]['deadline'] ?? ($cfgCheck['deadlines'][$dk] ?? ($def['defaultDate'] ?? '')));
+            $dlMs = parseMadridDeadlineMsServer($effDlCand);
             if ($dlMs > 0 && ($dlMs - $nowCheck) < 86400000) {
                 $subCeoMs = parseMsTimestamp($d['submittedToCeoAt'] ?? ($d['updatedAt'] ?? 0));
                 if ($subCeoMs > 0) {
@@ -1621,6 +1689,11 @@ function maybeAutoEscalateDeliverablesServer(PDO $pdo, array &$decoded, ?int $no
 
             $escList = autoEscalateCompanyDeliverablesServer($coMerged, $freshCfg, $nowSave, (string)$cid);
             if (!empty($escList)) {
+                if (!empty($freshCfg['autoLateSanctions'])) {
+                    foreach ($escList as $escDk) {
+                        applyAutoLateSanctionsForCompanyServer($coMerged, (string)$cid, $freshCfg, $nowSave, (string)$escDk);
+                    }
+                }
                 $changedCoIds[] = (string)$cid;
                 $freshState['companies'][$cid] = $coMerged;
                 $newCsVer = (int)($csRow['version'] ?? 0) + 1;
@@ -1691,6 +1764,348 @@ function maybeAutoEscalateDeliverablesServer(PDO $pdo, array &$decoded, ?int $no
         foreach ($allDirtyCids as $cIdDirtyOut) {
             if (isset($freshState['companies'][$cIdDirtyOut])) {
                 $decoded['companies'][$cIdDirtyOut] = $freshState['companies'][$cIdDirtyOut];
+            }
+        }
+        $decoded['sharedUpdatedAt'] = $freshState['sharedUpdatedAt'];
+        $decoded['lastUpdated'] = $freshState['lastUpdated'];
+        $decoded['version'] = $freshState['version'];
+        return true;
+    } catch (\Throwable $e) {
+        rollbackQuietly($pdo);
+        return false;
+    } finally {
+        @flock($fp, LOCK_UN);
+        @fclose($fp);
+    }
+}
+
+/**
+ * Evalúa si un entregable concreto de una empresa no-TEST merece una sanción
+ * automática Art. 12 según las reglas definitivas:
+ * - Baremo efectivo Europe/Madrid (fin de semana = 0.5x):
+ *   <= 24 h => -10 €v (Leve)
+ *   24 h - 168 h (7 días) => -100 €v (Moderada)
+ *   > 168 h (7 días) => -200 €v (Grave)
+ * - Si el alumno YA entregó tarde (firstDeliveredAt / publishedAt > deadline): aplica su tramo (-10/-100/-200).
+ * - Si el alumno NO ha entregado todavía: SOLO aplica -200 €v cuando supera > 168 h (7 días) efectivas.
+ * - Idempotente por ID determinista AUTO-SANC-ART12-<cid>-<docKey> y respeta revokedSanctionIds.
+ */
+function evaluateDeliverableLateSanctionServer(array $co, string $cid, string $docKey, array $ownerDef, array $config, int $nowMs): ?array {
+    if ($cid === '' || $docKey === '') return null;
+    if (isTestCompanyArr($co, $cid)) return null;
+
+    $sancId = 'AUTO-SANC-ART12-' . $cid . '-' . $docKey;
+    $revokedIds = is_array($co['revokedSanctionIds'] ?? null) ? array_map('strval', $co['revokedSanctionIds']) : [];
+    if (in_array($sancId, $revokedIds, true)) return null;
+
+    $sanctions = is_array($co['sanctions'] ?? null) ? $co['sanctions'] : [];
+    $hasManualArt12 = false;
+    $docLabel = (string)($ownerDef['label'] ?? $docKey);
+    $docSubj = strtoupper(trim((string)($ownerDef['subject'] ?? '')));
+    foreach ($sanctions as $s) {
+        if (!is_array($s)) continue;
+        if ((string)($s['id'] ?? '') === $sancId) {
+            return null;
+        }
+        if (empty($s['revoked']) && stripos((string)($s['article'] ?? ''), 'Art. 12') !== false) {
+            $sDocKey = trim((string)($s['docKey'] ?? ''));
+            $sSubj = strtoupper(trim((string)($s['subject'] ?? '')));
+            $sReason = (string)($s['reason'] ?? '');
+            $sCritName = (string)($s['critName'] ?? '');
+            if ($sDocKey === $docKey || ($docLabel !== '' && (stripos($sReason, $docLabel) !== false || stripos($sCritName, $docLabel) !== false)) || ($sDocKey === '' && $docSubj !== '' && $sSubj === $docSubj)) {
+                $hasManualArt12 = true;
+            }
+        }
+    }
+
+    $schedEntry = is_array($config['deliverableSchedule'][$docKey] ?? null) ? $config['deliverableSchedule'][$docKey] : [];
+    $openStr = trim((string)($schedEntry['openDate'] ?? ($ownerDef['defaultOpenDate'] ?? '')));
+    if ($openStr !== '') {
+        $openMs = parseMadridDateMsServer($openStr);
+        if ($openMs > 0 && $nowMs < $openMs) return null;
+    }
+    $dlStr = trim((string)($schedEntry['deadline'] ?? ($config['deadlines'][$docKey] ?? ($ownerDef['defaultDate'] ?? ''))));
+    $dlMs = parseMadridDeadlineMsServer($dlStr);
+    if ($dlMs <= 0) return null;
+
+    $doc = is_array($co['deliverables'][$docKey] ?? null) ? $co['deliverables'][$docKey] : null;
+    $legacyUrl = (isset($co['deliverables'][$docKey]) && is_string($co['deliverables'][$docKey])) ? trim($co['deliverables'][$docKey]) : '';
+    $lenMap = ['lenPressRelease' => 'I', 'lenAd' => 'II', 'lenReportage' => 'III', 'lenNews' => 'IV'];
+    $lenPh = $lenMap[$docKey] ?? null;
+    $pr = ($lenPh !== null && is_array($co['pressReleases'][$lenPh] ?? null)) ? $co['pressReleases'][$lenPh] : null;
+
+    $deliveredMs = 0;
+    $isDeliveredOfficially = false;
+    if ($doc !== null) {
+        $docSt = strtoupper(trim((string)($doc['status'] ?? '')));
+        $docUrl = trim((string)($doc['driveUrl'] ?? ($doc['url'] ?? '')));
+        $firstDelivMs = parseMsTimestamp($doc['firstDeliveredAt'] ?? 0);
+        if ($firstDelivMs > 0) {
+            $deliveredMs = $firstDelivMs;
+            $isDeliveredOfficially = true;
+        } elseif ($docUrl !== '' && in_array($docSt, ['DELIVERED_TO_TEACHER', 'REVIEWED', 'ACCEPTED', 'GRADED', 'APPROVED'], true)) {
+            $deliveredMs = parseMsTimestamp($doc['updatedAt'] ?? 0);
+            $isDeliveredOfficially = ($deliveredMs > 0);
+        }
+    } elseif ($legacyUrl !== '') {
+        return null;
+    }
+    if (!$isDeliveredOfficially && $pr !== null) {
+        $prSt = strtoupper(trim((string)($pr['status'] ?? '')));
+        $prUrl = trim((string)($pr['driveUrl'] ?? ($pr['docUrl'] ?? '')));
+        if ($prUrl !== '' && in_array($prSt, ['PUBLISHED', 'PENDING_REVIEW', 'RETURNED', 'RETURNED_BY_TEACHER'], true)) {
+            $prTs = parseMsTimestamp($pr['publishedAt'] ?? ($pr['updatedAt'] ?? 0));
+            if ($prTs > 0) {
+                $deliveredMs = $prTs;
+                $isDeliveredOfficially = true;
+            }
+        }
+    }
+
+    if ($isDeliveredOfficially) {
+        if ($deliveredMs <= $dlMs) return null;
+        $effMs = computeEffectiveDelayMsServer($dlMs, $deliveredMs);
+        if ($effMs <= 0) return null;
+        $effHours = $effMs / 3600000.0;
+        if ($effHours <= 24.0) {
+            $amount = -10.0;
+            $tier = 'Leve';
+        } elseif ($effHours <= 168.0) {
+            $amount = -100.0;
+            $tier = 'Moderada';
+        } else {
+            $amount = -200.0;
+            $tier = 'Grave';
+        }
+        return [
+            'sancId' => $sancId,
+            'cid' => $cid,
+            'companyName' => (string)($co['name'] ?? $cid),
+            'classGroup' => strtoupper(trim((string)($co['classGroup'] ?? 'A'))),
+            'docKey' => $docKey,
+            'docLabel' => $docLabel,
+            'subject' => $docSubj,
+            'phase' => (string)($ownerDef['phase'] ?? 'I'),
+            'mode' => 'DELIVERED_LATE',
+            'deadlineStr' => $dlStr,
+            'deadlineMs' => $dlMs,
+            'deliveredMs' => $deliveredMs,
+            'effDelayMs' => $effMs,
+            'effHours' => round($effHours, 2),
+            'delayLabel' => formatEffectiveDelayLabelServer($effMs),
+            'amount' => $amount,
+            'tier' => $tier,
+            'hasManualArt12' => $hasManualArt12
+        ];
+    }
+
+    if ($nowMs <= $dlMs) return null;
+    $effMs = computeEffectiveDelayMsServer($dlMs, $nowMs);
+    $effHours = $effMs / 3600000.0;
+    if ($effHours <= 168.0) return null;
+
+    return [
+        'sancId' => $sancId,
+        'cid' => $cid,
+        'companyName' => (string)($co['name'] ?? $cid),
+        'classGroup' => strtoupper(trim((string)($co['classGroup'] ?? 'A'))),
+        'docKey' => $docKey,
+        'docLabel' => $docLabel,
+        'subject' => $docSubj,
+        'phase' => (string)($ownerDef['phase'] ?? 'I'),
+        'mode' => 'MISSING_OVER_7D',
+        'deadlineStr' => $dlStr,
+        'deadlineMs' => $dlMs,
+        'deliveredMs' => 0,
+        'effDelayMs' => $effMs,
+        'effHours' => round($effHours, 2),
+        'delayLabel' => formatEffectiveDelayLabelServer($effMs),
+        'amount' => -200.0,
+        'tier' => 'Grave',
+        'hasManualArt12' => $hasManualArt12
+    ];
+}
+
+function applyAutoLateSanctionToCompanyServer(array &$co, array $candidate, int $nowMs, bool $isRetroactive = false): bool {
+    $sancId = (string)($candidate['sancId'] ?? '');
+    if ($sancId === '') return false;
+    $co['sanctions'] = is_array($co['sanctions'] ?? null) ? $co['sanctions'] : [];
+    $co['revokedSanctionIds'] = is_array($co['revokedSanctionIds'] ?? null) ? $co['revokedSanctionIds'] : [];
+    if (in_array($sancId, array_map('strval', $co['revokedSanctionIds']), true)) return false;
+    foreach ($co['sanctions'] as $exS) {
+        if (is_array($exS) && (string)($exS['id'] ?? '') === $sancId) return false;
+    }
+
+    $co['ledger'] = is_array($co['ledger'] ?? null) ? $co['ledger'] : [];
+    $txId = 'TX-' . $sancId;
+    $amount = (float)($candidate['amount'] ?? 0);
+    if (!in_array($amount, [-10.0, -100.0, -200.0], true)) return false;
+
+    $docLabel = (string)($candidate['docLabel'] ?? $candidate['docKey']);
+    $delayLabel = (string)($candidate['delayLabel'] ?? '');
+    $tier = (string)($candidate['tier'] ?? 'Grave');
+    $mode = (string)($candidate['mode'] ?? 'DELIVERED_LATE');
+    $article = 'Art. 12: Incumplimiento de cronograma y plazos oficiales de entrega';
+    $reason = ($mode === 'MISSING_OVER_7D')
+        ? "Retraso automático (> 7 días efectivos sin entregar): {$docLabel} ({$delayLabel} desde el cierre oficial)."
+        : "Entrega tardía automática ({$tier}): {$docLabel} (+{$delayLabel} efectivos sobre el cierre oficial).";
+    $agency = 'Tribunal Supremo de la AEE';
+
+    $runningBal = 0.0;
+    foreach ($co['ledger'] as $tx) {
+        if (is_array($tx)) $runningBal += (float)($tx['delta'] ?? 0);
+    }
+    $newBal = round($runningBal + $amount, 2);
+
+    array_unshift($co['ledger'], [
+        'id' => $txId,
+        'tx_id' => $txId,
+        'date' => date('d/m/Y, H:i:s'),
+        'concept' => "[MULTA AUTO] Art. 12 - {$docLabel} ({$delayLabel})",
+        'dept' => 'DOCENTE_AEE',
+        'delta' => $amount,
+        'timestamp' => $nowMs,
+        'updatedAt' => $nowMs,
+        'final' => $newBal
+    ]);
+    $co['balance'] = $newBal;
+
+    array_unshift($co['sanctions'], [
+        'id' => $sancId,
+        'date' => date('d/m/Y, H:i:s'),
+        'timestamp' => $nowMs,
+        'createdAt' => $nowMs,
+        'agency' => $agency,
+        'issuedBy' => $isRetroactive ? 'COORD_RETRO_AUTO' : 'SISTEMA_AUTO',
+        'article' => $article,
+        'reason' => $reason,
+        'amount' => $amount,
+        'gradePenalty' => 0.0,
+        'subject' => ($candidate['subject'] !== '' ? $candidate['subject'] : null),
+        'docKey' => (string)$candidate['docKey'],
+        'critId' => null,
+        'critName' => $docLabel,
+        'gradePenaltyApplied' => false,
+        'autoGenerated' => true,
+        'revoked' => false,
+        'withdrawalRequest' => null,
+        'ledgerTxId' => $txId,
+        'updatedAt' => $nowMs
+    ]);
+
+    pushCompanyNotificationServer(
+        $co,
+        'ALL',
+        "⚖️ SANCIÓN AUTOMÁTICA ART. 12 ({$tier}): {$amount} €v — {$reason}",
+        'error',
+        $nowMs,
+        ['view' => 'resolutions', 'anchorId' => 'crisis-resolutions-panel']
+    );
+    return true;
+}
+
+function applyAutoLateSanctionsForCompanyServer(array &$co, string $cid, array $config, int $nowMs, ?string $onlyDocKey = null): int {
+    if (empty($config['autoLateSanctions'])) return 0;
+    if (isTestCompanyArr($co, $cid)) return 0;
+    $ownerMap = getDeliverableOwnerMapServer();
+    $applied = 0;
+    if ($onlyDocKey !== null && $onlyDocKey !== '') {
+        if (!isset($ownerMap[$onlyDocKey])) return 0;
+        $cand = evaluateDeliverableLateSanctionServer($co, $cid, $onlyDocKey, $ownerMap[$onlyDocKey], $config, $nowMs);
+        if ($cand && applyAutoLateSanctionToCompanyServer($co, $cand, $nowMs, false)) {
+            $applied++;
+        }
+        return $applied;
+    }
+    foreach ($ownerMap as $dk => $def) {
+        $cand = evaluateDeliverableLateSanctionServer($co, $cid, $dk, $def, $config, $nowMs);
+        if ($cand && applyAutoLateSanctionToCompanyServer($co, $cand, $nowMs, false)) {
+            $applied++;
+        }
+    }
+    return $applied;
+}
+
+function maybeApplyAutoLateSanctionsServer(PDO $pdo, array &$decoded, ?int $nowMs = null): bool {
+    $cfgCheck = is_array($decoded['config'] ?? null) ? $decoded['config'] : [];
+    if (empty($cfgCheck['autoLateSanctions'])) return false;
+    if (empty($decoded['companies']) || !is_array($decoded['companies'])) return false;
+
+    $nowCheck = $nowMs ?? (int)round(microtime(true) * 1000);
+    $ownerMap = getDeliverableOwnerMapServer();
+    $hasCandidate = false;
+    foreach ($decoded['companies'] as $cidCheck => $coCheck) {
+        if (!is_array($coCheck) || isTestCompanyArr($coCheck, (string)$cidCheck)) continue;
+        foreach ($ownerMap as $dk => $def) {
+            if (evaluateDeliverableLateSanctionServer($coCheck, (string)$cidCheck, $dk, $def, $cfgCheck, $nowCheck) !== null) {
+                $hasCandidate = true;
+                break 2;
+            }
+        }
+    }
+    if (!$hasCandidate) return false;
+
+    $lockPath = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'marsket_autolate.lock';
+    $fp = @fopen($lockPath, 'c');
+    if (!$fp) return false;
+    if (!@flock($fp, LOCK_EX | LOCK_NB)) {
+        @fclose($fp);
+        return false;
+    }
+    try {
+        beginImmediateTx($pdo);
+        $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+        $row = $stmt ? $stmt->fetch() : null;
+        if ($stmt) $stmt->closeCursor();
+        $freshState = ($row && !empty($row['data'])) ? json_decode($row['data'], true) : null;
+        if (!is_array($freshState) || empty($freshState['config']['autoLateSanctions']) || empty($freshState['companies'])) {
+            rollbackQuietly($pdo);
+            return false;
+        }
+        $freshCfg = is_array($freshState['config'] ?? null) ? $freshState['config'] : [];
+        $nowSave = $nowMs ?? (int)round(microtime(true) * 1000);
+        $changedCoIds = [];
+
+        $csStmt = $pdo->prepare("SELECT data, version FROM company_state WHERE company_id = :cid");
+        $csUpd = $pdo->prepare("INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at) VALUES (:cid, :data, :ver, CURRENT_TIMESTAMP)");
+        $dismIds = is_array($freshState['dismissedNotificationIds'] ?? null) ? $freshState['dismissedNotificationIds'] : [];
+        $recHist = is_array($freshState['recordHistory'] ?? null) ? $freshState['recordHistory'] : [];
+
+        foreach ($freshState['companies'] as $cid => $sCo) {
+            if (!is_array($sCo) || isTestCompanyArr($sCo, (string)$cid)) continue;
+            $csStmt->execute([':cid' => (string)$cid]);
+            $csRow = $csStmt->fetch();
+            $csStmt->closeCursor();
+            $csData = ($csRow && !empty($csRow['data'])) ? json_decode($csRow['data'], true) : null;
+            $coMerged = is_array($csData)
+                ? reconcileCompanyFromStateToCompanyState($sCo, $csData, $dismIds, $recHist, (string)$cid, false, $freshState)
+                : $sCo;
+            $countApp = applyAutoLateSanctionsForCompanyServer($coMerged, (string)$cid, $freshCfg, $nowSave, null);
+            if ($countApp > 0) {
+                $coMerged['updatedAt'] = $nowSave;
+                $changedCoIds[] = (string)$cid;
+                $freshState['companies'][$cid] = $coMerged;
+                $csUpd->execute([
+                    ':cid' => (string)$cid,
+                    ':data' => json_encode($coMerged, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    ':ver' => (int)($csRow['version'] ?? 0) + 1
+                ]);
+            }
+        }
+        if (empty($changedCoIds)) {
+            rollbackQuietly($pdo);
+            return false;
+        }
+        $freshState['sharedUpdatedAt'] = $nowSave;
+        $freshState['lastUpdated'] = $nowSave;
+        $freshState['version'] = ((int)($freshState['version'] ?? 0)) + 1;
+        $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'")
+            ->execute([':data' => json_encode($freshState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+        syncStateMeta($pdo, $freshState);
+        commitTx($pdo);
+        foreach ($changedCoIds as $cIdOut) {
+            if (isset($freshState['companies'][$cIdOut])) {
+                $decoded['companies'][$cIdOut] = $freshState['companies'][$cIdOut];
             }
         }
         $decoded['sharedUpdatedAt'] = $freshState['sharedUpdatedAt'];
@@ -4283,6 +4698,9 @@ try {
                             $prRef['updatedAt'] = $nowMs;
                             $currentState['companies'][$nCid]['pressReleases'][$doc15Ph] = $prRef;
                             syncCompanyLenDeliverablesServer($currentState['companies'][$nCid], (string)$nCid);
+                            if (!empty($currentState['config']['autoLateSanctions']) && $dKeyOrb !== '') {
+                                applyAutoLateSanctionsForCompanyServer($currentState['companies'][$nCid], (string)$nCid, $currentState['config'], $nowMs, $dKeyOrb);
+                            }
                             $currentState['companies'][$nCid]['updatedAt'] = $nowMs;
                             $orbitaMutatedCids[$nCid] = true;
                         }
@@ -6009,6 +6427,9 @@ try {
                     $serverETag = 'W/"v-' . (string)($decoded['version'] ?? $version) . '-' . (string)($decoded['config']['updatedAt'] ?? $cu) . '-s' . (string)($decoded['sharedUpdatedAt'] ?? $su) . '-' . $readerScope . '"';
                 }
                 if (maybeAutoEscalateDeliverablesServer($pdo, $decoded)) {
+                    $serverETag = 'W/"v-' . (string)($decoded['version'] ?? $version) . '-' . (string)($decoded['config']['updatedAt'] ?? $cu) . '-s' . (string)($decoded['sharedUpdatedAt'] ?? $su) . '-' . $readerScope . '"';
+                }
+                if (maybeApplyAutoLateSanctionsServer($pdo, $decoded)) {
                     $serverETag = 'W/"v-' . (string)($decoded['version'] ?? $version) . '-' . (string)($decoded['config']['updatedAt'] ?? $cu) . '-s' . (string)($decoded['sharedUpdatedAt'] ?? $su) . '-' . $readerScope . '"';
                 }
                 $ffRaw = normalizeFeatureFlagsServer($decoded['config']['featureFlags'] ?? []);
@@ -8223,6 +8644,8 @@ try {
                     else unset($incCfg['peerEvalPhase']);
                     if (array_key_exists('peerEvalPhaseUpdatedAt', $currCfg)) $incCfg['peerEvalPhaseUpdatedAt'] = $currCfg['peerEvalPhaseUpdatedAt'];
                     else unset($incCfg['peerEvalPhaseUpdatedAt']);
+                    if (array_key_exists('autoLateSanctions', $currCfg)) $incCfg['autoLateSanctions'] = $currCfg['autoLateSanctions'];
+                    else unset($incCfg['autoLateSanctions']);
                 } else {
                     $srvPeUpd = (int)($currCfg['peerEvalPhaseUpdatedAt'] ?? 0);
                     $incPeUpd = (int)($incCfg['peerEvalPhaseUpdatedAt'] ?? 0);
@@ -12622,14 +13045,31 @@ try {
                     }
                 }
                 // Flags de subsanación docente: 100% autoritativos de servidor (solo si $prevTeacherReturned es true)
+                $prevSubDlSub = trim((string)($existingDoc['subsanacionDeadline'] ?? ''));
+                $prevSubDaysSub = (int)($existingDoc['subsanacionDays'] ?? 0);
                 if ($status === 'DELIVERED_TO_TEACHER' && $prevTeacherReturned) {
                     $newDelivObj['resubmittedAfterTeacherReturn'] = true;
                     $newDelivObj['resubmittedAt'] = $monoDelivIso;
+                    if ($prevSubDlSub !== '') {
+                        $prevSubDlMsSub = parseMadridDeadlineMsServer($prevSubDlSub);
+                        if ($prevSubDlMsSub > 0) {
+                            $effResubMsSub = parseMsTimestamp($monoDelivIso);
+                            $newDelivObj['resubmittedOnTime'] = ($effResubMsSub <= $prevSubDlMsSub);
+                            $newDelivObj['subsanacionDeadlineUsed'] = $prevSubDlSub;
+                            $newDelivObj['subsanacionDelayMs'] = $effResubMsSub > $prevSubDlMsSub ? computeEffectiveDelayMsServer($prevSubDlMsSub, $effResubMsSub) : 0;
+                        }
+                    }
                 } elseif (in_array($status, ['SUBMITTED_TO_CEO', 'EN_TALLER_OPERARIO', 'DEVUELTO_A_TECNICO', 'DRAFT_TECNICO'], true) && $prevTeacherReturned) {
                     $newDelivObj['wasTeacherReturned'] = true;
                     $tRole = trim((string)($prevTeacherRole ?? ''));
                     if ($tRole !== '') {
                         $newDelivObj['returnByTeacherRole'] = $tRole;
+                    }
+                    if ($prevSubDlSub !== '') {
+                        $newDelivObj['subsanacionDeadline'] = $prevSubDlSub;
+                    }
+                    if ($prevSubDaysSub >= 3) {
+                        $newDelivObj['subsanacionDays'] = $prevSubDaysSub;
                     }
                 }
                 if ($rawKey === 'hoja_taller_fyq') {
@@ -12644,6 +13084,9 @@ try {
                     syncBrandApprovalFromDeliverableServer($co, (string)$cid, $rawKey, $driveUrl, $targetBrandSt, $now);
                 }
                 syncCompanyLenDeliverablesServer($co, (string)$cid);
+                if ($status === 'DELIVERED_TO_TEACHER' && !empty($actionStateCtx['config']['autoLateSanctions'])) {
+                    applyAutoLateSanctionsForCompanyServer($co, (string)$cid, $actionStateCtx['config'], $now, $rawKey);
+                }
                 break;
 
             case 'CEO_REVIEW_DELIVERABLE':
@@ -12747,6 +13190,7 @@ try {
                 $ceoBomCountNow = is_array($co['bom'] ?? null) ? count($co['bom']) : 0;
                 if ($subAction === 'APPROVE') {
                     $cameFromTeacher = is_array($currentDoc) && (!empty($currentDoc['returnByTeacher']) || !empty($currentDoc['wasTeacherReturned']));
+                    $prevSubDlCeo = (is_array($currentDoc) && !empty($currentDoc['subsanacionDeadline'])) ? trim((string)$currentDoc['subsanacionDeadline']) : '';
                     if (is_string($currentDoc)) {
                         $currentDoc = ['driveUrl' => $currentDoc, 'status' => 'DELIVERED_TO_TEACHER', 'updatedAt' => $monoIso];
                     } else {
@@ -12754,12 +13198,21 @@ try {
                         if (empty($currentDoc['firstDeliveredAt'])) {
                             $currentDoc['firstDeliveredAt'] = $monoIso;
                         }
-                        unset($currentDoc['returnReasonId'], $currentDoc['returnReason'], $currentDoc['returnDriveUrl'], $currentDoc['returnByTeacher'], $currentDoc['returnByTeacherRole'], $currentDoc['wasTeacherReturned'], $currentDoc['autoEscalatedByDeadline'], $currentDoc['autoEscalatedAt'], $currentDoc['submittedToCeoAt']);
+                        unset($currentDoc['returnReasonId'], $currentDoc['returnReason'], $currentDoc['returnDriveUrl'], $currentDoc['returnByTeacher'], $currentDoc['returnByTeacherRole'], $currentDoc['wasTeacherReturned'], $currentDoc['autoEscalatedByDeadline'], $currentDoc['autoEscalatedAt'], $currentDoc['submittedToCeoAt'], $currentDoc['subsanacionDeadline'], $currentDoc['subsanacionDays']);
                         $currentDoc['updatedAt'] = $monoIso;
                     }
                     if ($cameFromTeacher) {
                         $currentDoc['resubmittedAfterTeacherReturn'] = true;
                         $currentDoc['resubmittedAt'] = $monoIso;
+                        if ($prevSubDlCeo !== '') {
+                            $prevSubDlMsCeo = parseMadridDeadlineMsServer($prevSubDlCeo);
+                            if ($prevSubDlMsCeo > 0) {
+                                $effCeoMs = parseMsTimestamp($monoIso);
+                                $currentDoc['resubmittedOnTime'] = ($effCeoMs <= $prevSubDlMsCeo);
+                                $currentDoc['subsanacionDeadlineUsed'] = $prevSubDlCeo;
+                                $currentDoc['subsanacionDelayMs'] = $effCeoMs > $prevSubDlMsCeo ? computeEffectiveDelayMsServer($prevSubDlMsCeo, $effCeoMs) : 0;
+                            }
+                        }
                     }
                     if ($rawKey === 'brandIdentity_dec' || $rawKey === 'brandIdentity_apr') {
                         $brandDocUrl = trim((string)($currentDoc['driveUrl'] ?? ($currentDoc['url'] ?? '')));
@@ -12784,6 +13237,7 @@ try {
                     }
                 } elseif ($subAction === 'RESUBMIT_TO_TEACHER') {
                     $newUrl = trim((string)($inner['driveUrl'] ?? ''));
+                    $prevSubDlResub = (is_array($currentDoc) && !empty($currentDoc['subsanacionDeadline'])) ? trim((string)$currentDoc['subsanacionDeadline']) : '';
                     if (is_string($currentDoc)) {
                         $currentDoc = [
                             'driveUrl' => $newUrl !== '' ? $newUrl : $currentDoc,
@@ -12803,7 +13257,16 @@ try {
                         $currentDoc['resubmittedAfterTeacherReturn'] = true;
                         $currentDoc['resubmittedAt'] = $monoIso;
                         $currentDoc['updatedAt'] = $monoIso;
-                        unset($currentDoc['returnReasonId'], $currentDoc['returnReason'], $currentDoc['returnDriveUrl'], $currentDoc['returnByTeacher'], $currentDoc['returnByTeacherRole'], $currentDoc['wasTeacherReturned'], $currentDoc['autoEscalatedByDeadline'], $currentDoc['autoEscalatedAt'], $currentDoc['submittedToCeoAt']);
+                        unset($currentDoc['returnReasonId'], $currentDoc['returnReason'], $currentDoc['returnDriveUrl'], $currentDoc['returnByTeacher'], $currentDoc['returnByTeacherRole'], $currentDoc['wasTeacherReturned'], $currentDoc['autoEscalatedByDeadline'], $currentDoc['autoEscalatedAt'], $currentDoc['submittedToCeoAt'], $currentDoc['subsanacionDeadline'], $currentDoc['subsanacionDays']);
+                    }
+                    if ($prevSubDlResub !== '') {
+                        $prevSubDlMsResub = parseMadridDeadlineMsServer($prevSubDlResub);
+                        if ($prevSubDlMsResub > 0) {
+                            $effResubMs = parseMsTimestamp($monoIso);
+                            $currentDoc['resubmittedOnTime'] = ($effResubMs <= $prevSubDlMsResub);
+                            $currentDoc['subsanacionDeadlineUsed'] = $prevSubDlResub;
+                            $currentDoc['subsanacionDelayMs'] = $effResubMs > $prevSubDlMsResub ? computeEffectiveDelayMsServer($prevSubDlMsResub, $effResubMs) : 0;
+                        }
                     }
                     if ($rawKey === 'brandIdentity_dec' || $rawKey === 'brandIdentity_apr') {
                         $brandDocUrlResub = trim((string)($currentDoc['driveUrl'] ?? ($currentDoc['url'] ?? '')));
@@ -12906,6 +13369,9 @@ try {
                     exit;
                 }
                 syncCompanyLenDeliverablesServer($co, (string)$cid);
+                if ($subAction === 'APPROVE' && !empty($actionStateCtx['config']['autoLateSanctions'])) {
+                    applyAutoLateSanctionsForCompanyServer($co, (string)$cid, $actionStateCtx['config'], $now, $rawKey);
+                }
                 break;
 
             case 'DOCENTE_REVIEW_DELIVERABLE':
@@ -13006,6 +13472,15 @@ try {
                     echo json_encode(['error' => 'INVALID_DRIVE_URL', 'message' => 'El enlace de corrección debe ser una URL válida de Google Drive.']);
                     exit;
                 }
+                $rawSubDays = array_key_exists('subsanacionDays', $inner) ? (int)$inner['subsanacionDays'] : 3;
+                if (array_key_exists('subsanacionDays', $inner) && $rawSubDays < 3) {
+                    rollbackQuietly($pdo);
+                    http_response_code(400);
+                    echo json_encode(['error' => 'INVALID_SUBSANACION_DAYS', 'message' => 'El plazo mínimo de subsanación es de 3 días.'], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+                $subsanacionDays = max(3, min(45, $rawSubDays));
+                $subsanacionDeadline = computeMadridSubsanacionDeadlineServer($retMs, $subsanacionDays);
                 $rawReturnBy = trim((string)($inner['returnByTeacherRole'] ?? ''));
                 $returnByTeacherRole = (!$isCoord && $actorTeacherRoleDoc !== '')
                     ? $actorTeacherRoleDoc
@@ -13020,6 +13495,9 @@ try {
                     'returnByTeacher' => true,
                     'returnByTeacherRole' => $resolvedRetTeacher,
                     'returnCount' => ((int)(is_array($currentDoc) ? ($currentDoc['returnCount'] ?? 0) : 0)) + 1,
+                    'subsanacionDays' => $subsanacionDays,
+                    'subsanacionDeadline' => $subsanacionDeadline,
+                    'returnedAt' => isoMsNow($retMs),
                     'updatedAt' => isoMsNow($retMs)
                 ];
                 if (is_array($currentDoc)) {
@@ -13040,6 +13518,8 @@ try {
                         'returnDriveUrl' => $returnDriveUrl !== '' ? $returnDriveUrl : null,
                         'returnedByTeacher' => $resolvedRetTeacher,
                         'resubmittedAfterTeacherReturn' => false,
+                        'subsanacionDays' => $subsanacionDays,
+                        'subsanacionDeadline' => $subsanacionDeadline,
                         'returnedAt' => $retMs,
                         'updatedAt' => $retMs
                     ]);
@@ -16923,6 +17403,168 @@ try {
     // -------------------------------------------------------------------------
     // E1a. ENDPOINT ATÓMICO: /api/admin/reconcile-contracts (Solo Coordinación)
     // -------------------------------------------------------------------------
+    // -------------------------------------------------------------------------
+    // A3b. ENDPOINT: /api/admin/late-sanctions (Art. 12 automático y retroactivo)
+    // -------------------------------------------------------------------------
+    if ($endpoint === 'admin/late-sanctions') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $auth = verifySession($pdo);
+        if (empty($auth['isCoordinator'])) {
+            http_response_code(403);
+            echo json_encode(['error' => 'COORD_ONLY', 'message' => 'Solo Coordinación puede gestionar sanciones automáticas Art. 12.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $body = decodeJsonArray($rawInput);
+        $op = strtoupper(trim((string)($body['op'] ?? 'SCAN')));
+        $nowMs = (int)round(microtime(true) * 1000);
+
+        if ($op === 'SET_AUTO') {
+            $enabled = !empty($body['enabled']);
+            beginImmediateTx($pdo);
+            $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+            $row = $stmt ? $stmt->fetch() : null;
+            if ($stmt) $stmt->closeCursor();
+            $currentState = $row ? json_decode($row['data'], true) : [];
+            if (!is_array($currentState)) $currentState = [];
+            $currentState['config'] = is_array($currentState['config'] ?? null) ? $currentState['config'] : [];
+            $currentState['config']['autoLateSanctions'] = $enabled;
+            $currentState['config']['updatedAt'] = max($nowMs, (int)($currentState['config']['updatedAt'] ?? 0) + 1);
+            $currentState['lastUpdated'] = $nowMs;
+            $currentState['version'] = ((int)($currentState['version'] ?? 0)) + 1;
+            $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'")
+                ->execute([':data' => json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+            syncStateMeta($pdo, $currentState);
+            commitTx($pdo);
+            echo json_encode(['ok' => true, 'autoEnabled' => $enabled, 'version' => $currentState['version']], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        beginImmediateTx($pdo);
+        $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+        $row = $stmt ? $stmt->fetch() : null;
+        if ($stmt) $stmt->closeCursor();
+        $currentState = $row ? json_decode($row['data'], true) : [];
+        if (!is_array($currentState)) $currentState = [];
+        $currentState['companies'] = is_array($currentState['companies'] ?? null) ? $currentState['companies'] : [];
+        $cfgScan = is_array($currentState['config'] ?? null) ? $currentState['config'] : [];
+
+        try {
+            $csStmt = $pdo->query("SELECT company_id, data FROM company_state");
+            if ($csStmt) {
+                $dismIds = is_array($currentState['dismissedNotificationIds'] ?? null) ? $currentState['dismissedNotificationIds'] : [];
+                $recHist = is_array($currentState['recordHistory'] ?? null) ? $currentState['recordHistory'] : [];
+                while ($csRow = $csStmt->fetch()) {
+                    $csCid = (string)($csRow['company_id'] ?? '');
+                    if ($csCid === '' || empty($csRow['data']) || !isset($currentState['companies'][$csCid]) || !is_array($currentState['companies'][$csCid])) continue;
+                    $csCo = json_decode($csRow['data'], true);
+                    if (is_array($csCo)) {
+                        $currentState['companies'][$csCid] = reconcileCompanyFromStateToCompanyState(
+                            $currentState['companies'][$csCid],
+                            $csCo,
+                            $dismIds,
+                            $recHist,
+                            $csCid,
+                            true,
+                            $currentState
+                        );
+                    }
+                }
+                $csStmt->closeCursor();
+            }
+        } catch (\Throwable $e) {
+            error_log('[MARS-KET] late-sanctions company_state merge error: ' . $e->getMessage());
+        }
+
+        $ownerMap = getDeliverableOwnerMapServer();
+        if ($op === 'SCAN') {
+            rollbackQuietly($pdo);
+            $candidates = [];
+            foreach ($currentState['companies'] as $cId => $coRow) {
+                if (!is_array($coRow) || isTestCompanyArr($coRow, (string)$cId)) continue;
+                foreach ($ownerMap as $dk => $def) {
+                    $cand = evaluateDeliverableLateSanctionServer($coRow, (string)$cId, $dk, $def, $cfgScan, $nowMs);
+                    if ($cand !== null) {
+                        $candidates[] = $cand;
+                    }
+                }
+            }
+            usort($candidates, function ($a, $b) {
+                $cmp = strcmp((string)($a['classGroup'] ?? ''), (string)($b['classGroup'] ?? ''));
+                if ($cmp !== 0) return $cmp;
+                $cmp2 = strcmp((string)($a['companyName'] ?? ''), (string)($b['companyName'] ?? ''));
+                if ($cmp2 !== 0) return $cmp2;
+                return ($b['effHours'] <=> $a['effHours']);
+            });
+            echo json_encode([
+                'ok' => true,
+                'autoEnabled' => !empty($cfgScan['autoLateSanctions']),
+                'candidates' => $candidates
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        if ($op === 'APPLY_RETROACTIVE') {
+            $items = is_array($body['items'] ?? null) ? $body['items'] : [];
+            $appliedCount = 0;
+            $skippedCount = 0;
+            $dirtyCids = [];
+            foreach ($items as $it) {
+                if (!is_array($it)) { $skippedCount++; continue; }
+                $cId = trim((string)($it['cid'] ?? ''));
+                $dk = trim((string)($it['docKey'] ?? ''));
+                if ($cId === '' || $dk === '' || !isset($ownerMap[$dk]) || !isset($currentState['companies'][$cId]) || !is_array($currentState['companies'][$cId])) {
+                    $skippedCount++;
+                    continue;
+                }
+                $cand = evaluateDeliverableLateSanctionServer($currentState['companies'][$cId], $cId, $dk, $ownerMap[$dk], $cfgScan, $nowMs);
+                if ($cand && applyAutoLateSanctionToCompanyServer($currentState['companies'][$cId], $cand, $nowMs, true)) {
+                    $currentState['companies'][$cId]['updatedAt'] = $nowMs;
+                    $dirtyCids[$cId] = true;
+                    $appliedCount++;
+                } else {
+                    $skippedCount++;
+                }
+            }
+            if ($appliedCount > 0) {
+                $csUpd = $pdo->prepare("INSERT OR REPLACE INTO company_state (company_id, data, version, updated_at) VALUES (:cid, :data, MAX(COALESCE((SELECT version FROM company_state WHERE company_id = :cid), 0) + 1, :ver), CURRENT_TIMESTAMP)");
+                $newVer = ((int)($currentState['version'] ?? 0)) + 1;
+                foreach (array_keys($dirtyCids) as $dCid) {
+                    $csUpd->execute([
+                        ':cid' => $dCid,
+                        ':data' => json_encode($currentState['companies'][$dCid], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                        ':ver' => $newVer
+                    ]);
+                }
+                $currentState['version'] = $newVer;
+                $currentState['sharedUpdatedAt'] = $nowMs;
+                $currentState['lastUpdated'] = $nowMs;
+                $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'")
+                    ->execute([':data' => json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+                syncStateMeta($pdo, $currentState);
+                commitTx($pdo);
+            } else {
+                rollbackQuietly($pdo);
+            }
+            echo json_encode([
+                'ok' => true,
+                'appliedCount' => $appliedCount,
+                'skippedCount' => $skippedCount,
+                'version' => (int)($currentState['version'] ?? 0)
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        rollbackQuietly($pdo);
+        http_response_code(400);
+        echo json_encode(['error' => 'UNKNOWN_OP', 'message' => 'Operación no válida.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     if ($endpoint === 'admin/reconcile-contracts') {
         if ($method === 'OPTIONS') { http_response_code(200); exit; }
         if ($method !== 'POST') {

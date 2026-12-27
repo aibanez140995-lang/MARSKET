@@ -5747,10 +5747,59 @@ const state = {
         return true;
     },
 
-    async returnDeliverableByTeacher(coId, docType, reasonId, returnDriveUrl = null) {
+    computeMadridSubsanacionDeadline(days = 3, baseDate = null) {
+        const parsed = parseInt(days, 10);
+        const safeDays = Math.max(3, Math.min(45, Number.isFinite(parsed) ? parsed : 3));
+        const base = baseDate instanceof Date && !isNaN(baseDate.getTime()) ? baseDate : new Date();
+        let ymd = '';
+        try {
+            const parts = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Europe/Madrid',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            }).formatToParts(base);
+            const map = {};
+            parts.forEach(p => { map[p.type] = p.value; });
+            ymd = `${map.year}-${map.month}-${map.day}`;
+        } catch (_) {
+            const y = base.getFullYear();
+            const m = String(base.getMonth() + 1).padStart(2, '0');
+            const d = String(base.getDate()).padStart(2, '0');
+            ymd = `${y}-${m}-${d}`;
+        }
+        const [yy, mm, dd] = ymd.split('-').map(n => parseInt(n, 10));
+        const utcTarget = new Date(Date.UTC(yy, (mm || 1) - 1, (dd || 1) + safeDays));
+        const ty = utcTarget.getUTCFullYear();
+        const tm = String(utcTarget.getUTCMonth() + 1).padStart(2, '0');
+        const td = String(utcTarget.getUTCDate()).padStart(2, '0');
+        return `${ty}-${tm}-${td}T23:59`;
+    },
+
+    formatSubsanacionDeadlineLabel(deadlineStr) {
+        const raw = String(deadlineStr || '').trim();
+        if (!raw) return '';
+        const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+        if (m) {
+            const dtUtc = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0));
+            let weekday = '';
+            try {
+                weekday = new Intl.DateTimeFormat('es-ES', { weekday: 'long', timeZone: 'Europe/Madrid' }).format(dtUtc);
+            } catch (_) {}
+            const hm = (m[4] && m[5]) ? `${m[4]}:${m[5]}` : '23:59';
+            return `${weekday ? weekday + ' ' : ''}${m[3]}/${m[2]}/${m[1]} a las ${hm}`;
+        }
+        return raw;
+    },
+
+    async returnDeliverableByTeacher(coId, docType, reasonId, returnDriveUrl = null, subsanacionDays = 3) {
         if (!this.user || !this.user.admin) return false;
         const co = this.data.companies?.[coId];
         if (!co || !co.deliverables || !co.deliverables[docType]) return false;
+
+        const parsedDays = parseInt(subsanacionDays, 10);
+        const safeSubDays = Math.max(3, Math.min(45, Number.isFinite(parsedDays) ? parsedDays : 3));
+        const subDeadlineStr = this.computeMadridSubsanacionDeadline(safeSubDays);
 
         const reasonList = typeof CEO_RETURN_REASONS !== 'undefined' ? CEO_RETURN_REASONS : [];
         const reasonObj = reasonList.find(r => r.id === reasonId);
@@ -5769,7 +5818,8 @@ const state = {
                 reasonId: reasonId,
                 reasonText: reasonText,
                 returnDriveUrl: returnDriveUrl || null,
-                returnByTeacherRole: teacherRoleLabel
+                returnByTeacherRole: teacherRoleLabel,
+                subsanacionDays: safeSubDays
             });
         } catch(e) {
             console.warn("[ACTION] Error sincronizando devolución docente:", e);
@@ -5804,8 +5854,15 @@ const state = {
             liveCo.deliverables[docType].resubmittedAfterTeacherReturn = false;
             liveCo.deliverables[docType].resubmittedAt = null;
             liveCo.deliverables[docType].wasTeacherReturned = false;
+            const serverSubDl = revRes?.company?.deliverables?.[docType]?.subsanacionDeadline || subDeadlineStr;
+            const serverSubDays = Number(revRes?.company?.deliverables?.[docType]?.subsanacionDays) >= 3
+                ? Number(revRes.company.deliverables[docType].subsanacionDays)
+                : safeSubDays;
+            liveCo.deliverables[docType].subsanacionDays = serverSubDays;
+            liveCo.deliverables[docType].subsanacionDeadline = serverSubDl;
             const prevCeoApprMs = this._parseSafeTs ? this._parseSafeTs(liveCo.deliverables[docType].updatedAt) : (Date.parse(liveCo.deliverables[docType].updatedAt) || 0);
             const retNowMs = Math.max(Date.now(), prevCeoApprMs + 1);
+            liveCo.deliverables[docType].returnedAt = new Date(retNowMs).toISOString();
             liveCo.deliverables[docType].updatedAt = new Date(retNowMs).toISOString();
             const lenDocPhaseMap = { lenPressRelease: 'I', lenAd: 'II', lenReportage: 'III', lenNews: 'IV' };
             const lenPhLive = lenDocPhaseMap[docType];
@@ -5816,13 +5873,15 @@ const state = {
                 liveCo.pressReleases[lenPhLive].returnDriveUrl = returnDriveUrl || null;
                 liveCo.pressReleases[lenPhLive].returnedByTeacher = teacherRoleLabel;
                 liveCo.pressReleases[lenPhLive].resubmittedAfterTeacherReturn = false;
+                liveCo.pressReleases[lenPhLive].subsanacionDays = serverSubDays;
+                liveCo.pressReleases[lenPhLive].subsanacionDeadline = serverSubDl;
                 liveCo.pressReleases[lenPhLive].returnedAt = retNowMs;
                 liveCo.pressReleases[lenPhLive].updatedAt = retNowMs;
             }
         }
 
         if (typeof telemetry !== 'undefined' && telemetry.log) {
-            telemetry.log("DOCENTE_DEVOLUCION", `Entregable devuelto a startup por docente: ${coId} / ${docType} (${reasonId})`);
+            telemetry.log("DOCENTE_DEVOLUCION", `Entregable devuelto a startup por docente: ${coId} / ${docType} (${reasonId}, ${safeSubDays}d)`);
         }
 
         const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
@@ -5830,16 +5889,19 @@ const state = {
         const docName = def ? (def.shortName || def.name) : docType;
         const targetRole = def ? (def.role === 'OPERACIONES' ? 'OPERACIONES_IA' : def.role) : null;
         const teacherName = teacherRoleLabel;
+        const effDlStr = liveCo.deliverables?.[docType]?.subsanacionDeadline || subDeadlineStr;
+        const effDlDays = liveCo.deliverables?.[docType]?.subsanacionDays || safeSubDays;
+        const effDlLabel = this.formatSubsanacionDeadlineLabel(effDlStr);
 
         if (typeof ui !== 'undefined' && typeof ui.pushNotification === 'function') {
             if (targetRole && targetRole !== 'CEO') {
-                ui.pushNotification(coId, targetRole, `El Profesorado (${teacherName}) ha DEVUELTO vuestro entregable "${docName}" para subsanación urgente. Motivo: ${reasonText}`, 'error', {
+                ui.pushNotification(coId, targetRole, `El Profesorado (${teacherName}) ha DEVUELTO vuestro entregable "${docName}" para subsanación. Plazo hasta el ${effDlLabel} (${effDlDays} días). Motivo: ${reasonText}`, 'error', {
                     view: 'role_deliverables',
                     section: 'deliverables',
                     docKey: docType
                 });
             }
-            ui.pushNotification(coId, 'CEO', `El Profesorado (${teacherName}) ha devuelto el entregable "${docName}" para subsanación. Motivo: ${reasonText}`, 'error', {
+            ui.pushNotification(coId, 'CEO', `El Profesorado (${teacherName}) ha devuelto el entregable "${docName}" para subsanación. Plazo hasta el ${effDlLabel} (${effDlDays} días). Motivo: ${reasonText}`, 'error', {
                 view: 'role_deliverables',
                 section: 'deliverables',
                 docKey: docType

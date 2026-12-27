@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.73) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.74) ---
 
-const APP_VERSION = "2.1.73";
+const APP_VERSION = "2.1.74";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -490,9 +490,9 @@ const AEE_SANCTION_ARTICLES_DEF = Object.freeze([
         shortTitle: 'Incumplimiento de Plazos',
         desc: 'Retraso en la entrega oficial de entregables curriculares (Google Drive) o en la presentación del micro-pitch.',
         scheduleBreakdown: [
-            { tier: 'Leve (-10 €v)', condition: 'Retraso inferior a 24 horas respecto al límite oficial de entrega.' },
-            { tier: 'Moderada (-100 €v)', condition: 'Retraso de entre 24 y 72 horas sin justificación previa validada.' },
-            { tier: 'Grave (-200 €v)', condition: 'Retraso superior a 72 horas (bloquea certificaciones de fase hasta subsanación).' }
+            { tier: 'Leve (-10 €v)', condition: 'Retraso inferior o igual a 24 horas efectivas respecto al límite oficial de entrega.' },
+            { tier: 'Moderada (-100 €v)', condition: 'Retraso de entre 24 horas y 7 días efectivos sin justificación previa validada.' },
+            { tier: 'Grave (-200 €v)', condition: 'Retraso superior a 7 días efectivos (o sin entrega pasados 7 días del cierre).' }
         ],
         amounts: [-10, -100, -200]
     },
@@ -1905,6 +1905,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.74",
+      date: "2026-12-27",
+      title: "Subsanaciones con plazo flexible (mín. 3 días), tareas prioritarias y sanciones automáticas por retraso",
+      highlights: [
+        { type: "SUBSANACIÓN CON PLAZO", text: "Al pulsar «Subsanar» en cualquier entregable (incluidas las 4 piezas de Lengua y la auditoría de permisos de Drive), el profesorado y Coordinación pueden elegir cuántos días dar de margen (mínimo 3 días, botones rápidos de 3, 5, 7, 14 o 21 días y vista previa exacta del cierre a las 23:59 hora Madrid). Si vence sin reenviar, aparece marcado en rojo como «Subsanación fuera de plazo» sin bloquear el envío." },
+        { type: "TAREAS PARA CEO Y EQUIPO", text: "Cuando se devuelve un entregable para subsanar, la alerta aparece ahora en primer lugar en «Qué tengo que hacer ahora» tanto para el CEO como para el departamento dueño del trabajo, con la cuenta atrás real del plazo de subsanación y acceso directo para corregirlo. El auto-escalado automático respeta también ese nuevo plazo." },
+        { type: "PLAZOS Y SANCIONES ART. 12", text: "Se actualiza el baremo del Art. 12 (contando el fin de semana como 24 h efectivas): hasta 24 h de retraso = -10 €v, de 24 h a 7 días = -100 €v y más de 7 días = -200 €v. Las sanciones automáticas solo aplican multa económica (sin tocar nota) sobre el plazo original del entregable: al entregar tarde aplica el tramo correspondiente, y antes de entregar solo aplica -200 €v si pasan más de 7 días sin subirlo." },
+        { type: "ESCÁNER RETROACTIVO", text: "Coordinación dispone en el Registro Central de Sanciones de un interruptor para activar o pausar las sanciones automáticas y de un Escáner Retroactivo que revisa primero los entregables ya vencidos o entregados tarde (avisando si ya existe una sanción manual previa) para aplicarlas con seguridad en un solo clic." }
+      ]
+    },
     {
       version: "2.1.73",
       date: "2026-12-26",

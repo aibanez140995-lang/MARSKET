@@ -1158,6 +1158,9 @@ Object.assign(ui, {
                             const doc = docs[d.key];
                             const tRole = doc?.returnByTeacherRole || 'Claustro';
                             const reasonTxt = doc?.returnReason || doc?.returnReasonId || 'Requiere subsanación docente';
+                            const subDl = doc?.subsanacionDeadline ? String(doc.subsanacionDeadline) : '';
+                            const subDlBadge = (subDl && typeof this.getDeadlineStatus === 'function') ? this.getDeadlineStatus(subDl) : null;
+                            const subDlLbl = (subDl && typeof state.formatSubsanacionDeadlineLabel === 'function') ? state.formatSubsanacionDeadlineLabel(subDl) : subDl;
                             const safeRetDocHref = (doc?.returnDriveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(doc.returnDriveUrl)))
                                 ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(doc.returnDriveUrl) : encodeURI(doc.returnDriveUrl).replace(/"/g, '&quot;'))
                                 : '';
@@ -1172,6 +1175,7 @@ Object.assign(ui, {
                                     </div>
                                     <h4 class="text-white font-bold text-sm uppercase leading-snug">${this.escapeHTML(d.name)}</h4>
                                     <p class="text-xs text-red-200 mt-1 font-mono">Motivo: <span class="text-amber-300 italic">"${this.escapeHTML(reasonTxt)}"</span></p>
+                                    ${subDl ? `<div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-amber-200"><span>⏳ Plazo: <strong class="text-white">${this.escapeHTML(subDlLbl)}</strong></span>${subDlBadge ? `<span class="px-1.5 py-0.5 rounded ${subDlBadge.class}">${this.escapeHTML(subDlBadge.text)}</span>` : ''}</div>` : ''}
                                     <div class="mt-2.5 flex flex-wrap items-center gap-2">
                                         ${(() => { const safeDocUrl = this.sanitizeDriveUrl(doc?.driveUrl); return safeDocUrl ? `
                                             <a href="${safeDocUrl}" data-doc-url="${this.escapeAttr(doc.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/70 transition-colors">
@@ -1194,7 +1198,11 @@ Object.assign(ui, {
                                 </div>
                             </div>`;
                         }).join('')}
-                        ${visibleReturnedPress.map(({ ph, p }) => `
+                        ${visibleReturnedPress.map(({ ph, p }) => {
+                            const prSubDl = p?.subsanacionDeadline ? String(p.subsanacionDeadline) : '';
+                            const prSubBadge = (prSubDl && typeof this.getDeadlineStatus === 'function') ? this.getDeadlineStatus(prSubDl) : null;
+                            const prSubLbl = (prSubDl && typeof state.formatSubsanacionDeadlineLabel === 'function') ? state.formatSubsanacionDeadlineLabel(prSubDl) : prSubDl;
+                            return `
                             <div class="bg-red-950/35 border-2 border-red-500 p-4 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 shadow-[0_0_12px_rgba(239,68,68,0.2)]">
                                 <div class="min-w-0 flex-grow">
                                     <div class="flex items-center gap-2 mb-1.5 flex-wrap">
@@ -1203,11 +1211,13 @@ Object.assign(ui, {
                                     </div>
                                     <h4 class="text-white font-bold text-sm uppercase leading-snug">${this.escapeHTML(p.title || `Comunicado Oficial Fase ${ph}`)}</h4>
                                     <p class="text-xs text-red-200 mt-1 font-mono">Motivo: <span class="text-amber-300 italic">"${this.escapeHTML(p.returnReason || 'Revisar documento antes de reenviar.')}"</span></p>
+                                    ${prSubDl ? `<div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-amber-200"><span>⏳ Plazo: <strong class="text-white">${this.escapeHTML(prSubLbl)}</strong></span>${prSubBadge ? `<span class="px-1.5 py-0.5 rounded ${prSubBadge.class}">${this.escapeHTML(prSubBadge.text)}</span>` : ''}</div>` : ''}
                                 </div>
                                 <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0">
                                     <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeJsArg(ph)}')" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">[ 🔄 REENVIAR COMUNICADO ]</button>
                                 </div>
-                            </div>`).join('')}
+                            </div>`;
+                        }).join('')}
                         ${visibleCeoDefs.map(({ def: d, isUrgent, urgentReason }) => {
                             const doc = docs[d.key];
                             return `

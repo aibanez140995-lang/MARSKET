@@ -485,7 +485,7 @@ test('T3-07: Auto-escalado ⚡ Elevado por plazo (< 24 h en SUBMITTED_TO_CEO con
     assert.equal(autoFn.includes('AUTO-ESC-'), true);
     assert.equal(autoFn.includes('syncCompanyLenDeliverablesServer('), true);
 
-    const maybeFn = extractBlock(phpIndex, 'function maybeAutoEscalateDeliverablesServer(', 7500);
+    const maybeFn = extractBlock(phpIndex, 'function maybeAutoEscalateDeliverablesServer(', 9500);
     assert.equal(maybeFn.includes('beginImmediateTx($pdo)'), true);
     assert.equal(maybeFn.includes('autoEscalateCompanyDeliverablesServer('), true);
     assert.equal(maybeFn.includes('autoSettleEligibleContractsServer('), true);

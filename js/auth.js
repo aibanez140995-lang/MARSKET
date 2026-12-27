@@ -782,6 +782,7 @@ const auth = (function() {
                 ui._lastRestrictedUrls = null;
                 if (ui._coordDriveAuditState) ui._coordDriveAuditState.cancelled = true;
                 ui._coordDriveAuditState = null;
+                ui._retroLateSanctionsState = null;
                 ui._rubricGraderState = null;
                 ui._savingRubricGrader = false;
                 ui._evalDrafts = {};

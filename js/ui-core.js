@@ -2328,6 +2328,21 @@ const ui = {
             };
         }
         if (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO') {
+            const subDlStr = (doc && doc.subsanacionDeadline) ? String(doc.subsanacionDeadline) : '';
+            if (subDlStr) {
+                const subDlTs = (typeof state !== 'undefined' && typeof state._parseMadridDateMs === 'function')
+                    ? state._parseMadridDateMs(subDlStr, true)
+                    : new Date(subDlStr).getTime();
+                const shortSub = subDlStr.slice(8, 10) + '/' + subDlStr.slice(5, 7);
+                const isLateSub = Number.isFinite(subDlTs) && Date.now() > subDlTs;
+                return {
+                    tone: 'RETURNED',
+                    cardClass: 'border-red-500/80 bg-red-950/30',
+                    rowClass: 'border-red-500/50 bg-red-950/25',
+                    label: isLateSub ? `⚠️ Subsanación fuera de plazo (${shortSub})` : `🔴 Subsanar · hasta ${shortSub}`,
+                    textClass: 'text-red-300'
+                };
+            }
             return {
                 tone: 'RETURNED',
                 cardClass: 'border-red-500/80 bg-red-950/30',
@@ -4723,15 +4738,18 @@ const ui = {
             const prevTeamDef = prevPhasePendingDefs[0];
             if (sum.teacherReturnedDefs.length > 0 || sum.returnedPress.length > 0) {
                 const firstRet = sum.teacherReturnedDefs[0];
-                const retDlDate = firstRet ? getDlDateFor(firstRet) : null;
-                dlBadge = retDlDate ? this.getDeadlineStatus(retDlDate) : null;
+                const firstRetDoc = firstRet ? co?.deliverables?.[firstRet.key] : null;
+                const firstPrRet = !firstRet ? sum.returnedPress[0]?.p : null;
+                const subDlDate = (firstRetDoc?.subsanacionDeadline) || (firstPrRet?.subsanacionDeadline) || (firstRet ? getDlDateFor(firstRet) : null);
+                dlBadge = subDlDate ? this.getDeadlineStatus(subDlDate) : null;
+                const subDlTxt = (subDlDate && typeof state.formatSubsanacionDeadlineLabel === 'function') ? state.formatSubsanacionDeadlineLabel(subDlDate) : '';
                 missionLabel = 'Subsanación docente';
                 missionValue = firstRet ? `↩️ Subsanar: ${this.escapeHTML(firstRet.shortName || firstRet.name)}` : '↩️ Subsanar Nota de Prensa';
                 directActionView = 'dashboard';
                 directAnchorId = 'ceo-executive-tray';
                 directActionLabel = '⚡ Subsanar Ahora ➔';
                 const retDept = firstRet ? (firstRet.role || '').replace('_', ' ') : 'MARKETING';
-                tip = `El profesorado pidió correcciones. Revisa el enlace o avisa a ${retDept || 'tu equipo'} antes de reenviar.`;
+                tip = `El profesorado pidió correcciones${subDlTxt ? ` (límite: ${subDlTxt})` : ''}. Revisa el enlace o avisa a ${retDept || 'tu equipo'} antes de reenviar.`;
             } else if (urgentSubmittedCeoDef) {
                 const urgDl = getDlDateFor(urgentSubmittedCeoDef);
                 dlBadge = urgDl ? this.getDeadlineStatus(urgDl) : null;
@@ -4850,12 +4868,33 @@ const ui = {
                 directActionLabel = '⚡ Auditar Entregables ➔';
             }
         } else if (effectiveRole === 'TECNICO') {
+            const ownTeacherRetTech = roleDefs.find(d => {
+                const doc = co?.deliverables?.[d.key];
+                return doc && typeof doc === 'object' && (doc.returnByTeacher || doc.wasTeacherReturned) && (doc.status === 'CEO_REVISION' || doc.status === 'RETURNED_BY_TEACHER' || doc.status === 'DEVUELTO_A_TECNICO');
+            });
             const hoja = co?.deliverables?.hoja_taller_fyq;
             const returnedHoja = hoja && (hoja.status === 'DEVUELTO_A_TECNICO' || hoja.status === 'CEO_REVISION' || hoja.status === 'RETURNED_BY_TEACHER');
             const returnedSpecial = (co?.specialItemRequests || []).some(r => r && r.status === 'DEVUELTO_CEO');
             const cartCount = (co?.cart || []).length;
             const hasOrders = (co?.orders || []).length > 0;
-            if (isUrgentDeliverable && !(nextPending.key === 'hoja_taller_fyq' && returnedHoja)) {
+            if (ownTeacherRetTech) {
+                const retDoc = co?.deliverables?.[ownTeacherRetTech.key];
+                const subDl = retDoc?.subsanacionDeadline || getDlDateFor(ownTeacherRetTech);
+                dlBadge = subDl ? this.getDeadlineStatus(subDl) : null;
+                const subDlTxt = (subDl && typeof state.formatSubsanacionDeadlineLabel === 'function') ? state.formatSubsanacionDeadlineLabel(subDl) : '';
+                missionLabel = 'Subsanación docente';
+                missionValue = `↩️ Subsanar: ${this.escapeHTML(ownTeacherRetTech.shortName || ownTeacherRetTech.name)}`;
+                if (ownTeacherRetTech.key === 'hoja_taller_fyq') {
+                    directActionView = 'tech_workshop';
+                    directWorkshopTab = 'hoja';
+                    directAnchorId = 'tech-hoja-taller-panel';
+                } else {
+                    directActionView = 'role_deliverables';
+                    directPhase = getPhaseFor(ownTeacherRetTech);
+                }
+                directActionLabel = '⚡ Ir a subsanar ➔';
+                tip = `El profesorado devolvió este entregable${subDlTxt ? ` (límite: ${subDlTxt})` : ''}. Corrígelo y reenvíalo.`;
+            } else if (isUrgentDeliverable && !(nextPending.key === 'hoja_taller_fyq' && returnedHoja)) {
                 missionLabel = isNextPendingPrevPhase ? `Entrega atrasada (Fase ${nextPendingPhase})` : 'Entregable prioritario (< 7 días)';
                 missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
                 directActionView = 'role_deliverables';
@@ -4925,6 +4964,10 @@ const ui = {
                 }
             }
         } else if (effectiveRole === 'OPERACIONES_IA') {
+            const ownTeacherRetOps = roleDefs.find(d => {
+                const doc = co?.deliverables?.[d.key];
+                return doc && typeof doc === 'object' && (doc.returnByTeacher || doc.wasTeacherReturned) && (doc.status === 'CEO_REVISION' || doc.status === 'RETURNED_BY_TEACHER' || doc.status === 'DEVUELTO_A_TECNICO');
+            });
             const hoja = co?.deliverables?.hoja_taller_fyq;
             const hojaPending = hoja && (hoja.status === 'EN_TALLER_OPERARIO' || hoja.status === 'CEO_REVISION');
             const approvedOrders = (co?.orders || []).filter(o => (o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE') && o.type !== 'MARKETING').length;
@@ -4939,7 +4982,23 @@ const ui = {
             const opsDocDlTs = opsDocForPriority ? getDlTs(opsDocForPriority) : Number.MAX_SAFE_INTEGER;
             const opsDocDaysLeft = opsDocForPriority ? ((opsDocDlTs - Date.now()) / 86400000) : Infinity;
             const opsDocIsUrgent = Boolean(opsDocForPriority && (opsDocIsPrevPhase || (Number.isFinite(opsDocDaysLeft) && opsDocDaysLeft < 7)));
-            if (opsDocIsUrgent && opsDocForPriority) {
+            if (ownTeacherRetOps) {
+                const retDoc = co?.deliverables?.[ownTeacherRetOps.key];
+                const subDl = retDoc?.subsanacionDeadline || getDlDateFor(ownTeacherRetOps);
+                dlBadge = subDl ? this.getDeadlineStatus(subDl) : null;
+                const subDlTxt = (subDl && typeof state.formatSubsanacionDeadlineLabel === 'function') ? state.formatSubsanacionDeadlineLabel(subDl) : '';
+                missionLabel = 'Subsanación docente';
+                missionValue = `↩️ Subsanar: ${this.escapeHTML(ownTeacherRetOps.shortName || ownTeacherRetOps.name)}`;
+                if (ownTeacherRetOps.key === 'hoja_taller_fyq') {
+                    directActionView = 'cart';
+                    directAnchorId = 'ops-hoja-taller-panel';
+                } else {
+                    directActionView = 'role_deliverables';
+                    directPhase = getPhaseFor(ownTeacherRetOps);
+                }
+                directActionLabel = '⚡ Ir a subsanar ➔';
+                tip = `El profesorado devolvió este entregable${subDlTxt ? ` (límite: ${subDlTxt})` : ''}. Corrígelo y reenvíalo.`;
+            } else if (opsDocIsUrgent && opsDocForPriority) {
                 dlBadge = opsDocDlDate ? this.getDeadlineStatus(opsDocDlDate) : null;
                 if (opsDocForPriority.key === 'hoja_taller_fyq' && hojaPending) {
                     missionLabel = 'Hoja de Taller prioritaria (< 7 días)';
@@ -5011,11 +5070,26 @@ const ui = {
                 }
             }
         } else if (effectiveRole === 'FINANZAS') {
+            const ownTeacherRetFin = roleDefs.find(d => {
+                const doc = co?.deliverables?.[d.key];
+                return doc && typeof doc === 'object' && (doc.returnByTeacher || doc.wasTeacherReturned) && (doc.status === 'CEO_REVISION' || doc.status === 'RETURNED_BY_TEACHER');
+            });
             const pendingOrders = (co?.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS').length;
             const pendingB2BSales = (state.data.b2bMarket || []).filter(o => o && o.sellerCoId === state.user?.coId && o.status === 'PENDIENTE_FINANZAS').length;
             const pendingMktPacks = (co?.marketingCampaigns || []).filter(c => c.status === 'PENDIENTE_FINANZAS').length;
             const totalFin = pendingOrders + pendingB2BSales + pendingMktPacks;
-            if (isUrgentDeliverable) {
+            if (ownTeacherRetFin) {
+                const retDoc = co?.deliverables?.[ownTeacherRetFin.key];
+                const subDl = retDoc?.subsanacionDeadline || getDlDateFor(ownTeacherRetFin);
+                dlBadge = subDl ? this.getDeadlineStatus(subDl) : null;
+                const subDlTxt = (subDl && typeof state.formatSubsanacionDeadlineLabel === 'function') ? state.formatSubsanacionDeadlineLabel(subDl) : '';
+                missionLabel = 'Subsanación docente';
+                missionValue = `↩️ Subsanar: ${this.escapeHTML(ownTeacherRetFin.shortName || ownTeacherRetFin.name)}`;
+                directActionView = 'role_deliverables';
+                directPhase = getPhaseFor(ownTeacherRetFin);
+                directActionLabel = '⚡ Ir a subsanar ➔';
+                tip = `El profesorado devolvió este entregable${subDlTxt ? ` (límite: ${subDlTxt})` : ''}. Corrígelo y reenvíalo.`;
+            } else if (isUrgentDeliverable) {
                 missionLabel = isNextPendingPrevPhase ? `Entrega atrasada (Fase ${nextPendingPhase})` : 'Entregable prioritario (< 7 días)';
                 missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
                 directActionView = 'role_deliverables';
@@ -5059,6 +5133,10 @@ const ui = {
                 }
             }
         } else if (effectiveRole === 'MARKETING') {
+            const ownTeacherRetMkt = roleDefs.find(d => {
+                const doc = co?.deliverables?.[d.key];
+                return doc && typeof doc === 'object' && (doc.returnByTeacher || doc.wasTeacherReturned) && (doc.status === 'CEO_REVISION' || doc.status === 'RETURNED_BY_TEACHER');
+            });
             const brandSt = co?.brandApproval?.status;
             const hasAnyBrandSubmission = Boolean(co?.slogan || co?.logo || co?.pendingSlogan || co?.brandApproval?.driveUrl || co?.brandApproval?.expId);
             const isMissingBrand = (!brandSt || brandSt === 'SIN_PROPUESTA' || (brandSt === 'APROBADO' && !hasAnyBrandSubmission));
@@ -5072,7 +5150,18 @@ const ui = {
             const activeIncomplete = mktCamps.find(c => c && c.status === 'ACTIVO' && (c.executedActions || []).length < (Number(c.totalActions) || 0));
             const waitingCeoActions = mktCamps.some(c => c && c.status === 'ACTIVO' && (c.executedActions || []).some(a => a && a.status === 'PENDIENTE_CEO'));
             const waitingCoordActions = mktCamps.some(c => c && c.status === 'ACTIVO' && (c.executedActions || []).some(a => a && a.status === 'VALIDADO_CEO'));
-            if (isUrgentDeliverable) {
+            if (ownTeacherRetMkt) {
+                const retDoc = co?.deliverables?.[ownTeacherRetMkt.key];
+                const subDl = retDoc?.subsanacionDeadline || getDlDateFor(ownTeacherRetMkt);
+                dlBadge = subDl ? this.getDeadlineStatus(subDl) : null;
+                const subDlTxt = (subDl && typeof state.formatSubsanacionDeadlineLabel === 'function') ? state.formatSubsanacionDeadlineLabel(subDl) : '';
+                missionLabel = 'Subsanación docente';
+                missionValue = `↩️ Subsanar: ${this.escapeHTML(ownTeacherRetMkt.shortName || ownTeacherRetMkt.name)}`;
+                directActionView = 'role_deliverables';
+                directPhase = getPhaseFor(ownTeacherRetMkt);
+                directActionLabel = '⚡ Ir a subsanar ➔';
+                tip = `El profesorado devolvió este entregable${subDlTxt ? ` (límite: ${subDlTxt})` : ''}. Corrígelo y reenvíalo.`;
+            } else if (isUrgentDeliverable) {
                 missionLabel = isNextPendingPrevPhase ? `Entrega atrasada (Fase ${nextPendingPhase})` : 'Entregable prioritario (< 7 días)';
                 missionValue = `⏰ Entregar: ${this.escapeHTML(nextPending.shortName || nextPending.name)}`;
                 directActionView = 'role_deliverables';
@@ -6717,12 +6806,25 @@ const ui = {
 
         const dateStr = item.updatedAt || item.date || '';
         const isTeacherOrigin = !!item.returnByTeacher;
+        const subDlCard = (isTeacherOrigin && item.subsanacionDeadline) ? String(item.subsanacionDeadline) : '';
+        const subDlCardLabel = (subDlCard && typeof state.formatSubsanacionDeadlineLabel === 'function')
+            ? state.formatSubsanacionDeadlineLabel(subDlCard)
+            : subDlCard;
+        const subDlCardBadge = subDlCard ? this.getDeadlineStatus(subDlCard) : null;
         const reasonBanner = (status === 'CEO_REVISION' && (item.returnReason || item.returnReasonId))
-            ? `<div class="mt-2 bg-red-950/50 border border-red-500/40 p-2 text-[11px] text-red-300 rounded"><strong class="text-red-400 uppercase">Motivo de Subsanación (${isTeacherOrigin ? 'Claustro Docente' : 'CEO'}):</strong> ${this.escapeHTML(item.returnReason || item.returnReasonId)}</div>`
+            ? `<div class="mt-2 bg-red-950/50 border border-red-500/40 p-2 text-[11px] text-red-300 rounded space-y-1">
+                <div><strong class="text-red-400 uppercase">Motivo de Subsanación (${isTeacherOrigin ? 'Claustro Docente' : 'CEO'}):</strong> ${this.escapeHTML(item.returnReason || item.returnReasonId)}</div>
+                ${subDlCard ? `<div class="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-amber-200"><span>⏳ Plazo subsanación: <strong class="text-white">${this.escapeHTML(subDlCardLabel)}</strong></span>${subDlCardBadge ? `<span class="px-1.5 py-0.5 rounded ${subDlCardBadge.class}">${this.escapeHTML(subDlCardBadge.text)}</span>` : ''}</div>` : ''}
+            </div>`
             : '';
         const resubmittedAtLabel = item.resubmittedAt ? String(item.resubmittedAt).slice(0, 16).replace('T', ' ') : '';
+        const resubTimeTag = (item.resubmittedOnTime === true)
+            ? ` <span class="px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 font-bold">✓ En plazo</span>`
+            : (item.resubmittedOnTime === false
+                ? ` <span class="px-1.5 py-0.5 rounded bg-red-950/70 border border-red-500/60 text-red-300 font-bold">⚠️ Fuera de plazo</span>`
+                : '');
         const resubmittedNote = isResubmitted
-            ? `<div class="mt-2 bg-cyan-950/60 border border-mars-cyan/60 p-2 text-[11px] text-cyan-100 rounded font-mono"><strong class="text-mars-cyan uppercase">🔄 Reenviado tras subsanación${resubmittedAtLabel ? ` (${this.escapeHTML(resubmittedAtLabel)})` : ''}:</strong> Revisa el documento y guarda la calificación para cerrar el aviso.</div>`
+            ? `<div class="mt-2 bg-cyan-950/60 border border-mars-cyan/60 p-2 text-[11px] text-cyan-100 rounded font-mono"><strong class="text-mars-cyan uppercase">🔄 Reenviado tras subsanación${resubmittedAtLabel ? ` (${this.escapeHTML(resubmittedAtLabel)})` : ''}:</strong>${resubTimeTag} Revisa el documento y guarda la calificación para cerrar el aviso.</div>`
             : '';
 
         return `<div class="${isResubmitted ? 'bg-cyan-950/25 border-2 border-mars-cyan ring-1 ring-mars-cyan/50' : 'bg-mars-cyan/10 border border-mars-cyan/60'} p-3 mb-2 text-xs rounded">
@@ -6950,6 +7052,51 @@ const ui = {
         });
     },
 
+    renderSubsanacionDaysPickerHtml(inputId, previewId, defaultDays = 3, inputTagOverride = '') {
+        const safeDef = Math.max(3, Math.min(45, parseInt(defaultDays, 10) || 3));
+        const presets = [3, 5, 7, 14, 21];
+        const previewStr = (typeof state.computeMadridSubsanacionDeadline === 'function' && typeof state.formatSubsanacionDeadlineLabel === 'function')
+            ? state.formatSubsanacionDeadlineLabel(state.computeMadridSubsanacionDeadline(safeDef))
+            : `${safeDef} días`;
+        const inputTag = inputTagOverride || `<input type="number" id="${this.escapeAttr(inputId)}" min="3" max="45" step="1" value="${safeDef}" oninput="ui.updateSubsanacionDeadlinePreview('${this.escapeJsArg(inputId)}', '${this.escapeJsArg(previewId)}')" class="w-20 min-h-[44px] sm:min-h-[36px] bg-black border border-mars-cyan/60 text-white text-center font-mono text-sm font-bold px-2 py-1 rounded outline-none focus:border-white">`;
+        return `
+            <div class="bg-slate-950/70 border border-slate-700 rounded p-2.5 space-y-2">
+                <label for="${this.escapeAttr(inputId)}" class="text-xs text-mars-cyan font-bold uppercase block">⏳ Plazo para subsanar (mínimo 3 días)</label>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    ${presets.map(d => `<button type="button" onclick="ui.setSubsanacionDaysPreset('${this.escapeJsArg(inputId)}', '${this.escapeJsArg(previewId)}', ${d})" class="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan text-xs font-mono font-bold rounded transition-colors">${d}d</button>`).join('')}
+                    ${inputTag}
+                    <span class="text-[11px] font-mono text-slate-300">días</span>
+                </div>
+                <p id="${this.escapeAttr(previewId)}" class="text-[11px] font-mono text-amber-200">Límite: ${this.escapeHTML(previewStr)} (hora Madrid)</p>
+            </div>
+        `;
+    },
+
+    setSubsanacionDaysPreset(inputId, previewId, days) {
+        const el = document.getElementById(inputId);
+        if (!el) return;
+        const safe = Math.max(3, Math.min(45, parseInt(days, 10) || 3));
+        el.value = String(safe);
+        this.updateSubsanacionDeadlinePreview(inputId, previewId);
+    },
+
+    updateSubsanacionDeadlinePreview(inputId, previewId) {
+        const el = document.getElementById(inputId);
+        const pv = document.getElementById(previewId);
+        if (!el || !pv) return;
+        const raw = parseInt(el.value, 10);
+        if (!Number.isFinite(raw) || raw < 3) {
+            pv.textContent = '⚠️ El plazo mínimo de subsanación es de 3 días.';
+            pv.className = 'text-[11px] font-mono text-red-300 font-bold';
+            return;
+        }
+        const safe = Math.min(45, raw);
+        const dl = typeof state.computeMadridSubsanacionDeadline === 'function' ? state.computeMadridSubsanacionDeadline(safe) : '';
+        const lbl = typeof state.formatSubsanacionDeadlineLabel === 'function' ? state.formatSubsanacionDeadlineLabel(dl) : dl;
+        pv.textContent = `Límite: ${lbl} (hora Madrid)`;
+        pv.className = 'text-[11px] font-mono text-amber-200';
+    },
+
     modalTeacherReturnDeliverable(coId, docKey) {
         if (!state.user || !state.user.admin) return;
         const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
@@ -6968,13 +7115,14 @@ const ui = {
 
         const html = `
             <div class="space-y-3 font-sans text-xs">
-                <p class="text-slate-300 leading-relaxed">Selecciona el motivo oficial para devolver el entregable <strong>"${this.escapeHTML(docName)}"</strong> a la startup para su subsanación inmediata. Cumple la directiva Zero-Text.</p>
+                <p class="text-slate-300 leading-relaxed">Selecciona el motivo oficial para devolver el entregable <strong>"${this.escapeHTML(docName)}"</strong> a la startup para su subsanación. Cumple la directiva Zero-Text.</p>
                 <div>
                     <label for="teacher-return-reason" class="text-xs text-mars-yellow font-bold uppercase block mb-1">Motivo Tipificado de Subsanación</label>
                     <select id="teacher-return-reason" class="w-full min-h-[44px] bg-slate-900 border border-mars-yellow p-2.5 text-base sm:text-xs text-white outline-none focus:border-white">
                         ${optionsHtml}
                     </select>
                 </div>
+                ${this.renderSubsanacionDaysPickerHtml('teacher-return-days', 'teacher-return-deadline-preview', 3, `<input type="number" id="teacher-return-days" min="3" max="45" step="1" value="3" oninput="ui.updateSubsanacionDeadlinePreview('teacher-return-days', 'teacher-return-deadline-preview')" class="w-20 min-h-[44px] sm:min-h-[36px] bg-black border border-mars-cyan/60 text-white text-center font-mono text-sm font-bold px-2 py-1 rounded outline-none focus:border-white">`)}
                 <div>
                     <label for="teacher-return-drive-url" class="text-xs text-mars-cyan font-bold uppercase block mb-1">
                         📄 Documento con Correcciones / Rúbrica en Google Docs (Opcional)
@@ -6998,13 +7146,19 @@ const ui = {
         const el = document.getElementById('teacher-return-reason');
         if (!el) return;
         const reasonId = el.value;
+        const elDays = document.getElementById('teacher-return-days');
+        const subsanacionDays = elDays ? parseInt(elDays.value, 10) : 3;
+        if (!Number.isFinite(subsanacionDays) || subsanacionDays < 3) {
+            return this.notify("El plazo mínimo de subsanación es de 3 días.", "error");
+        }
+        const safeDays = Math.min(45, subsanacionDays);
         const elDrive = document.getElementById('teacher-return-drive-url');
         const returnDriveUrl = elDrive ? elDrive.value.trim() : '';
         if (returnDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && !GOOGLE_DRIVE_REGEX.test(returnDriveUrl)) {
             return this.notify("El enlace con correcciones debe ser una URL válida de Google Drive / Docs.", "error");
         }
         this.closeModal();
-        state.returnDeliverableByTeacher(coId, docKey, reasonId, returnDriveUrl);
+        state.returnDeliverableByTeacher(coId, docKey, reasonId, returnDriveUrl, safeDays);
     },
 
     markDocOpened(url) {

@@ -411,7 +411,7 @@ test('REG-S3-07 [S3-ALTO-05]: confirmTeacherReturnPressRelease espera DOCENTE_RE
 
     const slIdx = php.indexOf('function syncCompanyLenDeliverablesServer(');
     assert.notEqual(slIdx, -1);
-    const syncLenBlock = php.slice(slIdx, slIdx + 4800);
+    const syncLenBlock = php.slice(slIdx, slIdx + 7200);
     assert.equal(syncLenBlock.includes("\$deliv && (\$delivUrl !== '' || !empty(\$deliv['returnByTeacher']))"), true);
     assert.equal(syncLenBlock.includes("if (\$deliv && !empty(\$deliv['returnByTeacher']) && !\$isRet && \$prMs <= \$delivMs)"), true);
 
