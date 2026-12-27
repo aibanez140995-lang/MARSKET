@@ -7846,6 +7846,9 @@ Object.assign(ui, {
             this.closeModal();
             this.notify(`⚖️ Sanción registrada (${amount} €v${penNotif}) para ${co.name} y notificada a todo el equipo.`, "warning");
             this.render();
+            if (typeof this._syncRubricGraderDirectScoreFromState === 'function') {
+                this._syncRubricGraderDirectScoreFromState(cid, evalCtx?.subject || null, evalCtx?.critId || null);
+            }
             if (typeof this.renderRubricGraderOverlay === 'function' && this._rubricGraderState) {
                 this.renderRubricGraderOverlay();
             }
@@ -7940,6 +7943,9 @@ Object.assign(ui, {
         if (res && res.ok) {
             this.notify(`✅ Sanción retirada en ${co.name}.`, "success");
             this.render();
+            if (typeof this._syncRubricGraderDirectScoreFromState === 'function') {
+                this._syncRubricGraderDirectScoreFromState(cid, s?.subject || null, s?.critId || null);
+            }
             if (typeof this.renderRubricGraderOverlay === 'function' && this._rubricGraderState) {
                 this.renderRubricGraderOverlay();
             }
@@ -9794,11 +9800,12 @@ Object.assign(ui, {
 
     _stockGuestsList: null,
     _stockGuestsLoading: false,
+    _stockGuestsError: null,
     _stockGuestLastCreated: null,
 
     renderStockGuestsAdminSection() {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return '';
-        if (this._stockGuestsList === null && !this._stockGuestsLoading && typeof state.adminStockMarketAction === 'function') {
+        if (this._stockGuestsList === null && !this._stockGuestsLoading && !this._stockGuestsError && typeof state.adminStockMarketAction === 'function') {
             this.loadStockGuestsAdmin();
         }
         const list = Array.isArray(this._stockGuestsList) ? this._stockGuestsList : [];
@@ -9839,7 +9846,11 @@ Object.assign(ui, {
             </div>
 
             ${this._stockGuestsLoading && list.length === 0 ? `
-            <p class="text-xs text-slate-400 font-sans">Cargando invitados...</p>` : (list.length === 0 ? `
+            <p class="text-xs text-slate-400 font-sans">Cargando invitados...</p>` : (this._stockGuestsError && list.length === 0 ? `
+            <div id="stock-guests-error-box" class="bg-red-950/40 border border-red-500/60 rounded-lg p-3 flex flex-wrap items-center justify-between gap-2 text-xs font-sans">
+                <span class="text-red-200">⚠️ ${this.escapeHTML(this._stockGuestsError)}</span>
+                <button type="button" onclick="ui.loadStockGuestsAdmin(true)" class="min-h-[44px] px-3 rounded-lg bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold">🔄 Reintentar</button>
+            </div>` : (list.length === 0 ? `
             <p class="text-xs text-slate-400 font-sans bg-slate-950/70 border border-slate-800 rounded-lg p-3">Todavía no hay perfiles invitados creados.</p>` : `
             <div class="bg-slate-950 border border-slate-800 rounded-xl overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs" style="min-width: 540px">
@@ -9872,7 +9883,7 @@ Object.assign(ui, {
                         }).join('')}
                     </tbody>
                 </table>
-            </div>`)}
+            </div>`))}
         </section>`;
     },
 
@@ -9882,10 +9893,19 @@ Object.assign(ui, {
         if (!force && this._stockGuestsList !== null) return;
         if (typeof state.adminStockMarketAction !== 'function') return;
         this._stockGuestsLoading = true;
-        const res = await state.adminStockMarketAction('LIST_GUESTS', {});
-        this._stockGuestsLoading = false;
-        if (res && res.ok && Array.isArray(res.data?.guests)) {
-            this._stockGuestsList = res.data.guests;
+        this._stockGuestsError = null;
+        try {
+            const res = await state.adminStockMarketAction('LIST_GUESTS', {});
+            if (res && res.ok && Array.isArray(res.data?.guests)) {
+                this._stockGuestsList = res.data.guests;
+                this._stockGuestsError = null;
+            } else {
+                this._stockGuestsError = String(res?.error || 'No se pudo cargar la lista de invitados. Revisa tu conexión o sesión.');
+            }
+        } catch (e) {
+            this._stockGuestsError = 'No se pudo cargar la lista de invitados. Revisa tu conexión o sesión.';
+        } finally {
+            this._stockGuestsLoading = false;
         }
         if (this.current === 'admin' && this.adminTab === 'gamif_stock') {
             this.render();

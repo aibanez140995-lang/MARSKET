@@ -799,7 +799,7 @@ Object.assign(ui, {
                 return `${pinnedHtml}<div class="space-y-2 pt-1">${groupsHtml}</div>`;
             };
 
-            const totalDrawerBadge = customsPendingCount + activeSuggsCount + pendingHrAll + pendingAuxAll + pendingCustomCount + duelsPendingCount;
+            const totalDrawerBadge = customsPendingCount + activeSuggsCount + pendingHrAll + duelsPendingCount;
 
             coordSidebarHtml = `
             <aside aria-label="Menú lateral de Coordinación" class="hidden lg:flex lg:flex-col sticky sticky-below-hud shrink-0 bg-mars-card border border-mars-border rounded-sm p-2.5 space-y-2.5 max-h-[calc(100vh-var(--hud-h,76px)-1.5rem)] overflow-y-auto transition-all duration-150 ${isCollapsed ? 'w-16' : 'w-64'}">
@@ -1250,7 +1250,7 @@ Object.assign(ui, {
                         <td class="p-2.5 font-mono text-slate-200">Fase ${this.escapeHTML(ph)} · ${this.escapeHTML(meta.shortName)}</td>
                         <td class="p-2.5 font-mono text-[10px]"><span class="px-2 py-0.5 border rounded ${stCls}">${this.escapeHTML(stLabel)}</span></td>
                         <td class="p-2.5 font-mono text-slate-400">${this.escapeHTML(dateFormatted)}</td>
-                        <td class="p-2.5"><div class="flex flex-wrap items-center gap-1.5"><a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px]">📄 Abrir documento ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(pr.driveUrl) : ''}</div></td>
+                        <td class="p-2.5"><div class="flex flex-wrap items-center gap-1.5">${safeHref ? `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px]">📄 Abrir documento ↗</a>` : `<span class="min-h-[44px] inline-flex items-center px-2.5 py-1 text-[11px] font-mono text-amber-300 border border-amber-500/40 bg-amber-950/30">⚠️ Enlace Drive no válido</span>`}${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(pr.driveUrl) : ''}</div></td>
                     </tr>`;
                     return;
                 }
@@ -1262,9 +1262,9 @@ Object.assign(ui, {
                         <td class="p-2.5 text-slate-300 font-mono">${this.escapeHTML(dateFormatted)}</td>
                         <td class="p-2.5">
                             <div class="flex flex-wrap items-center gap-1.5">
-                                <a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px]">
+                                ${safeHref ? `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px]">
                                     📄 Abrir documento ↗
-                                </a>
+                                </a>` : `<span class="min-h-[44px] inline-flex items-center px-2.5 py-1 text-[11px] font-mono text-amber-300 border border-amber-500/40 bg-amber-950/30">⚠️ Enlace Drive no válido</span>`}
                                 ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(pr.driveUrl) : ''}
                             </div>
                         </td>

@@ -5610,7 +5610,7 @@ const state = {
         const coId = this.user.coId;
         const co = this.data.companies?.[coId];
         const doc = co?.deliverables?.[docType];
-        if (!doc || !doc.returnByTeacher || (doc.status !== 'CEO_REVISION' && doc.status !== 'DEVUELTO_A_TECNICO')) {
+        if (!doc || (doc.status !== 'RETURNED_BY_TEACHER' && (!doc.returnByTeacher || (doc.status !== 'CEO_REVISION' && doc.status !== 'DEVUELTO_A_TECNICO')))) {
             if (typeof ui !== 'undefined' && ui.notify) {
                 ui.notify("Este entregable ya fue reenviado o no corresponde a una subsanación docente.", "warning");
             }

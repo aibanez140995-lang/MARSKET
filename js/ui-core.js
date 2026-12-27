@@ -4659,7 +4659,7 @@ const ui = {
         const returnedPress = ['I', 'II', 'III', 'IV']
             .map(ph => ({ ph, p: prObj[ph], dKey: lenPrKeyMap[ph] }))
             .filter(x => x.p && x.p.status === 'RETURNED' && !teacherReturnedKeySet.has(x.dKey))
-            .map(x => x.p);
+            .map(x => ({ ...x.p, phase: x.ph }));
         const totalVisados = submittedCeoDefs.length + pendingMktActions.length + pendingSlogan + pendingSpecialItems.length;
         return {
             submittedCeoDefs,

@@ -521,6 +521,7 @@ Object.assign(ui, {
         co.orders = co.orders || [];
         
         const canEditWorkshop = this.getEffectiveRole(co) === 'TECNICO' || Boolean(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'));
+        const canStudentTradeB2B = Boolean(!state.user?.admin && this.getEffectiveRole(co) === 'TECNICO');
         const wrapper = document.createElement('div');
 
         let executedItems = [];
@@ -643,26 +644,26 @@ Object.assign(ui, {
                     statusAction = `
                     <div class="flex items-center justify-end gap-1.5 flex-wrap ml-auto">
                         <span class="text-xs bg-cyan-950 text-mars-cyan px-2.5 py-1 font-bold uppercase border border-mars-cyan/40">⏳ EN REVISIÓN FINANZAS</span>
-                        ${(canEditWorkshop && pendingOffer) ? `<button type="button" onclick="ui.withdrawPendingB2BSell('${this.escapeJsArg(pendingOffer.id)}')" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 hover:border-mars-magenta hover:text-mars-magenta px-2.5 py-1 text-xs font-bold uppercase transition-colors" title="Cancelar propuesta antes de que Finanzas la publique">[↩ Cancelar propuesta]</button>` : ''}
+                        ${(canStudentTradeB2B && pendingOffer) ? `<button type="button" onclick="ui.withdrawPendingB2BSell('${this.escapeJsArg(pendingOffer.id)}')" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 hover:border-mars-magenta hover:text-mars-magenta px-2.5 py-1 text-xs font-bold uppercase transition-colors" title="Cancelar propuesta antes de que Finanzas la publique">[↩ Cancelar propuesta]</button>` : ''}
                     </div>`;
                 } else if (isRejectedFin) {
                     statusAction = `
                     <div class="flex items-center justify-end gap-1.5 flex-wrap ml-auto">
                         <span class="text-[10px] bg-red-950/60 text-red-300 border border-red-500/40 px-2 py-0.5 font-bold uppercase">REVISAR PRECIO</span>
-                        ${canEditWorkshop ? `<button type="button" onclick="ui.modalSellB2B('${this.escapeJsArg(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-amber-500/20 border border-amber-500 text-amber-300 px-2.5 py-1 text-xs font-bold uppercase hover:bg-amber-500 hover:text-black transition-colors" title="Ajustar precio y reproponer a Finanzas">[REEDITAR B2B]</button>
+                        ${canStudentTradeB2B ? `<button type="button" onclick="ui.modalSellB2B('${this.escapeJsArg(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-amber-500/20 border border-amber-500 text-amber-300 px-2.5 py-1 text-xs font-bold uppercase hover:bg-amber-500 hover:text-black transition-colors" title="Ajustar precio y reproponer a Finanzas">[REEDITAR B2B]</button>
                         <button type="button" onclick="ui.cancelRejectedB2BSell('${this.escapeJsArg(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 px-2.5 py-1 text-xs font-bold uppercase hover:border-mars-cyan hover:text-mars-cyan transition-colors" title="Desistir de la venta y devolver la pieza a stock/BOM">[↩ VOLVER A STOCK]</button>` : ''}
                     </div>`;
                 } else {
-                    const splitBtn = (canEditWorkshop && itemQty > 1)
+                    const splitBtn = (canStudentTradeB2B && itemQty > 1)
                         ? `<button type="button" onclick="ui.modalSplitOrderItem('${this.escapeJsArg(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 px-3 py-1.5 text-xs font-bold uppercase hover:border-mars-cyan hover:text-mars-cyan transition-colors whitespace-nowrap rounded" title="Separar unidades para usar unas en el cohete y dejar otras en caja">✂️ Separar unidades</button>`
                         : '';
                     const isMenuOpen = this.workshopMenuOpenId === item.itemKey;
-                    const quickSellBtn = (canEditWorkshop && !isChecked)
+                    const quickSellBtn = (canStudentTradeB2B && !isChecked)
                         ? `<button type="button" onclick="ui.modalSellB2B('${this.escapeJsArg(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-mars-yellow/15 border border-mars-yellow text-mars-yellow px-3 py-1.5 text-xs font-bold uppercase hover:bg-mars-yellow hover:text-black transition-colors whitespace-nowrap rounded">🤝 Vender sobra</button>`
                         : '';
-                    statusAction = canEditWorkshop
+                    statusAction = canStudentTradeB2B
                         ? `<div class="flex items-center gap-1.5 flex-wrap">${quickSellBtn}<button type="button" onclick="ui.toggleWorkshopItemMenu('${this.escapeJsArg(item.itemKey)}')" aria-label="Más opciones de ${this.escapeAttr(item.name)}" aria-expanded="${isMenuOpen}" class="min-h-[44px] min-w-[44px] px-2.5 inline-flex items-center justify-center bg-slate-800 border ${isMenuOpen ? 'border-mars-cyan text-mars-cyan' : 'border-slate-700 text-slate-200'} hover:border-mars-cyan hover:text-mars-cyan text-xs font-bold rounded transition-colors whitespace-nowrap">⋯ Opciones</button></div>`
-                        : `<span class="text-xs font-sans text-slate-400">Solo Técnico (o su Auxiliar vinculado)</span>`;
+                        : `<span class="text-xs font-sans text-slate-400">${canEditWorkshop ? 'Solo alumnado Técnico (comercio B2B)' : 'Solo Técnico (o su Auxiliar vinculado)'}</span>`;
                     item._splitBtnHtml = splitBtn;
                     item._isMenuOpen = isMenuOpen;
                 }
@@ -671,7 +672,7 @@ Object.assign(ui, {
                     ? `<span class="px-2 py-0.5 rounded text-xs font-bold ${isChecked ? 'bg-mars-green/15 text-mars-green border border-mars-green/40' : 'bg-slate-800 text-slate-300 border border-slate-700'}">${isChecked ? 'En cohete' : 'En caja'}</span>`
                     : '';
 
-                const expandedMenuHtml = (!isLocked && !isRejectedFin && canEditWorkshop && item._isMenuOpen)
+                const expandedMenuHtml = (!isLocked && !isRejectedFin && canStudentTradeB2B && item._isMenuOpen)
                     ? `<div class="w-full flex flex-wrap items-center justify-end gap-2 pt-2 mt-2 border-t border-slate-800">
                         ${item._splitBtnHtml || ''}
                         <button type="button" onclick="ui.modalSellB2B('${this.escapeJsArg(item.orderId)}', ${Number(item.itemIdx)})" class="min-h-[44px] bg-mars-yellow/15 border border-mars-yellow text-mars-yellow px-3 py-1.5 text-xs font-bold uppercase hover:bg-mars-yellow hover:text-black transition-colors whitespace-nowrap rounded">🤝 Vender sobrante (2.ª mano)</button>
@@ -1091,7 +1092,7 @@ Object.assign(ui, {
         if (!item) return this.notify("Componente no localizado.", "error");
         const qty = Number(item.qty) || 1;
         if (qty <= 1) return this.notify("Este componente solo tiene 1 unidad.", "info");
-        if (['EN_VENTA', 'VENDIDO', 'PENDIENTE_FINANZAS'].includes(item.b2bStatus)) {
+        if (['EN_VENTA', 'VENDIDO', 'EN_ADUANA', 'PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS'].includes(item.b2bStatus)) {
             return this.notify("No puedes separar un lote que está actualmente en venta o revisión B2B.", "warning");
         }
 
@@ -1195,7 +1196,7 @@ Object.assign(ui, {
         if (!ord || !ord.items || !ord.items[itemIdx]) return this.notify("Componente no localizado en el inventario.", "error");
 
         const item = ord.items[itemIdx];
-        if (item.b2bStatus === 'EN_VENTA' || item.b2bStatus === 'VENDIDO') {
+        if (item.b2bStatus === 'EN_VENTA' || item.b2bStatus === 'VENDIDO' || item.b2bStatus === 'EN_ADUANA') {
             return this.notify("Este componente ya está en venta en el mercado o ha sido transferido.", "warning");
         }
         if (item.b2bStatus === 'PENDIENTE_FINANZAS') {
@@ -1296,7 +1297,7 @@ Object.assign(ui, {
         const ord = co.orders.find(o => String(o.id) === String(orderId));
         if (!ord || !ord.items || !ord.items[itemIdx]) return;
         const origItem = ord.items[itemIdx];
-        if (['EN_VENTA', 'VENDIDO', 'PENDIENTE_FINANZAS'].includes(origItem.b2bStatus)) {
+        if (['EN_VENTA', 'VENDIDO', 'EN_ADUANA', 'PENDIENTE_FINANZAS'].includes(origItem.b2bStatus)) {
             return this.notify("Este lote ya tiene una operación de 2.ª mano activa o vendida.", "error");
         }
         const totalQty = Number(origItem.qty) || 1;

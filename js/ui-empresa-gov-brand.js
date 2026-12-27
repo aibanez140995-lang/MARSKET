@@ -1644,7 +1644,7 @@ Object.assign(ui, {
         co.marketingCampaigns = co.marketingCampaigns || [];
         const mktPackages = typeof MARKETING_PACKAGES !== 'undefined' ? MARKETING_PACKAGES : [];
         const effRole = this.getEffectiveRole(co);
-        const isMktUser = Boolean(state.user && (effRole === 'MARKETING' || state.user.admin || state.user.isCoordinator || (state.user.role && String(state.user.role).startsWith('COORD'))));
+        const isMktUser = Boolean(state.user && (effRole === 'MARKETING' || state.user.isCoordinator || (state.user.role && String(state.user.role).toUpperCase().startsWith('COORD'))));
         const isBankrupt = Boolean(this.isCompanyBankrupt && this.isCompanyBankrupt(co));
         const hasPendingMktPack = co.marketingCampaigns.some(c => c && c.status === 'PENDIENTE_FINANZAS');
 
@@ -1710,7 +1710,7 @@ Object.assign(ui, {
 
             const stBadge = status === 'ACTIVO' 
                 ? 'bg-mars-green/20 text-mars-green border-mars-green' 
-                : (status === 'DENEGADO' ? 'bg-mars-magenta/20 text-mars-magenta border-mars-magenta' : 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow');
+                : ((status === 'DENEGADO' || status === 'RECHAZADO') ? 'bg-mars-magenta/20 text-mars-magenta border-mars-magenta' : 'bg-mars-yellow/20 text-mars-yellow border-mars-yellow');
 
             const isCEO = Boolean(state.user && (effRole === 'CEO' || state.user.admin || state.user.isCoordinator));
             const isMarketing = Boolean(state.user && (effRole === 'MARKETING' || state.user.admin || state.user.isCoordinator));
@@ -1825,7 +1825,7 @@ Object.assign(ui, {
                 ${(status === 'DENEGADO' || status === 'RECHAZADO') ? `
                 <div class="bg-red-950/40 border border-red-500/50 p-3 mt-2 rounded text-xs space-y-2">
                     <p class="text-red-200 font-sans"><strong class="text-mars-magenta uppercase">Motivo de Finanzas:</strong> "${this.escapeHTML(c.rejectReason || 'Ajustar presupuesto o tipo de pack antes de volver a solicitar.')}"</p>
-                    ${(this.getEffectiveRole(co) === 'MARKETING' || state.user?.admin) ? (
+                    ${(this.getEffectiveRole(co) === 'MARKETING' || state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD')) ? (
                         (this.isCompanyBankrupt && this.isCompanyBankrupt(co))
                             ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-mars-magenta/60 text-red-300 px-3.5 py-2 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado: Números Rojos (≤ 0 €v)</button>`
                             : (hasPendingMktPack
@@ -1840,7 +1840,7 @@ Object.assign(ui, {
                             <span class="text-xs font-bold uppercase text-mars-yellow">Acciones Consumidas: ${usedActions} / ${totalActions}</span>
                             ${['MK-TRA', 'MK-HYB', 'MK-SUP'].includes(c.packageId) ? `<button type="button" onclick="ui.newsSectionTab='marsket'; ui.navigate('news')" class="min-h-[44px] px-2.5 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">📰 Ver en Órbita. ➔</button>` : ''}
                         </div>
-                        ${remaining > 0 ? ((this.getEffectiveRole(co) === 'MARKETING' || state.user?.admin) ? `<button type="button" onclick="ui.modalConsumeMktAction('${this.escapeJsArg(c.id)}')" class="min-h-[44px] bg-mars-cyan text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">+ Publicar Acción (${remaining} disp.)</button>` : `<span class="text-xs text-slate-400 font-sans">Solo Dpto. Marketing (o su Auxiliar vinculado) · ${remaining} disp.</span>`) : `<span class="text-xs text-mars-green font-bold uppercase">✓ Cupo Completado</span>`}
+                        ${remaining > 0 ? ((this.getEffectiveRole(co) === 'MARKETING' || state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD')) ? `<button type="button" onclick="ui.modalConsumeMktAction('${this.escapeJsArg(c.id)}')" class="min-h-[44px] bg-mars-cyan text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">+ Publicar Acción (${remaining} disp.)</button>` : `<span class="text-xs text-slate-400 font-sans">Solo Dpto. Marketing (o su Auxiliar vinculado) · ${remaining} disp.</span>`) : `<span class="text-xs text-mars-green font-bold uppercase">✓ Cupo Completado</span>`}
                     </div>
                     <div class="space-y-2 mt-2">
                         ${executedListHtml || '<p class="text-xs text-slate-400 italic">Aún no has registrado acciones dentro de este paquete.</p>'}
@@ -2294,7 +2294,7 @@ Object.assign(ui, {
                         })()}
                         ${brandQuickLinksHtml ? `<div class="mb-4">${brandQuickLinksHtml}</div>` : ''}
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            ${(this.getEffectiveRole(co) === 'MARKETING' || state.user?.admin) ? (
+                            ${(this.getEffectiveRole(co) === 'MARKETING' || state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD')) ? (
                                 isBrandBankrupt
                                     ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-900 border border-mars-magenta/60 text-red-300 px-4 py-2.5 text-xs font-black uppercase tracking-wider cursor-not-allowed flex items-center justify-center gap-1.5"><span>🔒 Bloqueado (Saldo ≤ 0 €v)</span></button>`
                                     : `<button type="button" onclick="ui.modalRequestMktPackage()" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_12px_rgba(255,204,0,0.3)] flex items-center justify-center gap-1.5"><span>+ Contratar Paquete</span></button>`

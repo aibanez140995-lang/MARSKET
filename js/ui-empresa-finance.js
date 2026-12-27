@@ -195,7 +195,7 @@ Object.assign(ui, {
     },
 
     renderShoppingExportBar(orderId = null, compact = false) {
-        const arg = orderId ? `'${this.escapeAttr(orderId)}'` : '';
+        const arg = orderId ? `'${this.escapeJsArg(orderId)}'` : '';
         return `
         <div class="flex flex-wrap items-center gap-2 ${compact ? 'my-1' : 'my-2'}">
             <button type="button" onclick="ui.copyShoppingListForSheets(${arg})" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-emerald-950/50 text-emerald-300 border border-emerald-500/50 hover:bg-emerald-500 hover:text-black rounded font-mono font-bold uppercase transition-colors">
@@ -1737,7 +1737,7 @@ Object.assign(ui, {
         const isFinBankrupt = Boolean(this.isCompanyBankrupt && this.isCompanyBankrupt(co));
         const activeFinTab = (this.financeSubTab === 'approve' || this.financeSubTab === 'ledger')
             ? this.financeSubTab
-            : ((totalPendingFinCount > 0 || (isFinanzas && isFinBankrupt)) ? 'approve' : 'ledger');
+            : ((isFinanzas && (totalPendingFinCount > 0 || isFinBankrupt)) ? 'approve' : 'ledger');
         const finTabCls = (k) => activeFinTab === k
             ? (k === 'approve' ? 'bg-mars-yellow text-black border-mars-yellow font-black' : 'bg-mars-cyan text-black border-mars-cyan font-black')
             : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-mars-cyan';
@@ -2081,7 +2081,9 @@ Object.assign(ui, {
 
             <!-- Panel 1: Por aprobar -->
             <div role="tabpanel" aria-hidden="${activeFinTab !== 'approve'}" class="${activeFinTab === 'approve' ? 'space-y-4' : 'hidden'}">
-                ${pendingAuthorizationsHtml || (totalPendingFinCount === 0 ? `<div id="finance-pending-empty-state" class="terminal-border p-5 bg-slate-900/75 border border-emerald-500/40 rounded text-center space-y-1.5"><div class="text-xl">✅</div><p class="text-sm font-orbitron font-bold text-emerald-300 uppercase">Todo al día · 0 pagos pendientes</p><p class="text-xs font-sans text-slate-300 max-w-md mx-auto">No tienes compras ni campañas por aprobar. Cuando Técnico o Marketing envíen una solicitud, aparecerá aquí junto a vuestro saldo libre.</p></div>` : '')}
+                ${pendingAuthorizationsHtml || (totalPendingFinCount === 0
+                    ? `<div id="finance-pending-empty-state" class="terminal-border p-5 bg-slate-900/75 border border-emerald-500/40 rounded text-center space-y-1.5"><div class="text-xl">✅</div><p class="text-sm font-orbitron font-bold text-emerald-300 uppercase">Todo al día · 0 pagos pendientes</p><p class="text-xs font-sans text-slate-300 max-w-md mx-auto">No tienes compras ni campañas por aprobar. Cuando Técnico o Marketing envíen una solicitud, aparecerá aquí junto a vuestro saldo libre.</p></div>`
+                    : `<div id="finance-pending-readonly-notice" class="terminal-border p-5 bg-slate-900/75 border border-amber-500/40 rounded text-center space-y-1.5"><div class="text-xl">⏳</div><p class="text-sm font-orbitron font-bold text-amber-300 uppercase">Turno del Dpto. de Finanzas (${totalPendingFinCount} pendiente(s))</p><p class="text-xs font-sans text-slate-300 max-w-md mx-auto">Solo Finanzas (o su Auxiliar vinculado) puede autorizar o rechazar compras y campañas. Consulta el historial en la pestaña Movimientos y Sheets.</p></div>`)}
                 ${activeMyB2BHtml}
             </div>
 

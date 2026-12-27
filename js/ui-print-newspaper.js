@@ -676,6 +676,37 @@ Object.assign(ui, {
         }
     },
 
+    getPrintWireArticles(withFallback = false) {
+        const out = [];
+        const seen = new Set();
+        const pushList = (list) => {
+            if (!Array.isArray(list)) return;
+            list.forEach(item => {
+                if (!item || typeof item !== 'object') return;
+                const key = String(item.url || item.id || item.title || '').trim();
+                if (key && seen.has(key)) return;
+                if (key) seen.add(key);
+                out.push(item);
+            });
+        };
+        const bySec = this._snapiWireBySection;
+        if (bySec && typeof bySec === 'object') {
+            ['lanzamientos', 'nasa', 'tecnologia', 'industria'].forEach(sec => pushList(bySec[sec]?.items));
+            Object.keys(bySec).forEach(sec => {
+                if (!['lanzamientos', 'nasa', 'tecnologia', 'industria'].includes(sec)) {
+                    pushList(bySec[sec]?.items);
+                }
+            });
+        }
+        if (out.length === 0 && Array.isArray(this._snapiWireArticles)) {
+            pushList(this._snapiWireArticles);
+        }
+        if (out.length === 0 && withFallback && typeof this.getSpaceflightWireFallback === 'function') {
+            pushList(this.getSpaceflightWireFallback());
+        }
+        return out;
+    },
+
     async autoLayoutPrintEdition(silent = false, skipConfirm = false) {
         if (!this.isNewsCoordinator()) return;
         const ed = this.getActivePrintEdition();
@@ -692,9 +723,7 @@ Object.assign(ui, {
         }
 
         const savedNews = Array.isArray(state.data.news) ? state.data.news : [];
-        const wireNews = Array.isArray(this._snapiWireArticles) && this._snapiWireArticles.length > 0
-            ? this._snapiWireArticles
-            : (this.getSpaceflightWireFallback ? this.getSpaceflightWireFallback() : []);
+        const wireNews = this.getPrintWireArticles(true);
 
         const publishedPRs = [];
         Object.keys(state.data.companies || {}).forEach(cid => {
@@ -961,7 +990,7 @@ Object.assign(ui, {
         if (!slot) return;
 
         const savedNews = Array.isArray(state.data.news) ? state.data.news : [];
-        const wireNews = Array.isArray(this._snapiWireArticles) ? this._snapiWireArticles : [];
+        const wireNews = this.getPrintWireArticles(false);
         const articleSections = (typeof ORBITA_SECTIONS !== 'undefined' && Array.isArray(ORBITA_SECTIONS))
             ? ORBITA_SECTIONS.filter(s => s.kind === 'articles')
             : [
@@ -998,7 +1027,7 @@ Object.assign(ui, {
                 ${contOriginLoc ? `
                     <div class="p-2.5 bg-amber-950/60 border border-amber-400 rounded flex flex-wrap items-center justify-between gap-2">
                         <span class="text-amber-200 font-mono text-[11px] font-bold">↪ Hueco de continuación de la Pág. ${contOriginLoc.page.pageNumber} («${this.escapeHTML((contOriginLoc.slot.title || '').slice(0, 55))}»). En A3 se oculta el titular repetido arriba para ganar espacio.</span>
-                        <button type="button" onclick="ui.modalEditPrintSlot(${contOriginLoc.pageIdx}, ${contOriginLoc.slotIdx})" class="min-h-[38px] px-3 py-1 bg-amber-400 text-black font-black text-[11px] uppercase hover:bg-white shrink-0">↗ Editar desde Pág. ${contOriginLoc.page.pageNumber} (origen)</button>
+                        <button type="button" onclick="ui.modalEditPrintSlot(${contOriginLoc.pageIdx}, ${contOriginLoc.slotIdx})" class="min-h-[44px] lg:min-h-[38px] px-3 py-1 bg-amber-400 text-black font-black text-[11px] uppercase hover:bg-white shrink-0">↗ Editar desde Pág. ${contOriginLoc.page.pageNumber} (origen)</button>
                     </div>
                 ` : ''}
                 <div class="p-3 bg-cyan-950/40 border border-mars-cyan/50 rounded space-y-2">
@@ -1256,7 +1285,7 @@ Object.assign(ui, {
                 if (typeof this.previewNanoBananaUrl === 'function') this.previewNanoBananaUrl(resolvedImg, 'print-slot-img-preview');
             }
         } else if (kind === 'WIRE') {
-            const art = (this._snapiWireArticles || [])[idx];
+            const art = this.getPrintWireArticles(false)[idx];
             if (!art) return;
             setVal('print-slot-kicker', 'PRENSA INTERNACIONAL');
             setVal('print-slot-source', art.news_site || 'Spaceflight News');
@@ -1571,6 +1600,8 @@ Object.assign(ui, {
                     const b = String(existingLoc.slot.body || '').trim();
                     if (!b || b === '(Escribe aquí la continuación de la noticia...)') {
                         existingLoc.page.slots.splice(existingLoc.slotIdx, 1);
+                    } else if (finalImgUrl && existingLoc.slot.imageUrl === finalImgUrl) {
+                        existingLoc.slot.imageUrl = '';
                     }
                 }
                 slot.continuesToSlotId = '';
@@ -1628,8 +1659,11 @@ Object.assign(ui, {
                 </div>
 
                 <div id="print-ad-doc12-box" class="${curReq ? '' : 'hidden'} p-2.5 bg-emerald-950/40 border border-emerald-500/50 rounded space-y-1.5">
-                    <span class="text-emerald-300 font-bold uppercase block text-[11px]">🌟 Solicitud DOC_12 Vinculada (${this.escapeHTML(curReq?.packageName || '')})</span>
-                    ${(curReq?.driveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(curReq.driveUrl))) ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(curReq.driveUrl) : encodeURI(curReq.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="text-cyan-300 underline font-mono text-[11px] block">📄 Abrir Creatividad DOC_12 en Google Drive ↗</a>` : ''}
+                    <span id="print-ad-doc12-title" class="text-emerald-300 font-bold uppercase block text-[11px]">🌟 Solicitud DOC_12 Vinculada (${this.escapeHTML(curReq?.packageName || '')})</span>
+                    ${(() => {
+                        const safeDoc12Url = (curReq?.driveUrl && typeof this.sanitizeDriveUrl === 'function') ? this.sanitizeDriveUrl(curReq.driveUrl) : ((curReq?.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(curReq.driveUrl)) ? encodeURI(curReq.driveUrl).replace(/"/g, '&quot;') : '');
+                        return `<a id="print-ad-doc12-link" href="${safeDoc12Url || '#'}" target="_blank" rel="noopener noreferrer" class="${safeDoc12Url ? '' : 'hidden '}text-cyan-300 underline font-mono text-[11px] block">📄 Abrir Creatividad DOC_12 en Google Drive ↗</a>`;
+                    })()}
                     <input type="hidden" id="print-ad-camp-id" value="${this.escapeAttr(curReq?.campId || ad.campId || '')}">
                     <input type="hidden" id="print-ad-act-id" value="${this.escapeAttr(curReq?.actId || ad.actId || '')}">
                 </div>
@@ -1716,6 +1750,10 @@ Object.assign(ui, {
         const imgUrlEl = document.getElementById('print-ad-img-url');
         const imgPreviewEl = document.getElementById('print-ad-img-preview');
         const doc12Box = document.getElementById('print-ad-doc12-box');
+        const doc12TitleEl = document.getElementById('print-ad-doc12-title');
+        const doc12LinkEl = document.getElementById('print-ad-doc12-link');
+        const campEl = document.getElementById('print-ad-camp-id');
+        const actEl = document.getElementById('print-ad-act-id');
         if (imgUrlEl) imgUrlEl.value = '';
         if (imgPreviewEl) {
             imgPreviewEl.innerHTML = '';
@@ -1725,24 +1763,50 @@ Object.assign(ui, {
             if (sloganEl) sloganEl.value = '';
             if (textEl) textEl.value = '';
             if (imgEl) imgEl.value = '';
+            if (campEl) campEl.value = '';
+            if (actEl) actEl.value = '';
             if (doc12Box) doc12Box.classList.add('hidden');
+            if (doc12LinkEl) {
+                doc12LinkEl.setAttribute('href', '#');
+                doc12LinkEl.classList.add('hidden');
+            }
             return;
         }
         if (sloganEl) sloganEl.value = co.slogan || `${co.name} — Innovación Aeroespacial`;
         if (textEl) textEl.value = `Startup oficial de Clase ${co.classGroup || 'A'} • Programa MARS-KET 2.0.`;
-        if (imgEl) {
-            imgEl.value = co.logo ? this.resolvePrintImageUrl(co.logo, false) : '';
+        const resolvedLogo = co.logo ? this.resolvePrintImageUrl(co.logo, false) : '';
+        if (imgEl) imgEl.value = resolvedLogo;
+        if (resolvedLogo && imgPreviewEl) {
+            imgPreviewEl.innerHTML = `<img src="${this.escapeAttr(resolvedLogo)}" alt="Vista previa anuncio" class="max-h-36 w-full object-contain border border-amber-400/50 bg-white p-1">`;
+            imgPreviewEl.classList.remove('hidden');
         }
         const req = this.getPendingPrintAdRequests().find(r => r.coId === cid);
         if (doc12Box) {
             if (req) {
                 doc12Box.classList.remove('hidden');
-                const campEl = document.getElementById('print-ad-camp-id');
-                const actEl = document.getElementById('print-ad-act-id');
-                if (campEl) campEl.value = req.campId;
-                if (actEl) actEl.value = req.actId;
+                if (doc12TitleEl) doc12TitleEl.textContent = `🌟 Solicitud DOC_12 Vinculada (${req.packageName || 'DOC_12'})`;
+                const safeDrive = (req.driveUrl && typeof this.sanitizeDriveUrl === 'function')
+                    ? this.sanitizeDriveUrl(req.driveUrl)
+                    : ((req.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(req.driveUrl)) ? encodeURI(req.driveUrl).replace(/"/g, '&quot;') : '');
+                if (doc12LinkEl) {
+                    if (safeDrive) {
+                        doc12LinkEl.setAttribute('href', safeDrive);
+                        doc12LinkEl.classList.remove('hidden');
+                    } else {
+                        doc12LinkEl.setAttribute('href', '#');
+                        doc12LinkEl.classList.add('hidden');
+                    }
+                }
+                if (campEl) campEl.value = req.campId || '';
+                if (actEl) actEl.value = req.actId || '';
             } else {
                 doc12Box.classList.add('hidden');
+                if (doc12LinkEl) {
+                    doc12LinkEl.setAttribute('href', '#');
+                    doc12LinkEl.classList.add('hidden');
+                }
+                if (campEl) campEl.value = '';
+                if (actEl) actEl.value = '';
             }
         }
     },
@@ -2096,13 +2160,16 @@ Object.assign(ui, {
         page.pageMode = targetMode;
         if (targetMode === 'beyond_rocket') {
             page.sectionTitle = 'CONTRAPORTADA // MÁS ALLÁ DEL COHETE';
+            page.label = 'Contraportada / Más allá del cohete';
         } else if (targetMode === 'league_table') {
             page.sectionTitle = 'CONTRAPORTADA // CLASIFICACIÓN GENERAL LIGA IGE';
+            page.label = 'Contraportada / Clasificación Liga IGE';
             if (!page.leagueConfig || typeof page.leagueConfig !== 'object') {
                 page.leagueConfig = { columns: 2, classFilter: 'ALL' };
             }
         } else {
             page.sectionTitle = 'CONTRAPORTADA // MIRADA AL FUTURO';
+            page.label = 'Contraportada / Noticias';
         }
         ed.updatedAt = Date.now();
         this._persistPrintStudio();
@@ -2548,8 +2615,8 @@ Object.assign(ui, {
         document.querySelectorAll('.print-pick-tab').forEach(btn => {
             const isSel = btn.dataset.sec === activeSec;
             btn.className = isSel
-                ? 'print-pick-tab min-h-[38px] px-2.5 py-1 bg-amber-400 text-black font-black text-[11px] font-mono uppercase border border-amber-400'
-                : 'print-pick-tab min-h-[38px] px-2.5 py-1 bg-slate-900 text-slate-300 hover:border-white text-[11px] font-mono font-bold uppercase border border-slate-700';
+                ? 'print-pick-tab min-h-[44px] lg:min-h-[38px] px-2.5 py-1 bg-amber-400 text-black font-black text-[11px] font-mono uppercase border border-amber-400'
+                : 'print-pick-tab min-h-[44px] lg:min-h-[38px] px-2.5 py-1 bg-slate-900 text-slate-300 hover:border-white text-[11px] font-mono font-bold uppercase border border-slate-700';
         });
         let shown = 0;
         document.querySelectorAll('.print-pick-news-row').forEach(row => {
@@ -2685,7 +2752,7 @@ Object.assign(ui, {
         if (!slot) return;
 
         const savedNews = Array.isArray(state.data?.news) ? state.data.news : [];
-        const wireNews = Array.isArray(this._snapiWireArticles) ? this._snapiWireArticles : [];
+        const wireNews = this.getPrintWireArticles(false);
         const activeSec = this.printPickerSectionFilter || 'ALL';
         const articleSections = (typeof ORBITA_SECTIONS !== 'undefined' && Array.isArray(ORBITA_SECTIONS))
             ? ORBITA_SECTIONS.filter(s => s.kind === 'articles')
@@ -2717,7 +2784,7 @@ Object.assign(ui, {
                     <h4 class="text-xs font-mono font-bold text-amber-300 uppercase">Artículos de Órbita. Digital (${savedNews.length})</h4>
                     <div class="flex flex-wrap gap-1.5">
                         ${tabs.map(t => `
-                            <button type="button" data-sec="${t.id}" onclick="ui.filterPrintPickerSection('${t.id}')" class="${activeSec === t.id ? 'print-pick-tab min-h-[38px] px-2.5 py-1 bg-amber-400 text-black font-black text-[11px] font-mono uppercase border border-amber-400' : 'print-pick-tab min-h-[38px] px-2.5 py-1 bg-slate-900 text-slate-300 hover:border-white text-[11px] font-mono font-bold uppercase border border-slate-700'}">
+                            <button type="button" data-sec="${t.id}" onclick="ui.filterPrintPickerSection('${t.id}')" class="${activeSec === t.id ? 'print-pick-tab min-h-[44px] lg:min-h-[38px] px-2.5 py-1 bg-amber-400 text-black font-black text-[11px] font-mono uppercase border border-amber-400' : 'print-pick-tab min-h-[44px] lg:min-h-[38px] px-2.5 py-1 bg-slate-900 text-slate-300 hover:border-white text-[11px] font-mono font-bold uppercase border border-slate-700'}">
                                 ${this.escapeHTML(t.label)}
                             </button>
                         `).join('')}
@@ -2736,7 +2803,7 @@ Object.assign(ui, {
                                     <span class="block text-[10px] font-mono text-mars-cyan uppercase truncate">${this.escapeHTML(secBadge)} · ${this.escapeHTML(n.category || 'ÓRBITA.')} · ${this.escapeHTML(n.publishedDate || '')}</span>
                                     <strong class="block text-xs text-white truncate">${this.escapeHTML(n.title || '')}</strong>
                                 </div>
-                                <button type="button" onclick="ui.applyPickedNewsToPrintSlot(${pageIdx}, ${slotIdx}, 'NEWS', ${i})" class="min-h-[38px] px-3 py-1 bg-amber-400 text-black font-black text-[11px] uppercase hover:bg-white shrink-0">Aplicar</button>
+                                <button type="button" onclick="ui.applyPickedNewsToPrintSlot(${pageIdx}, ${slotIdx}, 'NEWS', ${i})" class="min-h-[44px] lg:min-h-[38px] px-3 py-1 bg-amber-400 text-black font-black text-[11px] uppercase hover:bg-white shrink-0">Aplicar</button>
                             </div>
                         `; }).join('')}
                         <p id="print-pick-empty-sec" class="${visibleCount === 0 && savedNews.length > 0 ? '' : 'hidden'} text-slate-400 italic p-2">No hay artículos en esta sección.</p>
@@ -2746,7 +2813,7 @@ Object.assign(ui, {
                 <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <h4 class="text-xs font-mono font-bold text-mars-cyan uppercase">📡 Noticias Reales Aeroespaciales (${wireNews.length})</h4>
-                        <button type="button" onclick="ui.fetchWireForPrintPicker(${pageIdx}, ${slotIdx})" class="min-h-[34px] px-2.5 py-1 bg-slate-800 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-[10px] font-mono font-bold uppercase">🔄 Actualizar Teletipo</button>
+                        <button type="button" onclick="ui.fetchWireForPrintPicker(${pageIdx}, ${slotIdx})" class="min-h-[44px] lg:min-h-[34px] px-2.5 py-1 bg-slate-800 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-[10px] font-mono font-bold uppercase">🔄 Actualizar Teletipo</button>
                     </div>
                     <div class="max-h-52 overflow-y-auto border border-slate-700 bg-slate-900/70 divide-y divide-slate-800 p-2 space-y-1.5">
                         ${wireNews.length === 0 ? `<p class="text-slate-400 italic p-2">Pulsa «🔄 Actualizar Teletipo» para cargar las noticias reales más recientes.</p>` : wireNews.map((w, i) => `
@@ -2755,7 +2822,7 @@ Object.assign(ui, {
                                     <span class="block text-[10px] font-mono text-emerald-300 uppercase">Fuente: ${this.escapeHTML(w.news_site || 'Spaceflight News')}</span>
                                     <strong class="block text-xs text-white truncate">${this.escapeHTML(w.titleEs || w.title || '')}</strong>
                                 </div>
-                                <button type="button" onclick="ui.applyPickedNewsToPrintSlot(${pageIdx}, ${slotIdx}, 'WIRE', ${i})" class="min-h-[38px] px-3 py-1 bg-mars-cyan text-black font-black text-[11px] uppercase hover:bg-white shrink-0">Aplicar</button>
+                                <button type="button" onclick="ui.applyPickedNewsToPrintSlot(${pageIdx}, ${slotIdx}, 'WIRE', ${i})" class="min-h-[44px] lg:min-h-[38px] px-3 py-1 bg-mars-cyan text-black font-black text-[11px] uppercase hover:bg-white shrink-0">Aplicar</button>
                             </div>
                         `).join('')}
                     </div>
@@ -2791,7 +2858,7 @@ Object.assign(ui, {
                 slot.imgHeightMm = defaultMm;
             }
         } else if (kind === 'WIRE') {
-            const art = (this._snapiWireArticles || [])[idx];
+            const art = this.getPrintWireArticles(false)[idx];
             if (!art) return;
             slot.kicker = 'PRENSA INTERNACIONAL';
             slot.mediaSource = art.news_site || 'Spaceflight News';
@@ -3024,31 +3091,31 @@ Object.assign(ui, {
                 <span id="print-fit-badge-${pageIdx}" class="text-[10px] font-mono px-2 py-0.5 bg-slate-700 text-white font-bold uppercase shrink-0">Midiendo...</span>
             </div>
             <div class="flex flex-wrap items-center gap-1">
-                ${!isCover ? `<button type="button" onclick="ui.modalEditPrintPageSection(${pageIdx})" class="px-2 py-1 bg-slate-800 border border-slate-600 text-slate-200 hover:border-white text-[10px] font-mono font-bold uppercase" title="Editar título de sección">✏️ Sección</button>` : ''}
+                ${!isCover ? `<button type="button" onclick="ui.modalEditPrintPageSection(${pageIdx})" class="min-h-[44px] lg:min-h-[34px] px-2 py-1 bg-slate-800 border border-slate-600 text-slate-200 hover:border-white text-[10px] font-mono font-bold uppercase" title="Editar título de sección">✏️ Sección</button>` : ''}
                 ${isWhoIsWhoSlot ? `
-                    ${isWhoIsWho ? `<button type="button" onclick="ui.modalConfigureWhoIsWho(${pageIdx})" class="px-2 py-1 bg-amber-400 text-black hover:bg-white text-[10px] font-mono font-black uppercase">🌍 Elegir Empresas</button>` : ''}
-                    <button type="button" onclick="ui.togglePrintPageMode(${pageIdx})" class="px-2 py-1 bg-slate-800 border border-slate-500 text-white hover:bg-[#8B0000] text-[10px] font-mono font-bold uppercase">${isWhoIsWho ? '📰 Noticias' : '🌍 Quién es quién'}</button>
+                    ${isWhoIsWho ? `<button type="button" onclick="ui.modalConfigureWhoIsWho(${pageIdx})" class="min-h-[44px] lg:min-h-[34px] px-2 py-1 bg-amber-400 text-black hover:bg-white text-[10px] font-mono font-black uppercase">🌍 Elegir Empresas</button>` : ''}
+                    <button type="button" onclick="ui.togglePrintPageMode(${pageIdx})" class="min-h-[44px] lg:min-h-[34px] px-2 py-1 bg-slate-800 border border-slate-500 text-white hover:bg-[#8B0000] text-[10px] font-mono font-bold uppercase">${isWhoIsWho ? '📰 Noticias' : '🌍 Quién es quién'}</button>
                 ` : ''}
                 ${isBackCover ? `
                     ${isBeyondRocket ? `
-                        <button type="button" onclick="ui.syncLaunchLibrary2ForPrint(${pageIdx})" class="px-2 py-1 bg-emerald-700 text-white hover:bg-emerald-600 text-[10px] font-mono font-bold uppercase">🛰️ Sync LL2</button>
-                        <button type="button" onclick="ui.modalEditBeyondRocketDirectory(${pageIdx})" class="px-2 py-1 bg-amber-400 text-black hover:bg-white text-[10px] font-mono font-black uppercase">✏️ Fichas</button>
+                        <button type="button" onclick="ui.syncLaunchLibrary2ForPrint(${pageIdx})" class="min-h-[44px] lg:min-h-[34px] px-2 py-1 bg-emerald-700 text-white hover:bg-emerald-600 text-[10px] font-mono font-bold uppercase">🛰️ Sync LL2</button>
+                        <button type="button" onclick="ui.modalEditBeyondRocketDirectory(${pageIdx})" class="min-h-[44px] lg:min-h-[34px] px-2 py-1 bg-amber-400 text-black hover:bg-white text-[10px] font-mono font-black uppercase">✏️ Fichas</button>
                     ` : ''}
                     ${isLeagueBackCover ? `
-                        <button type="button" onclick="ui.setPrintLeagueColumns(${pageIdx}, 1)" class="px-2 py-1 border text-[10px] font-mono font-bold uppercase ${leagueCols === 1 ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-800 border-slate-500 text-white hover:border-mars-cyan'}">1 Col</button>
-                        <button type="button" onclick="ui.setPrintLeagueColumns(${pageIdx}, 2)" class="px-2 py-1 border text-[10px] font-mono font-bold uppercase ${leagueCols === 2 ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-800 border-slate-500 text-white hover:border-mars-cyan'}">2 Col (16+16)</button>
+                        <button type="button" onclick="ui.setPrintLeagueColumns(${pageIdx}, 1)" class="min-h-[44px] lg:min-h-[34px] px-2 py-1 border text-[10px] font-mono font-bold uppercase ${leagueCols === 1 ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-800 border-slate-500 text-white hover:border-mars-cyan'}">1 Col</button>
+                        <button type="button" onclick="ui.setPrintLeagueColumns(${pageIdx}, 2)" class="min-h-[44px] lg:min-h-[34px] px-2 py-1 border text-[10px] font-mono font-bold uppercase ${leagueCols === 2 ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-800 border-slate-500 text-white hover:border-mars-cyan'}">2 Col (16+16)</button>
                     ` : ''}
-                    <button type="button" onclick="ui.setPrintBackCoverMode(${pageIdx}, 'news')" class="px-2 py-1 border text-[10px] font-mono font-bold uppercase ${!isBeyondRocket && !isLeagueBackCover ? 'bg-[#8B0000] text-white border-[#8B0000]' : 'bg-slate-800 border-slate-500 text-white hover:bg-[#8B0000]'}">📰 Noticias</button>
-                    <button type="button" onclick="ui.setPrintBackCoverMode(${pageIdx}, 'beyond_rocket')" class="px-2 py-1 border text-[10px] font-mono font-bold uppercase ${isBeyondRocket ? 'bg-[#8B0000] text-white border-[#8B0000]' : 'bg-slate-800 border-slate-500 text-white hover:bg-[#8B0000]'}">🚀 Más allá</button>
-                    <button type="button" onclick="ui.setPrintBackCoverMode(${pageIdx}, 'league_table')" class="px-2 py-1 border text-[10px] font-mono font-bold uppercase ${isLeagueBackCover ? 'bg-[#8B0000] text-white border-[#8B0000]' : 'bg-slate-800 border-slate-500 text-white hover:bg-[#8B0000]'}">🏆 Clasificación</button>
+                    <button type="button" onclick="ui.setPrintBackCoverMode(${pageIdx}, 'news')" class="min-h-[44px] lg:min-h-[34px] px-2 py-1 border text-[10px] font-mono font-bold uppercase ${!isBeyondRocket && !isLeagueBackCover ? 'bg-[#8B0000] text-white border-[#8B0000]' : 'bg-slate-800 border-slate-500 text-white hover:bg-[#8B0000]'}">📰 Noticias</button>
+                    <button type="button" onclick="ui.setPrintBackCoverMode(${pageIdx}, 'beyond_rocket')" class="min-h-[44px] lg:min-h-[34px] px-2 py-1 border text-[10px] font-mono font-bold uppercase ${isBeyondRocket ? 'bg-[#8B0000] text-white border-[#8B0000]' : 'bg-slate-800 border-slate-500 text-white hover:bg-[#8B0000]'}">🚀 Más allá</button>
+                    <button type="button" onclick="ui.setPrintBackCoverMode(${pageIdx}, 'league_table')" class="min-h-[44px] lg:min-h-[34px] px-2 py-1 border text-[10px] font-mono font-bold uppercase ${isLeagueBackCover ? 'bg-[#8B0000] text-white border-[#8B0000]' : 'bg-slate-800 border-slate-500 text-white hover:bg-[#8B0000]'}">🏆 Clasificación</button>
                 ` : ''}
-                ${showArticleTools ? `<button type="button" onclick="ui.addPrintSlot(${pageIdx})" class="px-2 py-1 bg-emerald-700 text-white hover:bg-emerald-600 text-[10px] font-mono font-bold uppercase">+ Noticia</button>` : ''}
+                ${showArticleTools ? `<button type="button" onclick="ui.addPrintSlot(${pageIdx})" class="min-h-[44px] lg:min-h-[34px] px-2 py-1 bg-emerald-700 text-white hover:bg-emerald-600 text-[10px] font-mono font-bold uppercase">+ Noticia</button>` : ''}
                 ${(showArticleTools && Array.isArray(page.slots) && page.slots.length > 0) ? page.slots.map((_, sIdx) => `<button type="button" onclick="ui.modalEditPrintSlot(${pageIdx}, ${sIdx})" class="lg:hidden min-h-[44px] px-2.5 py-1 bg-slate-800 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-[11px] font-mono font-bold uppercase">✏️ N${sIdx + 1}</button>`).join('') : ''}
                 ${page.adSlot ? `
-                    <button type="button" onclick="ui.modalConfigurePrintAd(${pageIdx})" class="px-2 py-1 bg-[#8B0000] text-white hover:bg-red-700 text-[10px] font-mono font-bold uppercase">📢 Anuncio</button>
-                    <button type="button" onclick="ui.removePrintAdSlot(${pageIdx})" class="px-2 py-1 bg-slate-900 border border-red-500/70 text-red-300 hover:bg-red-700 hover:text-white text-[10px] font-mono font-bold uppercase" title="Quitar espacio de anuncio de esta página">− Anuncio</button>
+                    <button type="button" onclick="ui.modalConfigurePrintAd(${pageIdx})" class="min-h-[44px] lg:min-h-[34px] px-2 py-1 bg-[#8B0000] text-white hover:bg-red-700 text-[10px] font-mono font-bold uppercase">📢 Anuncio</button>
+                    <button type="button" onclick="ui.removePrintAdSlot(${pageIdx})" class="min-h-[44px] lg:min-h-[34px] px-2 py-1 bg-slate-900 border border-red-500/70 text-red-300 hover:bg-red-700 hover:text-white text-[10px] font-mono font-bold uppercase" title="Quitar espacio de anuncio de esta página">− Anuncio</button>
                 ` : `
-                    <button type="button" onclick="ui.addPrintAdSlot(${pageIdx})" class="px-2 py-1 bg-amber-500/20 border border-amber-400 text-amber-200 hover:bg-amber-400 hover:text-black text-[10px] font-mono font-bold uppercase" title="Añadir espacio publicitario a esta página">+ 📢 Anuncio</button>
+                    <button type="button" onclick="ui.addPrintAdSlot(${pageIdx})" class="min-h-[44px] lg:min-h-[34px] px-2 py-1 bg-amber-500/20 border border-amber-400 text-amber-200 hover:bg-amber-400 hover:text-black text-[10px] font-mono font-bold uppercase" title="Añadir espacio publicitario a esta página">+ 📢 Anuncio</button>
                 `}
             </div>
         </div>`;
@@ -3347,26 +3414,26 @@ Object.assign(ui, {
                 const contOrigin = slot.continuationOfSlotId ? this.findPrintSlotLocation(ed, slot.continuationOfSlotId) : null;
                 const contToolbarBtn = (!forPrint && pageIdx < totalPages - 1)
                     ? (contTarget
-                        ? `<button type="button" onclick="ui.modalEditPrintSlot(${pageIdx}, ${sIdx})" class="px-2 py-0.5 bg-cyan-900 text-cyan-200 border border-cyan-500 hover:bg-cyan-700 text-[10px] font-mono font-bold uppercase" title="Editar continuación en página siguiente">↪ Pág. ${contTarget.page.pageNumber}</button>`
-                        : `<button type="button" onclick="ui.toggleOrCreateSlotContinuation(${pageIdx}, ${sIdx})" class="px-2 py-0.5 bg-slate-800 text-amber-300 border border-amber-400/60 hover:bg-amber-400 hover:text-black text-[10px] font-mono font-bold uppercase" title="Continuar esta noticia en la Página ${page.pageNumber + 1}">↪ Seguir P.${page.pageNumber + 1}</button>`)
+                        ? `<button type="button" onclick="ui.modalEditPrintSlot(${pageIdx}, ${sIdx})" class="print-a4-mini-btn px-2 py-0.5 bg-cyan-900 text-cyan-200 border border-cyan-500 hover:bg-cyan-700 text-[10px] font-mono font-bold uppercase" title="Editar continuación en página siguiente">↪ Pág. ${contTarget.page.pageNumber}</button>`
+                        : `<button type="button" onclick="ui.toggleOrCreateSlotContinuation(${pageIdx}, ${sIdx})" class="print-a4-mini-btn px-2 py-0.5 bg-slate-800 text-amber-300 border border-amber-400/60 hover:bg-amber-400 hover:text-black text-[10px] font-mono font-bold uppercase" title="Continuar esta noticia en la Página ${page.pageNumber + 1}">↪ Seguir P.${page.pageNumber + 1}</button>`)
                     : '';
                 const editBtn = !forPrint ? `
                     <div style="position:absolute;top:0;right:0;z-index:20;display:flex;align-items:center;gap:2px;flex-wrap:wrap;background:rgba(250,248,245,0.95);border:1px solid #cbd5e1;padding:2px;box-shadow:0 1px 4px rgba(0,0,0,0.12);">
-                        ${visibleSlots.length > 1 && sIdx > 0 ? `<button type="button" onclick="ui.movePrintSlot(${pageIdx}, ${sIdx}, -1)" class="px-1.5 py-0.5 bg-stone-200 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Subir noticia">↑</button>` : ''}
-                        ${visibleSlots.length > 1 && sIdx < visibleSlots.length - 1 ? `<button type="button" onclick="ui.movePrintSlot(${pageIdx}, ${sIdx}, 1)" class="px-1.5 py-0.5 bg-stone-200 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Bajar noticia">↓</button>` : ''}
+                        ${visibleSlots.length > 1 && sIdx > 0 ? `<button type="button" onclick="ui.movePrintSlot(${pageIdx}, ${sIdx}, -1)" class="print-a4-mini-btn px-1.5 py-0.5 bg-stone-200 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Subir noticia">↑</button>` : ''}
+                        ${visibleSlots.length > 1 && sIdx < visibleSlots.length - 1 ? `<button type="button" onclick="ui.movePrintSlot(${pageIdx}, ${sIdx}, 1)" class="print-a4-mini-btn px-1.5 py-0.5 bg-stone-200 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Bajar noticia">↓</button>` : ''}
                         ${imgSrc ? `
-                            <button type="button" onclick="ui.adjustPrintSlotImageHeight(${pageIdx}, ${sIdx}, -5)" class="px-1.5 py-0.5 bg-stone-200 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Reducir altura de foto (-5 mm)">Img-</button>
-                            <button type="button" onclick="ui.adjustPrintSlotImageHeight(${pageIdx}, ${sIdx}, 5)" class="px-1.5 py-0.5 bg-stone-200 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Aumentar altura de foto (+5 mm)">Img+</button>
-                            <button type="button" onclick="ui.togglePrintSlotImageLayout(${pageIdx}, ${sIdx})" class="px-1.5 py-0.5 ${imgLayout !== 'full' ? 'bg-cyan-700 text-white border-cyan-800' : 'bg-stone-200 text-[#111111] border-stone-400'} border hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Alternar ancho de foto (2 Col / 1 Col Izq / 1 Col Der)">${imgLayout === 'col-right' ? '1 Col Der' : (imgLayout === 'col' ? '1 Col Izq' : '2 Col')}</button>
-                            <button type="button" onclick="ui.cyclePrintSlotImagePos(${pageIdx}, ${sIdx})" class="px-1.5 py-0.5 ${imgPos !== 'top' ? 'bg-amber-700 text-white border-amber-800' : 'bg-stone-200 text-[#111111] border-stone-400'} border hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Mover foto 1 (Arriba / Medio / Abajo)">↕ ${posLabel1}</button>
+                            <button type="button" onclick="ui.adjustPrintSlotImageHeight(${pageIdx}, ${sIdx}, -5)" class="print-a4-mini-btn px-1.5 py-0.5 bg-stone-200 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Reducir altura de foto (-5 mm)">Img-</button>
+                            <button type="button" onclick="ui.adjustPrintSlotImageHeight(${pageIdx}, ${sIdx}, 5)" class="print-a4-mini-btn px-1.5 py-0.5 bg-stone-200 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Aumentar altura de foto (+5 mm)">Img+</button>
+                            <button type="button" onclick="ui.togglePrintSlotImageLayout(${pageIdx}, ${sIdx})" class="print-a4-mini-btn px-1.5 py-0.5 ${imgLayout !== 'full' ? 'bg-cyan-700 text-white border-cyan-800' : 'bg-stone-200 text-[#111111] border-stone-400'} border hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Alternar ancho de foto (2 Col / 1 Col Izq / 1 Col Der)">${imgLayout === 'col-right' ? '1 Col Der' : (imgLayout === 'col' ? '1 Col Izq' : '2 Col')}</button>
+                            <button type="button" onclick="ui.cyclePrintSlotImagePos(${pageIdx}, ${sIdx})" class="print-a4-mini-btn px-1.5 py-0.5 ${imgPos !== 'top' ? 'bg-amber-700 text-white border-amber-800' : 'bg-stone-200 text-[#111111] border-stone-400'} border hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Mover foto 1 (Arriba / Medio / Abajo)">↕ ${posLabel1}</button>
                         ` : ''}
                         ${hasPhoto2 ? `
-                            <button type="button" onclick="ui.cyclePrintSlotImage2Pos(${pageIdx}, ${sIdx})" class="px-1.5 py-0.5 bg-stone-200 text-[#111111] border border-stone-400 hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Mover foto 2 (Abajo / Medio / Arriba)">↕2 ${posLabel2}</button>
+                            <button type="button" onclick="ui.cyclePrintSlotImage2Pos(${pageIdx}, ${sIdx})" class="print-a4-mini-btn px-1.5 py-0.5 bg-stone-200 text-[#111111] border border-stone-400 hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Mover foto 2 (Abajo / Medio / Arriba)">↕2 ${posLabel2}</button>
                         ` : ''}
                         ${contToolbarBtn}
-                        <button type="button" onclick="ui.modalPickPrintSlotNews(${pageIdx}, ${sIdx})" class="px-2 py-0.5 bg-amber-400 text-black hover:bg-white text-[10px] font-mono font-bold uppercase">Elegir</button>
-                        <button type="button" onclick="ui.modalEditPrintSlot(${pageIdx}, ${sIdx})" class="px-2 py-0.5 bg-[#111111] text-white hover:bg-[#8B0000] text-[10px] font-mono font-bold uppercase">Editar</button>
-                        ${(!isCover || (page.slots || []).length > 1) ? `<button type="button" onclick="ui.removePrintSlot(${pageIdx}, ${sIdx})" class="px-2 py-0.5 bg-white border border-[#8B0000] text-[#8B0000] hover:bg-[#8B0000] hover:text-white text-[10px] font-mono font-bold uppercase" title="Quitar noticia de esta página">✕</button>` : ''}
+                        <button type="button" onclick="ui.modalPickPrintSlotNews(${pageIdx}, ${sIdx})" class="print-a4-mini-btn px-2 py-0.5 bg-amber-400 text-black hover:bg-white text-[10px] font-mono font-bold uppercase">Elegir</button>
+                        <button type="button" onclick="ui.modalEditPrintSlot(${pageIdx}, ${sIdx})" class="print-a4-mini-btn px-2 py-0.5 bg-[#111111] text-white hover:bg-[#8B0000] text-[10px] font-mono font-bold uppercase">Editar</button>
+                        ${(!isCover || (page.slots || []).length > 1) ? `<button type="button" onclick="ui.removePrintSlot(${pageIdx}, ${sIdx})" class="print-a4-mini-btn px-2 py-0.5 bg-white border border-[#8B0000] text-[#8B0000] hover:bg-[#8B0000] hover:text-white text-[10px] font-mono font-bold uppercase" title="Quitar noticia de esta página">✕</button>` : ''}
                     </div>` : '';
                 const borderStyle = sIdx < visibleSlots.length - 1
                     ? 'border-bottom:1px solid #d6d3d1;padding-bottom:2.4mm;margin-bottom:2.4mm;'
@@ -3499,6 +3566,8 @@ Object.assign(ui, {
                                 summaryTitle = 'Quién es quién: Sector Real y Startups Navarras';
                             } else if (pSliceIdx === totalPages - 2 && (p.pageMode || '') === 'beyond_rocket') {
                                 summaryTitle = 'Más allá del cohete y Acceso QR';
+                            } else if (pSliceIdx === totalPages - 2 && (p.pageMode || '') === 'league_table') {
+                                summaryTitle = 'Clasificación General · Liga IGE';
                             } else if (ownSlot?.title) {
                                 summaryTitle = ownSlot.title;
                             } else if (p.slots && p.slots[0]?.title) {
@@ -3527,12 +3596,12 @@ Object.assign(ui, {
                 <div style="position:absolute;top:2px;right:2px;z-index:20;display:flex;align-items:center;gap:2px;background:rgba(250,248,245,0.95);border:1px solid #cbd5e1;padding:2px;">
                     ${isActiveAd ? `
                         <span style="padding:0 3px;font-size:10px;font-family:${monoFont};color:#57534e;cursor:grab;" title="Arrastra este anuncio a otra página para intercambiarlo">⋮⋮</span>
-                        <button type="button" onclick="ui.adjustPrintAdHeight(${pageIdx}, -6)" class="px-1.5 py-0.5 bg-stone-200 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Reducir tamaño del anuncio (-6 mm)">➖</button>
-                        <button type="button" onclick="ui.adjustPrintAdHeight(${pageIdx}, 6)" class="px-1.5 py-0.5 bg-stone-200 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Aumentar tamaño del anuncio (+6 mm)">➕</button>
+                        <button type="button" onclick="ui.adjustPrintAdHeight(${pageIdx}, -6)" class="print-a4-mini-btn px-1.5 py-0.5 bg-stone-200 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Reducir tamaño del anuncio (-6 mm)">➖</button>
+                        <button type="button" onclick="ui.adjustPrintAdHeight(${pageIdx}, 6)" class="print-a4-mini-btn px-1.5 py-0.5 bg-stone-200 border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-[10px] font-mono font-bold" title="Aumentar tamaño del anuncio (+6 mm)">➕</button>
                     ` : ''}
-                    <button type="button" onclick="ui.modalConfigurePrintAd(${pageIdx})" class="px-2 py-0.5 bg-[#8B0000] text-white hover:bg-[#111111] text-[10px] font-mono font-bold uppercase">📢 Anuncio</button>
-                    ${isActiveAd ? `<button type="button" onclick="ui.clearPrintAdSlot(${pageIdx})" class="px-2 py-0.5 bg-white border border-[#8B0000] text-[#8B0000] hover:bg-[#8B0000] hover:text-white text-[10px] font-mono font-bold uppercase" title="Vaciar anunciante">✕</button>` : ''}
-                    <button type="button" onclick="ui.removePrintAdSlot(${pageIdx})" class="px-2 py-0.5 bg-stone-200 border border-stone-500 text-[#111111] hover:bg-red-700 hover:text-white text-[10px] font-mono font-bold uppercase" title="Quitar espacio publicitario de esta página">🚫 Quitar</button>
+                    <button type="button" onclick="ui.modalConfigurePrintAd(${pageIdx})" class="print-a4-mini-btn px-2 py-0.5 bg-[#8B0000] text-white hover:bg-[#111111] text-[10px] font-mono font-bold uppercase">📢 Anuncio</button>
+                    ${isActiveAd ? `<button type="button" onclick="ui.clearPrintAdSlot(${pageIdx})" class="print-a4-mini-btn px-2 py-0.5 bg-white border border-[#8B0000] text-[#8B0000] hover:bg-[#8B0000] hover:text-white text-[10px] font-mono font-bold uppercase" title="Vaciar anunciante">✕</button>` : ''}
+                    <button type="button" onclick="ui.removePrintAdSlot(${pageIdx})" class="print-a4-mini-btn px-2 py-0.5 bg-stone-200 border border-stone-500 text-[#111111] hover:bg-red-700 hover:text-white text-[10px] font-mono font-bold uppercase" title="Quitar espacio publicitario de esta página">🚫 Quitar</button>
                 </div>` : '';
 
             if (isActiveAd && ad.adLayout === 'banner' && adImgSrc) {
@@ -3677,7 +3746,7 @@ Object.assign(ui, {
                         ${ed.status === 'FINALIZED'
                             ? `<button type="button" onclick="ui.reopenPrintEditionDraft()" class="min-h-[44px] px-4 py-2 bg-amber-400 text-black font-black text-xs uppercase hover:bg-white">🔓 Reabrir Edición</button>`
                             : `<button type="button" onclick="ui.finalizePrintEdition()" class="min-h-[44px] px-4 py-2 bg-emerald-400 text-black font-black text-xs uppercase hover:bg-white">🔒 Guardar Edición Definitiva</button>`}
-                        <button type="button" onclick="ui.printA3NewspaperPDF()" class="min-h-[44px] px-5 py-2 bg-mars-green text-black font-black text-xs uppercase hover:bg-white shadow-[0_0_15px_rgba(0,255,102,0.35)]">🖨️ Imprimir / Guardar PDF A3 (${faceCount} Caras)</button>
+                        <button type="button" onclick="ui.printA3NewspaperPDF()" class="min-h-[44px] px-5 py-2 bg-mars-green text-black font-black text-xs uppercase hover:bg-white shadow-lg">🖨️ Imprimir / Guardar PDF A3 (${faceCount} Caras)</button>
                     </div>
                 </div>
 
@@ -3713,9 +3782,9 @@ Object.assign(ui, {
             </div>
 
             <div class="sticky sticky-below-hud z-30 bg-slate-950/95 backdrop-blur border border-slate-700 px-3 py-2 rounded flex flex-wrap items-center justify-between gap-2 shadow-lg">
-                <div class="flex flex-wrap items-center gap-1">
-                    <span class="text-[10px] font-mono text-slate-400 uppercase mr-1">Ir a:</span>
-                    ${(ed.pages || []).map((p, idx) => `<button type="button" onclick="document.querySelector('[data-print-page-box=\\'${idx}\\']')?.scrollIntoView({behavior:'smooth',block:'start'})" class="min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-2 py-0.5 bg-slate-900 border border-slate-700 hover:border-amber-400 text-slate-200 hover:text-amber-300 text-[11px] font-mono font-bold rounded">P${p.pageNumber}</button>`).join('')}
+                <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible items-center gap-1 min-w-0 flex-1">
+                    <span class="shrink-0 text-[10px] font-mono text-slate-400 uppercase mr-1">Ir a:</span>
+                    ${(ed.pages || []).map((p, idx) => `<button type="button" onclick="document.querySelector('[data-print-page-box=\\'${idx}\\']')?.scrollIntoView({behavior:'smooth',block:'start'})" class="shrink-0 min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-2 py-0.5 bg-slate-900 border border-slate-700 hover:border-amber-400 text-slate-200 hover:text-amber-300 text-[11px] font-mono font-bold rounded">P${p.pageNumber}</button>`).join('')}
                 </div>
                 <div class="flex items-center gap-1.5">
                     <button type="button" onclick="ui.saveActivePrintEditionDraft()" ${ed.status === 'FINALIZED' ? 'disabled title="Edición Definitiva bloqueada"' : ''} class="min-h-[44px] sm:min-h-[36px] px-3 sm:px-2.5 py-1 bg-mars-cyan text-black font-black text-[11px] uppercase rounded hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed">💾 Guardar</button>

@@ -348,7 +348,7 @@ Object.assign(ui, {
                         const ord = (co.orders || []).find(o => String(o.id) === ordId);
                         const it = ord?.items?.[itemIdx];
                         if (!it || (!it.executed && ord.status !== 'EJECUTADO' && ord.status !== 'COMPLETADO')) return null;
-                        if (['VENDIDO', 'EN_VENTA', 'PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS'].includes(it.b2bStatus)) return null;
+                        if (['VENDIDO', 'EN_VENTA', 'EN_ADUANA', 'PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS'].includes(it.b2bStatus)) return null;
                         return { name: it.name || 'Pieza', qty: Number(it.qty) || 1, price: Number(it.price) || 0 };
                     }).filter(Boolean);
                     if (resolvedBom.length === 0) return '';
@@ -839,7 +839,7 @@ Object.assign(ui, {
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" onclick="ui.scrollToAnchor('ailog-bitacora-section')" class="min-h-[44px] bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan px-3.5 py-2.5 text-xs font-bold uppercase rounded transition-colors">📄 Ir a Entrega trimestral (4A/4B)</button>
-                    <button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all">+ Registrar Ficha de Prompt</button>
+                    ${!state.user?.admin ? `<button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all">+ Registrar Ficha de Prompt</button>` : ''}
                 </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4 text-xs font-sans">
@@ -885,7 +885,7 @@ Object.assign(ui, {
                         </div>
                     `; }).join('') || (approvedPrompts.length > 0
                         ? `<div class="p-4 bg-black/50 border border-dashed border-slate-700 rounded text-center space-y-2"><p class="text-slate-300 italic text-xs">No hay fichas aprobadas para este departamento.</p><button type="button" onclick="ui.aiLogDeptFilter='ALL'; ui.render()" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded">Ver todos (${approvedPrompts.length})</button></div>`
-                        : `<div class="p-4 bg-black/50 border border-dashed border-slate-700 rounded text-center space-y-2"><p class="text-slate-300 italic text-xs">Todavía no habéis registrado ningún uso de IA.</p><button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan/15 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded">+ Registrar primera ficha</button></div>`)}
+                        : `<div class="p-4 bg-black/50 border border-dashed border-slate-700 rounded text-center space-y-2"><p class="text-slate-300 italic text-xs">Todavía no habéis registrado ningún uso de IA.</p>${!state.user?.admin ? `<button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan/15 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded">+ Registrar primera ficha</button>` : ''}</div>`)}
                 </div>
             </div>
             ${bitacoraCardHtml}

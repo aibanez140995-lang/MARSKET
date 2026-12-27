@@ -133,7 +133,7 @@ test('Admin Duelos: sidebar de Coordinación incluye gamif_duels y enciende badg
     assert.ok(docenteCore.includes("id: 'gamif_duels'"));
     assert.ok(docenteCore.includes("case 'gamif_duels':"));
     assert.ok(docenteCore.includes("tone: duelsPendingCount > 0 ? 'warning' : 'neutral'"));
-    assert.ok(docenteCore.includes("const totalDrawerBadge = customsPendingCount + activeSuggsCount + pendingHrAll + pendingAuxAll + pendingCustomCount + duelsPendingCount;"));
+    assert.ok(docenteCore.includes("const totalDrawerBadge = customsPendingCount + activeSuggsCount + pendingHrAll + duelsPendingCount;"));
     assert.ok(docenteCore.includes("['league', 'medals', 'brent', 'flags', 'dividends', 'duels', 'stock', 'contest']"));
 });
 

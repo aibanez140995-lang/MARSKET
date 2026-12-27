@@ -130,14 +130,14 @@ Object.assign(ui, {
     },
 
     renderOrbitaFormatToolbar(textareaId) {
-        const idAttr = this.escapeAttr(textareaId);
+        const idJs = this.escapeJsArg(textareaId);
         return `
             <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
-                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idAttr}', 'bold')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] font-bold rounded transition-colors" title="Negrita (Ctrl+B): **texto**">**B** Negrita</button>
-                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idAttr}', 'italic')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] italic rounded transition-colors" title="Cursiva (Ctrl+I): *texto*">*I* Cursiva</button>
-                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idAttr}', 'heading')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] font-mono font-bold rounded transition-colors" title="Subtítulo: ## texto">H2 Subtítulo</button>
-                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idAttr}', 'quote')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] font-serif rounded transition-colors" title="Cita destacada: > texto">❝ Cita</button>
-                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idAttr}', 'list')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] font-mono rounded transition-colors" title="Lista: - elemento">- Lista</button>
+                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idJs}', 'bold')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] font-bold rounded transition-colors" title="Negrita (Ctrl+B): **texto**">**B** Negrita</button>
+                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idJs}', 'italic')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] italic rounded transition-colors" title="Cursiva (Ctrl+I): *texto*">*I* Cursiva</button>
+                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idJs}', 'heading')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] font-mono font-bold rounded transition-colors" title="Subtítulo: ## texto">H2 Subtítulo</button>
+                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idJs}', 'quote')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] font-serif rounded transition-colors" title="Cita destacada: > texto">❝ Cita</button>
+                <button type="button" onclick="ui.insertOrbitaBodyFormat('${idJs}', 'list')" class="min-h-[44px] px-3 py-1 bg-slate-800 border border-slate-600 text-white hover:bg-amber-500 hover:text-black text-[11px] font-mono rounded transition-colors" title="Lista: - elemento">- Lista</button>
                 <span class="text-[10px] font-mono text-slate-400 ml-1 hidden sm:inline">Ctrl+B · Ctrl+I · ## subtítulo · &gt; cita · - lista</span>
             </div>
         `;
@@ -930,6 +930,7 @@ Object.assign(ui, {
                     </div>
                 ` : ''}
 
+                ${isCoordOnly ? `
                 <details class="bg-slate-900/90 border border-slate-700 p-3 rounded">
                     <summary class="cursor-pointer text-[11px] font-mono text-mars-cyan font-bold uppercase select-none">🌐 Importador de Noticias Reales (Spaceflight News API v4)</summary>
                     <div class="mt-2.5 space-y-2">
@@ -939,7 +940,7 @@ Object.assign(ui, {
                         </div>
                         <div id="snapi-importer-results" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
                     </div>
-                </details>
+                </details>` : ''}
 
                 ${!isCoordOnly ? `<div class="px-3 py-2 bg-cyan-950/40 border border-cyan-500/40 text-xs text-cyan-200">✍️ Como docente de <strong>Lengua (LEN)</strong>, tus artículos se envían a <strong>MARS-KET 2.0</strong> en modo <strong>Borrador</strong> para revisión editorial de Coordinación.</div>` : ''}
 
@@ -953,8 +954,8 @@ Object.assign(ui, {
                     <div>
                         <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Estado y Edición *</label>
                         <select id="offnews-publish-mode" ${!isCoordOnly ? 'disabled' : ''} class="min-h-[44px] w-full bg-slate-950 border border-slate-700 p-2.5 text-sm text-white disabled:opacity-60">
-                            <option value="DRAFT" selected>BORRADOR (Oculto · Ed. N.º ${curEd + 1})</option>
-                            ${isCoordOnly ? `<option value="PUBLISHED">PUBLICAR AHORA (Visible · Ed. N.º ${curEd})</option>` : ''}
+                            <option value="DRAFT" selected>BORRADOR (Oculto · Ed. N.º ${Math.max(1, Number(curEd) || 0)})</option>
+                            ${isCoordOnly ? `<option value="PUBLISHED">PUBLICAR AHORA (Visible · Ed. N.º ${Math.max(1, Number(curEd) || 0)})</option>` : ''}
                         </select>
                     </div>
                     <div>
@@ -1631,8 +1632,15 @@ Object.assign(ui, {
         news.debateQuestion = getVal('offnews-edit-debate');
         news.status = nextStatus;
         if (wasDraft && nextStatus === 'PUBLISHED') {
-            news.publishedAt = new Date().toISOString();
-            news.editionNumber = Math.max(1, Number(state.data?.config?.orbita?.currentEditionNumber) || 1);
+            const pubNowTs = Date.now();
+            news.publishedAt = pubNowTs;
+            news.editionNumber = Math.max(1, typeof this.getOrbitaEditionNumber === 'function' ? this.getOrbitaEditionNumber() : (Number(state.data?.config?.orbita?.currentEditionNumber) || 1));
+            news.publishedDate = (typeof state._formatMadridDate === 'function')
+                ? state._formatMadridDate(pubNowTs)
+                : new Date(pubNowTs).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid' });
+            news.publishedIsoDate = (typeof state._toMadridIsoDate === 'function')
+                ? state._toMadridIsoDate(pubNowTs)
+                : new Date(pubNowTs).toISOString().slice(0, 10);
         }
         news.origin = getVal('offnews-edit-origin') === 'SIMULATION' ? 'SIMULATION' : 'REAL';
         news.title = title;
@@ -1677,7 +1685,10 @@ Object.assign(ui, {
             return;
         }
         this.closeModal();
-        if (nextEditCoId && nextEditCoId !== prevCoId && typeof state.fetchFromCloud === 'function') {
+        if (wasDraft && nextStatus === 'PUBLISHED' && typeof ui.pushNotification === 'function') {
+            ui.pushNotification('ALL', 'ALL', `📰 Nueva publicación en «Órbita.»: ${news.title}`, 'info', { view: 'news', groupKey: 'orbita_news', count: 1 });
+        }
+        if (nextEditCoId && (nextEditCoId !== prevCoId || (wasDraft && nextStatus === 'PUBLISHED')) && typeof state.fetchFromCloud === 'function') {
             await state.fetchFromCloud(true).catch(() => {});
         }
         this.render();
@@ -2153,7 +2164,7 @@ Object.assign(ui, {
                 this.activeFullArticleReader = null;
                 return '';
             }
-            const canEditDraft = isCoord || (isLenTeacher && art.section === 'marsket');
+            const canEditDraft = typeof this.canEditOrbitaDraft === 'function' ? this.canEditOrbitaDraft(art) : isCoord;
             if (art.status === 'DRAFT' && !canEditDraft) {
                 this.activeFullArticleReader = null;
                 return '';
@@ -2590,7 +2601,7 @@ Object.assign(ui, {
     renderBrandLogoBadge(company, small = false) {
         const sizeCls = small ? 'w-9 h-9 text-[10px]' : 'w-12 h-12 text-xs';
         const customRaw = String(state.data?.realCompanyLogos?.[company?.id] || '').trim();
-        const customLogo = (customRaw && (/^https?:\/\//i.test(customRaw) || customRaw.startsWith('data:image/') || customRaw.startsWith('/api/media/')))
+        const customLogo = (customRaw && (/^https?:\/\//i.test(customRaw) || /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(customRaw) || customRaw.startsWith('/api/media/')))
             ? (typeof this.getDirectDriveImageUrl === 'function' ? this.getDirectDriveImageUrl(customRaw) : customRaw)
             : '';
         const monogram = String(company?.monogram || (company?.name || 'SP').slice(0, 3)).toUpperCase();
@@ -2811,6 +2822,8 @@ Object.assign(ui, {
             const tEl = document.getElementById('offnews-title');
             const sEl = document.getElementById('offnews-subtitle');
             const bEl = document.getElementById('offnews-body');
+            const oEl = document.getElementById('offnews-origin');
+            if (oEl) oEl.value = 'SIMULATION';
             if (tEl) tEl.value = titleEs;
             if (sEl) sEl.value = subEs;
             if (bEl) bEl.value = bodyEs;
@@ -2900,7 +2913,7 @@ Object.assign(ui, {
         const viewerCo = (!isVipMode && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
         const cardsEnabledForWho = isVipMode
             ? (state.data?.config?.featureFlags?.cards === 'all')
-            : (typeof gamification !== 'undefined' && gamification.isFeatureEnabled('cards', state.data?.config, viewerCo, state.user?.coId || ''));
+            : Boolean(state.user?.admin || (typeof gamification !== 'undefined' && gamification.isFeatureEnabled('cards', state.data?.config, viewerCo, state.user?.coId || '')));
         let startups = [];
         if (isVipMode && Array.isArray(state.data.vipStartups)) {
             startups = state.data.vipStartups.map(vs => {
@@ -2956,9 +2969,10 @@ Object.assign(ui, {
         const meta = this.getOrbitaSectionMeta('quien');
 
         const whoClassFilter = String(this.whoIsWhoClassFilter || 'ALL').toUpperCase();
-        const myClassGroup = (!isVipMode && state.user?.coId && state.data?.companies?.[state.user.coId]?.classGroup)
+        const rawMyClassGroup = (!isVipMode && state.user?.coId && state.data?.companies?.[state.user.coId]?.classGroup)
             ? String(state.data.companies[state.user.coId].classGroup).toUpperCase()
             : '';
+        const myClassGroup = rawMyClassGroup === 'TEST' ? '' : rawMyClassGroup;
         const filteredStartupsWho = whoClassFilter === 'ALL'
             ? startups
             : startups.filter(st => String(st.classGroup || '').toUpperCase() === whoClassFilter);
@@ -2970,7 +2984,7 @@ Object.assign(ui, {
                         <h3 class="text-2xl sm:text-3xl font-orbita-serif font-black text-[#111111] mt-0.5">${this.escapeHTML(lang === 'EN' ? meta.titleEn : meta.titleEs)}</h3>
                         <p class="text-xs sm:text-sm font-orbita-serif text-stone-700 mt-1">${this.escapeHTML(lang === 'EN' ? meta.subtitleEn : meta.subtitleEs)}</p>
                     </div>
-                    <div class="w-full sm:w-72 sticky top-[52px] sm:static z-10 bg-[#FAF8F5] py-2 sm:py-0">
+                    <div class="w-full sm:w-72 bg-[#FAF8F5] py-1 sm:py-0">
                         <input type="search" id="orbita-who-search" value="${this.escapeAttr(this.whoIsWhoSearchQuery || '')}" oninput="ui.whoIsWhoSearchQuery=this.value; ui.filterWhoIsWhoDirectory(this.value)" placeholder="${lang === 'EN' ? '🔍 Search startup, agency or class...' : '🔍 Buscar startup, agencia o clase...'}" class="w-full min-h-[44px] bg-white border border-stone-400 px-3 py-2 text-base sm:text-xs text-[#111111] font-mono outline-none focus:border-[#8B0000]">
                     </div>
                 </div>
@@ -3159,7 +3173,7 @@ Object.assign(ui, {
                                     ${originBadge}
                                     ${isDraft ? `<span class="px-1.5 py-0.5 bg-amber-100 border border-amber-600 text-amber-900 text-[11px] font-mono font-bold uppercase">${art.editionNumber ? `BORRADOR · ED. N.º ${art.editionNumber}` : 'BORRADOR'}</span>` : ''}
                                 </div>
-                                <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(art.id)}')" class="min-h-[44px] text-left w-full text-lg font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug mb-2">
+                                <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(art.id)}')" class="min-h-[44px] justify-start text-left w-full text-lg font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug mb-2">
                                     ${this.escapeHTML(title)}
                                 </button>
                                 ${sub ? `<p class="text-xs font-orbita-serif text-stone-700 leading-relaxed line-clamp-3">${this.escapeHTML(sub)}</p>` : ''}
@@ -3184,15 +3198,19 @@ Object.assign(ui, {
     },
 
     renderHemerotecaCalendarView(allPublished, lang) {
+        const selectedEd = this.orbitaArchiveEdition ?? 'ALL';
         const byIso = new Map();
         const monthsSet = new Set();
         const editionsSet = new Set([0]);
         allPublished.forEach(art => {
             const iso = String(art.publishedIsoDate || state._toMadridIsoDate(art.publishedAt, art.publishedDate));
-            if (!byIso.has(iso)) byIso.set(iso, []);
-            byIso.get(iso).push(art);
+            const artEd = Number(art.editionNumber) || 0;
+            editionsSet.add(artEd);
             monthsSet.add(iso.slice(0, 7));
-            editionsSet.add(Number(art.editionNumber) || 0);
+            if (selectedEd === 'ALL' || artEd === Number(selectedEd)) {
+                if (!byIso.has(iso)) byIso.set(iso, []);
+                byIso.get(iso).push(art);
+            }
         });
         const sortedMonths = Array.from(monthsSet).sort();
         const defaultMonth = sortedMonths.length > 0 ? sortedMonths[sortedMonths.length - 1] : '2026-11';
@@ -3207,7 +3225,6 @@ Object.assign(ui, {
         const daysInMonth = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
         const monthLabel = firstDayJs.toLocaleDateString(lang === 'EN' ? 'en-GB' : 'es-ES', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
-        const selectedEd = this.orbitaArchiveEdition ?? 'ALL';
         const selectedDay = this.orbitaArchiveDay || '';
         const filteredList = allPublished.filter(art => {
             const iso = String(art.publishedIsoDate || state._toMadridIsoDate(art.publishedAt, art.publishedDate));
@@ -3296,7 +3313,7 @@ Object.assign(ui, {
                                     <div class="text-[10px] font-mono text-[#8B0000] font-bold uppercase mb-1">
                                         ${this.escapeHTML(lang === 'EN' ? secMeta.shortLabelEn : secMeta.shortLabelEs)} &bull; ${art.origin === 'SIMULATION' ? (lang === 'EN' ? 'MARS-KET' : 'SIMULACIÓN') : (lang === 'EN' ? 'REAL' : 'ACTUALIDAD')} &bull; ${this.escapeHTML(art.publishedDate || '')}
                                     </div>
-                                    <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(art.id)}')" class="min-h-[44px] text-left text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug break-words">
+                                    <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(art.id)}')" class="min-h-[44px] justify-start text-left text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug break-words">
                                         ${this.escapeHTML(title)}
                                     </button>
                                 </div>
@@ -3570,7 +3587,7 @@ Object.assign(ui, {
                                         <div class="space-y-2">
                                             ${scImg ? `<img src="${this.escapeAttr(scImg)}" alt="${this.escapeAttr(sTitle)}" onerror="this.style.display='none';" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(sc.id)}')" class="w-full h-28 ${sc.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-200 cursor-pointer">` : ''}
                                             <span class="block text-[10px] font-mono font-bold uppercase text-[#8B0000]">${this.escapeHTML(lang === 'EN' ? sSec.shortLabelEn : sSec.shortLabelEs)}</span>
-                                            <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(sc.id)}')" class="min-h-[44px] text-left block w-full text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug">
+                                            <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(sc.id)}')" class="min-h-[44px] justify-start text-left block w-full text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug">
                                                 ${this.escapeHTML(sTitle)}
                                             </button>
                                         </div>
@@ -3608,7 +3625,7 @@ Object.assign(ui, {
                                     <div class="flex items-start gap-3">
                                         ${pickImg ? `<img src="${this.escapeAttr(pickImg)}" alt="${this.escapeAttr(pickTitle)}" onerror="this.style.display='none';" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(pick.id)}')" class="w-20 h-20 ${pick.imageFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover'} border border-stone-200 shrink-0 cursor-pointer">` : ''}
                                         <div class="min-w-0 flex-1 space-y-1">
-                                            <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(pick.id)}')" class="min-h-[44px] text-left block w-full text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug">
+                                            <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(pick.id)}')" class="min-h-[44px] justify-start text-left block w-full text-base font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug">
                                                 ${this.escapeHTML(pickTitle)}
                                             </button>
                                             <p class="text-xs font-orbita-serif text-stone-600 line-clamp-2">${this.escapeHTML(this.getLocalizedNewsField(pick, 'subtitle'))}</p>

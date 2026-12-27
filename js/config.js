@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.82) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.83) ---
 
-const APP_VERSION = "2.1.82";
+const APP_VERSION = "2.1.83";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1932,6 +1932,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.83",
+      date: "2026-12-27",
+      title: "Mejoras en pantallas de alumnado, visor de corrección docente, Órbita. y Estudio Impreso A3",
+      highlights: [
+        { type: "PANTALLAS DE ALUMNADO MÁS CLARAS", text: "En Finanzas la pestaña de Patrocinio aparece solo para Dirección, evitando pantallas vacías. Además, Dirección puede revisar y reenviar entregas devueltas por el profesorado sin bloqueos, la vista de Estado del equipo muestra las tareas pendientes de cada puesto, Operaciones distingue en Aduana las piezas retenidas fuera del cohete, Ingeniería ve de inmediato su sección del Taller y la cabecera móvil respira mejor." },
+        { type: "VISOR DE CORRECCIÓN Y PANEL DOCENTE", text: "El Visor de Rúbricas actualiza al instante la nota final cuando se aplica o anula una sanción académica. En Coordinación, el listado de códigos de invitados muestra un botón de «Reintentar» si falla la conexión sin bloquear la pantalla, el contador del menú lateral evita duplicar avisos y las tablas de Coevaluación y Entregas se leen mejor en móvil y tablet." },
+        { type: "ÓRBITA. DIGITAL Y HEMEROTECA", text: "Al publicar un borrador desde la ventana de edición se registra la fecha real y se envía aviso a los equipos, los borradores semanales de pruebas quedan separados de la promoción real, la Hemeroteca filtra las noticias por el número de edición elegido y el directorio «Quién es quién» mejora su buscador en móvil y oculta grupos de prueba." },
+        { type: "ESTUDIO IMPRESO A3", text: "El teletipo internacional carga y reparte las noticias espaciales en el sumario y la maquetación automática, el selector de anuncios muestra el enlace al dossier y la vista previa del logotipo al cambiar de empresa, la contraportada de Clasificación aparece con su título real en portada y la barra de páginas se adapta a pantallas pequeñas." }
+      ]
+    },
     {
       version: "2.1.82",
       date: "2026-12-27",

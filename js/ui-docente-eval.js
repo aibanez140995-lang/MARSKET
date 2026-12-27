@@ -1267,7 +1267,7 @@ Object.assign(ui, {
                 }
 
                 adminHtml += `
-                <div id="eval-company-panel" class="scroll-mt-28 terminal-border bg-mars-card p-5 animate-in fade-in duration-300">
+                <div id="eval-company-panel" class="scroll-mt-28 terminal-border bg-mars-card p-5">
                     <div class="flex justify-between items-center border-b border-mars-border pb-3 mb-5 flex-wrap gap-2">
                         <div>
                             <span class="text-[10px] font-mono text-mars-cyan uppercase tracking-wider font-bold">Ficha de Calificación Activa</span>
@@ -1554,7 +1554,9 @@ Object.assign(ui, {
             if (hasDoc) {
                 const isReturned = item.status === 'RETURNED' || item.status === 'RETURNED_BY_TEACHER';
                 const isPendingReview = item.status === 'PENDING_REVIEW';
-                const safeUrl = encodeURI(item.driveUrl).replace(/"/g, '&quot;');
+                const safeUrl = (typeof this.sanitizeDriveUrl === 'function')
+                    ? this.sanitizeDriveUrl(item.driveUrl)
+                    : ((typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(String(item.driveUrl || ''))) ? encodeURI(String(item.driveUrl)).replace(/"/g, '&quot;') : '');
                 const badgeHtml = isReturned
                     ? `<span class="text-[10px] bg-red-950/80 text-red-300 border border-red-500/60 px-2 py-0.5 rounded font-mono font-bold">[⚠️ SUBSANACIÓN DOCENTE]</span>`
                     : (isPendingReview
@@ -1584,9 +1586,9 @@ Object.assign(ui, {
                     <div class="flex items-center gap-1.5 flex-wrap w-full">
                         ${badgeHtml}
                         ${approvePrBtnHtml}
-                        <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-slate-900/90 text-cyan-300 border border-slate-700 rounded hover:bg-slate-900/90 transition-colors min-h-[44px]">
+                        ${safeUrl ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-slate-900/90 text-cyan-300 border border-slate-700 rounded hover:bg-slate-900/90 transition-colors min-h-[44px]">
                             <span>Abrir Doc ↗</span>
-                        </a>
+                        </a>` : `<span class="inline-flex items-center px-2.5 py-1 text-[11px] text-amber-300 border border-amber-500/40 bg-amber-950/30 rounded font-mono min-h-[44px]">⚠️ Enlace Drive no válido</span>`}
                         ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(item.driveUrl) : ''}
                         ${returnBtnHtml}
                     </div>
@@ -2284,12 +2286,15 @@ Object.assign(ui, {
                 const badgeCls = returned ? 'text-red-300 border-red-500/50 bg-red-950/40' : (ceoPending ? 'text-amber-300 border-amber-500/40 bg-amber-950/30' : (autoEscalated ? 'text-amber-300 border-amber-400 bg-amber-950/60' : 'text-emerald-300 border-emerald-500/40 bg-emerald-950/30'));
                 const docIconTxt = returned ? '↩️' : (ceoPending ? '⏳' : (autoEscalated ? '⚡ Plazo ·' : '🔗'));
                 const docTitleAttr = autoEscalated ? ' title="Elevado automáticamente por plazo (< 24 h y tras margen CEO)"' : '';
-                return `<td class="py-1.5 px-2 text-center"><div class="inline-flex items-center gap-1"><a href="${encodeURI(rawUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer"${docTitleAttr} class="px-2 py-1 rounded border text-[11px] font-mono font-bold ${badgeCls}">${docIconTxt} Doc ↗</a>${pdfUrl ? `<a href="${encodeURI(pdfUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="px-1.5 py-1 rounded border border-slate-700 bg-slate-900 text-slate-200 text-[10px] font-mono">PDF</a>` : ''}</div></td>`;
+                const safeRawHref = (typeof this.sanitizeDriveUrl === 'function') ? this.sanitizeDriveUrl(rawUrl) : encodeURI(rawUrl).replace(/"/g, '&quot;');
+                const safePdfHref = (pdfUrl && typeof this.sanitizeDriveUrl === 'function') ? this.sanitizeDriveUrl(pdfUrl) : (pdfUrl ? encodeURI(pdfUrl).replace(/"/g, '&quot;') : '');
+                if (!safeRawHref) return `<td class="py-2 px-2 text-slate-500 font-mono text-center">—</td>`;
+                return `<td class="py-1.5 px-2 text-center"><div class="inline-flex items-center gap-1"><a href="${safeRawHref}" target="_blank" rel="noopener noreferrer"${docTitleAttr} class="min-h-[44px] inline-flex items-center px-2 py-1 rounded border text-[11px] font-mono font-bold ${badgeCls}">${docIconTxt} Doc ↗</a>${safePdfHref ? `<a href="${safePdfHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-1.5 py-1 rounded border border-slate-700 bg-slate-900 text-slate-200 text-[10px] font-mono">PDF</a>` : ''}</div></td>`;
             }).join('');
             return `
             <tr class="border-b border-mars-border/30 hover:bg-mars-cyan/5">
                 <td class="py-1.5 px-2 sticky left-0 bg-slate-950 z-10 border-r border-mars-border/60">
-                    <button type="button" onclick="ui.teacherEvalSubView='CARDS'; ui.selectEvalCo('${this.escapeJsArg(cid)}');" class="text-left text-mars-cyan hover:text-white font-orbitron font-bold underline decoration-dashed underline-offset-4 max-w-[230px] truncate">${this.escapeHTML(co.name)} [${this.escapeHTML(co.classGroup || 'A')}]</button>
+                    <button type="button" onclick="ui.teacherEvalSubView='CARDS'; ui.selectEvalCo('${this.escapeJsArg(cid)}');" class="min-h-[44px] inline-flex items-center text-left text-mars-cyan hover:text-white font-orbitron font-bold underline decoration-dashed underline-offset-4 max-w-[135px] sm:max-w-[240px] truncate">${this.escapeHTML(co.name)} [${this.escapeHTML(co.classGroup || 'A')}]</button>
                 </td>
                 ${cells}
                 <td class="py-1.5 px-2 font-mono font-black text-center ${gradeStr === '--' ? 'text-slate-500' : 'text-mars-green'}">${gradeStr}</td>
@@ -6149,13 +6154,16 @@ Object.assign(ui, {
         this.clearEvalDraft(st.cid, st.subject);
         const fbElAfterSave = typeof document !== 'undefined' ? document.getElementById('rubric-grader-feedback') : null;
         if (fbElAfterSave) st.feedback = String(fbElAfterSave.value ?? '');
+        const srvScore = state.data?.companies?.[st.cid]?.grades?.[st.subject]?.scores?.[st.critId];
+        const effectiveCritScore = (!isClearedUngraded && srvScore !== undefined && srvScore !== null) ? Number(srvScore) : critScore;
+        if (!rubric) {
+            st.directScore = isClearedUngraded ? '' : String(effectiveCritScore);
+        }
         st.initialSnapshot = JSON.stringify({
             items: st.draftItems || {},
             directScore: String(st.directScore ?? ''),
             feedback: String(st.feedback ?? '')
         });
-        const srvScore = state.data?.companies?.[st.cid]?.grades?.[st.subject]?.scores?.[st.critId];
-        const effectiveCritScore = (!isClearedUngraded && srvScore !== undefined && srvScore !== null) ? Number(srvScore) : critScore;
         if (classicInput) classicInput.value = isClearedUngraded ? '' : effectiveCritScore;
         if (typeof this.updateHUD === 'function') this.updateHUD();
         if (isClearedUngraded) {
@@ -6171,6 +6179,27 @@ Object.assign(ui, {
         } finally {
             this._savingRubricGrader = false;
         }
+    },
+
+    _syncRubricGraderDirectScoreFromState(cid, subject = null, critId = null) {
+        const st = this._rubricGraderState;
+        if (!st || String(st.cid) !== String(cid)) return;
+        if (subject && String(st.subject) !== String(subject)) return;
+        if (critId && String(st.critId) !== String(critId)) return;
+        if (typeof this.getStructuredRubric === 'function' && this.getStructuredRubric(st.subject, st.critId)) return;
+        const latestSrv = state.data?.companies?.[st.cid]?.grades?.[st.subject]?.scores?.[st.critId];
+        const nextVal = (latestSrv !== undefined && latestSrv !== null && latestSrv !== '' && Number.isFinite(Number(latestSrv)))
+            ? String(Number(latestSrv))
+            : null;
+        if (nextVal === null) return;
+        st.directScore = nextVal;
+        try {
+            const snap = st.initialSnapshot ? JSON.parse(st.initialSnapshot) : null;
+            if (snap && typeof snap === 'object') {
+                snap.directScore = nextVal;
+                st.initialSnapshot = JSON.stringify(snap);
+            }
+        } catch (e) {}
     },
 
     renderRubricGraderOverlay() {
@@ -6597,17 +6626,17 @@ Object.assign(ui, {
                 ${Array.isArray(it.customLevels) && it.customLevels.length > 0 ? `
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                     ${it.customLevels.map((cl, ci) => `
-                        <input type="text" value="${this.escapeAttr(cl.desc || '')}" oninput="const it=ui._rubricEditorState.items[${idx}]; it.customLevels[${ci}].desc=this.value; it.levels=it.levels||{}; it.levels['${this.escapeJsArg(cl.key)}']=this.value;" class="min-h-[38px] bg-black border border-slate-700 text-slate-200 text-[11px] px-2 rounded" placeholder="${this.escapeAttr(`${cl.label || cl.key} (${String(cl.pts ?? '').replace('.', ',')} pt)`)}">
+                        <input type="text" value="${this.escapeAttr(cl.desc || '')}" oninput="const it=ui._rubricEditorState.items[${idx}]; it.customLevels[${ci}].desc=this.value; it.levels=it.levels||{}; it.levels['${this.escapeJsArg(cl.key)}']=this.value;" class="min-h-[44px] lg:min-h-[38px] bg-black border border-slate-700 text-slate-200 text-[11px] px-2 rounded" placeholder="${this.escapeAttr(`${cl.label || cl.key} (${String(cl.pts ?? '').replace('.', ',')} pt)`)}">
                     `).join('')}
                 </div>` : (it.inputMode === 'points' ? `
                 <div>
                     <textarea rows="2" oninput="ui._rubricEditorState.items[${idx}].description=this.value" class="w-full bg-black border border-slate-700 text-slate-200 text-[11px] p-2 rounded outline-none focus:border-mars-cyan" placeholder="Descripción específica del bloque...">${this.escapeHTML(it.description || '')}</textarea>
                 </div>` : `
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5">
-                    <input type="text" value="${this.escapeAttr(it.levels?.l1 || '')}" oninput="ui._rubricEditorState.items[${idx}].levels.l1=this.value" class="min-h-[38px] bg-black border border-mars-magenta/40 text-slate-200 text-[11px] px-2 rounded" placeholder="Nivel 0–5">
-                    <input type="text" value="${this.escapeAttr(it.levels?.l2 || '')}" oninput="ui._rubricEditorState.items[${idx}].levels.l2=this.value" class="min-h-[38px] bg-black border border-amber-500/40 text-slate-200 text-[11px] px-2 rounded" placeholder="Nivel 5–7">
-                    <input type="text" value="${this.escapeAttr(it.levels?.l3 || '')}" oninput="ui._rubricEditorState.items[${idx}].levels.l3=this.value" class="min-h-[38px] bg-black border border-cyan-500/40 text-slate-200 text-[11px] px-2 rounded" placeholder="Nivel 7–9">
-                    <input type="text" value="${this.escapeAttr(it.levels?.l4 || '')}" oninput="ui._rubricEditorState.items[${idx}].levels.l4=this.value" class="min-h-[38px] bg-black border border-emerald-500/40 text-slate-200 text-[11px] px-2 rounded" placeholder="Nivel 9–10">
+                    <input type="text" value="${this.escapeAttr(it.levels?.l1 || '')}" oninput="ui._rubricEditorState.items[${idx}].levels.l1=this.value" class="min-h-[44px] lg:min-h-[38px] bg-black border border-mars-magenta/40 text-slate-200 text-[11px] px-2 rounded" placeholder="Nivel 0–5">
+                    <input type="text" value="${this.escapeAttr(it.levels?.l2 || '')}" oninput="ui._rubricEditorState.items[${idx}].levels.l2=this.value" class="min-h-[44px] lg:min-h-[38px] bg-black border border-amber-500/40 text-slate-200 text-[11px] px-2 rounded" placeholder="Nivel 5–7">
+                    <input type="text" value="${this.escapeAttr(it.levels?.l3 || '')}" oninput="ui._rubricEditorState.items[${idx}].levels.l3=this.value" class="min-h-[44px] lg:min-h-[38px] bg-black border border-cyan-500/40 text-slate-200 text-[11px] px-2 rounded" placeholder="Nivel 7–9">
+                    <input type="text" value="${this.escapeAttr(it.levels?.l4 || '')}" oninput="ui._rubricEditorState.items[${idx}].levels.l4=this.value" class="min-h-[44px] lg:min-h-[38px] bg-black border border-emerald-500/40 text-slate-200 text-[11px] px-2 rounded" placeholder="Nivel 9–10">
                 </div>`)}
             </div>`).join('');
 
@@ -7680,10 +7709,10 @@ Object.assign(ui, {
                     <div class="p-6 text-center text-xs text-slate-400">No hay startups en el filtro de clase actual.</div>
                 ` : `
                     <div class="table-responsive-container overflow-x-auto overflow-y-auto max-h-[70vh]">
-                        <table class="w-full text-left border-collapse">
+                        <table class="w-full text-left border-separate border-spacing-0">
                             <thead class="sticky top-0 z-20 bg-slate-950 border-b border-mars-border text-[11px] font-mono uppercase text-slate-300">
                                 <tr>
-                                    <th class="px-3 py-2.5 sticky left-0 z-20 bg-slate-950 border-r border-mars-border/60">Startup</th>
+                                    <th class="px-3 py-2.5 sticky top-0 left-0 z-30 bg-slate-950 border-r border-b border-mars-border/60">Startup</th>
                                     <th class="px-2.5 py-2.5 text-center">Part.</th>
                                     ${roleHeaders.map(rh => `<th class="px-2 py-2.5 text-center whitespace-nowrap">${rh.short}</th>`).join('')}
                                     <th class="px-3 py-2.5">Diagnóstico orientativo</th>

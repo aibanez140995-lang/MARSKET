@@ -106,8 +106,8 @@ Object.assign(ui, {
         <div id="login-box" class="w-full max-w-md terminal-border bg-mars-card p-4 sm:p-6 glow-cyan animate-in fade-in zoom-in duration-300 transition-all mx-auto my-auto" style="max-width: 28rem;">
             ${loginAccessBarHtml}
             <!-- Sub-barra superior de navegación compacta -->
-            <div class="flex justify-between items-center gap-2 border-b border-mars-border/60 pb-2 mb-2.5">
-                <span class="text-[11px] font-mono text-mars-cyan uppercase tracking-wider flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+            <div class="flex flex-wrap justify-between items-center gap-2 border-b border-mars-border/60 pb-2 mb-2.5">
+                <span class="text-[11px] font-mono text-mars-cyan uppercase tracking-wider flex items-center gap-1.5 min-w-0">
                     <span class="w-2 h-2 rounded-full bg-mars-cyan shrink-0" aria-hidden="true"></span>
                     Paso 2 de 2 · Puesto y PIN
                 </span>
@@ -979,9 +979,9 @@ Object.assign(ui, {
         }
 
         const submittedCeoDefs = defs.filter(d => docs[d.key] && docs[d.key].status === 'SUBMITTED_TO_CEO');
-        const teacherReturnedDefs = defs.filter(d => docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO') && docs[d.key].returnByTeacher);
-        const pendingCeoDeliverables = Object.values(docs).filter(d => d && (d.status === 'SUBMITTED_TO_CEO' || ((d.status === 'CEO_REVISION' || d.status === 'DEVUELTO_A_TECNICO') && d.returnByTeacher))).length;
-        const returnedDeliverables = Object.values(docs).filter(d => d && (d.status === 'CEO_REVISION' || d.status === 'DEVUELTO_A_TECNICO')).length;
+        const teacherReturnedDefs = defs.filter(d => docs[d.key] && (docs[d.key].status === 'RETURNED_BY_TEACHER' || ((docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO') && docs[d.key].returnByTeacher)));
+        const pendingCeoDeliverables = Object.values(docs).filter(d => d && (d.status === 'SUBMITTED_TO_CEO' || d.status === 'RETURNED_BY_TEACHER' || ((d.status === 'CEO_REVISION' || d.status === 'DEVUELTO_A_TECNICO') && d.returnByTeacher))).length;
+        const returnedDeliverables = Object.values(docs).filter(d => d && (d.status === 'CEO_REVISION' || d.status === 'DEVUELTO_A_TECNICO' || d.status === 'RETURNED_BY_TEACHER')).length;
         const deliveredCount = Object.values(docs).filter(d => d && d.status === 'DELIVERED_TO_TEACHER').length;
 
         // Órdenes pendientes y Marketing / Slogan para CEO
@@ -1031,9 +1031,9 @@ Object.assign(ui, {
 
         const pendingSpecialItems = (co.specialItemRequests || []).filter(r => r && r.status === 'PENDIENTE_CEO');
         const pendingSpecialItemsCount = pendingSpecialItems.length;
-        const lenPrKeyMap = { I: 'lenPressRelease', III: 'lenReportage', IV: 'lenNews' };
+        const lenPrKeyMap = { I: 'lenPressRelease', II: 'lenAd', III: 'lenReportage', IV: 'lenNews' };
         const teacherReturnedKeySet = new Set(teacherReturnedDefs.map(d => d.key));
-        const returnedPressList = ['I', 'III', 'IV']
+        const returnedPressList = ['I', 'II', 'III', 'IV']
             .map(ph => ({ ph, p: co.pressReleases?.[ph], dKey: lenPrKeyMap[ph] }))
             .filter(x => x.p && x.p.status === 'RETURNED' && !teacherReturnedKeySet.has(x.dKey));
         const totalTrayPendingItems = submittedCeoDefs.length + teacherReturnedDefs.length + returnedPressList.length + pendingMktActionsList.length + (pendingSlogan ? 1 : 0) + pendingSpecialItems.length;
@@ -1502,7 +1502,7 @@ Object.assign(ui, {
         const getDefUrgencyPrio = (dKey) => {
             const doc = docs[dKey];
             const st = doc ? doc.status : null;
-            if (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO') return 1;
+            if (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO' || st === 'RETURNED_BY_TEACHER') return 1;
             if (st === 'SUBMITTED_TO_CEO') return 2;
             if (st === 'EN_TALLER_OPERARIO') return 3;
             if (!doc || !doc.driveUrl || st !== 'DELIVERED_TO_TEACHER') return 4;
@@ -1666,7 +1666,7 @@ Object.assign(ui, {
                         const st = doc ? doc.status : null;
                         const isDelivered = st === 'DELIVERED_TO_TEACHER';
                         const isSubmittedCeo = st === 'SUBMITTED_TO_CEO';
-                        const isReturned = (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO');
+                        const isReturned = (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO' || st === 'RETURNED_BY_TEACHER');
 
                         const sched = (state.data?.config?.deliverableSchedule && state.data.config.deliverableSchedule[def.key]) || {};
                         const dlDateStr = sched.deadline || (state.data?.config?.deadlines && state.data.config.deadlines[def.key]) || def.defaultDate || '';
@@ -1862,7 +1862,7 @@ Object.assign(ui, {
                 target: 'deliverables'
             });
         }
-        (co?.specialItemRequests || []).filter(r => r && r.status === 'DEVUELTO_CEO').forEach(r => {
+        (co?.specialItemRequests || []).filter(r => r && (r.status === 'DEVUELTO_CEO' || r.status === 'RECHAZADO_CEO')).forEach(r => {
             tecItems.push({
                 label: `Solicitud I+D devuelta (${r.name || 'Pieza personalizada'})`,
                 hint: 'El Dpto. Técnico (o su Auxiliar vinculado) puede corregirla desde su panel de Ingeniería. Avísale en clase.',
@@ -1961,7 +1961,7 @@ Object.assign(ui, {
                 target: 'deliverables'
             });
         }
-        defs.filter(d => (d.role === 'OPERACIONES_IA' || d.role === 'OPERACIONES') && docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO')).forEach(d => {
+        defs.filter(d => (d.role === 'OPERACIONES_IA' || d.role === 'OPERACIONES') && docs[d.key] && !(d.key === 'hoja_taller_fyq' && docs[d.key].status === 'DEVUELTO_A_TECNICO') && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO')).forEach(d => {
             opsItems.push({
                 label: `Entregable OPS devuelto: ${d.shortName || d.name || d.key}`,
                 hint: 'Avisa a Operaciones para corregir y reenviar el documento.',
@@ -2149,17 +2149,17 @@ Object.assign(ui, {
         // 5. Contadores del resumen superior calculados sobre la fase y ámbito activos
         const deliveredCount = baseDefs.filter(d => docs[d.key] && docs[d.key].status === 'DELIVERED_TO_TEACHER').length;
         const ceoReviewCount = baseDefs.filter(d => docs[d.key] && docs[d.key].status === 'SUBMITTED_TO_CEO').length;
-        const actionRequiredCount = baseDefs.filter(d => docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO')).length;
+        const actionRequiredCount = baseDefs.filter(d => docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO' || docs[d.key].status === 'RETURNED_BY_TEACHER')).length;
         const pendingCount = baseDefs.filter(d => {
             const st = docs[d.key]?.status;
             const isLockedDef = ui.isDeliverableLocked ? ui.isDeliverableLocked(d.key, co) : false;
-            return st !== 'DELIVERED_TO_TEACHER' && st !== 'SUBMITTED_TO_CEO' && st !== 'CEO_REVISION' && st !== 'DEVUELTO_A_TECNICO' && !isLockedDef;
+            return st !== 'DELIVERED_TO_TEACHER' && st !== 'SUBMITTED_TO_CEO' && st !== 'CEO_REVISION' && st !== 'DEVUELTO_A_TECNICO' && st !== 'RETURNED_BY_TEACHER' && !isLockedDef;
         }).length;
 
         // 6. Filtrado por Estado
         let filteredDefs = baseDefs;
         if (statusFilter === 'ACTION_REQUIRED') {
-            filteredDefs = filteredDefs.filter(d => docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO'));
+            filteredDefs = filteredDefs.filter(d => docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO' || docs[d.key].status === 'RETURNED_BY_TEACHER'));
         } else if (statusFilter === 'CEO_REVIEW') {
             filteredDefs = filteredDefs.filter(d => docs[d.key] && docs[d.key].status === 'SUBMITTED_TO_CEO');
         } else if (statusFilter === 'COMPLETED') {
@@ -2168,7 +2168,7 @@ Object.assign(ui, {
             filteredDefs = filteredDefs.filter(d => {
                 const st = docs[d.key]?.status;
                 const isLocked = ui.isDeliverableLocked ? ui.isDeliverableLocked(d.key, co) : false;
-                return st !== 'DELIVERED_TO_TEACHER' && st !== 'SUBMITTED_TO_CEO' && st !== 'CEO_REVISION' && st !== 'DEVUELTO_A_TECNICO' && !isLocked;
+                return st !== 'DELIVERED_TO_TEACHER' && st !== 'SUBMITTED_TO_CEO' && st !== 'CEO_REVISION' && st !== 'DEVUELTO_A_TECNICO' && st !== 'RETURNED_BY_TEACHER' && !isLocked;
             });
         }
 
@@ -2183,7 +2183,7 @@ Object.assign(ui, {
         const getDeliverableUrgencyPrio = (dKey) => {
             const doc = docs[dKey];
             const st = doc ? doc.status : null;
-            if (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO') return 1;
+            if (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO' || st === 'RETURNED_BY_TEACHER') return 1;
             if (st === 'SUBMITTED_TO_CEO') return 2;
             if (st === 'EN_TALLER_OPERARIO') return 3;
             if (!doc || !doc.driveUrl || st !== 'DELIVERED_TO_TEACHER') return 4;
@@ -2229,7 +2229,7 @@ Object.assign(ui, {
                     earlierPhasesPending.push({
                         phaseId: pId,
                         count: pendingOrReturned.length,
-                        hasReturned: pendingOrReturned.some(d => docs[d.key]?.status === 'CEO_REVISION' || docs[d.key]?.status === 'DEVUELTO_A_TECNICO')
+                        hasReturned: pendingOrReturned.some(d => docs[d.key]?.status === 'CEO_REVISION' || docs[d.key]?.status === 'DEVUELTO_A_TECNICO' || docs[d.key]?.status === 'RETURNED_BY_TEACHER')
                     });
                 }
             }
@@ -2293,8 +2293,8 @@ Object.assign(ui, {
             if (def.key === 'hoja_taller_fyq' && (!st || st === 'DRAFT_TECNICO' || st === 'DEVUELTO_A_TECNICO' || st === 'PENDING') && (effectiveRole === 'OPERACIONES_IA' || effectiveRole === 'OPERACIONES')) return false;
 
             const isSubmittedCeo = (st === 'SUBMITTED_TO_CEO');
-            const isReturned = (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO');
-            const isTeacherReturn = Boolean(docObj?.returnByTeacher);
+            const isReturned = (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO' || st === 'RETURNED_BY_TEACHER');
+            const isTeacherReturn = Boolean(docObj?.returnByTeacher || st === 'RETURNED_BY_TEACHER');
             if (isCEO) return isSubmittedCeo || (isReturned && isTeacherReturn) || def.role === 'CEO';
 
             const isOwnDepartment = (effectiveRole === def.role) || (def.role === 'OPERACIONES_IA' && effectiveRole === 'OPERACIONES') || (def.key === 'hoja_taller_fyq' && (effectiveRole === 'OPERACIONES_IA' || effectiveRole === 'OPERACIONES' || effectiveRole === 'TECNICO'));
@@ -2313,7 +2313,7 @@ Object.assign(ui, {
             const isLocked = this.isDeliverableLocked(def.key, co);
             const dlDate = sched.deadline || (state.data.config?.deadlines && state.data.config.deadlines[def.key]) ? (sched.deadline || state.data.config.deadlines[def.key]) : def.defaultDate;
 
-            const isReturned = (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO');
+            const isReturned = (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO' || st === 'RETURNED_BY_TEACHER');
             const isDelivered = (st === 'DELIVERED_TO_TEACHER');
             const isSubmittedCeo = (st === 'SUBMITTED_TO_CEO');
             const isWorkshopWork = (st === 'EN_TALLER_OPERARIO');
@@ -2647,14 +2647,14 @@ Object.assign(ui, {
                 </div>
 
                 <div role="tablist" aria-label="Secciones de Entregables y Dossier" class="grid grid-cols-3 gap-1.5 sm:gap-2">
-                    <button type="button" role="tab" aria-selected="${activeSection === 'deliverables'}" onclick="ui.setRoleDeliverablesSection('deliverables')" class="min-h-[44px] px-2 sm:px-4 py-2 text-xs font-bold uppercase rounded transition-all flex items-center justify-center gap-1.5 ${activeSection === 'deliverables' ? 'bg-mars-cyan text-black font-black' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
-                        <span>📤 Entregas</span>
+                    <button type="button" role="tab" aria-selected="${activeSection === 'deliverables'}" onclick="ui.setRoleDeliverablesSection('deliverables')" class="min-w-0 min-h-[44px] px-1.5 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase rounded transition-all flex items-center justify-center gap-1 sm:gap-1.5 ${activeSection === 'deliverables' ? 'bg-mars-cyan text-black font-black' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
+                        <span class="truncate">📤 Entregas</span>
                         ${(actionRequiredCount > 0) ? `<span class="inline-flex items-center justify-center bg-red-500 text-white text-xs font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0">${actionRequiredCount}</span>` : ''}
                     </button>
-                    <button type="button" role="tab" aria-selected="${activeSection === 'grades'}" onclick="ui.setRoleDeliverablesSection('grades')" class="min-h-[44px] px-2 sm:px-4 py-2 text-xs font-bold uppercase rounded transition-all flex items-center justify-center ${activeSection === 'grades' ? 'bg-mars-cyan text-black font-black' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
+                    <button type="button" role="tab" aria-selected="${activeSection === 'grades'}" onclick="ui.setRoleDeliverablesSection('grades')" class="min-w-0 min-h-[44px] px-1.5 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase rounded transition-all flex items-center justify-center ${activeSection === 'grades' ? 'bg-mars-cyan text-black font-black' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
                         📊 Notas
                     </button>
-                    <button type="button" role="tab" aria-selected="${activeSection === 'cronograma'}" onclick="ui.setRoleDeliverablesSection('cronograma')" class="min-h-[44px] px-2 sm:px-4 py-2 text-xs font-bold uppercase rounded transition-all flex items-center justify-center ${activeSection === 'cronograma' ? 'bg-mars-cyan text-black font-black' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
+                    <button type="button" role="tab" aria-selected="${activeSection === 'cronograma'}" onclick="ui.setRoleDeliverablesSection('cronograma')" class="min-w-0 min-h-[44px] px-1.5 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase rounded transition-all flex items-center justify-center ${activeSection === 'cronograma' ? 'bg-mars-cyan text-black font-black' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
                         📅 Fechas
                     </button>
                 </div>
@@ -2698,7 +2698,7 @@ Object.assign(ui, {
         const def = (typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : []).find(d => d.key === docKey);
         if (!def) return;
         const docObj = co.deliverables?.[docKey];
-        if (!docObj || !docObj.returnByTeacher || (docObj.status !== 'CEO_REVISION' && docObj.status !== 'DEVUELTO_A_TECNICO')) {
+        if (!docObj || (docObj.status !== 'RETURNED_BY_TEACHER' && (!docObj.returnByTeacher || (docObj.status !== 'CEO_REVISION' && docObj.status !== 'DEVUELTO_A_TECNICO')))) {
             return this.notify("Este entregable ya fue reenviado o no tiene pendiente una subsanación docente.", "warning");
         }
 
@@ -5798,11 +5798,11 @@ Object.assign(ui, {
                 const cartN = (co?.cart || []).length;
                 const bomKeys = Array.isArray(co?.bom) ? co.bom : [];
                 let bomN = 0;
-                (co?.orders || []).filter(o => o && (o.status === 'EJECUTADO' || ((o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE') && o.partialExecuted))).forEach(o => {
+                (co?.orders || []).filter(o => o && (o.status === 'EJECUTADO' || o.status === 'PARCIAL_EJECUTADO' || ((o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE') && o.partialExecuted))).forEach(o => {
                     (o.items || []).forEach((item, idx) => {
                         if (!item) return;
                         if (o.status !== 'EJECUTADO' && item.executed !== true) return;
-                        const isB2BItem = ['VENDIDO', 'EN_VENTA', 'PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS'].includes(item.b2bStatus);
+                        const isB2BItem = ['VENDIDO', 'EN_VENTA', 'EN_ADUANA', 'PENDIENTE_FINANZAS', 'RECHAZADO_FINANZAS'].includes(item.b2bStatus);
                         if (!isB2BItem && bomKeys.includes(`${o.id}-${idx}`)) bomN++;
                     });
                 });
@@ -5892,7 +5892,12 @@ Object.assign(ui, {
         if (typeof this.getCeoPendingSummary === 'function') {
             const sum = this.getCeoPendingSummary(co);
             (sum.teacherReturnedDefs || []).forEach(d => ceoItems.push({ label: `Subsanación docente por reenviar: ${d.shortName || d.name || d.key}` }));
-            (sum.returnedPress || []).forEach(x => ceoItems.push({ label: `Prensa devuelta por revisar (Fase ${x.ph})` }));
+            (sum.returnedPress || []).forEach(x => {
+                const ph = x?.phase || x?.ph || '';
+                const meta = (typeof this.getLenPublicationMeta === 'function') ? this.getLenPublicationMeta(ph) : null;
+                const piece = meta?.shortName || 'Publicación';
+                ceoItems.push({ label: `${piece} — subsanación pendiente${ph ? ` (Fase ${ph})` : ''}` });
+            });
             (sum.submittedCeoDefs || []).forEach(d => ceoItems.push({ label: `Entregable esperando visado CEO: ${d.shortName || d.name || d.key}` }));
             if (sum.pendingSlogan) ceoItems.push({ label: 'Propuesta de marca / eslogan esperando visado CEO' });
             if ((sum.pendingMktActions || []).length > 0) ceoItems.push({ label: `${sum.pendingMktActions.length} acción(es) de Marketing esperando visado CEO` });
