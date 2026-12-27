@@ -4613,7 +4613,7 @@ const ui = {
         const defs = typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : [];
         const docs = co?.deliverables || {};
         const submittedCeoDefs = defs.filter(d => docs[d.key] && docs[d.key].status === 'SUBMITTED_TO_CEO');
-        const teacherReturnedDefs = defs.filter(d => docs[d.key] && (docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO') && docs[d.key].returnByTeacher);
+        const teacherReturnedDefs = defs.filter(d => docs[d.key] && (docs[d.key].status === 'RETURNED_BY_TEACHER' || ((docs[d.key].status === 'CEO_REVISION' || docs[d.key].status === 'DEVUELTO_A_TECNICO') && docs[d.key].returnByTeacher)));
         const pendingMktActions = [];
         (co?.marketingCampaigns || []).forEach(c => {
             (c?.executedActions || []).forEach(a => {
@@ -4629,10 +4629,10 @@ const ui = {
             : Boolean(docs.preliminaryReport && docs.preliminaryReport.status === 'DELIVERED_TO_TEACHER');
         const aesaSt = co?.launchLicense?.status || 'SIN_SOLICITAR';
         const aesaUnlockedPending = aesaUnlocked && (aesaSt === 'SIN_SOLICITAR' || aesaSt === 'DENEGADA' || aesaSt === 'NO_SOLICITADA');
-        const lenPrKeyMap = { I: 'lenPressRelease', III: 'lenReportage', IV: 'lenNews' };
+        const lenPrKeyMap = { I: 'lenPressRelease', II: 'lenAd', III: 'lenReportage', IV: 'lenNews' };
         const teacherReturnedKeySet = new Set(teacherReturnedDefs.map(d => d.key));
         const prObj = (co?.pressReleases && typeof co.pressReleases === 'object') ? co.pressReleases : {};
-        const returnedPress = ['I', 'III', 'IV']
+        const returnedPress = ['I', 'II', 'III', 'IV']
             .map(ph => ({ ph, p: prObj[ph], dKey: lenPrKeyMap[ph] }))
             .filter(x => x.p && x.p.status === 'RETURNED' && !teacherReturnedKeySet.has(x.dKey))
             .map(x => x.p);
@@ -4697,7 +4697,7 @@ const ui = {
             : roleDefs;
 
         const pendingDocs = ownActionableDefs
-            .filter(d => !co?.deliverables?.[d.key] || co.deliverables[d.key].status === 'CEO_REVISION' || co.deliverables[d.key].status === 'DEVUELTO_A_TECNICO')
+            .filter(d => !co?.deliverables?.[d.key] || co.deliverables[d.key].status === 'CEO_REVISION' || co.deliverables[d.key].status === 'DEVUELTO_A_TECNICO' || co.deliverables[d.key].status === 'RETURNED_BY_TEACHER')
             .sort((a, b) => {
                 const prio = (d) => {
                     const obj = co?.deliverables?.[d.key];
@@ -4812,10 +4812,10 @@ const ui = {
             };
         })();
 
-        const lenPrKeyMap = { I: 'lenPressRelease', III: 'lenReportage', IV: 'lenNews' };
+        const lenPrKeyMap = { I: 'lenPressRelease', II: 'lenAd', III: 'lenReportage', IV: 'lenNews' };
         const returnedPressForMkt = (() => {
             const prObj = (co?.pressReleases && typeof co.pressReleases === 'object') ? co.pressReleases : {};
-            for (const ph of ['I', 'III', 'IV']) {
+            for (const ph of ['I', 'II', 'III', 'IV']) {
                 const p = prObj[ph];
                 if (p && p.status === 'RETURNED') {
                     const dKey = lenPrKeyMap[ph];
@@ -4920,6 +4920,11 @@ const ui = {
             const ownNormalCeoDef = ownCeoDocs[0] || null;
             const prevTeamDef = prevPhasePendingDefs[0];
 
+            const signableCtrPhases = (typeof state !== 'undefined' && typeof state.getOpenContractWindowPhases === 'function')
+                ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: false }).filter(ph => !(co?.contracts?.[ph]?.contractId))
+                : ((typeof state !== 'undefined' && typeof state.isContractSelectionWindowOpen === 'function' && state.isContractSelectionWindowOpen(curPhaseKey, co) && !(co?.contracts?.[curPhaseKey]?.contractId)) ? [curPhaseKey] : []);
+            const nextCtrPh = signableCtrPhases.includes(curPhaseKey) ? curPhaseKey : (signableCtrPhases[0] || '');
+
             if (sum.teacherReturnedDefs.length > 0 || sum.returnedPress.length > 0) {
                 const firstRet = sum.teacherReturnedDefs[0];
                 const firstRetDoc = firstRet ? co?.deliverables?.[firstRet.key] : null;
@@ -4980,10 +4985,10 @@ const ui = {
                 directAnchorId = 'aesa-license-tramite-panel';
                 directActionLabel = '⚡ Tramitar AESA ➔';
                 tip = 'Asegura con Finanzas que tenéis > 50 €v de saldo libre antes de tramitar la tasa.';
-            } else if (typeof state !== 'undefined' && typeof state.isContractSelectionWindowOpen === 'function' && state.isContractSelectionWindowOpen(curPhaseKey, co) && !(co?.contracts?.[curPhaseKey]?.contractId)) {
+            } else if (nextCtrPh) {
                 dlBadge = null;
-                missionLabel = `Contrato Fase ${curPhaseKey}`;
-                missionValue = `✍️ Ventana abierta: firma el Contrato Comercial de Fase ${curPhaseKey}`;
+                missionLabel = `Contrato Fase ${nextCtrPh}`;
+                missionValue = `✍️ Ventana abierta: firma el Contrato Comercial de Fase ${nextCtrPh}`;
                 directActionView = 'contracts';
                 directSubTab = 'contracts';
                 directActionLabel = '⚡ Elegir Contrato ➔';
@@ -5713,17 +5718,16 @@ const ui = {
         const elOrders = document.getElementById('badge-orders');
         let pendingOrders = 0;
         if (elOrders) {
-            if (effectiveRole === 'TECNICO') {
-                pendingOrders = (co.orders || []).filter(o => o.status === 'PENDIENTE_FINANZAS' || o.status === 'PENDIENTE_DOCENTE' || o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE').length;
-            }
+            // No alertar en rojo al Técnico por pedidos que están esperando turno de Finanzas, Docente u Operaciones
+            pendingOrders = 0;
             if (pendingOrders > 0) { elOrders.innerText = pendingOrders; elOrders.classList.remove('hidden'); }
             else { elOrders.classList.add('hidden'); }
         }
 
         const elContracts = document.getElementById('badge-contracts');
         if (elContracts) {
-            const openPhases = (typeof state.getOpenContractWindowPhases === 'function')
-                ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: true })
+            const openPhases = (effectiveRole === 'CEO' && typeof state.getOpenContractWindowPhases === 'function')
+                ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: false })
                 : [];
             const unsignedPhases = openPhases.filter(ph => !(co.contracts && co.contracts[ph] && co.contracts[ph].contractId));
             const isAnyUrgent = unsignedPhases.some(ph => typeof state.isContractWindowUrgent === 'function' && state.isContractWindowUrgent(ph, co));
@@ -5794,7 +5798,7 @@ const ui = {
                     if (def.role !== 'CEO') return false;
                     const d = co.deliverables?.[def.key];
                     const st = d?.status;
-                    if (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO') return true;
+                    if (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO' || st === 'RETURNED_BY_TEACHER') return true;
                     const dPhase = (typeof this.getDeliverablePhase === 'function') ? this.getDeliverablePhase(def.key) : (def.phase || 'I');
                     if (dPhase !== curPhaseKeyBadge) return false;
                     if (typeof this.isDeliverableLocked === 'function' && this.isDeliverableLocked(def.key, co)) return false;

@@ -7612,6 +7612,11 @@ const state = {
         if (co.unlockAllContracts === true || (this.user && this.user.admin)) {
             return true;
         }
+        const simPh = String(co?.simulatedPhase || '').trim().toUpperCase();
+        if (co?.isTestCompany && ['I', 'II', 'III', 'IV', 'V'].includes(simPh)) {
+            const ord = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
+            return (ord[String(phase || '').toUpperCase()] || 99) <= (ord[simPh] || 0);
+        }
         const cwo = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides))
             ? co.contractWindowOverrides
             : null;
@@ -7629,15 +7634,20 @@ const state = {
 
     isContractSelectionWindowOpen(phase, co) {
         if (!co) return false;
+        const phKey = String(phase || '').trim().toUpperCase();
+        const hasCatalogForPhase = (typeof CONTRACTS_CATALOG_DEF === 'undefined')
+            || (Array.isArray(CONTRACTS_CATALOG_DEF) && CONTRACTS_CATALOG_DEF.some(c => c && String(c.phase || '').toUpperCase() === phKey));
+        if (!hasCatalogForPhase) return false;
+        if (!this.isContractPhaseUnlocked(phKey, co)) return false;
         // La empresa sandbox maestra tiene las 4 ventanas abiertas siempre
         if (co.unlockAllContracts === true) {
             return true;
         }
         const simPh = String(co?.simulatedPhase || '').trim().toUpperCase();
         if (co?.isTestCompany && ['I', 'II', 'III', 'IV', 'V'].includes(simPh)) {
-            return String(phase || '').toUpperCase() === simPh;
+            return phKey === simPh;
         }
-        const win = this.getContractWindow(phase);
+        const win = this.getContractWindow(phKey);
         if (!win) return false;
         const now = Date.now();
         const start = win.selectionStart ? new Date(win.selectionStart).getTime() : NaN;
@@ -7646,12 +7656,12 @@ const state = {
         const cwo = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides))
             ? co.contractWindowOverrides
             : null;
-        const ov = cwo && cwo[phase];
+        const ov = cwo && cwo[phKey];
         const ovUntil = ov ? (typeof this._parseSafeTs === 'function' ? this._parseSafeTs(ov.until) : Number(ov.until)) : 0;
         const hasActiveOverride = Boolean(ov && ovUntil > now);
         if (!isWithinDates && !hasActiveOverride) return false;
         const bypassBudget = Boolean((isWithinDates && win.bypassBudget) || (hasActiveOverride && ov.bypassBudget));
-        if (phase === 'I' && !this.isBudgetInitialDelivered(co) && !bypassBudget) {
+        if (phKey === 'I' && !this.isBudgetInitialDelivered(co) && !bypassBudget) {
             return false;
         }
         return true;
@@ -7660,13 +7670,15 @@ const state = {
     getOpenContractWindowPhases(co, opts = {}) {
         if (!co) return [];
         const ignoreBudgetGate = opts.ignoreBudgetGate !== false;
-        const phases = ['I', 'II', 'III', 'IV'];
+        const hasCatalog = (ph) => (typeof CONTRACTS_CATALOG_DEF === 'undefined')
+            || (Array.isArray(CONTRACTS_CATALOG_DEF) && CONTRACTS_CATALOG_DEF.some(c => c && String(c.phase || '').toUpperCase() === ph));
+        const phases = ['I', 'II', 'III', 'IV'].filter(ph => hasCatalog(ph) && this.isContractPhaseUnlocked(ph, co));
         if (co.unlockAllContracts === true) {
             return phases.slice();
         }
         const simPh = String(co?.simulatedPhase || '').trim().toUpperCase();
         if (co?.isTestCompany && ['I', 'II', 'III', 'IV'].includes(simPh)) {
-            return [simPh];
+            return phases.includes(simPh) ? [simPh] : [];
         }
         const now = Date.now();
         const cwo = (co.contractWindowOverrides && typeof co.contractWindowOverrides === 'object' && !Array.isArray(co.contractWindowOverrides))

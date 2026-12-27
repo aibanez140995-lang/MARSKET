@@ -163,20 +163,24 @@ test('Sub-bloque D: CRUD PROF-XXXX en ui-docente-management.js usa permisos de C
     assert.equal(ui.renderStockGuestsAdminSection(), '');
 });
 
-test('Sub-bloque D: versión 2.1.78 coherente en los 5 archivos y sin UTF-8 BOM', () => {
+test('Sub-bloque D: versión coherente en los 5 archivos y sin UTF-8 BOM', () => {
     const cfg = readText('js/config.js');
     const idx = readText('index.html');
     const sw = readText('sw.js');
     const ht = readText('.htaccess');
     const api = readText('api/index.php');
 
-    assert.match(cfg, /const APP_VERSION = "2\.1\.78";/);
-    assert.match(cfg, /version:\s*"2\.1\.78"/);
-    assert.match(idx, /v=2\.1\.78/);
-    assert.match(idx, /v2\.1\.78/);
-    assert.match(sw, /marsket-cache-v2\.1\.78/);
-    assert.match(ht, /# Versión: v2\.1\.78/);
-    assert.match(api, /\/\/ Versión: v2\.1\.78/);
+    const m = cfg.match(/const APP_VERSION = "(\d+\.\d+\.\d+)";/);
+    assert.ok(m, 'APP_VERSION debe estar definido en js/config.js');
+    const ver = m[1];
+    const esc = ver.replace(/\./g, '\\.');
+
+    assert.match(cfg, new RegExp(`version:\\s*"${esc}"`));
+    assert.match(idx, new RegExp(`v=${esc}`));
+    assert.match(idx, new RegExp(`v${esc}`));
+    assert.match(sw, new RegExp(`marsket-cache-v${esc}`));
+    assert.match(ht, new RegExp(`# Versión: v${esc}`));
+    assert.match(api, new RegExp(`// Versión: v${esc}`));
 
     for (const rel of ['api/db.php', 'api/stock_market.php', 'api/index.php', 'js/auth.js', 'js/state.js', 'js/ui-core.js', 'js/ui-orbita.js', 'js/ui-stock-market.js', 'js/ui-docente-management.js', 'js/config.js', 'index.html', 'sw.js', '.htaccess']) {
         const buf = fs.readFileSync(path.join(ROOT, rel));

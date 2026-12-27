@@ -1054,7 +1054,7 @@ Object.assign(ui, {
         let ceoTrayHtml = '';
         if (isCEO) {
             const openCtrPhasesTray = (typeof state.getOpenContractWindowPhases === 'function')
-                ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: true })
+                ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: false })
                 : ((typeof state.isContractSelectionWindowOpen === 'function' && state.isContractSelectionWindowOpen(clockMetrics.phaseInfo.key, co)) ? [clockMetrics.phaseInfo.key] : []);
             const unsignedCtrPhasesTray = openCtrPhasesTray.filter(ph => !(co?.contracts && co.contracts[ph] && co.contracts[ph].contractId));
             const urgentCtrPhaseTray = unsignedCtrPhasesTray[0] || '';
@@ -4802,9 +4802,10 @@ Object.assign(ui, {
         const hasAnyUnlocked = unlockedPhases.length > 0;
 
         const openCtrPhasesView = (typeof state.getOpenContractWindowPhases === 'function')
-            ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: true })
+            ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: false })
             : [];
         const unsignedOpenPhasesView = openCtrPhasesView.filter(ph => !(co.contracts && co.contracts[ph] && co.contracts[ph].contractId));
+        const showContractAlertBadge = Boolean(isCEO && !state.user?.admin && unsignedOpenPhasesView.length > 0);
         const hasUrgentUnsignedView = unsignedOpenPhasesView.some(ph => typeof state.isContractWindowUrgent === 'function' && state.isContractWindowUrgent(ph, co));
 
         let currentPhaseTab = this.contractsPhaseTab;
@@ -4986,9 +4987,9 @@ Object.assign(ui, {
         const wrapper = document.createElement('div');
         const subTabsHtml = `
         <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 sm:gap-2 border-b border-mars-border pb-3">
-            <button type="button" onclick="ui.setContractsSubTab('contracts')" class="relative min-h-[44px] ${unsignedOpenPhasesView.length > 0 ? 'pl-2 sm:pl-4 pr-7' : 'px-2 sm:px-4'} py-2 text-[10px] sm:text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center justify-center text-center leading-tight ${activeSubTab === 'contracts' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan'}">
+            <button type="button" onclick="ui.setContractsSubTab('contracts')" class="relative min-h-[44px] ${showContractAlertBadge ? 'pl-2 sm:pl-4 pr-7' : 'px-2 sm:px-4'} py-2 text-[10px] sm:text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center justify-center text-center leading-tight ${activeSubTab === 'contracts' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan'}">
                 <span>🤝 Contratos</span>
-                ${unsignedOpenPhasesView.length > 0 ? `<span class="absolute top-1.5 right-1 inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shadow-sm ${hasUrgentUnsignedView ? 'animate-pulse' : ''}">${unsignedOpenPhasesView.length}</span>` : ''}
+                ${showContractAlertBadge ? `<span class="absolute top-1.5 right-1 inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shadow-sm ${hasUrgentUnsignedView ? 'animate-pulse' : ''}">${unsignedOpenPhasesView.length}</span>` : ''}
             </button>
             <button type="button" onclick="ui.setContractsSubTab('sponsors')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center justify-center text-center leading-tight ${activeSubTab === 'sponsors' ? 'bg-amber-400 text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-amber-400'}">
                 <span class="sm:hidden">🥇 Sponsors</span>
@@ -5253,7 +5254,7 @@ Object.assign(ui, {
                                         : 'background-color: rgba(0, 240, 255, 0.16) !important; border: 1px solid #00f0ff !important; color: #67e8f9 !important;'));
                             const icon = isTabCompleted ? '✓' : (isTabFailed ? '✗' : '⏳');
                             badge = `<span style="${badgeStyle}" class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">${icon}<span class="hidden sm:inline"> ${this.escapeHTML(cSigned.company)}</span></span>`;
-                        } else if (unsignedOpenPhasesView.includes(ph)) {
+                        } else if (showContractAlertBadge && unsignedOpenPhasesView.includes(ph)) {
                             badge = `<span class="ml-1.5 inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0">1</span>`;
                         }
                         return `
@@ -5684,9 +5685,12 @@ Object.assign(ui, {
                 const openCtrPhases = (typeof state.getOpenContractWindowPhases === 'function')
                     ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: true })
                     : ((typeof state.isContractSelectionWindowOpen === 'function' && state.isContractSelectionWindowOpen(phaseInfo.key, co)) ? [phaseInfo.key] : []);
+                const signableCtrPhases = (typeof state.getOpenContractWindowPhases === 'function')
+                    ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: false }).filter(ph => !(co?.contracts && co.contracts[ph] && co.contracts[ph].contractId))
+                    : openCtrPhases.filter(ph => !(co?.contracts && co.contracts[ph] && co.contracts[ph].contractId));
                 const isCtrOpen = openCtrPhases.length > 0;
                 const unsignedCtrPhases = openCtrPhases.filter(ph => !(co?.contracts && co.contracts[ph] && co.contracts[ph].contractId));
-                const isCtrUrgent = unsignedCtrPhases.some(ph => typeof state.isContractWindowUrgent === 'function' && state.isContractWindowUrgent(ph, co));
+                const isCtrUrgent = signableCtrPhases.some(ph => typeof state.isContractWindowUrgent === 'function' && state.isContractWindowUrgent(ph, co));
                 const signedPhasesFallback = Object.keys(co?.contracts || {}).filter(ph => co.contracts[ph] && co.contracts[ph].contractId);
                 const targetCtrPhase = unsignedCtrPhases.includes(phaseInfo.key)
                     ? phaseInfo.key
@@ -5729,12 +5733,26 @@ Object.assign(ui, {
                     };
                 } else if ((phaseKeyCeo === 'III' || phaseKeyCeo === 'IV') && hasLicense) {
                     if (duelsOnCeo) {
+                        const isTestCoDuel = Boolean(co?.isTestCompany || String(co?.classGroup || '').toUpperCase() === 'TEST' || String(co?.id || '').startsWith('TEST-'));
+                        const duelScopeKey = (typeof gamification !== 'undefined' && typeof gamification.getDuelScopeKeyForCompany === 'function')
+                            ? gamification.getDuelScopeKeyForCompany(co, co?.id)
+                            : (isTestCoDuel ? 'test' : 'promo');
+                        const duelWindows = Array.isArray(state.data?.duels?.scopes?.[duelScopeKey]?.windows)
+                            ? state.data.duels.scopes[duelScopeKey].windows.filter(w => w && typeof w === 'object')
+                            : [];
+                        const hasOpenDuelWin = duelWindows.some(w => {
+                            const effSt = (typeof gamification !== 'undefined' && typeof gamification.getDuelWindowEffectiveStatus === 'function')
+                                ? gamification.getDuelWindowEffectiveStatus(w)
+                                : String(w.effectiveStatus || w.status || '').toUpperCase();
+                            return effSt === 'OPEN';
+                        });
+                        const duelsBadgeHome = hasOpenDuelWin ? 'En curso' : (duelWindows.length > 0 ? 'Cerrado' : 'Próximamente');
                         dynamicSlot2 = {
                             id: 'duels',
                             icon: '⚔️',
                             title: `Duelos Fase ${phaseKeyCeo}`,
                             desc: 'Clasificación y retos de tu división',
-                            badge: 'Activo',
+                            badge: duelsBadgeHome,
                             action: "ui.openStudentLeagueView('duels')"
                         };
                     } else if (leagueOnCeo) {
@@ -5754,7 +5772,7 @@ Object.assign(ui, {
                     dynamicSlot2
                 ];
                 if (isCtrOpen || hasSignedCtr) {
-                    items.push({ id: 'contracts', icon: '🤝', title: hasSignedCtr ? `Contrato F-${targetCtrPhase}` : 'Contratos Comerciales', desc: ctrHomeDesc, badge: ctrHomeBadge, alertCount: unsignedCtrPhases.length, alertUrgent: isCtrUrgent, action: `ui.contractsPhaseTab='${this.escapeJsArg(targetCtrPhase)}'; ui.navigate('contracts', { subTab: 'contracts' })` });
+                    items.push({ id: 'contracts', icon: '🤝', title: hasSignedCtr ? `Contrato F-${targetCtrPhase}` : 'Contratos Comerciales', desc: ctrHomeDesc, badge: ctrHomeBadge, alertCount: signableCtrPhases.length, alertUrgent: isCtrUrgent, action: `ui.contractsPhaseTab='${this.escapeJsArg(targetCtrPhase)}'; ui.navigate('contracts', { subTab: 'contracts' })` });
                 } else if (!isAux) {
                     items.push({ id: 'aux', icon: '👥', title: 'Gestionar Auxiliar', desc: auxDept ? `Vinculado a ${auxDept.replace('_', ' ')}` : 'Asignar departamento al 6.º socio', badge: auxDept ? 'Activo' : 'Opcional', action: "ui.modalCreateAuxRole()" });
                 }
@@ -5780,7 +5798,7 @@ Object.assign(ui, {
                 return [
                     { id: 'market', icon: '🛒', title: '1. Tienda (Catálogo · 2.ª mano · I+D)', desc: 'Catálogo oficial, 2.ª mano y especiales', badge: marketBadge, action: "ui.engineeringSubTab='market'; ui.navigate('engineering')" },
                     { id: 'workshop', icon: '🔧', title: '2. Taller y Hoja', desc: 'Montaje del cohete y Hoja de Taller', badge: `${bomN} en cohete`, action: "ui.workshopTab='pieces'; ui.navigate('engineering', { subTab: 'tech_workshop', workshopTab: 'pieces' })" },
-                    { id: 'tech', icon: '🧪', title: '3. Banco de Vuelos', desc: 'Ensayos de altura y eficiencia E', badge: flightsN > 0 ? `${flightsN} vuelos` : 'Fase II', action: "ui.engineeringSubTab='tech'; ui.navigate('engineering')" }
+                    { id: 'tech', icon: '🧪', title: '3. Banco de Vuelos', desc: 'Ensayos de altura y eficiencia E', badge: flightsN > 0 ? `${flightsN} vuelos` : (['II', 'III', 'IV', 'V'].includes(phaseInfo.key) ? 'Sin vuelos' : 'Fase II'), action: "ui.engineeringSubTab='tech'; ui.navigate('engineering')" }
                 ];
             },
             FINANZAS: () => {
@@ -5865,7 +5883,7 @@ Object.assign(ui, {
             if ((sum.pendingSpecialItems || []).length > 0) ceoItems.push({ label: `${sum.pendingSpecialItems.length} solicitud(es) I+D esperando visado CEO` });
         }
         const openCtrPhases = (typeof state !== 'undefined' && typeof state.getOpenContractWindowPhases === 'function')
-            ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: true }).filter(ph => !(co.contracts && co.contracts[ph] && co.contracts[ph].contractId))
+            ? state.getOpenContractWindowPhases(co, { ignoreBudgetGate: false }).filter(ph => !(co.contracts && co.contracts[ph] && co.contracts[ph].contractId))
             : [];
         openCtrPhases.forEach(ph => ceoItems.push({ label: `Ventana de Contrato Fase ${ph} abierta sin firmar` }));
         const rows = [

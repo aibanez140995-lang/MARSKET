@@ -205,7 +205,7 @@ test('V2141-03: Acceso directo del CEO a Contratos, detección multi-fase y glob
     assert.equal(homeClosedHtml.includes('lg:grid-cols-3'), true);
     assert.equal(homeClosedHtml.includes('🤝 Contratos'), false);
 
-    // 2) Ventana Fase I abierta por fecha SIN Presupuesto Inicial entregado -> muestra Contratos ("Falta Presupuesto") + globo rojo 1
+    // 2) Ventana Fase I abierta por fecha SIN Presupuesto Inicial entregado -> muestra Contratos ("Falta Presupuesto") SIN globo rojo 1
     state.data.config.contractWindows.I = { openDate: openStartIso, closeDate: openEndIso };
     delete state.data.companies.astra.deliverables.budgetInitial;
     assert.deepEqual(Array.from(state.getOpenContractWindowPhases(state.data.companies.astra)), ['I']);
@@ -213,7 +213,7 @@ test('V2141-03: Acceso directo del CEO a Contratos, detección multi-fase y glob
     const ctrCard1 = toolsPhase1NoBudget.find(t => t.id === 'contracts');
     assert.ok(ctrCard1);
     assert.equal(ctrCard1.badge, 'Falta Presupuesto');
-    assert.equal(ctrCard1.alertCount, 1);
+    assert.equal(ctrCard1.alertCount, 0);
 
     // 3) Ventana Fase II abierta mientras currentPhase = 'I' -> detecta F-II, muestra "Abierta · F-II" y globo rojo 1 en Inicio, Sala de Mando y #badge-contracts
     state.data.config.contractWindows.I = { openDate: pastIso, closeDate: pastEndIso };
@@ -256,7 +256,7 @@ test('V2141-03: Acceso directo del CEO a Contratos, detección multi-fase y glob
     ui.updateBadges();
     assert.equal(badgeContractsEl.classList.contains('hidden'), true);
 
-    // Rol no-CEO (FINANZAS): ya no duplica el botón Contratos en Inicio (vive fijo en la barra superior con #badge-contracts)
+    // Rol no-CEO (FINANZAS): ya no duplica el botón Contratos en Inicio ni enciende globo rojo en #badge-contracts
     state.user = { admin: false, coId: 'astra', role: 'FINANZAS' };
     state.data.companies.astra.contracts = {};
     const homeFinVp = makeFakeElement('vp');
@@ -264,8 +264,7 @@ test('V2141-03: Acceso directo del CEO a Contratos, detección multi-fase y glob
     const homeFinHtml = homeFinVp.children.map(c => c.innerHTML).join('\n');
     assert.equal(homeFinHtml.includes('🤝 Contratos'), false);
     ui.updateBadges();
-    assert.equal(badgeContractsEl.innerText, 1);
-    assert.equal(badgeContractsEl.classList.contains('hidden'), false);
+    assert.equal(badgeContractsEl.classList.contains('hidden'), true);
 
     // Todas las clases responsive usadas deben existir en css/tailwind.css
     const css = read('css/tailwind.css');

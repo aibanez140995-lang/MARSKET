@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.78) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.79) ---
 
-const APP_VERSION = "2.1.78";
+const APP_VERSION = "2.1.79";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1920,6 +1920,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.79",
+      date: "2026-12-27",
+      title: "Avisos, contadores y contratos siempre coherentes en todos los puestos",
+      highlights: [
+        { type: "CONTRATOS SIN FALSAS ALERTAS", text: "En los equipos de prueba de Fase II, III y IV ya aparece la pestaña de su fase simulada para poder firmar y probar contratos sin incoherencias. Además, nunca aparecerá un aviso rojo de contrato pendiente si la ventana está cerrada, no hay contratos disponibles o falta entregar el Presupuesto Inicial de Fase I." },
+        { type: "GLOBOS ROJOS SEGÚN TU PUESTO", text: "El globo rojo de Contratos ahora se muestra únicamente a Dirección (CEO), evitando avisos innecesarios al resto de departamentos. En Ingeniería, los pedidos que están esperando turno de Finanzas, Profesorado u Operaciones ya no encienden una alerta roja en el menú." },
+        { type: "SUBSANACIONES Y PRÓRROGAS AL DÍA", text: "Los avisos del CEO y de Marketing ya tienen en cuenta todos los documentos devueltos por el profesorado (incluido el Anuncio de Lengua de Fase II) y las prórrogas individuales de contratos reabiertas en fases anteriores." },
+        { type: "TARJETAS DE INICIO MÁS CLARAS", text: "La tarjeta de Duelos refleja ahora si hay una ventana abierta («En curso»), cerrada o pendiente de abrir («Próximamente»), y la tarjeta del Banco de Vuelos muestra «Sin vuelos» cuando aún no se ha registrado ninguno en fases II a V." }
+      ]
+    },
     {
       version: "2.1.78",
       date: "2026-12-27",

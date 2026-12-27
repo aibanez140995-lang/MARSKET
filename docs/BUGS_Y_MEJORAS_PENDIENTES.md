@@ -1,8 +1,22 @@
 # Bugs y Mejoras Pendientes — MARS-KET OS
 
-- **Fecha:** 2026-12-13
+- **Fecha:** 2026-12-27
 - **Estado:** Tandas 8A, 8B y 8C registradas con 9/9 dudas resueltas ✅ (Auditoría Integral Sesiones 1–3 post `v2.1.00` completada; pendiente de aprobar hoja de ruta por micro-bloques de Tanda 8 en Dos Tiempos)
 - **Uso para `@orchestrator`:** Leer este documento al recibir la petición *«revisa bugs y mejoras pendientes»*, contrastar cada punto con el código fuente actual y seguir la **Metodología en Dos Tiempos** (presentar hoja de ruta y esperar aprobación del usuario antes de programar).
+
+---
+
+## Tanda 16 — Completada ✅ (`v2.1.79` · 2026-12-27)
+
+### 🐛 Bugs verificados y resueltos
+- [x] `[T16-BUG-01]` *(v2.1.79 · Opción A)* **Contratos en `TEST` (`simulatedPhase`) y ventana cerrada/no firmable (`js/state.js:7609-7700`, `js/ui-core.js`, `js/ui-empresa-core.js`):** `isContractPhaseUnlocked` ahora desbloquea fases `<= simulatedPhase` en empresas `TEST`, y tanto `isContractSelectionWindowOpen` como `getOpenContractWindowPhases` comprueban que exista catálogo real y que la fase esté desbloqueada.
+- [x] `[T16-BUG-02]` *(v2.1.79)* **Badge rojo `1`, banner en Bandeja CEO y «Estado del equipo» muestran contrato de Fase I «pendiente» aunque falte el Presupuesto Inicial (`DOC_4`) (`js/ui-core.js`, `js/ui-empresa-core.js`):** Cambiado a `ignoreBudgetGate: false` en `#badge-contracts`, bandeja CEO, `getStudentNextStep`, `viewContracts` y `modalTeamPulse`. En `getStudentHomeTools`, se mantiene `'Falta Presupuesto'` con `alertCount: 0`.
+- [x] `[T16-BUG-03]` *(v2.1.79)* **Badge rojo `1` en `🤝 Contratos` visible para roles NO-CEO (`js/ui-core.js`, `js/ui-empresa-core.js`):** `#badge-contracts` y el globo rojo en subpestaña/fases de `viewContracts` ahora solo se muestran cuando `effectiveRole === 'CEO'` (y `!admin` en `viewContracts`).
+- [x] `[T16-BUG-04]` *(v2.1.79)* **Prórroga individual de contrato (`contractWindowOverrides`) en fase anterior ignorada en «¿Qué tengo que hacer ahora?» (`js/ui-core.js`):** `getStudentNextStep` ahora recorre `getOpenContractWindowPhases(co, { ignoreBudgetGate: false })` en todas las fases abiertas sin firmar.
+- [x] `[T16-BUG-05]` *(v2.1.79)* **Estado `RETURNED_BY_TEACHER` omitido en `getCeoPendingSummary`, `pendingDocs` y `badge-deliverables` de CEO (`js/ui-core.js`):** Añadido el estado `RETURNED_BY_TEACHER` en las 3 comprobaciones del perfil CEO.
+- [x] `[T16-BUG-06]` *(v2.1.79)* **Badge rojo en `Pedidos` y `··· Más` para Técnico por pedidos en turno de otro rol (`js/ui-core.js`):** `#badge-orders` ya no se enciende para pedidos esperando turno de Finanzas, Docente u Operaciones.
+- [x] `[T16-BUG-07]` *(v2.1.79)* **Anuncio de Lengua Fase II (`lenAd`) omitido en `returnedPress` de CEO y Marketing (`js/ui-core.js`):** Añadido `II: 'lenAd'` a `lenPrKeyMap` y recorrido `['I', 'II', 'III', 'IV']` en ambos perfiles.
+- [x] `[T16-BUG-08]` *(v2.1.79)* **Etiquetas fijas engañosas en tarjetas de Inicio (`js/ui-empresa-core.js`):** `Duelos Fase III/IV` refleja el estado real (`En curso` / `Cerrado` / `Próximamente`), y `Banco de Vuelos` muestra `Sin vuelos` en fases `II–V` cuando hay `0` vuelos.
 
 ---
 
