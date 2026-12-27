@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.81) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.82) ---
 
-const APP_VERSION = "2.1.81";
+const APP_VERSION = "2.1.82";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1932,6 +1932,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.82",
+      date: "2026-12-27",
+      title: "Nombres completos de las empresas en la Bolsa Escolar",
+      highlights: [
+        { type: "NOMBRE REAL COMPLETO EN EL PARQUÉ", text: "Todas las startups muestran ahora su denominación completa en el Parqué, en Mi Cartera, en las órdenes pendientes, en el historial y en las ventanas de compra y venta, sin recortes ni códigos numéricos." },
+        { type: "ACTUALIZACIÓN AUTOMÁTICA DE NOMBRES", text: "Si una empresa cambia de nombre oficial o tiene tildes, artículos cortos o varias palabras, la Bolsa, el ranking y el resumen de Órbita. muestran al instante su nombre actualizado." }
+      ]
+    },
     {
       version: "2.1.81",
       date: "2026-12-27",

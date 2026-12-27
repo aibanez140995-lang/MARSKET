@@ -2847,12 +2847,23 @@ Object.assign(ui, {
         const dateStr = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
         const scopeTag = targetScope === 'test' ? ' (TEST)' : '';
 
+        const fmtCoLabel = (s) => {
+            const fullName = typeof this.getStockCompanyLabel === 'function'
+                ? this.getStockCompanyLabel(s)
+                : String(s?.name || s?.ticker || s?.cid || '').trim();
+            const rawTicker = String(s?.ticker || '').trim();
+            if (rawTicker && !/^\d{5,}$/.test(rawTicker) && rawTicker.toUpperCase() !== fullName.toUpperCase()) {
+                return `**${fullName}** (${rawTicker})`;
+            }
+            return `**${fullName}**`;
+        };
+
         const gainersLines = topGainers.length > 0
-            ? topGainers.map((s, idx) => `- #${idx + 1} **${String(s.ticker || s.cid)}** (${String(s.name || s.cid)}): **${fmtUsd(s.price)}** (${fmtPct(s.changePct)}) · ${String(s.reason || 'Sesión estable')}`).join('\n')
+            ? topGainers.map((s, idx) => `- #${idx + 1} ${fmtCoLabel(s)}: **${fmtUsd(s.price)}** (${fmtPct(s.changePct)}) · ${String(s.reason || 'Sesión estable')}`).join('\n')
             : '- Todavía no hay cotizaciones registradas en este ciclo.';
 
         const fundLines = topFund.length > 0
-            ? topFund.map((s, idx) => `- #${idx + 1} **${String(s.ticker || s.cid)}**: IGE **${(Number(s.igePublic) || 0).toFixed(1)}** · ${Number(s.verifiedFlights || 0)} vuelo(s) verificado(s)`).join('\n')
+            ? topFund.map((s, idx) => `- #${idx + 1} ${fmtCoLabel(s)}: IGE **${(Number(s.igePublic) || 0).toFixed(1)}** · ${Number(s.verifiedFlights || 0)} vuelo(s) verificado(s)`).join('\n')
             : '- Pendiente de actualización de fundamentales.';
 
         const investorLines = topInvestors.length > 0

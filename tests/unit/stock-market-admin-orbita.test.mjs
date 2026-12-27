@@ -249,7 +249,7 @@ test('Sub-bloque C: generateStockPulseOrbitaDraft crea borrador DRAFT con Top 5 
     assert.equal(openedSection, 'marsket');
     assert.ok(tEl.value.includes('Pulso de Wall Street'));
     assert.ok(sEl.value.includes('sin nombres reales'));
-    assert.ok(bEl.value.includes('ALPHA'));
+    assert.ok(bEl.value.includes('Alpha'));
     assert.ok(bEl.value.includes('ALPHA-CEO'));
     assert.ok(bEl.value.includes('BETA-FIN'));
     assert.ok(!bEl.value.includes('GAMMA-TEC'), 'No debe listar inversores con rentabilidad negativa en Top 5 positivos');

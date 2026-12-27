@@ -335,12 +335,68 @@ function getStockRoleLabelForInvestorServer(string $roleKey): string {
     return $norm !== '' ? $norm : 'ROL';
 }
 
-function sanitizeStockDisplayLabelServer(string $raw): string {
+function sanitizeStockDisplayLabelServer(string $raw, int $maxLen = 80): string {
     $clean = trim(preg_replace('/\s+/', ' ', strip_tags($raw)) ?? '');
-    if (mb_strlen($clean, 'UTF-8') > 42) {
-        $clean = mb_substr($clean, 0, 42, 'UTF-8');
+    if ($maxLen > 0 && mb_strlen($clean, 'UTF-8') > $maxLen) {
+        $clean = mb_substr($clean, 0, $maxLen, 'UTF-8');
     }
     return $clean;
+}
+
+function resolveStockCompanyDisplayNameServer(string $cid, array $co): string {
+    $rawName = trim((string)($co['name'] ?? ''));
+    $ncr = is_array($co['nameChangeRequest'] ?? null) ? $co['nameChangeRequest'] : null;
+    if ($ncr && strtoupper(trim((string)($ncr['status'] ?? ''))) === 'APROBADO') {
+        $prop = trim((string)($ncr['proposedName'] ?? ''));
+        $ncrTs = max((int)($ncr['resolvedAt'] ?? 0), (int)($ncr['updatedAt'] ?? 0));
+        $nameTs = (int)($co['nameUpdatedAt'] ?? 0);
+        if ($prop !== '' && $prop !== 'Propuesta en Documento Drive' && ($rawName === '' || $rawName === $cid || $ncrTs >= $nameTs)) {
+            $rawName = $prop;
+        }
+    }
+    $clean = sanitizeStockDisplayLabelServer($rawName, 80);
+    if ($clean !== '') {
+        return $clean;
+    }
+    return sanitizeStockDisplayLabelServer($cid, 80);
+}
+
+function normalizeStockAsciiUpperServer(string $raw): string {
+    $s = mb_strtoupper(trim($raw), 'UTF-8');
+    $s = strtr($s, [
+        'Á' => 'A', 'À' => 'A', 'Ä' => 'A', 'Â' => 'A', 'Ã' => 'A',
+        'É' => 'E', 'È' => 'E', 'Ë' => 'E', 'Ê' => 'E',
+        'Í' => 'I', 'Ì' => 'I', 'Ï' => 'I', 'Î' => 'I',
+        'Ó' => 'O', 'Ò' => 'O', 'Ö' => 'O', 'Ô' => 'O', 'Õ' => 'O',
+        'Ú' => 'U', 'Ù' => 'U', 'Ü' => 'U', 'Û' => 'U',
+        'Ñ' => 'N', 'Ç' => 'C'
+    ]);
+    $ascii = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s);
+    if (is_string($ascii) && $ascii !== '') {
+        $s = strtoupper($ascii);
+    }
+    return $s;
+}
+
+function enrichStockPricesWithLiveCompaniesServer(array $prices, array $state): array {
+    $companies = is_array($state['companies'] ?? null) ? $state['companies'] : [];
+    foreach ($prices as $cid => &$entry) {
+        if (!is_array($entry)) continue;
+        $cStr = (string)$cid;
+        $co = is_array($companies[$cStr] ?? null) ? $companies[$cStr] : null;
+        if (!$co) continue;
+        $liveName = resolveStockCompanyDisplayNameServer($cStr, $co);
+        if ($liveName !== '') {
+            $entry['name'] = $liveName;
+        }
+        $entry['ticker'] = buildStockTickerFromCompanyServer($cStr, $co);
+        $liveCls = strtoupper(trim((string)($co['classGroup'] ?? '')));
+        if ($liveCls !== '') {
+            $entry['classGroup'] = $liveCls;
+        }
+    }
+    unset($entry);
+    return $prices;
 }
 
 function resolveStockMarketScopeForCallerServer(array $auth, array $state, ?string $requestedScope = null): array {
@@ -372,7 +428,7 @@ function resolveStockMarketScopeForCallerServer(array $auth, array $state, ?stri
         if ($rawRole === '') {
             return ['ok' => false, 'status' => 403, 'error' => 'INVALID_ROLE', 'message' => 'Rol no autorizado.'];
         }
-        $coName = sanitizeStockDisplayLabelServer((string)($co['name'] ?? $coId));
+        $coName = resolveStockCompanyDisplayNameServer($coId, $co);
         $roleShort = getStockRoleLabelForInvestorServer($rawRole);
         return [
             'ok' => true,
@@ -505,16 +561,30 @@ function stockSanctionTierToPctServer(string $tier): float {
 }
 
 function buildStockTickerFromCompanyServer(string $cid, array $co): string {
-    $name = strtoupper(trim((string)($co['name'] ?? $cid)));
-    $ascii = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $name);
-    if (is_string($ascii) && $ascii !== '') $name = $ascii;
-    $words = preg_split('/[^A-Z0-9]+/', $name, -1, PREG_SPLIT_NO_EMPTY);
-    if (!empty($words)) {
-        $first = (string)$words[0];
-        if (strlen($first) >= 3 && strlen($first) <= 8) return $first;
-        if (strlen($first) > 8) return substr($first, 0, 7);
+    $displayName = resolveStockCompanyDisplayNameServer($cid, $co);
+    if ($displayName !== '' && $displayName !== $cid) {
+        $upper = normalizeStockAsciiUpperServer($displayName);
+        $words = preg_split('/[^A-Z0-9]+/', $upper, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (!empty($words)) {
+            $first = (string)$words[0];
+            if (strlen($first) >= 3) {
+                return substr($first, 0, 8);
+            }
+            $joined = implode('', $words);
+            if ($joined !== '') {
+                return substr($joined, 0, 8);
+            }
+        }
     }
-    $clean = preg_replace('/[^A-Z0-9]/', '', $cid);
+    $fallbackUpper = normalizeStockAsciiUpperServer((string)($co['name'] ?? $cid));
+    $fallbackWords = preg_split('/[^A-Z0-9]+/', $fallbackUpper, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    if (!empty($fallbackWords)) {
+        $joinedFallback = implode('', $fallbackWords);
+        if ($joinedFallback !== '') {
+            return substr($joinedFallback, 0, 8);
+        }
+    }
+    $clean = preg_replace('/[^A-Z0-9]/', '', strtoupper($cid)) ?? '';
     return substr($clean !== '' ? $clean : 'STAR', 0, 7);
 }
 
@@ -595,7 +665,7 @@ function computeCompanyStockFundamentalsSnapshotServer(\PDO $pdo, array $state, 
         $out[$cidStr] = [
             'cid' => $cidStr,
             'ticker' => buildStockTickerFromCompanyServer($cidStr, $co),
-            'name' => sanitizeStockDisplayLabelServer((string)($co['name'] ?? $cidStr)),
+            'name' => resolveStockCompanyDisplayNameServer($cidStr, $co),
             'classGroup' => strtoupper(trim((string)($co['classGroup'] ?? 'A'))),
             'division' => (int)($duelDivByCo[$cidStr] ?? 0),
             'igePublic' => $igePublic,
@@ -802,7 +872,25 @@ function getStockPortfolioRowServer(\PDO $pdo, string $scope, string $investorId
 
 function ensureStockPortfolioRowServer(\PDO $pdo, array $ctx, int $nowMs): array {
     $existing = getStockPortfolioRowServer($pdo, $ctx['scope'], $ctx['investorId']);
-    if ($existing !== null) return $existing;
+    if ($existing !== null) {
+        $newLabel = (string)($ctx['displayLabel'] ?? '');
+        $newCls = (string)($ctx['classGroup'] ?? '');
+        if (($newLabel !== '' && $newLabel !== (string)($existing['display_label'] ?? ''))
+            || ($newCls !== '' && $newCls !== (string)($existing['class_group'] ?? ''))) {
+            try {
+                $updMeta = $pdo->prepare("UPDATE stock_portfolios SET display_label = :lbl, class_group = :cls WHERE scope = :scope AND investor_id = :iid");
+                $updMeta->execute([
+                    ':lbl' => $newLabel !== '' ? $newLabel : (string)($existing['display_label'] ?? ''),
+                    ':cls' => $newCls !== '' ? $newCls : (string)($existing['class_group'] ?? ''),
+                    ':scope' => $ctx['scope'],
+                    ':iid' => $ctx['investorId']
+                ]);
+                if ($newLabel !== '') $existing['display_label'] = $newLabel;
+                if ($newCls !== '') $existing['class_group'] = $newCls;
+            } catch (\Throwable $e) {}
+        }
+        return $existing;
+    }
 
     $ins = $pdo->prepare("
         INSERT OR IGNORE INTO stock_portfolios (
@@ -1585,7 +1673,7 @@ function getStockPriceHistoryByCompanyServer(\PDO $pdo, string $scope, int $limi
     return $historyByCo;
 }
 
-function buildStockRankingsServer(\PDO $pdo, string $scope, array $latestPrices, array $cfg, string $myInvestorId, array $deletedSet = []): array {
+function buildStockRankingsServer(\PDO $pdo, string $scope, array $latestPrices, array $cfg, string $myInvestorId, array $deletedSet = [], array $companiesMap = []): array {
     $inactiveGuests = [];
     try {
         $gStmt = $pdo->query("SELECT id FROM stock_guests WHERE active = 0 OR revoked_at IS NOT NULL");
@@ -1617,10 +1705,25 @@ function buildStockRankingsServer(\PDO $pdo, string $scope, array $latestPrices,
         $eligible = ($execBuys >= $minBuys && $investedMetric >= $minInv);
         if (!$eligible) continue;
 
+        $rowLabel = (string)($row['display_label'] ?? '');
+        $rowClass = (string)($row['class_group'] ?? '');
+        if ($kind === 'student' && $pCid !== '' && isset($companiesMap[$pCid]) && is_array($companiesMap[$pCid])) {
+            $liveCo = $companiesMap[$pCid];
+            $liveCoName = resolveStockCompanyDisplayNameServer($pCid, $liveCo);
+            $roleShort = getStockRoleLabelForInvestorServer((string)($row['role_key'] ?? ''));
+            if ($liveCoName !== '') {
+                $rowLabel = $liveCoName . '-' . $roleShort;
+            }
+            $liveCls = strtoupper(trim((string)($liveCo['classGroup'] ?? '')));
+            if ($liveCls !== '') {
+                $rowClass = $liveCls;
+            }
+        }
+
         $entry = [
             'investorId' => (string)$row['investor_id'],
-            'label' => (string)$row['display_label'],
-            'classGroup' => (string)$row['class_group'],
+            'label' => $rowLabel,
+            'classGroup' => $rowClass,
             'kind' => $kind,
             'netWorthUsd' => $val['netWorthUsd'],
             'returnPct' => $val['returnPct'],
@@ -1684,6 +1787,7 @@ function getMyStudentStockSummaryServer(\PDO $pdo, array $state, string $coId, s
         $latestRow = getLatestStockSessionRowServer($pdo, $scope);
         $prices = ($latestRow && !empty($latestRow['prices_json'])) ? json_decode((string)$latestRow['prices_json'], true) : [];
         if (!is_array($prices)) $prices = [];
+        $prices = enrichStockPricesWithLiveCompaniesServer($prices, $state);
         $val = computeStockPortfolioValuationServer($pf, $prices);
         $pStmt = $pdo->prepare("SELECT COUNT(*) FROM stock_orders WHERE scope = :scope AND investor_id = :iid AND status = 'PENDING'");
         $pStmt->execute([':scope' => $scope, ':iid' => $investorId]);
@@ -1740,6 +1844,7 @@ function getStockMarketOverviewServer(\PDO $pdo, array $auth, ?string $reqScope,
 
     $prices = json_decode((string)($latestRow['prices_json'] ?? '{}'), true);
     if (!is_array($prices)) $prices = [];
+    $prices = enrichStockPricesWithLiveCompaniesServer($prices, $state);
     $historyByCo = getStockPriceHistoryByCompanyServer($pdo, $scope, 8);
     $studentShares = ($cfg['supplyMode'] === 'limited') ? getStockStudentSharesByCompanyServer($pdo, $scope) : [];
     $portfolio = ensureStockPortfolioRowServer($pdo, $ctx, $nowMs);
@@ -1778,7 +1883,7 @@ function getStockMarketOverviewServer(\PDO $pdo, array $auth, ?string $reqScope,
         ];
     }
 
-    $rankings = buildStockRankingsServer($pdo, $scope, $prices, $cfg, $ctx['investorId'], $deletedSet);
+    $rankings = buildStockRankingsServer($pdo, $scope, $prices, $cfg, $ctx['investorId'], $deletedSet, is_array($state['companies'] ?? null) ? $state['companies'] : []);
     $myInvestedMetric = max((float)$val['holdingsValueUsd'], (float)$val['costBasisUsd']);
     $isEligible = (((int)$portfolio['executed_buys']) >= (int)$cfg['minBuysForRanking'] && $myInvestedMetric >= (float)$cfg['minInvestedUsdForRanking']);
     $myList = ($ctx['investorKind'] === 'student') ? $rankings['students'] : $rankings['faculty'];

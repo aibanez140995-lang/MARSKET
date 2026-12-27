@@ -149,8 +149,8 @@ test('Sub-bloque B: viewStockMarket (3 reglas, 3 sub-pestañas, favoritas en log
     assert.match(htmlMarket, /Parqué \(3\)/);
     assert.match(htmlMarket, /Mi Cartera \(1 pend\.\)/);
     assert.match(htmlMarket, /Ranking/);
-    assert.match(htmlMarket, /ASTRA/);
-    assert.match(htmlMarket, /ORION/);
+    assert.match(htmlMarket, /Astra Aero/);
+    assert.match(htmlMarket, /Orion Rockets/);
     assert.equal(/<textarea|type="text"/i.test(htmlMarket), false, 'Zero-Text RGPD: sin textarea ni input text');
     assert.equal(/overscroll-contain/.test(htmlMarket), false, 'Prohibido overscroll-contain interno');
 
@@ -174,7 +174,7 @@ test('Sub-bloque B: viewStockMarket (3 reglas, 3 sub-pestañas, favoritas en log
     ui.stockSubTab = 'portfolio';
     vp.children.length = 0;
     ui.viewStockMarket(vp);
-    assert.match(vp.children[0].innerHTML, /ORION · 20 acc\./);
+    assert.match(vp.children[0].innerHTML, /Orion Rockets · 20 acc\./);
     assert.match(vp.children[0].innerHTML, /STK-P1/);
 
     ui.stockSubTab = 'ranking';

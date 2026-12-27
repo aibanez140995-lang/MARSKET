@@ -86,6 +86,30 @@ Object.assign(ui, {
         return sign + safe.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %';
     },
 
+    getStockCompanyLabel(item, fallbackId = '') {
+        const cid = String(item?.cid || fallbackId || '').trim();
+        const liveCo = (cid && state.data?.companies && typeof state.data.companies === 'object')
+            ? state.data.companies[cid]
+            : null;
+        let liveName = String(liveCo?.name || '').trim();
+        if (liveCo?.nameChangeRequest?.status === 'APROBADO') {
+            const prop = String(liveCo.nameChangeRequest.proposedName || '').trim();
+            const ncrTs = Math.max(Number(liveCo.nameChangeRequest.resolvedAt || 0), Number(liveCo.nameChangeRequest.updatedAt || 0));
+            const nameTs = Number(liveCo.nameUpdatedAt || 0);
+            if (prop && prop !== 'Propuesta en Documento Drive' && (!liveName || liveName === cid || ncrTs >= nameTs)) {
+                liveName = prop;
+            }
+        }
+        const itemName = String(item?.name || '').trim();
+        const itemTicker = String(item?.ticker || '').trim();
+        if (liveName && liveName !== cid) return liveName;
+        if (itemName && itemName !== cid) return itemName;
+        if (liveName) return liveName;
+        if (itemName) return itemName;
+        if (itemTicker && !/^\d{5,}$/.test(itemTicker)) return itemTicker;
+        return itemTicker || cid || 'Startup';
+    },
+
     async loadStockMarketOverview(force = false, scopeOverride = null) {
         if (this._stockOverviewLoading) return;
         if (!force && this._stockOverviewCache) return;
@@ -363,18 +387,19 @@ Object.assign(ui, {
                         const availBadge = (cfg.supplyMode === 'limited' && s.availableShares !== null && s.availableShares !== undefined)
                             ? ` · Libres: ${Number(s.availableShares)}`
                             : '';
+                        const coLabel = this.getStockCompanyLabel(s);
                         return `
                         <div class="bg-slate-950/90 border border-slate-800 hover:border-mars-cyan/60 rounded-xl p-2.5 sm:p-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 transition-colors">
                             <button type="button" onclick="ui.toggleStockFavorite('${this.escapeJsArg(s.cid)}')" aria-label="${isFav ? 'Quitar de favoritas' : 'Marcar como favorita'}" class="min-h-[44px] min-w-[44px] rounded-lg border border-slate-700 bg-slate-900 hover:border-amber-400 text-base flex items-center justify-center shrink-0">
                                 ${isFav ? '⭐' : '☆'}
                             </button>
                             <button type="button" onclick="ui.openStockDetailModal('${this.escapeJsArg(s.cid)}')" class="flex-1 min-w-0 min-h-[44px] flex flex-col items-start justify-center text-left py-1">
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    <span class="font-orbitron font-bold text-xs sm:text-sm text-white">${this.escapeHTML(s.ticker || s.cid)}</span>
+                                <div class="w-full min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                    <span class="font-orbitron font-bold text-xs sm:text-sm text-white uppercase break-words min-w-0 leading-snug" style="overflow-wrap: break-word;">${this.escapeHTML(coLabel)}</span>
                                     <span class="text-xs text-slate-400 font-mono">${s.classGroup === 'TEST' ? 'TEST' : `4º ${this.escapeHTML(s.classGroup || '')}`} · IGE ${Number(s.igePublic || 0).toFixed(0)}${divBadge}${availBadge}</span>
                                     ${isOwn ? '<span class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-[10px] font-mono text-amber-200">Tu empresa</span>' : ''}
                                 </div>
-                                <p class="w-full max-w-full text-xs text-slate-300 font-sans truncate mt-0.5">${this.escapeHTML(s.reason || s.name || '')}</p>
+                                <p class="w-full max-w-full text-xs text-slate-300 font-sans truncate mt-0.5">${this.escapeHTML(s.reason || coLabel)}</p>
                             </button>
                             <div class="flex items-center justify-end gap-2 w-full sm:w-auto shrink-0">
                                 <div class="text-right font-mono shrink-0">
@@ -400,10 +425,12 @@ Object.assign(ui, {
                         ${positions.map(p => {
                             const pnl = Number(p.pnlUsd || 0);
                             const pnlCls = pnl >= 0 ? 'text-emerald-300' : 'text-red-300';
+                            const posMatch = stocks.find(s => String(s.cid) === String(p.cid));
+                            const posLabel = this.getStockCompanyLabel(posMatch || p, p.cid);
                             return `
                             <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-slate-900 border border-slate-800">
-                                <div class="min-w-0">
-                                    <p class="text-sm font-bold text-white">${this.escapeHTML(p.ticker || p.cid)} · ${Number(p.qty || 0)} acc. <span class="text-xs font-mono text-slate-400">(${Number(p.weightPct || 0).toFixed(1)} % cartera)</span></p>
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-sm font-bold text-white break-words">${this.escapeHTML(posLabel)} · ${Number(p.qty || 0)} acc. <span class="text-xs font-mono text-slate-400">(${Number(p.weightPct || 0).toFixed(1)} % cartera)</span></p>
                                     <p class="text-xs text-slate-300 font-mono">Media ${this.escapeHTML(this.formatStockUsd(p.avgPrice))} · Actual ${this.escapeHTML(this.formatStockUsd(p.currentPrice))}</p>
                                 </div>
                                 <div class="flex items-center gap-2 shrink-0">
@@ -428,7 +455,7 @@ Object.assign(ui, {
                     <div class="space-y-2">
                         ${pendingOrders.map(o => {
                             const stMatch = stocks.find(s => String(s.cid) === String(o.company_id));
-                            const label = stMatch ? stMatch.ticker : String(o.company_id || '');
+                            const label = this.getStockCompanyLabel(stMatch, o.company_id);
                             const isBuy = String(o.side) === 'buy';
                             return `
                             <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-slate-900 border border-amber-500/40">
@@ -449,7 +476,7 @@ Object.assign(ui, {
                     <div class="space-y-2 pt-2">
                         ${historyOrders.slice(0, 20).map(o => {
                             const stMatch = stocks.find(s => String(s.cid) === String(o.company_id));
-                            const label = stMatch ? stMatch.ticker : String(o.company_id || '');
+                            const label = this.getStockCompanyLabel(stMatch, o.company_id);
                             const isExec = o.status === 'EXECUTED';
                             return `
                             <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-900/70 border border-slate-800 text-xs">
@@ -614,10 +641,12 @@ Object.assign(ui, {
                 <strong>Último movimiento:</strong> ${this.escapeHTML(s.reason || 'Sesión estable sin hitos nuevos')}
             </div>
         </div>`;
+        const coLabel = this.getStockCompanyLabel(s);
+        const clsTag = s.classGroup ? (s.classGroup === 'TEST' ? ' · TEST' : ` · 4º ${s.classGroup}`) : '';
         const actions = `
             <button type="button" onclick="ui.closeModal(); ui.openStockOrderModal('buy', '${this.escapeJsArg(s.cid)}')" class="min-h-[44px] px-4 py-2 rounded-lg bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase">Comprar</button>
             ${ownedQty > 0 ? `<button type="button" onclick="ui.closeModal(); ui.openStockOrderModal('sell', '${this.escapeJsArg(s.cid)}')" class="min-h-[44px] px-4 py-2 rounded-lg bg-slate-900 border border-slate-600 text-white hover:border-mars-cyan font-bold text-xs uppercase">Vender (${ownedQty})</button>` : ''}`;
-        this.showModal(`${s.ticker} · ${s.name}`, html, actions, 'max-w-lg');
+        this.showModal(`${coLabel}${clsTag}`, html, actions, 'max-w-lg');
     },
 
     openStockOrderModal(side, cid) {
@@ -658,9 +687,10 @@ Object.assign(ui, {
             </div>`}
             <div id="stock-order-block-alert" class="hidden rounded-lg border border-amber-500/60 bg-amber-950/40 p-3 text-xs text-amber-100 leading-relaxed"></div>
         </div>`;
+        const coLabel = this.getStockCompanyLabel(s);
         const actions = `
             <button type="button" id="stock-order-confirm-btn" onclick="ui.submitStockOrderModal()" class="min-h-[44px] px-4 py-2 rounded-lg bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase disabled:opacity-40">Enviar orden</button>`;
-        this.showModal(`${mode === 'buy' ? 'Comprar' : 'Vender'} ${s.ticker} · ${this.formatStockUsd(s.price)}`, html, actions, 'max-w-md');
+        this.showModal(`${mode === 'buy' ? 'Comprar' : 'Vender'} ${coLabel} · ${this.formatStockUsd(s.price)}`, html, actions, 'max-w-md');
         this.refreshStockOrderModalValidation();
     },
 
@@ -704,7 +734,7 @@ Object.assign(ui, {
             if (hasOpp) {
                 errorMsg = 'No puedes comprar y vender la misma startup en el mismo cierre. Cancela primero tu orden de venta.';
             } else if (isOwn && cfg.selfInvestPolicy === 'forbid') {
-                errorMsg = `<strong>Prohibido invertir en tu propia empresa (${this.escapeHTML(s.ticker)}):</strong> conoces datos internos antes que el resto (regla de <em>información privilegiada / insider trading</em>).`;
+                errorMsg = `<strong>Prohibido invertir en tu propia empresa (${this.escapeHTML(this.getStockCompanyLabel(s))}):</strong> conoces datos internos antes que el resto (regla de <em>información privilegiada / insider trading</em>).`;
             } else if (!Number.isFinite(amt) || amt < 1) {
                 errorMsg = 'Introduce un importe válido mayor o igual a 1 $.';
             } else if (amt > Number(me.freeCashUsd || 0) + 0.001) {
