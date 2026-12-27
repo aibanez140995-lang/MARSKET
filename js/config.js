@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.75) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.76) ---
 
-const APP_VERSION = "2.1.75";
+const APP_VERSION = "2.1.76";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1905,6 +1905,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.76",
+      date: "2026-12-27",
+      title: "Desplazamiento fluido sin bloqueos en listas, tablas y paneles",
+      highlights: [
+        { type: "NAVEGACIÓN SIN BLOQUEOS", text: "Corregido el fallo que dejaba el desplazamiento frenado al llegar arriba o abajo en Fases y Plazos, Registro de Sanciones, Alertas Disciplinarias, Recepción FyQ, Banco de Pruebas, Finanzas (móvil), Operaciones, Órbita y listados internos dentro de ventanas emergentes." },
+        { type: "PROTECCIÓN PERMANENTE", text: "Se añade una comprobación automática para evitar que este bloqueo de desplazamiento vuelva a aparecer en futuras actualizaciones, manteniendo el freno solo en las ventanas flotantes principales donde sí hace falta." }
+      ]
+    },
     {
       version: "2.1.75",
       date: "2026-12-27",

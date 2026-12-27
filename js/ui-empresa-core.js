@@ -3023,7 +3023,7 @@ Object.assign(ui, {
                     <div><span class="text-[10px] text-slate-400 uppercase block">Comprometido</span><strong class="text-mars-yellow font-mono text-xs whitespace-nowrap tabular-nums">${committed.toFixed(2)} €v</strong></div>
                     <div><span class="text-[10px] text-slate-400 uppercase block">Libre Real</span><strong class="text-mars-cyan font-mono text-xs whitespace-nowrap tabular-nums">${freeBal.toFixed(2)} €v</strong></div>
                 </div>
-                <div class="max-h-72 overflow-y-auto overscroll-contain overflow-x-auto border border-slate-800 rounded">
+                <div class="max-h-72 overflow-y-auto overflow-x-auto border border-slate-800 rounded">
                     <table class="w-full text-left font-mono border-separate border-spacing-0">
                         <thead class="sticky top-0 z-10 bg-slate-950 text-[11px] font-mono uppercase text-slate-300">
                             <tr>

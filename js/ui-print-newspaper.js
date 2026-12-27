@@ -2204,7 +2204,7 @@ Object.assign(ui, {
                             <button type="button" onclick="ui.clearWhoIsWhoStartups()" class="min-h-[36px] px-2.5 py-1 bg-slate-900 border border-red-500/60 text-red-300 hover:bg-red-600 hover:text-white text-[11px] font-mono font-bold uppercase">☐ Ninguna</button>
                         </div>
                     ` : ''}
-                    <div class="max-h-56 overflow-y-auto overscroll-contain border border-slate-700 bg-slate-900/70 divide-y divide-slate-800 p-2 space-y-1.5">
+                    <div class="max-h-56 overflow-y-auto border border-slate-700 bg-slate-900/70 divide-y divide-slate-800 p-2 space-y-1.5">
                         ${companies.length === 0 ? `<p class="text-slate-400 italic p-2">No hay empresas registradas en el estado actual.</p>` : companies.map(c => {
                             const cid = String(c._keyId);
                             const cls = String(c.classGroup || 'A').toUpperCase();
@@ -2232,7 +2232,7 @@ Object.assign(ui, {
                             <button type="button" onclick="ui.toggleWhoIsWhoRealGroup('NONE')" class="min-h-[34px] px-2 py-1 bg-slate-900 border border-red-500/60 text-red-300 hover:bg-red-600 hover:text-white text-[10px] font-mono font-bold uppercase">☐ Ninguna</button>
                         </div>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto overscroll-contain border border-slate-700 bg-slate-900/70 p-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto border border-slate-700 bg-slate-900/70 p-2">
                         ${realList.map(r => `
                             <label class="flex items-center gap-2 p-1.5 rounded hover:bg-slate-800/70 cursor-pointer">
                                 <input type="checkbox" onchange="ui.updateWhoIsWhoModalCounts()" data-region="${this.escapeAttr(r.region || 'INTL')}" class="wiw-real-chk w-4 h-4 accent-mars-cyan shrink-0" value="${this.escapeAttr(r.id)}" ${selectedRealSet.has(r.id) ? 'checked' : ''}>
@@ -2714,7 +2714,7 @@ Object.assign(ui, {
                             </button>
                         `).join('')}
                     </div>
-                    <div class="max-h-60 overflow-y-auto overscroll-contain border border-slate-700 bg-slate-900/70 divide-y divide-slate-800 p-2 space-y-1.5">
+                    <div class="max-h-60 overflow-y-auto border border-slate-700 bg-slate-900/70 divide-y divide-slate-800 p-2 space-y-1.5">
                         ${savedNews.length === 0 ? `<p class="text-slate-400 italic p-2">No hay noticias guardadas todavía.</p>` : savedNews.map((n, i) => {
                             const sec = n.section || 'industria';
                             const secObj = articleSections.find(s => s.id === sec);
@@ -2740,7 +2740,7 @@ Object.assign(ui, {
                         <h4 class="text-xs font-mono font-bold text-mars-cyan uppercase">📡 Noticias Reales Aeroespaciales (${wireNews.length})</h4>
                         <button type="button" onclick="ui.fetchWireForPrintPicker(${pageIdx}, ${slotIdx})" class="min-h-[34px] px-2.5 py-1 bg-slate-800 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-[10px] font-mono font-bold uppercase">🔄 Actualizar Teletipo</button>
                     </div>
-                    <div class="max-h-52 overflow-y-auto overscroll-contain border border-slate-700 bg-slate-900/70 divide-y divide-slate-800 p-2 space-y-1.5">
+                    <div class="max-h-52 overflow-y-auto border border-slate-700 bg-slate-900/70 divide-y divide-slate-800 p-2 space-y-1.5">
                         ${wireNews.length === 0 ? `<p class="text-slate-400 italic p-2">Pulsa «🔄 Actualizar Teletipo» para cargar las noticias reales más recientes.</p>` : wireNews.map((w, i) => `
                             <div class="pt-1.5 first:pt-0 flex items-center justify-between gap-2">
                                 <div class="min-w-0 flex-1">

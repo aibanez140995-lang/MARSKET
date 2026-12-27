@@ -1173,7 +1173,7 @@ Object.assign(ui, {
                     <p class="text-[11px] text-slate-300">Entregables supervisados y elevados por el CEO al equipo docente de Física y Química.</p>
                 </div>
             </div>
-            <div class="overflow-x-auto max-h-64 overflow-y-auto overscroll-contain border border-slate-800">
+            <div class="overflow-x-auto max-h-64 overflow-y-auto border border-slate-800">
                 <table class="w-full text-left border-separate border-spacing-0">
                     <thead class="bg-slate-900 text-slate-400 text-[10px] uppercase font-bold tracking-wider sticky top-0 z-10">
                         <tr>

@@ -5407,7 +5407,7 @@ Object.assign(ui, {
                         <button type="button" onclick="ui.selectAllCoordDriveAuditItems(false)" class="min-h-[44px] lg:min-h-[32px] px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-[11px] font-bold rounded">Desmarcar</button>
                     </div>
                 </div>
-                <div class="max-h-72 overflow-y-auto overscroll-contain space-y-2 pr-1">
+                <div class="max-h-72 overflow-y-auto space-y-2 pr-1">
                     ${st.broken.map(it => {
                         const checked = st.selectedIds.has(it.id);
                         const safeHref = this.sanitizeDriveUrl ? this.sanitizeDriveUrl(it.driveUrl) : '';

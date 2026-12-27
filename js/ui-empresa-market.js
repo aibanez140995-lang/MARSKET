@@ -557,7 +557,7 @@ Object.assign(ui, {
         }).join('');
 
         const titleName = catItem ? catItem.name : (offers[0]?.itemName || 'Artículo');
-        this.showModal(`♻️ 2.ª mano: ${titleName}`, `${headerRefHtml}${cartWarnHtml}<div class="space-y-3 max-h-[60vh] overflow-y-auto overscroll-contain pr-1">${listHtml}</div>`, '');
+        this.showModal(`♻️ 2.ª mano: ${titleName}`, `${headerRefHtml}${cartWarnHtml}<div class="space-y-3 max-h-[60vh] overflow-y-auto pr-1">${listHtml}</div>`, '');
     },
 
     renderB2BMarket() {

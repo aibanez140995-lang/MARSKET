@@ -164,8 +164,8 @@ test('P3-5: UX Taller, Bitácora IA (pending arriba + salto 4A/4B + filtro AUX),
     // Paridad Auxiliar y clases TDAH/móvil
     assert.ok(techJs.includes('o su Auxiliar vinculado'));
     assert.ok(opsJs.includes('o su Auxiliar vinculado'));
-    assert.ok(techJs.includes('overscroll-contain'));
-    assert.ok(opsJs.includes('overscroll-contain'));
+    assert.ok(!techJs.includes('overscroll-contain'));
+    assert.ok(!opsJs.includes('overscroll-contain'));
     assert.ok(opsJs.includes('text-base sm:text-xs p-2.5 rounded outline-none'));
     assert.ok(!techJs.includes('Mix (Sól/Líq)'));
     assert.ok(techJs.includes('Mezcla (g / ml)'));

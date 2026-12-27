@@ -1025,7 +1025,7 @@ Object.assign(ui, {
         }
 
         let total = 0;
-        let html = `<div id="cart-modal-items" class="max-h-60 overflow-y-auto overscroll-contain mb-4 border-b border-mars-border pb-2 space-y-2 pr-1">`;
+        let html = `<div id="cart-modal-items" class="max-h-60 overflow-y-auto mb-4 border-b border-mars-border pb-2 space-y-2 pr-1">`;
         co.cart.forEach(item => {
             const sum = item.price * item.qty;
             total += sum;
@@ -2116,7 +2116,7 @@ Object.assign(ui, {
                     <span class="text-mars-magenta">Gastos (-): <strong>-${ledgerTotals.out.toFixed(2)} €v</strong></span>
                     <span class="${ledgerTotals.net >= 0 ? 'text-mars-cyan' : 'text-red-300'}">Neto filtro: <strong>${ledgerTotals.net >= 0 ? '+' : ''}${ledgerTotals.net.toFixed(2)} €v</strong></span>
                 </div>
-                <div class="sm:hidden space-y-2 max-h-80 overflow-y-auto overscroll-contain pr-1">
+                <div class="sm:hidden space-y-2 max-h-80 overflow-y-auto pr-1">
                     ${visibleLedger.map(entry => {
                         const rowBal = ledgerBalMap.has(entry) ? ledgerBalMap.get(entry) : Number(entry.final || 0);
                         return `
@@ -2201,7 +2201,7 @@ Object.assign(ui, {
                 <p class="text-slate-300 font-sans leading-relaxed">
                     Revisa las partidas solicitadas por I+D. Puedes desmarcar partidas no prioritarias para realizar una <strong>aprobación parcial</strong>.
                 </p>
-                <div class="space-y-2 max-h-60 overflow-y-auto overscroll-contain">
+                <div class="space-y-2 max-h-60 overflow-y-auto">
                     ${itemsHtml}
                 </div>
                 <div class="bg-black/60 p-3 border border-slate-800 space-y-1 rounded">

@@ -1699,7 +1699,7 @@ Object.assign(ui, {
                     ` : ''}
                 </div>
             </div>`).join('') || '<p class="text-xs text-slate-400 italic">No hay borradores pendientes.</p>';
-        this.showModal(`Borradores en Preparación (${drafts.length})`, `<div class="space-y-2.5 max-h-[60vh] overflow-y-auto overscroll-contain">${rows}</div>`, '', 'max-w-3xl');
+        this.showModal(`Borradores en Preparación (${drafts.length})`, `<div class="space-y-2.5 max-h-[60vh] overflow-y-auto">${rows}</div>`, '', 'max-w-3xl');
     },
 
     async publishSingleOrbitaDraft(newsId) {
@@ -2532,14 +2532,14 @@ Object.assign(ui, {
                 </div>
                 <span class="px-1.5 py-0.5 bg-[#8B0000] text-white text-[11px] font-mono font-bold uppercase shrink-0">IGE 0–100</span>
             </div>
-            <div class="flex flex-nowrap overflow-x-auto overscroll-contain sm:flex-wrap sm:overflow-visible gap-1 pb-1 sm:pb-0">
+            <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-1 pb-1 sm:pb-0">
                 ${classes.map(cls => {
                     const active = activeFilter === cls;
                     return `<button type="button" onclick="ui.setOrbitaLeagueClassFilter('${this.escapeJsArg(cls)}')" class="shrink-0 whitespace-nowrap min-h-[44px] min-w-[44px] px-2.5 py-1.5 text-[11px] font-mono font-bold uppercase border transition-colors ${active ? 'bg-[#111111] text-white border-[#111111]' : 'bg-[#FAF8F5] text-[#111111] border-stone-300 hover:border-[#111111]'}">${cls === 'ALL' ? (lang === 'EN' ? 'All' : 'Prom.') : cls}</button>`;
                 }).join('')}
             </div>
             ${cardsEnabled ? `<p class="text-[11px] font-mono text-stone-500">🃏 ${lang === 'EN' ? 'Tap any startup to open its Card' : 'Toca una startup para ver su Carta'}</p>` : ''}
-            <div class="overflow-x-auto overscroll-contain">
+            <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs">
                     <thead>
                         <tr class="border-b border-[#111111] text-[11px] font-mono uppercase text-stone-600">
@@ -2904,7 +2904,7 @@ Object.assign(ui, {
                         <h4 class="font-orbita-serif font-black text-lg text-[#111111]">${lang === 'EN' ? 'Navarra Classroom Startups (MARS-KET)' : 'Startups Navarras (MARS-KET)'}</h4>
                         <span id="orbita-who-startups-count" class="text-[11px] font-mono text-stone-600">${filteredStartupsWho.length}</span>
                     </div>
-                    <div class="flex flex-nowrap overflow-x-auto overscroll-contain sm:flex-wrap sm:overflow-visible gap-1.5 mb-4 pb-1 sm:pb-0">
+                    <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-1.5 mb-4 pb-1 sm:pb-0">
                         ${[
                             { k: 'ALL', lbl: lang === 'EN' ? 'All' : 'Todas' },
                             ...(myClassGroup ? [{ k: myClassGroup, lbl: lang === 'EN' ? `My class (${myClassGroup})` : `Mi clase (${myClassGroup})` }] : []),
@@ -3401,7 +3401,7 @@ Object.assign(ui, {
 
             <div class="sticky sticky-below-hud z-20 bg-[#FAF8F5] border-b border-stone-300 -mx-3 px-3 sm:-mx-8 sm:px-8 pt-2 pb-1">
                 <div class="relative">
-                    <nav class="relative pr-7 sm:pr-0 overflow-x-auto overscroll-contain sm:overflow-visible scrollbar-hide snap-x snap-mandatory" aria-label="Secciones de Órbita">
+                    <nav class="relative pr-7 sm:pr-0 overflow-x-auto sm:overflow-visible scrollbar-hide snap-x snap-mandatory" aria-label="Secciones de Órbita">
                         <div class="flex items-center gap-1.5 min-w-max sm:min-w-0 sm:flex-wrap pb-1">
                             ${sections.map(sec => {
                                 const isActive = activeTab === sec.id;
@@ -3427,7 +3427,7 @@ Object.assign(ui, {
                 const effOrbRole = coOrb && this.getEffectiveRole ? this.getEffectiveRole(coOrb) : state.user.role;
                 const leagueOn = this.isOrbitaLeagueVisible && this.isOrbitaLeagueVisible();
                 return `
-                <div class="flex flex-nowrap overflow-x-auto overscroll-contain sm:flex-wrap sm:overflow-visible gap-2 pb-1 sm:pb-0">
+                <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-2 pb-1 sm:pb-0">
                     <button type="button" onclick="ui.setNewsSectionTab('marsket')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 bg-white border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">🏫 MARS-KET 2.0</button>
                     ${leagueOn ? `<button type="button" onclick="ui.scrollToAnchor('orbita-portada-league-slot')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 bg-white border border-[#8B0000] text-[#8B0000] hover:bg-[#8B0000] hover:text-white text-xs font-mono font-bold uppercase transition-colors">🏆 ${lang === 'EN' ? 'View League' : 'Ver Liga'}</button>` : ''}
                     ${effOrbRole === 'CEO' ? `<button type="button" onclick="ui.navigate('dashboard')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 bg-[#FAF8F5] border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">✍️ ${lang === 'EN' ? 'My Press Releases' : 'Mis Notas de Prensa'}</button>` : ''}

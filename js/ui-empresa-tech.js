@@ -401,7 +401,7 @@ Object.assign(ui, {
                     ${flightCardsMobileHtml}
                 </div>
                 <p class="hidden sm:block lg:hidden text-xs font-mono text-slate-400">↔ Desliza horizontalmente para ver todas las columnas</p>
-                <div class="hidden sm:block overflow-x-auto overscroll-contain w-full max-h-[460px] overflow-y-auto">
+                <div class="hidden sm:block overflow-x-auto w-full max-h-[460px] overflow-y-auto">
                     <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
                         <thead class="text-slate-300 uppercase sticky top-0 z-10 bg-mars-card">
                             <tr><th class="py-2 pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Fecha</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Fuselaje</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Mezcla (g / ml)</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Coste (€v)</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">H (mm)</th><th class="pr-3 text-mars-yellow sticky top-0 bg-mars-card border-b border-mars-border">E = H/C</th><th class="pr-3 sticky top-0 bg-mars-card border-b border-mars-border">Vídeo Cálculo E</th><th class="sticky top-0 bg-mars-card border-b border-mars-border">Acciones</th></tr>
@@ -950,7 +950,7 @@ Object.assign(ui, {
 
                 <p class="text-xs text-slate-300 font-sans">Marca ✓ las piezas del cohete · Pulsa <strong>«⋯ Opciones»</strong> para separar o vender sobras.</p>
 
-                <div id="tech-bom-scroll-list" class="sm:max-h-[480px] sm:overflow-y-auto overscroll-contain pr-1">
+                <div id="tech-bom-scroll-list" class="sm:max-h-[480px] sm:overflow-y-auto pr-1">
                     ${bomHtml}
                 </div>
 

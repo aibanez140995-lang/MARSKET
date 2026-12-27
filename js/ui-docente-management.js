@@ -410,7 +410,7 @@ Object.assign(ui, {
                     </div>
                     <span class="bg-red-600 text-white px-3 py-1 text-xs font-black uppercase">${incidents.length} Activa(s)</span>
                 </div>
-                ${incidents.length > 0 ? `<div class="space-y-3 max-h-80 overflow-y-auto overscroll-contain pr-2">
+                ${incidents.length > 0 ? `<div class="space-y-3 max-h-80 overflow-y-auto pr-2">
                     ${incidents.map(inc => {
                         const coName = state.data.companies[inc.coId]?.name || 'Desconocida';
                         const isName = inc.severity === 'NAME';
@@ -3605,7 +3605,7 @@ Object.assign(ui, {
                         </button>
                     `).join('')}
                 </div>
-                <div id="cronograma-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 max-h-[700px] overflow-y-auto overscroll-contain pr-2">
+                <div id="cronograma-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 max-h-[700px] overflow-y-auto pr-2">
                     ${scheduleCards}
                 </div>
             </div>
@@ -7007,7 +7007,7 @@ Object.assign(ui, {
                     <span class="text-lg font-orbitron text-mars-magenta font-black">-${opCosts.net.toFixed(2)} €v</span>
                 </div>
             </div>
-            <div class="max-h-72 overflow-y-auto overscroll-contain pr-1 overflow-x-auto max-w-full">
+            <div class="max-h-72 overflow-y-auto pr-1 overflow-x-auto max-w-full">
                 <table class="w-full text-left border-separate border-spacing-0">
                     <thead class="text-xs text-slate-300 uppercase sticky top-0 bg-slate-950 z-10">
                         <tr><th class="py-1 sticky top-0 bg-slate-950 border-b border-mars-border">Fecha</th><th class="sticky top-0 bg-slate-950 border-b border-mars-border">Concepto</th><th class="sticky top-0 bg-slate-950 border-b border-mars-border">Dpto</th><th class="text-right sticky top-0 bg-slate-950 border-b border-mars-border">Importe</th></tr>
@@ -7994,7 +7994,7 @@ Object.assign(ui, {
                     </div>
                 </div>
                 ${requestsHtml}
-                <div class="overflow-x-auto overflow-y-auto overscroll-contain max-h-[65vh] border border-slate-800 rounded">
+                <div class="overflow-x-auto overflow-y-auto max-h-[65vh] border border-slate-800 rounded">
                     <table class="w-full text-left text-xs font-sans border-separate border-spacing-0">
                         <thead class="sticky top-0 z-20 bg-slate-950 text-[11px] font-mono uppercase text-slate-300">
                             <tr>
@@ -8148,7 +8148,7 @@ Object.assign(ui, {
                         <button type="button" onclick="ui.selectRetroLateSanctionsPreset('NONE')" class="min-h-[44px] sm:min-h-[36px] px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-white text-[11px] font-bold rounded">Ninguno</button>
                     </div>
                 </div>
-                <div class="overflow-x-auto overflow-y-auto overscroll-contain max-h-80 border border-slate-800 rounded">
+                <div class="overflow-x-auto overflow-y-auto max-h-80 border border-slate-800 rounded">
                     <table class="w-full text-left border-collapse">
                         <thead class="sticky top-0 z-10 bg-slate-950 text-[10px] font-mono uppercase text-slate-300 border-b border-slate-700">
                             <tr>

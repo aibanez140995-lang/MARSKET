@@ -71,7 +71,7 @@ test('Phase 2 UX: single B2B offer skips double modal and modalBuyB2B shows resc
     assert.match(mkt, /Ahora mismo no hay lotes de 2\.ª mano en venta/);
 });
 
-test('Phase 2 UX: plain Spanish labels, collapsible exports, overscroll-contain, and text decimal input', () => {
+test('Phase 2 UX: plain Spanish labels, collapsible exports, scroll containers without overscroll-contain, and text decimal input', () => {
     const core = read('js/ui-core.js');
     const fin = read('js/ui-empresa-finance.js');
     const mkt = read('js/ui-empresa-market.js');
@@ -84,7 +84,9 @@ test('Phase 2 UX: plain Spanish labels, collapsible exports, overscroll-contain,
     assert.match(fin, /Exportar movimientos para Economía/);
     assert.match(fin, /Exportar tabla para Economía \(opcional\)/);
     assert.match(fin, /type="text" inputmode="decimal" id="b2b-counter-price"/);
-    assert.match(fin, /max-h-80 overflow-y-auto overscroll-contain/);
-    assert.match(fin, /max-h-60 overflow-y-auto overscroll-contain/);
-    assert.match(mkt, /max-h-\[60vh\] overflow-y-auto overscroll-contain/);
+    assert.match(fin, /max-h-80 overflow-y-auto/);
+    assert.match(fin, /max-h-60 overflow-y-auto/);
+    assert.match(mkt, /max-h-\[60vh\] overflow-y-auto/);
+    assert.ok(!fin.includes('overscroll-contain'));
+    assert.ok(!mkt.includes('overscroll-contain'));
 });
