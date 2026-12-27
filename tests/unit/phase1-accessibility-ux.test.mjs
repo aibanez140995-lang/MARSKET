@@ -8,8 +8,8 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 test('Phase 1 UX: updateCalmButtonUI and updateZoomButtonUI preserve hidden in student HUD', () => {
     const src = read('js/ui-core.js');
-    assert.match(src, /updateCalmButtonUI\(mode\)[\s\S]*?const hideInStudentHud = Boolean\(state\.user && !state\.user\.admin && !state\.user\.isVip\);[\s\S]*?const calmDisplayCls = hideInStudentHud \? 'hidden' : 'flex';/);
-    assert.match(src, /updateZoomButtonUI\(level\)[\s\S]*?const hideInStudentHud = Boolean\(state\.user && !state\.user\.admin && !state\.user\.isVip\);[\s\S]*?const zoomDisplayCls = hideInStudentHud \? 'hidden' : 'flex';/);
+    assert.match(src, /updateCalmButtonUI\(mode\)[\s\S]*?const hideInStudentHud = Boolean\(state\.user && !state\.user\.admin && !state\.user\.isVip && !state\.user\.isStockGuest\);[\s\S]*?const calmDisplayCls = hideInStudentHud \? 'hidden' : 'flex';/);
+    assert.match(src, /updateZoomButtonUI\(level\)[\s\S]*?const hideInStudentHud = Boolean\(state\.user && !state\.user\.admin && !state\.user\.isVip && !state\.user\.isStockGuest\);[\s\S]*?const zoomDisplayCls = hideInStudentHud \? 'hidden' : 'flex';/);
 });
 
 test('Phase 1 UX: getWelcomeModalMode defaults to once and onboarding button preserves nav options', () => {

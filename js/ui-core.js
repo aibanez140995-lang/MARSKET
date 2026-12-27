@@ -2553,7 +2553,7 @@ const ui = {
     updateCalmButtonUI(mode) {
         const isCalm = mode === 'calm';
         const btn = document.getElementById('hud-btn-calm');
-        const hideInStudentHud = Boolean(state.user && !state.user.admin && !state.user.isVip);
+        const hideInStudentHud = Boolean(state.user && !state.user.admin && !state.user.isVip && !state.user.isStockGuest);
         const calmDisplayCls = hideInStudentHud ? 'hidden' : 'flex';
         if (btn) {
             btn.innerHTML = `<span id="hud-calm-label" class="text-xs font-bold">${isCalm ? '🌙✓<span class="hidden sm:inline"> Calma ON</span>' : '🌙<span class="hidden sm:inline"> Calma</span>'}</span>`;
@@ -2603,7 +2603,7 @@ const ui = {
     updateZoomButtonUI(level) {
         const lbl = document.getElementById('hud-zoom-label');
         const btn = document.getElementById('hud-btn-zoom');
-        const hideInStudentHud = Boolean(state.user && !state.user.admin && !state.user.isVip);
+        const hideInStudentHud = Boolean(state.user && !state.user.admin && !state.user.isVip && !state.user.isStockGuest);
         const zoomDisplayCls = hideInStudentHud ? 'hidden' : 'flex';
         const labels = { normal: '100%', large: '110%', xlarge: '120%' };
         const text = labels[level] || '100%';
@@ -3661,7 +3661,7 @@ const ui = {
     },
 
     showOnboarding(force = false) {
-        if (state.user?.isVip) return;
+        if (state.user?.isVip || state.user?.isStockGuest) return;
         const mode = this.getWelcomeModalMode();
         let alreadySeen = false;
         if (mode === 'once') {
@@ -4714,14 +4714,22 @@ const ui = {
 
         const roleDefs = (effectiveRole === 'CEO' || isUnassignedAux)
             ? activePhaseDefs
-            : defs.filter(d => (d.role === effectiveRole || (effectiveRole === 'OPERACIONES_IA' && d.role === 'OPERACIONES')) && !this.isDeliverableLocked(d.key, co));
+            : defs.filter(d => {
+                if (this.isDeliverableLocked(d.key, co)) return false;
+                if (d.role === effectiveRole || (effectiveRole === 'OPERACIONES_IA' && d.role === 'OPERACIONES')) return true;
+                if (effectiveRole === 'TECNICO' && d.key === 'hoja_taller_fyq') {
+                    const hSt = co?.deliverables?.hoja_taller_fyq?.status || '';
+                    return !hSt || hSt === 'DRAFT_TECNICO' || hSt === 'DEVUELTO_A_TECNICO' || hSt === 'CEO_REVISION' || hSt === 'RETURNED_BY_TEACHER';
+                }
+                return false;
+            });
 
         const ownActionableDefs = (effectiveRole === 'CEO')
             ? roleDefs.filter(d => d.role !== 'CEO' || !this.isDeliverableLocked(d.key, co))
             : roleDefs;
 
         const pendingDocs = ownActionableDefs
-            .filter(d => !co?.deliverables?.[d.key] || co.deliverables[d.key].status === 'CEO_REVISION' || co.deliverables[d.key].status === 'DEVUELTO_A_TECNICO' || co.deliverables[d.key].status === 'RETURNED_BY_TEACHER')
+            .filter(d => !co?.deliverables?.[d.key] || co.deliverables[d.key].status === 'DRAFT_TECNICO' || co.deliverables[d.key].status === 'CEO_REVISION' || co.deliverables[d.key].status === 'DEVUELTO_A_TECNICO' || co.deliverables[d.key].status === 'RETURNED_BY_TEACHER')
             .sort((a, b) => {
                 const prio = (d) => {
                     const obj = co?.deliverables?.[d.key];
@@ -4844,6 +4852,7 @@ const ui = {
                 if (p && p.status === 'RETURNED') {
                     const dKey = lenPrKeyMap[ph];
                     const def = defs.find(d => d.key === dKey) || null;
+                    if (!def || def.role !== 'MARKETING') continue;
                     return { ph, p, def };
                 }
             }
@@ -4896,7 +4905,7 @@ const ui = {
             dlBadge = contestInsuranceTask.closeDateRaw ? this.getDeadlineStatus(contestInsuranceTask.closeDateRaw) : null;
             missionLabel = contestInsuranceTask.isImminent ? 'Seguro Fase V urgente (< 3 días)' : 'Seguro de 2.º Lanzamiento (Fase V)';
             missionValue = '🛡️ Ventana abierta: decide si contratas seguro para la Gala Final';
-            directActionView = 'dashboard';
+            directActionView = (effectiveRole === 'CEO') ? 'dashboard' : 'home';
             directSubTab = null;
             directLeagueSubTab = null;
             directAnchorId = 'contest-insurance-card';
@@ -4919,11 +4928,18 @@ const ui = {
             dlBadge = dDate ? this.getDeadlineStatus(dDate) : null;
             missionLabel = labelText;
             missionValue = valueText;
-            directActionView = 'role_deliverables';
             directSubTab = null;
             directLeagueSubTab = null;
-            directAnchorId = null;
-            directPhase = getPhaseFor(docDef);
+            if (docDef && docDef.key === 'hoja_taller_fyq' && effectiveRole === 'TECNICO') {
+                directActionView = 'tech_workshop';
+                directWorkshopTab = 'hoja';
+                directAnchorId = 'tech-hoja-taller-panel';
+                directPhase = null;
+            } else {
+                directActionView = 'role_deliverables';
+                directAnchorId = null;
+                directPhase = getPhaseFor(docDef);
+            }
             directActionLabel = btnLabel;
             tip = tipText;
         };
@@ -5583,7 +5599,7 @@ const ui = {
 
     handleCompassHereAction(view, anchorId = '') {
         const co = (!state.user?.admin && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
-        if (view === 'market' && co && Array.isArray(co.cart) && co.cart.length > 0 && typeof this.modalCheckout === 'function') {
+        if (view === 'market' && anchorId !== 'tech-special-items-panel' && this.marketTab !== 'SPECIAL' && co && Array.isArray(co.cart) && co.cart.length > 0 && typeof this.modalCheckout === 'function') {
             this.modalCheckout();
             return;
         }
@@ -5602,10 +5618,17 @@ const ui = {
     renderNextStepCompass(co) {
         if (!co || !state.user || state.user.admin || state.user.isVip) return '';
         const step = this.getStudentNextStep(co);
+        const leagueOn = (typeof gamification !== 'undefined' && gamification.isFeatureEnabled)
+            ? gamification.isFeatureEnabled('league', state.data?.config, co, state.user?.coId)
+            : true;
+        const duelsOn = (typeof gamification !== 'undefined' && gamification.isFeatureEnabled)
+            ? gamification.isFeatureEnabled('duels', state.data?.config, co, state.user?.coId)
+            : false;
+        const effectiveLeagueSubTab = (!leagueOn && duelsOn) ? 'duels' : (this.leagueSubTab || 'ranking');
         const alreadyThere = (this.current === step.directActionView
                 && (!step.marketTab || this.marketTab === step.marketTab)
                 && (!step.workshopTab || this.workshopTab === step.workshopTab)
-                && (!step.subTab || (step.directActionView === 'resolutions' ? (this.resolutionsSubTab || 'decisiones') === step.subTab : (step.directActionView === 'contracts' ? (this.contractsSubTab || 'contracts') === step.subTab && (!step.leagueSubTab || (this.leagueSubTab || 'ranking') === step.leagueSubTab) : (step.directActionView === 'finance' ? (this.financeSubTab || 'approve') === step.subTab : true))))
+                && (!step.subTab || (step.directActionView === 'resolutions' ? (this.resolutionsSubTab || 'decisiones') === step.subTab : (step.directActionView === 'contracts' ? (this.contractsSubTab || 'contracts') === step.subTab && (!step.leagueSubTab || effectiveLeagueSubTab === step.leagueSubTab) : (step.directActionView === 'finance' ? (this.financeSubTab || 'approve') === step.subTab : true))))
                 && (step.directActionView !== 'contracts' || step.subTab === 'league' || this.contractsSubTab !== 'league')
                 && (step.directActionView !== 'role_deliverables' || ((this.roleDeliverablesSection || 'deliverables') === 'deliverables' && (!step.phase || this.roleDeliverablesPhase === step.phase) && (!step.directScope || (this.roleDeliverablesScope || 'MY_ROLE') === step.directScope))))
             || (this.current === 'engineering' && this.engineeringSubTab === step.directActionView && (!step.marketTab || this.marketTab === step.marketTab) && (!step.workshopTab || this.workshopTab === step.workshopTab))
@@ -5624,7 +5647,7 @@ const ui = {
         const plainMissionTitle = String(step.missionLabel + ': ' + step.missionValue).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
         if (alreadyThere) {
             return `
-        <div id="student-next-step-compass" class="bg-slate-950/95 border ${step.isWaitingTurn ? 'border-slate-700' : 'border-mars-cyan/35'} px-2.5 py-1.5 mb-2.5 flex items-center justify-between gap-2 rounded-sm">
+        <div id="student-next-step-compass" class="bg-slate-950/95 border ${step.isWaitingTurn ? 'border-slate-700' : 'border-mars-cyan/35'} px-2.5 py-1.5 mb-2.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 rounded-sm">
             <div class="flex flex-col gap-0.5 min-w-0 flex-1 font-sans text-xs">
                 <div class="flex flex-wrap items-center gap-1.5 min-w-0">
                     <span class="shrink-0 font-mono font-black ${step.isWaitingTurn ? 'text-slate-300' : 'text-mars-cyan'} uppercase">${step.isWaitingTurn ? '⏳' : '🎯'}</span>
@@ -5633,7 +5656,7 @@ const ui = {
                 </div>
                 ${step.tip ? `<div class="text-[11px] text-amber-200/90 leading-snug break-words">💡 ${this.escapeHTML(step.tip)}</div>` : ''}
             </div>
-            <button type="button" onclick="ui.handleCompassHereAction('${this.escapeJsArg(step.directActionView)}', '${this.escapeJsArg(step.anchorId || '')}')" class="shrink-0 justify-center min-h-[44px] px-3 py-1 bg-mars-green/15 border border-mars-green/60 text-mars-green hover:bg-mars-green hover:text-black font-mono font-bold text-xs uppercase rounded-sm transition-colors whitespace-nowrap">↓ Ir a la tarea</button>
+            <button type="button" onclick="ui.handleCompassHereAction('${this.escapeJsArg(step.directActionView)}', '${this.escapeJsArg(step.anchorId || '')}')" class="w-full sm:w-auto shrink-0 justify-center min-h-[44px] px-3 py-1 bg-mars-green/15 border border-mars-green/60 text-mars-green hover:bg-mars-green hover:text-black font-mono font-bold text-xs uppercase rounded-sm transition-colors whitespace-nowrap">↓ Ir a la tarea</button>
         </div>`;
         }
         return `
@@ -6503,7 +6526,7 @@ const ui = {
 
     syncStudentGearPopover() {
         const pop = document.getElementById('hud-student-gear-popover');
-        if (!pop || !state.user || state.user.isVip) return;
+        if (!pop || !state.user || state.user.isVip || state.user.isStockGuest) return;
         const isAdminUser = Boolean(state.user.admin);
         const ver = typeof APP_VERSION !== 'undefined' ? `v${APP_VERSION}` : 'v2.1.69';
         const isCalm = (typeof localStorage !== 'undefined' && localStorage.getItem('marsket_focus_mode') === 'calm');
@@ -6611,9 +6634,11 @@ const ui = {
             if (btnSuggs) btnSuggs.classList.toggle('hidden', isVip);
             if (btnGuide) btnGuide.classList.toggle('hidden', isVip);
             if (actionBar) {
-                actionBar.classList.toggle('grid-cols-1', isVip);
+                actionBar.classList.toggle('hidden', isVip);
+                actionBar.classList.toggle('grid', !isVip);
+                actionBar.classList.toggle('grid-cols-1', false);
                 actionBar.classList.toggle('grid-cols-4', !isVip);
-                actionBar.classList.toggle('sm:flex', !isVip);
+                actionBar.classList.toggle('sm:flex', true);
                 actionBar.style.visibility = 'visible';
             }
             if (navContainer) navContainer.style.visibility = 'visible';

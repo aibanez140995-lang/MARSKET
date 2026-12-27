@@ -38,6 +38,10 @@ Object.assign(ui, {
     },
 
     _getStockFavStorageKey() {
+        if (state.user?.isStockGuest) {
+            const gid = String(state.user.guestId || state.user.guestCode || 'guest').replace(/[^A-Za-z0-9_-]/g, '');
+            return `marsket_stock_favs_guest_${gid}`;
+        }
         const coId = String(state.user?.coId || 'guest').replace(/[^A-Za-z0-9_-]/g, '');
         const role = String(state.user?.role || 'role').replace(/[^A-Za-z0-9_-]/g, '');
         return `marsket_stock_favs_${coId}_${role}`;
@@ -151,7 +155,12 @@ Object.assign(ui, {
             this._stockOverviewCache.me.welcomeSeen = true;
         }
         if (typeof state.toggleStockAdvancedMode === 'function') {
-            await state.toggleStockAdvancedMode({ welcomeSeen: true });
+            const payload = { welcomeSeen: true };
+            const activeScope = this._stockOverviewCache?.scope || (state.user?.admin ? this._stockAdminScope : null);
+            if (activeScope === 'promo' || activeScope === 'test') {
+                payload.scope = activeScope;
+            }
+            await state.toggleStockAdvancedMode(payload);
         }
         if (this._isStockViewActive()) this.render();
     },
@@ -269,6 +278,7 @@ Object.assign(ui, {
                 ${isCoord && ov.featureMode === 'all' ? `
                 <button type="button" onclick="ui.setStockAdminScope('promo')" class="min-h-[44px] px-3 rounded-lg text-xs font-bold border transition-colors ${ov.scope !== 'test' ? 'bg-mars-cyan border-mars-cyan text-black' : 'bg-slate-950 border-slate-700 text-slate-200 hover:border-mars-cyan'}">Promoción A–F</button>
                 <button type="button" onclick="ui.setStockAdminScope('test')" class="min-h-[44px] px-3 rounded-lg text-xs font-bold border transition-colors ${ov.scope === 'test' ? 'bg-amber-400 border-amber-300 text-black' : 'bg-slate-950 border-slate-700 text-slate-200 hover:border-amber-400'}">🧪 TEST</button>` : ''}
+                ${isCoord && ov.featureMode === 'off' ? `<span class="px-2.5 py-1.5 rounded-lg bg-amber-950/60 border border-amber-400/60 text-amber-200 text-[11px] font-sans font-semibold">🧪 Laboratorio TEST — Bolsa A–F en OFF, la IPO real permanece intacta</span>` : ''}
                 ${isCoord ? `<button type="button" onclick="ui.navigateAdmin('gamif_stock')" class="min-h-[44px] px-3 rounded-lg bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase transition-colors">⚙️ Parámetros</button>` : ''}
             </div>
         </div>` : (state.user.isStockGuest ? `
@@ -364,7 +374,7 @@ Object.assign(ui, {
                                     <span class="text-xs text-slate-400 font-mono">${s.classGroup === 'TEST' ? 'TEST' : `4º ${this.escapeHTML(s.classGroup || '')}`} · IGE ${Number(s.igePublic || 0).toFixed(0)}${divBadge}${availBadge}</span>
                                     ${isOwn ? '<span class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-[10px] font-mono text-amber-200">Tu empresa</span>' : ''}
                                 </div>
-                                <p class="text-xs text-slate-300 font-sans truncate mt-0.5">${this.escapeHTML(s.reason || s.name || '')}</p>
+                                <p class="w-full max-w-full text-xs text-slate-300 font-sans truncate mt-0.5">${this.escapeHTML(s.reason || s.name || '')}</p>
                             </button>
                             <div class="flex items-center justify-end gap-2 w-full sm:w-auto shrink-0">
                                 <div class="text-right font-mono shrink-0">

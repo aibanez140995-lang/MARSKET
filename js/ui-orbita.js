@@ -625,7 +625,7 @@ Object.assign(ui, {
                                 <span class="truncate">${this.escapeHTML(art.news_site || 'Aerospace Wire')}</span>
                                 <span class="text-stone-500 shrink-0">${this.escapeHTML(dateStr)}</span>
                             </div>
-                            <button type="button" onclick="ui.openWireArticleFullReader(${idx}, '${this.escapeJsArg(activeSec)}')" class="text-left w-full text-sm font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug mb-2 break-words transition-colors">
+                            <button type="button" onclick="ui.openWireArticleFullReader(${idx}, '${this.escapeJsArg(activeSec)}')" class="justify-start text-left w-full text-sm font-orbita-serif font-bold text-[#111111] hover:text-[#8B0000] leading-snug mb-2 break-words transition-colors">
                                 ${this.escapeHTML(displayTitle)}
                             </button>
                             <div class="flex items-center gap-1.5 flex-wrap">
@@ -3455,11 +3455,15 @@ Object.assign(ui, {
                             <button type="button" onclick="ui.generateWeeklyOrbitaDraft()" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 bg-amber-100 border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">
                                 <span>📰 Borrador Semanal</span>
                             </button>
-                            ${String(state.data?.config?.featureFlags?.stockMarket || 'off').toLowerCase() !== 'off' ? `
+                            ${(() => {
+                                const hasStockPulseBtn = String(state.data?.config?.featureFlags?.stockMarket || 'off').toLowerCase() !== 'off';
+                                return `
+                            ${hasStockPulseBtn ? `
                             <button type="button" onclick="ui.generateStockPulseOrbitaDraft()" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 bg-emerald-100 border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">
                                 <span>📈 Pulso Wall Street</span>
                             </button>` : ''}
-                            <button type="button" onclick="ui.openPrintEditionStudio()" class="col-span-2 sm:col-span-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 bg-white border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">
+                            <button type="button" onclick="ui.openPrintEditionStudio()" class="${hasStockPulseBtn ? '' : 'col-span-2 sm:col-span-1 '}min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 bg-white border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">`;
+                            })()}
                                 ${this.getOrbitaIcon('portada')}
                                 <span>Estudio A3</span>
                             </button>
@@ -3521,7 +3525,7 @@ Object.assign(ui, {
                                     <span class="text-[#8B0000] font-bold tracking-wider">${this.escapeHTML(cCat)}</span>
                                     ${originBadge}
                                 </div>
-                                <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(coverArticle.id)}')" class="text-left block w-full text-2xl sm:text-4xl font-orbita-serif font-black text-[#111111] hover:text-[#8B0000] leading-[1.08] tracking-tight">
+                                <button type="button" onclick="ui.openSavedArticleFullReader('${this.escapeJsArg(coverArticle.id)}')" class="justify-start text-left block w-full text-2xl sm:text-4xl font-orbita-serif font-black text-[#111111] hover:text-[#8B0000] leading-[1.08] tracking-tight">
                                     ${this.escapeHTML(cTitle)}
                                 </button>
                                 ${cSub ? `<p class="text-base font-orbita-serif text-stone-700 leading-relaxed">${this.escapeHTML(cSub)}</p>` : ''}

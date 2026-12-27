@@ -1610,7 +1610,14 @@ const gamification = {
                 } else {
                     let div = 1;
                     for (let i = 0; i < ordered.length; i += groupSize) {
-                        const chunk = ordered.slice(i, i + groupSize);
+                        const chunk = ordered.slice(i, i + groupSize).map(item => {
+                            if (!item.isVirtual && item.origin !== 'NEW' && item.fromDivision != null && Number.isFinite(Number(item.fromDivision))) {
+                                const fromDiv = Number(item.fromDivision);
+                                const effectiveOrigin = div < fromDiv ? 'UP' : (div > fromDiv ? 'DOWN' : 'STAY');
+                                return { ...item, origin: effectiveOrigin };
+                            }
+                            return item;
+                        });
                         if (chunk.length === 1) chunk.push(makeMemberEntry('AEE_INDEX_VIRTUAL', 'VIRTUAL'));
                         rawGroups.push({ division: div, items: chunk });
                         div++;

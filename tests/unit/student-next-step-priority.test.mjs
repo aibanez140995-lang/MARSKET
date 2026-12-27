@@ -16,7 +16,7 @@ function makeAllDelivered(defs, exceptKeys = []) {
     return out;
 }
 
-test('NEXTSTEP-01: Nota de Prensa LEN devuelta avisa a CEO y a Marketing con subsanacionDeadline real', () => {
+test('NEXTSTEP-01: Nota de Prensa LEN devuelta avisa a CEO (F-I) y Anuncio (F-II) a Marketing con subsanacionDeadline real', () => {
     const ctx = createMarsketContext();
     const { state, ui, DELIVERABLES_DEF } = ctx;
     const subDl = isoPlusDays(4);
@@ -39,12 +39,23 @@ test('NEXTSTEP-01: Nota de Prensa LEN devuelta avisa a CEO y a Marketing con sub
     assert.equal(ceoStep.anchorId, 'ceo-executive-tray');
     assert.ok(ceoStep.dlBadge, 'CEO debe mostrar badge de plazo real sin bug .p');
 
+    // MB2-#2: Marketing NO debe recibir subsanación de Fase I (propiedad de CEO)
     state.user = { admin: false, coId: 'co_len', role: 'MARKETING' };
-    const mktStep = ui.getStudentNextStep(co);
+    const mktIgnoredStep = ui.getStudentNextStep(co);
+    assert.notEqual(mktIgnoredStep.missionLabel, 'Subsanación docente');
+
+    // Marketing SÍ recibe subsanación cuando se devuelve el Anuncio publicitario (Fase II, rol MARKETING)
+    const coMkt = {
+        ...co,
+        pressReleases: {
+            II: { status: 'RETURNED', subsanacionDeadline: subDl }
+        }
+    };
+    const mktStep = ui.getStudentNextStep(coMkt);
     assert.equal(mktStep.missionLabel, 'Subsanación docente');
     assert.equal(mktStep.directActionView, 'role_deliverables');
-    assert.equal(mktStep.phase, 'I');
-    assert.ok(mktStep.missionValue.includes('Nota de prensa'));
+    assert.equal(mktStep.phase, 'II');
+    assert.ok(mktStep.missionValue.includes('Anuncio publicitario'));
     assert.ok(mktStep.dlBadge, 'Marketing debe mostrar badge de subsanacionDeadline');
 });
 

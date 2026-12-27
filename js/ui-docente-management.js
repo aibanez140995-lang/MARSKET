@@ -9842,7 +9842,7 @@ Object.assign(ui, {
             <p class="text-xs text-slate-400 font-sans">Cargando invitados...</p>` : (list.length === 0 ? `
             <p class="text-xs text-slate-400 font-sans bg-slate-950/70 border border-slate-800 rounded-lg p-3">Todavía no hay perfiles invitados creados.</p>` : `
             <div class="bg-slate-950 border border-slate-800 rounded-xl overflow-x-auto">
-                <table class="w-full text-left border-collapse text-xs min-w-[420px]">
+                <table class="w-full text-left border-collapse text-xs" style="min-width: 540px">
                     <thead class="sticky top-0 bg-slate-900 border-b border-slate-700 text-slate-300 font-mono uppercase">
                         <tr>
                             <th class="py-2.5 px-3">Código</th>
@@ -9863,9 +9863,9 @@ Object.assign(ui, {
                                 </td>
                                 <td class="py-2.5 px-3">
                                     <div class="flex items-center justify-end gap-1.5">
-                                        <button type="button" onclick="ui.handleToggleStockGuest('${this.escapeJsArg(g.id)}', ${active ? 'false' : 'true'})" class="min-h-[44px] px-2.5 rounded border text-xs font-bold ${active ? 'border-amber-500/60 text-amber-300 hover:bg-amber-400 hover:text-black' : 'border-emerald-500/60 text-emerald-300 hover:bg-emerald-400 hover:text-black'}">${active ? 'Revocar' : 'Reactivar'}</button>
-                                        <button type="button" onclick="ui.handleResetStockGuestPin('${this.escapeJsArg(g.id)}')" class="min-h-[44px] px-2.5 rounded border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold">🔑 PIN</button>
-                                        <button type="button" onclick="ui.handleDeleteStockGuest('${this.escapeJsArg(g.id)}')" class="min-h-[44px] px-2.5 rounded border border-mars-magenta/60 text-mars-magenta hover:bg-mars-magenta hover:text-white text-xs font-bold">Borrar</button>
+                                        <button type="button" onclick="ui.handleToggleStockGuest('${this.escapeJsArg(g.id)}', ${active ? 'false' : 'true'})" class="min-h-[44px] px-2.5 rounded border text-xs font-bold whitespace-nowrap ${active ? 'border-amber-500/60 text-amber-300 hover:bg-amber-400 hover:text-black' : 'border-emerald-500/60 text-emerald-300 hover:bg-emerald-400 hover:text-black'}">${active ? 'Revocar' : 'Reactivar'}</button>
+                                        <button type="button" onclick="ui.handleResetStockGuestPin('${this.escapeJsArg(g.id)}')" class="min-h-[44px] px-2.5 rounded border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold whitespace-nowrap">🔑 PIN</button>
+                                        <button type="button" onclick="ui.handleDeleteStockGuest('${this.escapeJsArg(g.id)}')" class="min-h-[44px] px-2.5 rounded border border-mars-magenta/60 text-mars-magenta hover:bg-mars-magenta hover:text-white text-xs font-bold whitespace-nowrap">Borrar</button>
                                     </div>
                                 </td>
                             </tr>`;

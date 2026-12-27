@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.80) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.81) ---
 
-const APP_VERSION = "2.1.80";
+const APP_VERSION = "2.1.81";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1932,6 +1932,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.81",
+      date: "2026-12-27",
+      title: "Ajustes de Bolsa Escolar, brújula de tareas y visualización en móvil",
+      highlights: [
+        { type: "BOLSA Y CLAUSTRO PROTEGIDOS", text: "Si la Bolsa de Promoción está apagada, Coordinación entra automáticamente en modo laboratorio de pruebas para no abrir antes de tiempo la salida a Bolsa real. Además, las empresas eliminadas dejan de aparecer en el parqué y los invitados del profesorado mantienen sus favoritas, el Modo Calma y el tamaño de letra sin interferencias." },
+        { type: "BRÚJULA DE TAREAS MÁS PRECISA", text: "Marketing recibe únicamente avisos de su Anuncio publicitario de Fase II (sin mezclarse con publicaciones del CEO), Ingeniería ve la Hoja de Taller cuando le toca redactarla o corregirla (con salto directo al Taller), Finanzas va a su portada para el Seguro de Fase V, y los accesos rápidos en Especiales I+D y Duelos llevan exactamente a su sección." },
+        { type: "MEJOR LECTURA EN MÓVIL Y ESCRITORIO", text: "Eliminado el botón «Salir» duplicado en móviles para lectores e invitados, titulares de Órbita. alineados siempre a la izquierda, barra de herramientas de Coordinación equilibrada en móvil, motivo de cotización legible en escritorio y mejor ajuste en el aviso superior de tareas y la tabla de invitados." },
+        { type: "VISTA PREVIA DE DUELOS AFINADA", text: "Si una división cambia de tamaño al liquidar una ventana, los iconos de ascenso y permanencia en la vista previa reflejan siempre la división final real." }
+      ]
+    },
     {
       version: "2.1.80",
       date: "2026-12-27",

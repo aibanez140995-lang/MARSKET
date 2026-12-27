@@ -418,7 +418,7 @@ function resolveStockMarketScopeForCallerServer(array $auth, array $state, ?stri
             return ['ok' => false, 'status' => 403, 'error' => 'STOCK_DISABLED', 'message' => 'La Bolsa está desactivada por Coordinación.'];
         }
         $scope = 'promo';
-        if ($smFlag === 'test') {
+        if ($smFlag === 'test' || $smFlag === 'off') {
             $scope = 'test';
         } elseif ($req === 'test' && $isCoord) {
             $scope = 'test';
@@ -1709,6 +1709,9 @@ function getStockMarketOverviewServer(\PDO $pdo, array $auth, ?string $reqScope,
     if (empty($ctx['ok'])) return $ctx;
 
     $scope = $ctx['scope'];
+    if (($ctx['featureMode'] ?? '') === 'off' && $scope === 'promo') {
+        return ['ok' => false, 'status' => 403, 'error' => 'STOCK_DISABLED', 'message' => 'La Bolsa de promoción (A–F) está desactivada.'];
+    }
     $cfg = normalizeStockMarketConfigServer($state['config']['stockMarket'] ?? null);
     ensureStockMarketTablesServer($pdo);
     $latestRow = getLatestStockSessionRowServer($pdo, $scope);
@@ -1748,9 +1751,13 @@ function getStockMarketOverviewServer(\PDO $pdo, array $auth, ?string $reqScope,
     $orders = $pOrdStmt->fetchAll(\PDO::FETCH_ASSOC);
     $pOrdStmt->closeCursor();
 
+    $deletedSet = array_flip(is_array($state['deletedCompanyIds'] ?? null) ? array_map('strval', $state['deletedCompanyIds']) : []);
     $stocksList = [];
     foreach ($prices as $cid => $p) {
         $cStr = (string)$cid;
+        if (isset($deletedSet[$cStr]) || !isset($state['companies'][$cStr])) {
+            continue;
+        }
         $held = (int)($studentShares[$cStr] ?? 0);
         $stocksList[] = [
             'cid' => $cStr,
@@ -1771,7 +1778,6 @@ function getStockMarketOverviewServer(\PDO $pdo, array $auth, ?string $reqScope,
         ];
     }
 
-    $deletedSet = array_flip(is_array($state['deletedCompanyIds'] ?? null) ? array_map('strval', $state['deletedCompanyIds']) : []);
     $rankings = buildStockRankingsServer($pdo, $scope, $prices, $cfg, $ctx['investorId'], $deletedSet);
     $myInvestedMetric = max((float)$val['holdingsValueUsd'], (float)$val['costBasisUsd']);
     $isEligible = (((int)$portfolio['executed_buys']) >= (int)$cfg['minBuysForRanking'] && $myInvestedMetric >= (float)$cfg['minInvestedUsdForRanking']);
@@ -1823,6 +1829,9 @@ function toggleStockAdvancedModeServer(\PDO $pdo, array $auth, array $body, int 
     $reqScope = isset($body['scope']) && is_string($body['scope']) ? $body['scope'] : null;
     $ctx = resolveStockMarketScopeForCallerServer($auth, $state, $reqScope);
     if (empty($ctx['ok'])) return $ctx;
+    if (($ctx['featureMode'] ?? '') === 'off' && ($ctx['scope'] ?? '') === 'promo') {
+        return ['ok' => false, 'status' => 403, 'error' => 'STOCK_DISABLED', 'message' => 'La Bolsa de promoción (A–F) está desactivada.'];
+    }
 
     $pf = ensureStockPortfolioRowServer($pdo, $ctx, $nowMs);
     $uiEnabled = array_key_exists('uiEnabled', $body) ? (!empty($body['uiEnabled']) ? 1 : 0) : (int)$pf['ui_enabled'];
@@ -1852,6 +1861,9 @@ function placeStockOrderServer(\PDO $pdo, array $auth, array $body, int $nowMs):
     if (empty($ctx['ok'])) return $ctx;
 
     $scope = $ctx['scope'];
+    if (($ctx['featureMode'] ?? '') === 'off' && $scope === 'promo') {
+        return ['ok' => false, 'status' => 403, 'error' => 'STOCK_DISABLED', 'message' => 'La Bolsa de promoción (A–F) está desactivada.'];
+    }
     $cfg = normalizeStockMarketConfigServer($state['config']['stockMarket'] ?? null);
     ensureStockMarketTablesServer($pdo);
     $latestRow = ensureStockIpoSessionServer($pdo, $state, $scope, $nowMs);
@@ -1862,6 +1874,10 @@ function placeStockOrderServer(\PDO $pdo, array $auth, array $body, int $nowMs):
     $side = strtolower(trim(is_scalar($body['side'] ?? null) ? (string)$body['side'] : ''));
     if (!in_array($side, ['buy', 'sell'], true) || $targetCid === '' || !isset($prices[$targetCid])) {
         return ['ok' => false, 'status' => 400, 'error' => 'INVALID_ORDER', 'message' => 'Orden o startup no válida.'];
+    }
+    $deletedSet = array_flip(is_array($state['deletedCompanyIds'] ?? null) ? array_map('strval', $state['deletedCompanyIds']) : []);
+    if (isset($deletedSet[$targetCid]) || !isset($state['companies'][$targetCid])) {
+        return ['ok' => false, 'status' => 400, 'error' => 'INVALID_ORDER', 'message' => 'Startup eliminada o no disponible.'];
     }
 
     // Impedir enviar órdenes si ya hay un corte vencido sin liquidar
