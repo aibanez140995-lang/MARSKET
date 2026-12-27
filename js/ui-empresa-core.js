@@ -95,6 +95,7 @@ Object.assign(ui, {
         // PASO 2: Selección de Departamento y Teclado PIN (Solo para la entidad ya validada)
         const isTeacher = verifiedCoId === 'admin';
         const isVipStep = verifiedCoId === 'vip_reader';
+        const isStockGuestStep = String(verifiedCoId || '').startsWith('stock_guest:');
         const srvMeta = (typeof auth !== 'undefined' && typeof auth.getServerCompanyMeta === 'function') ? auth.getServerCompanyMeta() : null;
         const entityLabel = isTeacher 
             ? 'CLAUSTRO DOCENTE' 
@@ -128,7 +129,7 @@ Object.assign(ui, {
                 </div>
             </div>
 
-            <label for="login-role" class="text-xs text-slate-300 uppercase font-bold block mb-1">${isTeacher ? '1. Elige tu Perfil Docente' : (isVipStep ? '1. Acceso de Lectura' : '1. Elige tu Puesto en el Equipo')}</label>
+            <label for="login-role" class="text-xs text-slate-300 uppercase font-bold block mb-1">${isTeacher ? '1. Elige tu Perfil Docente' : (isVipStep ? '1. Acceso de Lectura' : (isStockGuestStep ? '1. Perfil Invitado de Bolsa' : '1. Elige tu Puesto en el Equipo'))}</label>
             <select id="login-role" onchange="auth.onRoleChange()" style="touch-action: manipulation; font-size: 16px;" class="w-full min-h-[44px] bg-slate-900 border border-mars-border p-2.5 text-xs sm:text-sm mb-3 outline-none focus:border-mars-cyan uppercase text-white font-bold transition-all"></select>
             
             <p class="text-[11px] text-slate-400 font-sans text-center mb-1.5">2. Introduce tu PIN de 4 cifras (entra solo al 4.º número)</p>
@@ -142,7 +143,7 @@ Object.assign(ui, {
                 <button type="button" aria-label="Entrar" onclick="auth.verify()" style="touch-action: manipulation;" class="min-h-[44px] bg-mars-green/20 border border-mars-green text-mars-green p-2 text-xs font-black hover:bg-mars-green hover:text-mars-bg transition-all active:scale-95">ENTRAR</button>
             </div>
             <p class="text-[11px] text-slate-400 text-center font-sans mt-2.5">También funciona con teclado físico (0-9, Retroceso borra 1 dígito, Enter).</p>
-            ${!isVipStep ? `<p class="text-[11px] text-slate-300 text-center font-sans mt-1">¿Olvidaste tu PIN? Pídelo a tu profesor.</p>` : ''}
+            ${!isVipStep ? `<p class="text-[11px] text-slate-300 text-center font-sans mt-1">${isStockGuestStep ? '¿Olvidaste tu PIN? Solicítalo a Coordinación.' : '¿Olvidaste tu PIN? Pídelo a tu profesor.'}</p>` : ''}
             ${rgpdClauseHtml}
             ${offlineHtml}
         </div>`;
@@ -5813,22 +5814,39 @@ Object.assign(ui, {
             }
         };
 
+        const appendStockToolIfActive = (list) => {
+            if (typeof this.isStudentStockShortcutActive === 'function' && this.isStudentStockShortcutActive(co, co?.id || state.user?.coId)) {
+                const ovMe = (this._stockOverviewCache && this._stockOverviewCache.me) ? this._stockOverviewCache.me : null;
+                const sum = co?.myStockMarketSummary || {};
+                const nw = Number(ovMe ? ovMe.netWorthUsd : (sum.netWorthUsd ?? 1000));
+                const ret = Number(ovMe ? ovMe.returnPct : (sum.returnPct ?? 0));
+                const nextShort = String(ovMe ? (this._stockOverviewCache?.session?.nextCutoff?.shortLabelEs || '') : (sum.nextCutoffShortLabel || 'L/X/V 08:00'));
+                const nwTxt = Number.isFinite(nw) ? nw.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $' : '1.000,00 $';
+                const retSign = ret > 0 ? '+' : '';
+                const arrow = ret > 0 ? '▲ ' : (ret < 0 ? '▼ ' : '');
+                const retTxt = Number.isFinite(ret) ? `${arrow}${retSign}${ret.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %` : '0,0 %';
+                const descTxt = nextShort ? `${nwTxt} · ${retTxt} · Cierra ${nextShort}` : `${nwTxt} · ${retTxt}`;
+                list.push({ id: 'stock_shortcut', icon: '📈', title: 'Bolsa (Modo Avanzado)', desc: descTxt, badge: 'Personal ($)', action: "ui.navigate('stock')" });
+            }
+            return list;
+        };
+
         if (isAux && !auxDept) {
-            return [
+            return appendStockToolIfActive([
                 { id: 'dash', icon: '🤝', title: 'Panel Auxiliar', desc: 'Estado de tu rol y pulso del equipo', badge: `${phaseDone}/${phaseDocs.length}`, action: "ui.navigate('dashboard')" },
                 { id: 'deliv', icon: '📤', title: 'Entregables', desc: 'Revisa entregas y permisos Drive', badge: 'Equipo', action: "ui.navigate('role_deliverables')" },
                 { id: 'vote', icon: '⚖️', title: 'Asamblea y Voto', desc: 'Tu voto independiente de 6.º socio', badge: 'Propio', action: "ui.navigate('resolutions', { subTab: 'decisiones', anchorId: 'resolutions-motions-panel' })" },
                 { id: 'orb', icon: '📰', title: 'Órbita.', desc: 'Periódico digital de MARS-KET', badge: 'Lectura', action: "ui.navigate('news')" }
-            ];
+            ]);
         }
 
         const baseTools = (toolsByRole[roleKey] || toolsByRole.CEO)();
         if (isAux && auxDept) {
             const marked = baseTools.slice();
             marked.push({ id: 'vote', icon: '⚖️', title: 'Mi Voto en Asamblea', desc: 'Voto propio de 6.º socio', badge: 'Propio', action: "ui.navigate('resolutions', { subTab: 'decisiones', anchorId: 'resolutions-motions-panel' })" });
-            return marked;
+            return appendStockToolIfActive(marked);
         }
-        return baseTools;
+        return appendStockToolIfActive(baseTools);
     },
 
     openTeamPulseReadOnlyModal(coId) {

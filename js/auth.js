@@ -36,6 +36,7 @@ const auth = (function() {
         // G4a: Solución transitoria de sesión. Expira a las 8 horas.
         const exp = Date.now() + (8 * 60 * 60 * 1000);
         const isTeacher = !!userObj.admin;
+        const isStockGuest = !!userObj.isStockGuest;
 
         let authStamp = 0;
         let pinStamp = 0;
@@ -46,6 +47,8 @@ const auth = (function() {
             pinStamp = (serverStamp !== null && serverStamp !== undefined)
                 ? (Number(serverStamp) || 0)
                 : (t?.pinUpdatedAt || 0);
+        } else if (isStockGuest) {
+            authStamp = Number(serverStamp) || 0;
         } else {
             const co = state.data?.companies?.[userObj.coId];
             authStamp = (serverStamp !== null && serverStamp !== undefined)
@@ -53,23 +56,29 @@ const auth = (function() {
                 : (co?.authUpdatedAt || 0);
         }
 
-        if (!authToken && typeof state.encodeSecret === 'function') {
+        if (!authToken && !isStockGuest && typeof state.encodeSecret === 'function') {
             authToken = isTeacher
                 ? state.encodeSecret(`T|${userObj.role}|${pinStamp}`)
                 : state.encodeSecret(`S|${userObj.coId}|${userObj.role}|${authStamp}`);
         }
 
-        const credential = verifiedCredential || (isTeacher 
-            ? (state.data?.config?.teachers?.[userObj.role]?.pin || '') 
-            : (state.getRolePin(state.data?.companies?.[userObj.coId], userObj.role) || ''));
+        const credential = verifiedCredential || (isTeacher
+            ? (state.data?.config?.teachers?.[userObj.role]?.pin || '')
+            : (isStockGuest ? '' : (state.getRolePin(state.data?.companies?.[userObj.coId], userObj.role) || '')));
 
         const authProof = await _generateAuthProof(userObj.role, userObj.coId, exp, credential);
 
-        const sessionPayload = { 
+        const sessionPayload = {
             admin: isTeacher,
             isVip: !!userObj.isVip,
+            isStockGuest,
+            ...(isStockGuest ? {
+                guestId: String(userObj.guestId || ''),
+                guestCode: String(userObj.guestCode || ''),
+                guestAlias: String(userObj.guestAlias || '')
+            } : {}),
             role: userObj.role,
-            coId: userObj.coId,
+            coId: isStockGuest ? null : userObj.coId,
             exp,
             authStamp,
             pinStamp,
@@ -86,6 +95,19 @@ const auth = (function() {
             ui._peerEvalReportLoading = null;
             ui._peerEvalReportError = null;
             ui._adminPeerEvalPhase = null;
+            ui._stockOverviewCache = null;
+            ui._stockOverviewLoading = false;
+            ui._stockOverviewError = null;
+            ui._stockOrderDraft = null;
+            ui._stockAdminScope = null;
+            ui._stockGuestsList = null;
+            ui._stockGuestsLoading = false;
+            ui._stockGuestLastCreated = null;
+            ui._forceShowStockWelcome = false;
+            ui.stockSubTab = 'market';
+            ui.stockClassFilter = 'ALL';
+            ui.stockSortBy = 'change';
+            ui.stockRankTab = isStockGuest ? 'faculty' : 'class';
         }
 
         // Guardar exclusivamente en sessionStorage, no en localStorage
@@ -101,7 +123,7 @@ const auth = (function() {
 
         // Rehidratar estado completo autenticado para Coordinación (desbloquea borrador interno Fase V), lector VIP (solo noticias)
         // o alumnos cuya empresa aún no estuviera descargada localmente (p. ej. tras microcorte de Wi-Fi en el login)
-        if (userObj.isVip && typeof state.fetchFromCloud === 'function') {
+        if ((userObj.isVip || userObj.isStockGuest) && typeof state.fetchFromCloud === 'function') {
             state.data = state.migrate(JSON.parse(JSON.stringify(DEFAULT_STATE)));
             state.lastETag = null;
             await state.fetchFromCloud(true).catch(() => {});
@@ -137,7 +159,7 @@ const auth = (function() {
             ui.playLoginAnimation(roleName);
         }
 
-        if (!userObj.isVip) {
+        if (!userObj.isVip && !userObj.isStockGuest) {
             telemetry.startSession(entityName, roleName);
         }
 
@@ -150,7 +172,12 @@ const auth = (function() {
             authInstance.buildNav(userObj.admin);
 
             // Entrada directa a la ventana prioritaria del rol
-            if (userObj.isVip) {
+            if (userObj.isStockGuest) {
+                ui.current = 'stock';
+                ui.currentSubView = null;
+                ui.stockSubTab = 'market';
+                ui.stockRankTab = 'faculty';
+            } else if (userObj.isVip) {
                 ui.current = 'news';
                 ui.currentSubView = null;
             } else if (userObj.admin) {
@@ -193,11 +220,11 @@ const auth = (function() {
                     loginScreen.style.display = 'none';
                     loginScreen.classList.add('hidden');
                     if (typeof ui !== 'undefined') ui._suppressAutoModalsDuringLogin = false;
-                    if (!userObj.isVip && typeof ui.showWelcomeModal === 'function') ui.showWelcomeModal();
+                    if (!userObj.isVip && !userObj.isStockGuest && typeof ui.showWelcomeModal === 'function') ui.showWelcomeModal();
                 }, 200);
             } else {
                 if (typeof ui !== 'undefined') ui._suppressAutoModalsDuringLogin = false;
-                if (!userObj.isVip && typeof ui.showWelcomeModal === 'function') ui.showWelcomeModal();
+                if (!userObj.isVip && !userObj.isStockGuest && typeof ui.showWelcomeModal === 'function') ui.showWelcomeModal();
             }
         }, 120);
     }
@@ -402,6 +429,9 @@ const auth = (function() {
                 roleSelect.innerHTML = `<option value="" disabled selected>[ 1. Elige tu perfil docente ]</option>` + Object.keys(teachers).map(k => `<option value="${ui.escapeHTML(k)}">${ui.escapeHTML(teachers[k].name)}</option>`).join('');
             } else if (_verifiedCoId === 'vip_reader') {
                 roleSelect.innerHTML = `<option value="VIP_READER" selected>📰 Lector Invitado · Órbita.</option>`;
+            } else if (String(_verifiedCoId).startsWith('stock_guest:')) {
+                const gAlias = _serverCompanyMeta?.guestAlias || _serverCompanyMeta?.guestCode || 'Invitado';
+                roleSelect.innerHTML = `<option value="STOCK_GUEST" selected>💼 Invitado Bolsa · ${ui.escapeHTML(gAlias)}</option>`;
             } else {
                 const co = state.data.companies[_verifiedCoId];
                 const hasAux = !!(state.getRolePin(co, 'AUXILIAR') || co?.auxRoleDept || co?.auxRoleRequest?.status === 'APROBADO' || (_serverCompanyMeta && _serverCompanyMeta.hasAux));
@@ -430,7 +460,7 @@ const auth = (function() {
             const roleSelect = document.getElementById('login-role');
             const keypad = document.getElementById('login-keypad');
             if (!roleSelect || !keypad) return;
-            const needsRole = !roleSelect.value && _verifiedCoId !== 'vip_reader';
+            const needsRole = !roleSelect.value && _verifiedCoId !== 'vip_reader' && !String(_verifiedCoId || '').startsWith('stock_guest:');
             if (needsRole) {
                 keypad.classList.add('opacity-50');
                 roleSelect.classList.add('border-mars-yellow');
@@ -569,8 +599,10 @@ const auth = (function() {
                 let studentRateLimited = false;
                 let serverToken = null;
                 let serverAuthStamp = null;
-                const co = state.data.companies[_verifiedCoId];
-                let coName = co?.name || 'EMPRESA';
+                let guestMeta = null;
+                const isStockGuestAttempt = String(_verifiedCoId || '').startsWith('stock_guest:');
+                const co = isStockGuestAttempt ? null : state.data.companies[_verifiedCoId];
+                let coName = co?.name || (isStockGuestAttempt ? (_serverCompanyMeta?.name || 'Invitado Bolsa') : 'EMPRESA');
 
                 // 1. Verificación en servidor Zero-Trust (con 1 reintento ante micro-corte)
                 for (let attempt = 0; attempt < 2; attempt++) {
@@ -587,6 +619,13 @@ const auth = (function() {
                             if (json.companyName) coName = json.companyName;
                             if (json.token) serverToken = json.token;
                             if (json.authStamp !== undefined && json.authStamp !== null) serverAuthStamp = json.authStamp;
+                            if (json.isStockGuest) {
+                                guestMeta = {
+                                    guestId: json.guestId || '',
+                                    guestCode: json.guestCode || '',
+                                    guestAlias: json.guestAlias || ''
+                                };
+                            }
                             break;
                         } else if (res.status === 429) {
                             studentRateLimited = true;
@@ -604,18 +643,18 @@ const auth = (function() {
                     }
                 }
 
-                // 2. Fallback local si el pin estuviera presente en memoria (o acceso VIP 0000)
+                // 2. Fallback local si el pin estuviera presente en memoria (o acceso VIP 0000; NUNCA para invitados Bolsa)
                 if (!studentOk && !studentRateLimited && _verifiedCoId === 'vip_reader' && role === 'VIP_READER' && pinAttempt === '0000') {
                     studentOk = true;
                     coName = 'Órbita. · Lector VIP';
-                } else if (!studentOk && !studentRateLimited && co) {
+                } else if (!isStockGuestAttempt && !studentOk && !studentRateLimited && co) {
                     const expectedPin = state.getRolePin(co, role);
                     if (expectedPin && expectedPin === pinAttempt) studentOk = true;
                 }
 
                 if (studentOk) {
                     const isVipLogin = (_verifiedCoId === 'vip_reader' && role === 'VIP_READER');
-                    if (co && !isVipLogin) {
+                    if (co && !isVipLogin && !isStockGuestAttempt) {
                         co.loginStats = co.loginStats || { totalLogins: 0, roles: {} };
                         co.loginStats.totalLogins = (co.loginStats.totalLogins || 0) + 1;
                         co.loginStats.roles = co.loginStats.roles || {};
@@ -625,7 +664,20 @@ const auth = (function() {
                     }
                     _internalExecutionGuard = true;
                     try {
-                        await _doCompleteLogin({ admin: false, isVip: isVipLogin, role: role, coId: _verifiedCoId }, coName, role, pinAttempt, serverToken, serverAuthStamp);
+                        if (isStockGuestAttempt) {
+                            await _doCompleteLogin({
+                                admin: false,
+                                isVip: false,
+                                isStockGuest: true,
+                                guestId: guestMeta?.guestId || String(_verifiedCoId).slice('stock_guest:'.length),
+                                guestCode: guestMeta?.guestCode || (_serverCompanyMeta?.guestCode || ''),
+                                guestAlias: guestMeta?.guestAlias || (_serverCompanyMeta?.guestAlias || ''),
+                                role: 'STOCK_GUEST',
+                                coId: null
+                            }, coName, 'STOCK_GUEST', pinAttempt, serverToken, serverAuthStamp);
+                        } else {
+                            await _doCompleteLogin({ admin: false, isVip: isVipLogin, role: role, coId: _verifiedCoId }, coName, role, pinAttempt, serverToken, serverAuthStamp);
+                        }
                     } finally {
                         _internalExecutionGuard = false;
                     }
@@ -649,7 +701,8 @@ const auth = (function() {
             const coId = state.user?.coId || '';
             const auxDept = (role === 'AUXILIAR') ? (state.data?.companies?.[coId]?.auxRoleDept || '') : '';
             const isVipUser = !!state.user?.isVip;
-            const sig = `${isVipUser ? 'VIP' : (isAdmin ? 'ADMIN' : 'USER')}:${role}:${coId}:${auxDept}`;
+            const isStockGuestUser = !!state.user?.isStockGuest;
+            const sig = `${isStockGuestUser ? 'GST' : (isVipUser ? 'VIP' : (isAdmin ? 'ADMIN' : 'USER'))}:${role}:${coId}:${auxDept}`;
 
             if ((this._lastNavSignature === sig || _lastNavSignature === sig) && nav.children.length > 0) {
                 return;
@@ -662,6 +715,14 @@ const auth = (function() {
                 if (popover) popover.classList.add('hidden');
                 nav.innerHTML = `
                     <button type="button" role="tab" data-tab-id="news" onclick="ui.navigate('news')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center">Órbita.</button>
+                `;
+                return;
+            }
+            if (isStockGuestUser) {
+                if (popover) popover.classList.add('hidden');
+                nav.innerHTML = `
+                    <button type="button" role="tab" data-tab-id="stock" onclick="ui.navigate('stock')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-amber-300 hover:text-white whitespace-nowrap flex items-center gap-1.5">📈 Bolsa</button>
+                    <button type="button" role="tab" data-tab-id="news" onclick="ui.navigate('news')" class="nav-tab min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center gap-1.5">📰 Órbita.</button>
                 `;
                 return;
             }
@@ -693,6 +754,7 @@ const auth = (function() {
                 'ailog': { id: 'ailog', label: '🤖 Bitácora IA', badge: 'badge-ailog' },
                 'dossier': { id: 'dossier', label: '📋 Dossier', badge: 'badge-dossier' },
                 'resolutions': { id: 'resolutions', label: '⚖️ Trámites y Asamblea', badge: 'badge-resolutions' },
+                'stock': { id: 'stock', label: '📈 Bolsa' },
                 'news': { id: 'news', label: '📰 Órbita.' }
             };
 
@@ -736,6 +798,12 @@ const auth = (function() {
                     ${leagueTabLabel}
                 </button>`;
 
+            const stockTabOn = Boolean(coNav && typeof ui !== 'undefined' && typeof ui.isStudentStockShortcutActive === 'function' && ui.isStudentStockShortcutActive(coNav, state.user.coId));
+            const stockTabHtml = `
+                <button type="button" role="tab" id="nav-tab-stock" data-tab-id="stock" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.navigate('stock')" class="nav-tab relative min-h-[44px] px-3.5 sm:px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-amber-300 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center gap-1.5 ${stockTabOn ? '' : 'hidden'}">
+                    📈 Bolsa
+                </button>`;
+
             const moreBtnHtml = `
                 <button type="button" id="nav-btn-student-more" aria-haspopup="menu" aria-expanded="false" onclick="if(ui.toggleStudentNavMore) ui.toggleStudentNavMore()" class="relative min-h-[44px] px-3.5 sm:px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-mars-pink-soft hover:text-white whitespace-nowrap flex items-center gap-1.5 sm:ml-auto sm:border-l sm:border-mars-border/70 shrink-0">
                     <span>⋯ Más</span>
@@ -743,7 +811,7 @@ const auth = (function() {
                     <span aria-hidden="true" class="text-[10px] opacity-80">▾</span>
                 </button>`;
 
-            nav.innerHTML = primaryHtml + leagueTabHtml + moreBtnHtml;
+            nav.innerHTML = primaryHtml + leagueTabHtml + stockTabHtml + moreBtnHtml;
 
             if (popover) {
                 popover.classList.add('hidden');
@@ -792,6 +860,19 @@ const auth = (function() {
                 ui._peerEvalReportLoading = null;
                 ui._peerEvalReportError = null;
                 ui._adminPeerEvalPhase = null;
+                ui._stockOverviewCache = null;
+                ui._stockOverviewLoading = false;
+                ui._stockOverviewError = null;
+                ui._stockOrderDraft = null;
+                ui._stockAdminScope = null;
+                ui._stockGuestsList = null;
+                ui._stockGuestsLoading = false;
+                ui._stockGuestLastCreated = null;
+                ui._forceShowStockWelcome = false;
+                ui.stockSubTab = 'market';
+                ui.stockClassFilter = 'ALL';
+                ui.stockSortBy = 'change';
+                ui.stockRankTab = 'class';
                 const rgOverlay = typeof document !== 'undefined' ? document.getElementById('rubric-grader-overlay') : null;
                 if (rgOverlay) {
                     rgOverlay.classList.add('hidden');
@@ -835,6 +916,7 @@ const auth = (function() {
                 const savedPhaseAnns = {};
                 const savedSeenMedals = {};
                 const savedSeenWelcome = {};
+                const savedStockFavs = {};
                 for (let i = 0; i < localStorage.length; i++) {
                     const lk = localStorage.key(i);
                     if (!lk) continue;
@@ -844,6 +926,8 @@ const auth = (function() {
                         savedSeenMedals[lk] = localStorage.getItem(lk);
                     } else if (lk.startsWith('marsket_seen_welcome_')) {
                         savedSeenWelcome[lk] = localStorage.getItem(lk);
+                    } else if (lk.startsWith('marsket_stock_favs_')) {
+                        savedStockFavs[lk] = localStorage.getItem(lk);
                     }
                 }
                 localStorage.clear();
@@ -859,6 +943,9 @@ const auth = (function() {
                 });
                 Object.keys(savedSeenWelcome).forEach(lk => {
                     if (savedSeenWelcome[lk] !== null) localStorage.setItem(lk, savedSeenWelcome[lk]);
+                });
+                Object.keys(savedStockFavs).forEach(lk => {
+                    if (savedStockFavs[lk] !== null) localStorage.setItem(lk, savedStockFavs[lk]);
                 });
             } catch(e) {}
             if (typeof state !== 'undefined') {

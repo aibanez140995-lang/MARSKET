@@ -3,7 +3,7 @@
 
 const gamification = {
     FEATURE_MODES: ['off', 'test', 'all'],
-    IMPLEMENTED_FEATURES: ['medals', 'cards', 'league', 'brent', 'duels'],
+    IMPLEMENTED_FEATURES: ['medals', 'cards', 'league', 'brent', 'duels', 'stockMarket'],
 
     isTestCompany(co, cid = '') {
         if (!co && !cid) return false;
@@ -13,14 +13,17 @@ const gamification = {
             co?.isTestCompany ||
             cls === 'TEST' ||
             cId === 'sandbox_master' ||
-            cId === 'sandbox_student'
+            cId === 'sandbox_student' ||
+            cId === 'sandbox_phase2' ||
+            cId === 'sandbox_phase3' ||
+            cId === 'sandbox_phase4'
         );
     },
 
     getFeatureFlags(config) {
         const defaults = (typeof FEATURE_FLAGS_DEFAULT !== 'undefined')
             ? FEATURE_FLAGS_DEFAULT
-            : { medals: 'off', cards: 'off', league: 'off', brent: 'off', duels: 'off' };
+            : { medals: 'off', cards: 'off', league: 'off', brent: 'off', duels: 'off', stockMarket: 'off' };
         const raw = (config && config.featureFlags && typeof config.featureFlags === 'object')
             ? config.featureFlags
             : {};
@@ -33,6 +36,202 @@ const gamification = {
             if (Object.prototype.hasOwnProperty.call(out, k)) continue;
             const v = String(raw[k] || '').toLowerCase();
             if (this.FEATURE_MODES.includes(v)) out[k] = v;
+        }
+        return out;
+    },
+
+    normalizeStockMarketConfig(raw) {
+        const def = (typeof STOCK_MARKET_CONFIG_DEFAULT !== 'undefined')
+            ? STOCK_MARKET_CONFIG_DEFAULT
+            : {
+                engine: 'mixed',
+                demandWeightPct: 15,
+                demandCapPct: 2.0,
+                selfInvestPolicy: 'forbid',
+                diversificationCapPct: 40,
+                supplyMode: 'unlimited',
+                supplyTotalShares: 1000,
+                duelScale: 'zerosum',
+                feePct: 1.0,
+                minBuysForRanking: 2,
+                minInvestedUsdForRanking: 500
+            };
+        if (!raw || typeof raw !== 'object') return { ...def };
+        const engine = ['mixed', 'fundamentals'].includes(String(raw.engine || '').toLowerCase())
+            ? String(raw.engine).toLowerCase()
+            : def.engine;
+        const parseNum = (v, fallback) => {
+            if (v === null || v === undefined || v === '' || typeof v === 'boolean') return fallback;
+            const n = Number(v);
+            return Number.isFinite(n) ? n : fallback;
+        };
+        const demandWeightPct = Math.max(5, Math.min(30, Math.round(parseNum(raw.demandWeightPct, def.demandWeightPct))));
+        const demandCapPct = Math.max(0.5, Math.min(4.0, Math.round(parseNum(raw.demandCapPct, def.demandCapPct) * 100) / 100));
+        const selfInvestPolicy = ['forbid', 'low', 'std'].includes(String(raw.selfInvestPolicy || '').toLowerCase())
+            ? String(raw.selfInvestPolicy).toLowerCase()
+            : def.selfInvestPolicy;
+        const diversificationCapPct = Math.max(25, Math.min(50, Math.round(parseNum(raw.diversificationCapPct, def.diversificationCapPct))));
+        const supplyMode = ['unlimited', 'limited'].includes(String(raw.supplyMode || '').toLowerCase())
+            ? String(raw.supplyMode).toLowerCase()
+            : def.supplyMode;
+        const supplyTotalShares = Math.max(500, Math.min(10000, Math.round(parseNum(raw.supplyTotalShares, def.supplyTotalShares))));
+        const duelScale = ['zerosum', 'v2173'].includes(String(raw.duelScale || '').toLowerCase())
+            ? String(raw.duelScale).toLowerCase()
+            : def.duelScale;
+        const feePct = Math.max(0, Math.min(3.0, Math.round(parseNum(raw.feePct, def.feePct) * 100) / 100));
+        const minBuysForRanking = Math.max(1, Math.min(10, Math.round(parseNum(raw.minBuysForRanking, def.minBuysForRanking))));
+        const minInvestedUsdForRanking = Math.max(0, Math.min(1000, Math.round(parseNum(raw.minInvestedUsdForRanking, def.minInvestedUsdForRanking) * 100) / 100));
+        return {
+            engine,
+            demandWeightPct,
+            demandCapPct,
+            selfInvestPolicy,
+            diversificationCapPct,
+            supplyMode,
+            supplyTotalShares,
+            duelScale,
+            feePct,
+            minBuysForRanking,
+            minInvestedUsdForRanking
+        };
+    },
+
+    computeStockIpoPrice(igeVal) {
+        const ige = Number.isFinite(Number(igeVal)) ? Number(igeVal) : 50;
+        const raw = 10 + (ige - 50) * 0.12;
+        return Math.round(Math.max(4, Math.min(16, raw)) * 100) / 100;
+    },
+
+    getStockDuelBridgeBonusPct(rank, groupSize = 8, duelScale = 'zerosum') {
+        const r = Math.floor(Number(rank) || 0);
+        if (r <= 0) return 0;
+        const gs = Math.max(1, Math.floor(Number(groupSize) || 8));
+        const isZeroSum = duelScale !== 'v2173';
+        let table;
+        if (gs > 4) {
+            table = isZeroSum ? [4, 2, 1, 0, 0, -1, -2, -4] : [6, 4, 2, 1, 0, 0, -2, -4];
+        } else if (gs === 3) {
+            table = isZeroSum ? [3, 0, -3] : [6, 2, -3];
+        } else {
+            table = isZeroSum ? [3, 1, -1, -3] : [6, 2, 0, -3];
+        }
+        return Number(table[r - 1] ?? 0);
+    },
+
+    computeStockSessionPriceQuote({
+        prevPrice = 10,
+        deltaIgeCore = 0,
+        sanctionDeltaPct = 0,
+        newOrbitaPubs = 0,
+        duelBonusPct = 0,
+        studentBuyUsd = 0,
+        studentSellUsd = 0,
+        studentHeldPreBuy = 0,
+        config = null
+    } = {}) {
+        const cfg = this.normalizeStockMarketConfig(config);
+        const pPrev = Math.max(2, Number(prevPrice) || 10);
+        const dIgeRaw = Number(deltaIgeCore) || 0;
+        const dIgeEff = Math.abs(dIgeRaw) >= 0.05 ? dIgeRaw : 0;
+        const fundPct = dIgeEff * 1.2
+            + (Number(sanctionDeltaPct) || 0)
+            + Math.max(0, Number(newOrbitaPubs) || 0) * 1.5
+            + (Number(duelBonusPct) || 0);
+        let movePct = fundPct;
+        let demandPct = 0;
+        if (cfg.engine === 'mixed') {
+            const bUsd = Math.max(0, Number(studentBuyUsd) || 0);
+            const sUsd = Math.max(0, Number(studentSellUsd) || 0);
+            const totUsd = bUsd + sUsd;
+            const netUsd = bUsd - sUsd;
+            const demW = cfg.demandWeightPct / 100;
+            const demCap = cfg.demandCapPct;
+            if (totUsd > 0) {
+                const normFlow = netUsd / Math.max(500, totUsd);
+                demandPct = Math.max(-demCap, Math.min(demCap, normFlow * demCap));
+            }
+            if (cfg.supplyMode === 'limited' && bUsd > sUsd) {
+                const occ = Math.max(0, Number(studentHeldPreBuy) || 0) / Math.max(1, cfg.supplyTotalShares);
+                if (occ > 0.75) {
+                    const ratio = Math.min(1, (occ - 0.75) / 0.25);
+                    const scarcityBoost = 0.5 + (0.5 * ratio);
+                    demandPct = Math.max(-demCap, Math.min(demCap, demandPct + scarcityBoost));
+                }
+            }
+            movePct = (fundPct * (1 - demW)) + demandPct;
+        }
+        const clampedPct = Math.max(-8, Math.min(8, movePct));
+        const newPrice = Math.round(Math.max(2, pPrev * (1 + clampedPct / 100)) * 100) / 100;
+        return {
+            newPrice,
+            changePct: Math.round(((newPrice - pPrev) / pPrev) * 10000) / 100,
+            fundPct: Math.round(fundPct * 100) / 100,
+            demandPct: Math.round(demandPct * 100) / 100
+        };
+    },
+
+    computeStockBuyMaxAllowed({
+        price = 10,
+        freeCashUsd = 0,
+        netWorthUsd = 1000,
+        currentPosValueUsd = 0,
+        pendingBuyUsd = 0,
+        isOwnCompany = false,
+        config = null
+    } = {}) {
+        const cfg = this.normalizeStockMarketConfig(config);
+        const feeRate = cfg.feePct / 100;
+        const maxPct = isOwnCompany
+            ? (cfg.selfInvestPolicy === 'forbid' ? 0 : (cfg.selfInvestPolicy === 'low' ? 20 : cfg.diversificationCapPct))
+            : cfg.diversificationCapPct;
+        if (maxPct <= 0) {
+            return { maxPct: 0, maxOrderUsd: 0, maxShares: 0, blockedByInsider: true };
+        }
+        const capUsd = (maxPct / 100) * Math.max(1, Number(netWorthUsd) || 1000);
+        const roomUsd = Math.max(0, capUsd - Math.max(0, Number(currentPosValueUsd) || 0) - Math.max(0, Number(pendingBuyUsd) || 0));
+        const maxByCapUsd = roomUsd * (1 + feeRate);
+        const maxOrderUsd = Math.round(Math.max(0, Math.min(Math.max(0, Number(freeCashUsd) || 0), maxByCapUsd)) * 100) / 100;
+        const unitCost = Math.max(0.01, (Number(price) || 10) * (1 + feeRate));
+        const maxShares = Math.floor(maxOrderUsd / unitCost);
+        return { maxPct, maxOrderUsd, maxShares, blockedByInsider: false };
+    },
+
+    allocateProportionalShares(requests, availableShares) {
+        const avail = Math.max(0, Math.floor(Number(availableShares) || 0));
+        const out = {};
+        let totalReq = 0;
+        const list = Array.isArray(requests) ? requests : [];
+        for (const r of list) {
+            const id = String(r.id);
+            const qty = Math.max(0, Math.floor(Number(r.desiredQty) || 0));
+            out[id] = 0;
+            totalReq += qty;
+        }
+        if (avail <= 0 || totalReq <= 0) return out;
+        if (totalReq <= avail) {
+            for (const r of list) out[String(r.id)] = Math.max(0, Math.floor(Number(r.desiredQty) || 0));
+            return out;
+        }
+        let assigned = 0;
+        const rems = [];
+        for (const r of list) {
+            const id = String(r.id);
+            const qty = Math.max(0, Math.floor(Number(r.desiredQty) || 0));
+            if (qty <= 0) continue;
+            const exact = (avail * qty) / totalReq;
+            const base = Math.min(qty, Math.floor(exact));
+            out[id] = base;
+            assigned += base;
+            rems.push({ id, rem: exact - base, qty, createdAt: Number(r.createdAt) || 0 });
+        }
+        let leftover = avail - assigned;
+        rems.sort((a, b) => (b.rem - a.rem) || (a.createdAt - b.createdAt) || (a.id < b.id ? -1 : (a.id > b.id ? 1 : 0)));
+        for (const item of rems) {
+            if (leftover <= 0) break;
+            if (out[item.id] < item.qty) {
+                out[item.id] += 1;
+                leftover -= 1;
+            }
         }
         return out;
     },

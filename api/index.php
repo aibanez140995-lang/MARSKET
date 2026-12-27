@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.77
+// Versión: v2.1.78
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -10,6 +10,7 @@ require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/gamification.php';
 require_once __DIR__ . '/contracts.php';
 require_once __DIR__ . '/peer_eval.php';
+require_once __DIR__ . '/stock_market.php';
 
 // 1. Configuración de Cabeceras Globales y CORS
 header('Content-Type: application/json; charset=utf-8');
@@ -903,6 +904,42 @@ function verifySession(?PDO $pdo = null): array {
                 'isAdmin' => false,
                 'stamp' => (int)($claims['stamp'] ?? 1)
             ];
+        }
+        if ($typ === 'G') {
+            $guestId = preg_replace('/[^A-Za-z0-9_-]/', '', (string)($claims['guestId'] ?? ''));
+            $tver = (int)($claims['tver'] ?? 0);
+            if ($guestId === '' || $tver < 1) {
+                return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
+            }
+            try {
+                if (function_exists('ensureStockMarketTablesServer')) {
+                    ensureStockMarketTablesServer($pdo);
+                }
+                $stG = $pdo->prepare("SELECT id, code, alias, active, revoked_at, token_version FROM stock_guests WHERE id = :id");
+                $stG->execute([':id' => $guestId]);
+                $rowG = $stG->fetch();
+                $stG->closeCursor();
+                if (!$rowG || empty($rowG['active']) || !empty($rowG['revoked_at']) || (int)($rowG['token_version'] ?? 0) !== $tver) {
+                    return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
+                }
+                return [
+                    'authorized' => false,
+                    'isCoordinator' => false,
+                    'isTeacher' => false,
+                    'isStudent' => false,
+                    'isVip' => false,
+                    'isStockGuest' => true,
+                    'guestId' => (string)$rowG['id'],
+                    'guestCode' => (string)$rowG['code'],
+                    'guestAlias' => (string)$rowG['alias'],
+                    'role' => 'STOCK_GUEST',
+                    'coId' => null,
+                    'isAdmin' => false,
+                    'stamp' => $tver
+                ];
+            } catch (\Throwable $e) {
+                return ['authorized' => false, 'isCoordinator' => false, 'role' => null, 'isAdmin' => false];
+            }
         }
         if ($typ === 'S') {
             $coId = (string)($claims['coId'] ?? '');
@@ -3036,6 +3073,7 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
                 $co['hasActiveAuxiliar'] = hasActiveAuxiliarForCompanyServer($co, (string)$cid);
                 unset($co['authVault'], $co['roles'], $co['accessCode']);
                 unset($co['myPeerEvalSubmittedPhases']);
+                unset($co['myStockMarketSummary']);
                 $medalsOnForCo = isFeatureEnabledServer('medals', $state, $co, (string)$cid);
                 $co['medalsCount'] = $medalsOnForCo ? countActiveAchievementsForCompanyServer($state, $co, (string)$cid) : 0;
                 if (!$includeContestDraft) {
@@ -3187,6 +3225,7 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
         unset($state['securityIncidents']);
     }
     unset($state['_peerEvaluationsBackup']);
+    unset($state['_stockMarketBackup']);
     if (!$includeTeacherPrivate) {
         if (isset($state['config']['phaseAnnouncement']) && is_array($state['config']['phaseAnnouncement'])) {
             $ann = $state['config']['phaseAnnouncement'];
@@ -5509,7 +5548,7 @@ try {
             $annImg = $subStrSafe($annImg, 500);
 
             $cleanHighlights = [];
-            $validReqFeatures = ['', 'medals', 'cards', 'league', 'brent'];
+            $validReqFeatures = ['', 'medals', 'cards', 'league', 'brent', 'duels', 'stockMarket'];
             if (isset($rawAnn['highlights']) && is_array($rawAnn['highlights'])) {
                 foreach ($rawAnn['highlights'] as $hItem) {
                     if (!is_array($hItem)) continue;
@@ -6240,6 +6279,135 @@ try {
     }
 
     // -------------------------------------------------------------------------
+    // A0c5. ENDPOINTS ATÓMICOS: BOLSA DE FASE III (/api/stock/* y /api/admin/stock-market)
+    // -------------------------------------------------------------------------
+    if ($endpoint === 'stock/overview') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'GET') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $authStk = verifySession($pdo);
+        $reqScope = isset($_GET['scope']) && is_string($_GET['scope']) ? $_GET['scope'] : null;
+        $nowStk = (int)round(microtime(true) * 1000);
+        $resStk = getStockMarketOverviewServer($pdo, $authStk, $reqScope, $nowStk);
+        header('Cache-Control: private, no-cache');
+        header('Vary: X-Marsket-Auth');
+        http_response_code((int)($resStk['status'] ?? 200));
+        echo json_encode($resStk, JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if ($endpoint === 'stock/toggle') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $authStk = verifySession($pdo);
+        $stkBody = decodeJsonArray($rawInput);
+        $nowStk = (int)round(microtime(true) * 1000);
+        beginImmediateTx($pdo);
+        $resStk = toggleStockAdvancedModeServer($pdo, $authStk, $stkBody, $nowStk);
+        if (empty($resStk['ok'])) rollbackQuietly($pdo);
+        else {
+            try {
+                $pdo->prepare("UPDATE state_meta SET shared_updated_at = MAX(shared_updated_at + 1, :su) WHERE id = 'current'")
+                    ->execute([':su' => $nowStk]);
+            } catch (\Throwable $e) {}
+            commitTx($pdo);
+        }
+        header('Cache-Control: private, no-cache');
+        header('Vary: X-Marsket-Auth');
+        http_response_code((int)($resStk['status'] ?? 200));
+        echo json_encode($resStk, JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if ($endpoint === 'stock/order') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $authStk = verifySession($pdo);
+        $stkBody = decodeJsonArray($rawInput);
+        $nowStk = (int)round(microtime(true) * 1000);
+        beginImmediateTx($pdo);
+        $resStk = placeStockOrderServer($pdo, $authStk, $stkBody, $nowStk);
+        if (empty($resStk['ok'])) rollbackQuietly($pdo);
+        else {
+            try {
+                $pdo->prepare("UPDATE state_meta SET shared_updated_at = MAX(shared_updated_at + 1, :su) WHERE id = 'current'")
+                    ->execute([':su' => $nowStk]);
+            } catch (\Throwable $e) {}
+            commitTx($pdo);
+        }
+        header('Cache-Control: private, no-cache');
+        header('Vary: X-Marsket-Auth');
+        http_response_code((int)($resStk['status'] ?? 200));
+        echo json_encode($resStk, JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if ($endpoint === 'stock/cancel-order') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $authStk = verifySession($pdo);
+        $stkBody = decodeJsonArray($rawInput);
+        $nowStk = (int)round(microtime(true) * 1000);
+        beginImmediateTx($pdo);
+        $resStk = cancelStockOrderServer($pdo, $authStk, $stkBody, $nowStk);
+        if (empty($resStk['ok'])) rollbackQuietly($pdo);
+        else {
+            try {
+                $pdo->prepare("UPDATE state_meta SET shared_updated_at = MAX(shared_updated_at + 1, :su) WHERE id = 'current'")
+                    ->execute([':su' => $nowStk]);
+            } catch (\Throwable $e) {}
+            commitTx($pdo);
+        }
+        header('Cache-Control: private, no-cache');
+        header('Vary: X-Marsket-Auth');
+        http_response_code((int)($resStk['status'] ?? 200));
+        echo json_encode($resStk, JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if ($endpoint === 'admin/stock-market') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $authStk = verifySession($pdo);
+        $stkBody = decodeJsonArray($rawInput);
+        $nowStk = (int)round(microtime(true) * 1000);
+        beginImmediateTx($pdo);
+        $resStk = adminStockMarketActionServer($pdo, $authStk, $stkBody, $nowStk);
+        if (empty($resStk['ok'])) rollbackQuietly($pdo);
+        else {
+            try {
+                $pdo->prepare("UPDATE state_meta SET shared_updated_at = MAX(shared_updated_at + 1, :su) WHERE id = 'current'")
+                    ->execute([':su' => $nowStk]);
+            } catch (\Throwable $e) {}
+            commitTx($pdo);
+        }
+        header('Cache-Control: private, no-cache');
+        header('Vary: X-Marsket-Auth');
+        http_response_code((int)($resStk['status'] ?? 200));
+        echo json_encode($resStk, JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // -------------------------------------------------------------------------
     // A. ENDPOINT: /api/state
     // -------------------------------------------------------------------------
     if ($endpoint === 'state') {
@@ -6300,8 +6468,12 @@ try {
                         $bkPeerEvalRows = (isset($decodedBackup['_peerEvaluationsBackup']) && is_array($decodedBackup['_peerEvaluationsBackup']))
                             ? $decodedBackup['_peerEvaluationsBackup']
                             : exportPeerEvaluationsBackupServer($pdo);
+                        $bkStockMarket = (isset($decodedBackup['_stockMarketBackup']) && is_array($decodedBackup['_stockMarketBackup']))
+                            ? $decodedBackup['_stockMarketBackup']
+                            : exportStockMarketBackupServer($pdo);
                         $outBackup = sanitizeStateForClient($decodedBackup, true, true);
                         $outBackup['_peerEvaluationsBackup'] = $bkPeerEvalRows;
+                        $outBackup['_stockMarketBackup'] = $bkStockMarket;
                         echo json_encode($outBackup, JSON_UNESCAPED_UNICODE);
                     } else {
                         echo json_encode(['status' => 'corrupt']);
@@ -6328,10 +6500,11 @@ try {
             $isCoordReader = !empty($readAuth['isCoordinator']);
             $isTeacherReader = $isCoordReader || !empty($readAuth['isTeacher']) || !empty($readAuth['isAdmin']);
             $isVipReader = !empty($readAuth['isVip']);
-            $isStudentReader = !$isTeacherReader && !$isVipReader && !empty($readAuth['isStudent']) && !empty($readAuth['coId']);
+            $isStockGuestReader = !empty($readAuth['isStockGuest']);
+            $isStudentReader = !$isTeacherReader && !$isVipReader && !$isStockGuestReader && !empty($readAuth['isStudent']) && !empty($readAuth['coId']);
             $studentReaderCoId = $isStudentReader ? (string)$readAuth['coId'] : '';
             $studentReaderRole = $isStudentReader ? normalizeStudentRawRoleServer((string)($readAuth['role'] ?? '')) : '';
-            $readerScope = $isCoordReader ? 'coord' : ($isTeacherReader ? 'teacher' : ($isVipReader ? 'vip' : ($isStudentReader ? ('student_' . $studentReaderCoId . ($studentReaderRole !== '' ? ('_' . $studentReaderRole) : '')) : 'pub')));
+            $readerScope = $isCoordReader ? 'coord' : ($isTeacherReader ? 'teacher' : ($isVipReader ? 'vip' : ($isStockGuestReader ? 'stock_guest' : ($isStudentReader ? ('student_' . $studentReaderCoId . ($studentReaderRole !== '' ? ('_' . $studentReaderRole) : '')) : 'pub'))));
 
             // Mitigación de Ancho de Banda con ETag y HTTP 304 usando state_meta (0 bytes si versión, config.updatedAt, sharedUpdatedAt y nivel de lector coinciden)
             $metaEtag = readStateMeta($pdo);
@@ -6435,7 +6608,7 @@ try {
                 $ffRaw = normalizeFeatureFlagsServer($decoded['config']['featureFlags'] ?? []);
                 $needCardMetrics = $isCoordReader || ($ffRaw['cards'] !== 'off' || $ffRaw['league'] !== 'off' || $ffRaw['medals'] !== 'off' || $ffRaw['duels'] !== 'off');
                 $allCardMetrics = $needCardMetrics ? computeAllCardMetricsServer($pdo, $decoded) : [];
-                if ($isVipReader) {
+                if ($isVipReader || $isStockGuestReader) {
                     $rawVipNews = is_array($decoded['news'] ?? null) ? $decoded['news'] : (is_array($decoded['officialNews'] ?? null) ? $decoded['officialNews'] : []);
                     $vipNews = array_values(array_filter($rawVipNews, function ($it) {
                         return is_array($it) && strtoupper((string)($it['status'] ?? 'PUBLISHED')) !== 'DRAFT';
@@ -6750,6 +6923,12 @@ try {
                     }
                     if ($viewerCoArr !== null && isset($sanitized['companies'][$studentReaderCoId]) && is_array($sanitized['companies'][$studentReaderCoId])) {
                         $sanitized['companies'][$studentReaderCoId]['myPeerEvalSubmittedPhases'] = getMyPeerEvalSubmittedPhasesServer($pdo, $studentReaderCoId, $studentReaderRole);
+                        if (isFeatureEnabledServer('stockMarket', $decoded, $viewerCoArr, $studentReaderCoId)) {
+                            $stkSum = getMyStudentStockSummaryServer($pdo, $decoded, $studentReaderCoId, $studentReaderRole, (int)round(microtime(true) * 1000));
+                            if ($stkSum !== null) {
+                                $sanitized['companies'][$studentReaderCoId]['myStockMarketSummary'] = $stkSum;
+                            }
+                        }
                         $ownCardsOn = isFeatureEnabledServer('cards', $decoded, $viewerCoArr, $studentReaderCoId)
                             || isFeatureEnabledServer('league', $decoded, $viewerCoArr, $studentReaderCoId)
                             || isFeatureEnabledServer('medals', $decoded, $viewerCoArr, $studentReaderCoId);
@@ -6808,7 +6987,7 @@ try {
                 foreach ($payload['companies'] as &$stripCo) {
                     if (is_array($stripCo)) {
             unset($stripCo['cardMetrics'], $stripCo['myHrReceipts']);
-            unset($stripCo['myPeerEvalSubmittedPhases'], $stripCo['hasActiveAuxiliar']);
+            unset($stripCo['myPeerEvalSubmittedPhases'], $stripCo['hasActiveAuxiliar'], $stripCo['myStockMarketSummary']);
         }
                 }
                 unset($stripCo);
@@ -6951,6 +7130,43 @@ try {
                     exit;
                 }
 
+                if (preg_match('/^PROF-[0-9A-Z]{4,8}$/', $code) === 1) {
+                    try {
+                        if (function_exists('ensureStockMarketTablesServer')) {
+                            ensureStockMarketTablesServer($pdo);
+                        }
+                        $stGv = $pdo->prepare("SELECT id, code, alias, active, revoked_at FROM stock_guests WHERE UPPER(code) = :code");
+                        $stGv->execute([':code' => $code]);
+                        $gRowV = $stGv->fetch();
+                        $stGv->closeCursor();
+                        if ($gRowV && !empty($gRowV['active']) && empty($gRowV['revoked_at'])) {
+                            $stFlagQ = $pdo->query("SELECT json_extract(data, '$.config.featureFlags.stockMarket') FROM state WHERE id = 'current'");
+                            $smFlagV = strtolower(trim((string)($stFlagQ ? $stFlagQ->fetchColumn() : 'off')));
+                            if ($stFlagQ) $stFlagQ->closeCursor();
+                            if ($smFlagV !== 'all') {
+                                http_response_code(403);
+                                echo json_encode(['error' => 'STOCK_GUEST_DISABLED', 'message' => 'La Bolsa de la promoción no está abierta todavía.'], JSON_UNESCAPED_UNICODE);
+                                exit;
+                            }
+                            recordLoginAttempt($pdo, $rlKeyVC, true);
+                            echo json_encode([
+                                'matchedCoId' => 'stock_guest:' . (string)$gRowV['id'],
+                                'isStockGuest' => true,
+                                'companyMeta' => [
+                                    'hasAux' => false,
+                                    'isVip' => false,
+                                    'isStockGuest' => true,
+                                    'guestId' => (string)$gRowV['id'],
+                                    'guestCode' => (string)$gRowV['code'],
+                                    'guestAlias' => (string)$gRowV['alias'],
+                                    'name' => 'Invitado Bolsa · ' . (string)$gRowV['alias']
+                                ]
+                            ], JSON_UNESCAPED_UNICODE);
+                            exit;
+                        }
+                    } catch (\Throwable $e) {}
+                }
+
                 recordLoginAttempt($pdo, $rlKeyVC, false);
                 http_response_code(404);
                 echo json_encode(['error' => 'Company code not found']);
@@ -6983,6 +7199,55 @@ try {
                         'companyName' => 'Órbita. · Lector VIP',
                         'authStamp' => 1,
                         'token' => $verified ? issueSignedSessionToken($pdo, ['typ' => 'V', 'coId' => 'vip_reader', 'role' => 'VIP_READER', 'stamp' => 1]) : null
+                    ], JSON_UNESCAPED_UNICODE);
+                    exit;
+                }
+
+                if (strpos($coId, 'stock_guest:') === 0 && $role === 'STOCK_GUEST') {
+                    $guestId = substr($coId, strlen('stock_guest:'));
+                    if (preg_match('/^[A-Za-z0-9_-]{3,40}$/', $guestId) !== 1 || preg_match('/^\d{4}$/', $pinAttempt) !== 1) {
+                        http_response_code(400);
+                        echo json_encode(['verified' => false, 'error' => 'INVALID_CREDENTIALS_PARAMS'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $rlKeyG = 'G:' . $guestId . ':' . ($_SERVER['REMOTE_ADDR'] ?? '');
+                    if (!checkLoginRateLimit($pdo, $rlKeyG)) {
+                        http_response_code(429);
+                        echo json_encode(['verified' => false, 'error' => 'TOO_MANY_ATTEMPTS', 'message' => 'Demasiados intentos fallidos. Espera 5 minutos.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $stFlagG = $pdo->query("SELECT json_extract(data, '$.config.featureFlags.stockMarket') FROM state WHERE id = 'current'");
+                    $smFlagG = strtolower(trim((string)($stFlagG ? $stFlagG->fetchColumn() : 'off')));
+                    if ($stFlagG) $stFlagG->closeCursor();
+                    if ($smFlagG !== 'all') {
+                        http_response_code(403);
+                        echo json_encode(['verified' => false, 'error' => 'STOCK_DISABLED', 'message' => 'La Bolsa de la promoción no está abierta todavía.'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    if (function_exists('ensureStockMarketTablesServer')) {
+                        ensureStockMarketTablesServer($pdo);
+                    }
+                    $stGLogin = $pdo->prepare("SELECT id, code, alias, pin_hash, active, revoked_at, token_version FROM stock_guests WHERE id = :id");
+                    $stGLogin->execute([':id' => $guestId]);
+                    $gRow = $stGLogin->fetch();
+                    $stGLogin->closeCursor();
+                    $verified = ($gRow && !empty($gRow['active']) && empty($gRow['revoked_at']) && password_verify($pinAttempt, (string)($gRow['pin_hash'] ?? '')));
+                    recordLoginAttempt($pdo, $rlKeyG, $verified);
+                    if (!$verified) {
+                        http_response_code(401);
+                        echo json_encode(['verified' => false, 'error' => 'INVALID_PIN'], JSON_UNESCAPED_UNICODE);
+                        exit;
+                    }
+                    $tver = (int)($gRow['token_version'] ?? 1);
+                    echo json_encode([
+                        'verified' => true,
+                        'isStockGuest' => true,
+                        'guestId' => (string)$gRow['id'],
+                        'guestCode' => (string)$gRow['code'],
+                        'guestAlias' => (string)$gRow['alias'],
+                        'companyName' => 'Invitado Bolsa · ' . (string)$gRow['alias'],
+                        'authStamp' => $tver,
+                        'token' => issueSignedSessionToken($pdo, ['typ' => 'G', 'guestId' => (string)$gRow['id'], 'role' => 'STOCK_GUEST', 'tver' => $tver])
                     ], JSON_UNESCAPED_UNICODE);
                     exit;
                 }
@@ -7254,6 +7519,7 @@ try {
                     $bkPayloadArr = json_decode($row['data'], true);
                     if (is_array($bkPayloadArr)) {
                         $bkPayloadArr['_peerEvaluationsBackup'] = exportPeerEvaluationsBackupServer($pdo);
+                        $bkPayloadArr['_stockMarketBackup'] = exportStockMarketBackupServer($pdo);
                         $bkJsonToStore = json_encode($bkPayloadArr, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                     } else {
                         $bkJsonToStore = $row['data'];
@@ -7312,6 +7578,8 @@ try {
                 }
                 $bkPeerEvalRows = (isset($bkData['_peerEvaluationsBackup']) && is_array($bkData['_peerEvaluationsBackup'])) ? $bkData['_peerEvaluationsBackup'] : null;
                 unset($bkData['_peerEvaluationsBackup']);
+                $bkStockMarket = (isset($bkData['_stockMarketBackup']) && is_array($bkData['_stockMarketBackup'])) ? $bkData['_stockMarketBackup'] : null;
+                unset($bkData['_stockMarketBackup']);
                 $nowMs = round(microtime(true) * 1000);
                 // Preservar credenciales maestras vigentes (PINs docentes y authVault de empresas) al restaurar backup nativo
                 if (!empty($currData['config']['teachers']) && is_array($currData['config']['teachers'])) {
@@ -7372,6 +7640,9 @@ try {
                 if (is_array($bkPeerEvalRows)) {
                     restorePeerEvaluationsBackupServer($pdo, $bkPeerEvalRows);
                 }
+                if (is_array($bkStockMarket)) {
+                    restoreStockMarketBackupServer($pdo, $bkStockMarket);
+                }
                 commitTx($pdo);
                 echo json_encode([
                     'success' => true,
@@ -7390,6 +7661,14 @@ try {
                 echo json_encode([
                     'error' => 'VIP_READONLY',
                     'message' => 'El acceso VIP-0000 es exclusivamente de lectura del periódico.'
+                ], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            if (!empty($auth['isStockGuest'])) {
+                http_response_code(403);
+                echo json_encode([
+                    'error' => 'STOCK_GUEST_READONLY',
+                    'message' => 'El perfil invitado de Bolsa solo puede operar en Bolsa y leer Órbita.'
                 ], JSON_UNESCAPED_UNICODE);
                 exit;
             }
@@ -7448,6 +7727,13 @@ try {
                 }
             }
             unset($payload['_peerEvaluationsBackup']);
+            $uploadedStockMarket = null;
+            if (isset($payload['_stockMarketBackup']) && is_array($payload['_stockMarketBackup'])) {
+                if ($isRestoreBackup) {
+                    $uploadedStockMarket = $payload['_stockMarketBackup'];
+                }
+            }
+            unset($payload['_stockMarketBackup']);
             if ($isRestoreBackup) {
                 unset($payload['action']);
                 // Preservar credenciales maestras si el backup estaba sanitizado o traía PINs desactualizados
@@ -8646,6 +8932,10 @@ try {
                     else unset($incCfg['peerEvalPhaseUpdatedAt']);
                     if (array_key_exists('autoLateSanctions', $currCfg)) $incCfg['autoLateSanctions'] = $currCfg['autoLateSanctions'];
                     else unset($incCfg['autoLateSanctions']);
+                    if (array_key_exists('stockMarket', $currCfg)) $incCfg['stockMarket'] = $currCfg['stockMarket'];
+                    else unset($incCfg['stockMarket']);
+                    if (array_key_exists('stockMarketUpdatedAt', $currCfg)) $incCfg['stockMarketUpdatedAt'] = $currCfg['stockMarketUpdatedAt'];
+                    else unset($incCfg['stockMarketUpdatedAt']);
                 } else {
                     $srvPeUpd = (int)($currCfg['peerEvalPhaseUpdatedAt'] ?? 0);
                     $incPeUpd = (int)($incCfg['peerEvalPhaseUpdatedAt'] ?? 0);
@@ -8675,6 +8965,15 @@ try {
                     } else {
                         $incCfg['duelWindows'] = normalizeDuelWindowsServer($incCfg['duelWindows'] ?? ($currCfg['duelWindows'] ?? []));
                         if ($incDwUpd > 0) $incCfg['duelWindowsUpdatedAt'] = $incDwUpd;
+                    }
+                    $srvSmUpd = (int)($currCfg['stockMarketUpdatedAt'] ?? 0);
+                    $incSmUpd = (int)($incCfg['stockMarketUpdatedAt'] ?? 0);
+                    if ($srvSmUpd > 0 && $incSmUpd < $srvSmUpd) {
+                        if (array_key_exists('stockMarket', $currCfg)) $incCfg['stockMarket'] = $currCfg['stockMarket'];
+                        $incCfg['stockMarketUpdatedAt'] = $srvSmUpd;
+                    } elseif (array_key_exists('stockMarket', $incCfg) || array_key_exists('stockMarket', $currCfg)) {
+                        $incCfg['stockMarket'] = normalizeStockMarketConfigServer($incCfg['stockMarket'] ?? ($currCfg['stockMarket'] ?? []));
+                        if ($incSmUpd > 0) $incCfg['stockMarketUpdatedAt'] = $incSmUpd;
                     }
                     $srvCpUpd = (int)($currCfg['currentPhaseUpdatedAt'] ?? 0);
                     $incCpUpd = (int)($incCfg['currentPhaseUpdatedAt'] ?? 0);
@@ -8859,6 +9158,7 @@ try {
                         try {
                             $pdo->prepare("DELETE FROM peer_evaluations WHERE company_id = :cid")->execute([':cid' => $delCid]);
                         } catch (\Exception $e) {}
+                        handleDeletedCompanyInStockMarketServer($pdo, (string)$delCid, (int)round(microtime(true) * 1000));
                     }
                 }
                 if (!empty($allDeletedCompanyIds)) {
@@ -9949,6 +10249,9 @@ try {
                 if ($uploadedPeerEvalRows !== null) {
                     restorePeerEvaluationsBackupServer($pdo, $uploadedPeerEvalRows);
                 }
+                if ($uploadedStockMarket !== null) {
+                    restoreStockMarketBackupServer($pdo, $uploadedStockMarket);
+                }
             }
             commitTx($pdo);
 
@@ -9962,6 +10265,7 @@ try {
                     if ($bkAgeSec >= 86400) {
                         $bkPayloadFull = $payload;
                         $bkPayloadFull['_peerEvaluationsBackup'] = exportPeerEvaluationsBackupServer($pdo);
+                        $bkPayloadFull['_stockMarketBackup'] = exportStockMarketBackupServer($pdo);
                         $bkJsonFull = json_encode($bkPayloadFull, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                         $bkIns = $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES (:id, :data, CURRENT_TIMESTAMP)");
                         $bkIns->execute([':id' => 'backup_daily', ':data' => $bkJsonFull]);
@@ -17384,6 +17688,7 @@ try {
             try {
                 $pdo->exec("DELETE FROM peer_evaluations");
             } catch (\Throwable $e) {}
+            purgeAllStockMarketServer($pdo);
             commitTx($pdo);
 
             echo json_encode([
@@ -18358,6 +18663,7 @@ try {
         try {
             $pdo->prepare("DELETE FROM peer_evaluations WHERE company_id = :cid")->execute([':cid' => $targetCid]);
         } catch (\Throwable $e) {}
+        purgeTestStockMarketServer($pdo);
         try {
             $pdo->prepare("DELETE FROM moderation_alerts WHERE team_id = :cid")->execute([':cid' => $targetCid]);
         } catch (\Throwable $e) {}
@@ -18975,7 +19281,7 @@ try {
 
         if ($endpoint === 'news/view' && $method === 'POST') {
             $vAuth = verifySession($pdo);
-            if (empty($vAuth['authorized']) && empty($vAuth['isVip']) && empty($vAuth['isStudent']) && empty($vAuth['isTeacher'])) {
+            if (empty($vAuth['authorized']) && empty($vAuth['isVip']) && empty($vAuth['isStockGuest']) && empty($vAuth['isStudent']) && empty($vAuth['isTeacher'])) {
                 http_response_code(401);
                 echo json_encode(['error' => 'SESSION_REQUIRED']);
                 exit;
@@ -19007,7 +19313,7 @@ try {
             }
             $nowSec = time();
             $curReadPh = is_array($stNewsArr) ? getCurrentPhaseServer($stNewsArr) : getCurrentPhaseServer([]);
-            $isVipViewer = !empty($vAuth['isVip']) || strtoupper((string)($vAuth['role'] ?? '')) === 'VIP_READER';
+            $isVipViewer = !empty($vAuth['isVip']) || !empty($vAuth['isStockGuest']) || strtoupper((string)($vAuth['role'] ?? '')) === 'VIP_READER';
             $vipInc = $isVipViewer ? 1 : 0;
             $stmtV = $pdo->prepare("
                 INSERT INTO news_views (article_id, views, vip_views, updated_at)
@@ -19126,7 +19432,7 @@ try {
 
         if ($endpoint === 'news/wire') {
             $wAuth = verifySession($pdo);
-            if (empty($wAuth['authorized']) && empty($wAuth['isStudent']) && empty($wAuth['isVip']) && empty($wAuth['isTeacher'])) {
+            if (empty($wAuth['authorized']) && empty($wAuth['isStudent']) && empty($wAuth['isVip']) && empty($wAuth['isStockGuest']) && empty($wAuth['isTeacher'])) {
                 http_response_code(401);
                 echo json_encode(['error' => 'SESSION_REQUIRED', 'message' => 'Sesión requerida para consultar el teletipo de Órbita.'], JSON_UNESCAPED_UNICODE);
                 exit;
@@ -19330,7 +19636,7 @@ try {
 
         if ($endpoint === 'news/article') {
             $aAuth = verifySession($pdo);
-            if (empty($aAuth['authorized']) && empty($aAuth['isStudent']) && empty($aAuth['isVip']) && empty($aAuth['isTeacher'])) {
+            if (empty($aAuth['authorized']) && empty($aAuth['isStudent']) && empty($aAuth['isVip']) && empty($aAuth['isStockGuest']) && empty($aAuth['isTeacher'])) {
                 http_response_code(401);
                 echo json_encode(['error' => 'SESSION_REQUIRED']);
                 exit;

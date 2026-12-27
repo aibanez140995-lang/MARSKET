@@ -991,20 +991,20 @@ const ui = {
     },
 
     isTechEngineeringRole(co = null) {
-        if (!state.user || state.user.admin || state.user.isVip) return false;
+        if (!state.user || state.user.admin || state.user.isVip || state.user.isStockGuest) return false;
         const targetCo = co || state.data?.companies?.[state.user.coId];
         return this.getEffectiveRole(targetCo) === 'TECNICO';
     },
 
     isOpsHubRole(co = null) {
-        if (!state.user || state.user.admin || state.user.isVip) return false;
+        if (!state.user || state.user.admin || state.user.isVip || state.user.isStockGuest) return false;
         const targetCo = co || state.data?.companies?.[state.user.coId];
         const eff = this.getEffectiveRole(targetCo);
         return eff === 'OPERACIONES_IA' || eff === 'OPERACIONES';
     },
 
     isMarketingHubRole(co = null) {
-        if (!state.user || state.user.admin || state.user.isVip) return false;
+        if (!state.user || state.user.admin || state.user.isVip || state.user.isStockGuest) return false;
         const targetCo = co || state.data?.companies?.[state.user.coId];
         return this.getEffectiveRole(targetCo) === 'MARKETING';
     },
@@ -1031,7 +1031,7 @@ const ui = {
     },
 
     renderAuxParityPill(co) {
-        if (!state.user || state.user.admin || state.user.isVip) return '';
+        if (!state.user || state.user.admin || state.user.isVip || state.user.isStockGuest) return '';
         if (state.user.role !== 'AUXILIAR') return '';
         const openAuxVotes = (co?.votingMotions || []).filter(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes['AUXILIAR'])).length;
         const voteBtnHtml = openAuxVotes > 0
@@ -1336,6 +1336,15 @@ const ui = {
             this._pendingAnchorId = null;
             markScrollReset('news');
             this.current = 'news';
+            this.currentSubView = null;
+            this.render();
+            return;
+        }
+        if (state.user?.isStockGuest) {
+            this._pendingAnchorId = null;
+            const guestView = view === 'news' ? 'news' : 'stock';
+            markScrollReset(guestView);
+            this.current = guestView;
             this.currentSubView = null;
             this.render();
             return;
@@ -3606,7 +3615,7 @@ const ui = {
     },
 
     _getSeenWelcomeKey() {
-        if (!state.user || state.user.isVip) return '';
+        if (!state.user || state.user.isVip || state.user.isStockGuest) return '';
         if (state.user.admin) {
             return `marsket_seen_welcome_teacher_${String(state.user.role || 'DOCENTE').trim().toUpperCase()}`;
         }
@@ -4156,7 +4165,7 @@ const ui = {
     },
 
     modalChangelog() {
-        if (state.user && state.user.isVip) return;
+        if (state.user && (state.user.isVip || state.user.isStockGuest)) return;
         const logs = typeof APP_CHANGELOG !== 'undefined' ? APP_CHANGELOG : [];
         const activeAnn = this.getActivePhaseAnnouncementForUser ? this.getActivePhaseAnnouncementForUser() : null;
         let html = `<div class="space-y-4 font-mono text-xs">`;
@@ -4258,7 +4267,7 @@ const ui = {
     },
 
     showGuide(defaultRole = null) {
-        if (state.user && state.user.isVip) return;
+        if (state.user && (state.user.isVip || state.user.isStockGuest)) return;
         if (state.user && !state.user.admin) {
             const co = state.data?.companies?.[state.user.coId] || null;
             const rawEff = (this.getEffectiveRole && co) ? this.getEffectiveRole(co) : state.user.role;
@@ -4577,7 +4586,7 @@ const ui = {
     },
 
     handleHudSuggClick() {
-        if (state.user && state.user.isVip) return;
+        if (state.user && (state.user.isVip || state.user.isStockGuest)) return;
         if (state.user && state.user.admin && state.user.role && String(state.user.role).startsWith('COORD')) {
             this.current = 'admin';
             this.adminMode = 'coord';
@@ -5624,7 +5633,7 @@ const ui = {
     },
 
     updateBadges() {
-        if (!state.user || state.user.isVip) return;
+        if (!state.user || state.user.isVip || state.user.isStockGuest) return;
 
         if (state.user.admin) {
             const isCoord = state.user.role && String(state.user.role).startsWith('COORD');
@@ -6125,6 +6134,35 @@ const ui = {
                 miniLogo.classList.add('hidden');
                 miniLogo.innerHTML = '';
             }
+        } else if (state.user.isStockGuest) {
+            if (hudHeaderEl) delete hudHeaderEl.dataset.hudMode;
+            if (hudTopRowEl) { hudTopRowEl.classList.remove('flex-nowrap', 'sm:flex-wrap'); hudTopRowEl.classList.add('flex-wrap'); }
+            if (brandBlockEl) { brandBlockEl.classList.remove('hidden'); brandBlockEl.classList.add('flex'); }
+            if (studentChipEl) { studentChipEl.classList.add('hidden'); studentChipEl.classList.remove('flex'); }
+            if (btnGearEl) { btnGearEl.classList.add('hidden'); btnGearEl.classList.remove('flex'); }
+            if (gearPopoverEl) gearPopoverEl.classList.add('hidden');
+            if (btnCalmEl) { btnCalmEl.classList.remove('hidden'); btnCalmEl.classList.add('flex'); }
+            if (btnZoomEl) { btnZoomEl.classList.remove('hidden'); btnZoomEl.classList.add('flex'); }
+            if(tacticalRow) tacticalRow.classList.remove('hidden');
+            if(phaseBadgeEl) phaseBadgeEl.classList.add('hidden');
+            if(sandboxBadgeEl) {
+                sandboxBadgeEl.classList.add('hidden');
+                sandboxBadgeEl.innerText = '';
+            }
+            if(balEl) balEl.classList.add('hidden');
+            if(btnIaEl) btnIaEl.classList.add('hidden');
+            if(cloudEl) cloudEl.classList.add('hidden');
+            if(mobileMoreBtn) mobileMoreBtn.classList.add('hidden');
+            if(vipExitBtn) { vipExitBtn.classList.remove('hidden'); vipExitBtn.classList.add('flex'); }
+            if(infoEl) {
+                const gDisp = state.user.guestAlias || state.user.guestCode || 'INVITADO';
+                infoEl.innerText = `Bolsa · ${gDisp}`;
+                infoEl.title = 'Acceso invitado externo: Bolsa Claustro y lectura de Órbita.';
+            }
+            if(miniLogo) {
+                miniLogo.classList.add('hidden');
+                miniLogo.innerHTML = '';
+            }
         } else if (state.user.admin) {
             if (hudHeaderEl) hudHeaderEl.dataset.hudMode = 'admin';
             if (hudTopRowEl) { hudTopRowEl.classList.remove('flex-wrap'); hudTopRowEl.classList.add('flex-nowrap', 'sm:flex-wrap'); }
@@ -6282,6 +6320,11 @@ const ui = {
                 if (canOpenLeague) {
                     leagueNavTab.textContent = canOpenLeagueOnly ? '🏆 Liga' : '⚔️ Duelos';
                 }
+            }
+            const stockNavTab = document.getElementById('nav-tab-stock');
+            if (stockNavTab) {
+                const showStockTab = typeof this.isStudentStockShortcutActive === 'function' && this.isStudentStockShortcutActive(co, state.user.coId);
+                stockNavTab.classList.toggle('hidden', !showStockTab);
             }
             if (studentChipEl && co) {
                 const effRoleChip = this.getEffectiveRole(co);
@@ -6441,6 +6484,14 @@ const ui = {
         const gearOfflineDot = document.getElementById('hud-gear-offline-dot');
         if (gearOfflineDot) gearOfflineDot.classList.toggle('hidden', !state._hasUnsyncedChanges && Boolean(state.isCloudOnline));
         const needsRetryCloud = (!state.isSyncing) && (Boolean(state._hasUnsyncedChanges) || !state.isCloudOnline);
+        const coGear = (!isAdminUser && state.user.coId) ? (state.data?.companies?.[state.user.coId] || null) : null;
+        const stockAvailGear = !isAdminUser && typeof this.isStudentStockModuleAvailable === 'function' && this.isStudentStockModuleAvailable(coGear, state.user.coId);
+        const stockActiveGear = stockAvailGear && typeof this.isStudentStockShortcutActive === 'function' && this.isStudentStockShortcutActive(coGear, state.user.coId);
+        const stockToggleHtml = stockAvailGear ? `
+            <button type="button" id="gear-btn-toggle-stock" role="menuitem" onclick="ui.handleToggleStudentStockAdvancedMode()" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 border border-amber-500/40 bg-amber-950/20 text-left flex items-center justify-between gap-2 text-amber-200 font-bold">
+                <span class="flex-1 text-left">📈 Modo Avanzado: Bolsa</span>
+                <span class="text-[11px] font-mono font-black shrink-0 ${stockActiveGear ? 'text-mars-green' : 'text-slate-400'}">${stockActiveGear ? 'ON' : 'OFF'}</span>
+            </button>` : '';
         const cloudStatusHtml = needsRetryCloud
             ? `<button type="button" onclick="if(typeof state!=='undefined' && typeof state.pushToCloud==='function'){ state.pushToCloud(false); } ui.syncStudentGearPopover();" class="min-h-[44px] px-2 -ml-1 rounded hover:bg-slate-800 ${cloudCls} font-bold text-left">${cloudTxt}</button>`
             : `<span class="${cloudCls} font-bold">${cloudTxt}</span>`;
@@ -6457,6 +6508,7 @@ const ui = {
                 <span>🔠 Tamaño de texto</span>
                 <span class="text-[11px] font-mono text-slate-300">${zoomVal}</span>
             </button>
+            ${stockToggleHtml}
             <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); ui.showGuide();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center gap-2 text-mars-cyan font-bold">
                 <span>${isAdminUser ? '❓ Guía' : '📋 Mi Chuleta (Guía)'}</span>
             </button>
@@ -6521,7 +6573,7 @@ const ui = {
             if (hdr) hdr.classList.remove('hidden');
             if (nav) nav.classList.toggle('hidden', isAdminHud);
             if (ftr) ftr.classList.remove('hidden');
-            const isVip = !!(state.user && state.user.isVip);
+            const isVip = !!(state.user && (state.user.isVip || state.user.isStockGuest));
             const btnChangelog = document.getElementById('hud-btn-changelog');
             const btnSuggs = document.getElementById('hud-btn-suggs');
             const btnGuide = document.getElementById('hud-btn-guide');
@@ -6650,7 +6702,7 @@ const ui = {
             return;
         }
         
-        if (!state.user.admin && !state.user.isVip && !state.data.companies[state.user.coId]) {
+        if (!state.user.admin && !state.user.isVip && !state.user.isStockGuest && !state.data.companies[state.user.coId]) {
             auth.logout();
             return;
         }
@@ -6679,6 +6731,9 @@ const ui = {
         if (state.user.isVip) {
             currentAllowed = ['news'];
             this.current = 'news';
+        } else if (state.user.isStockGuest) {
+            currentAllowed = ['stock', 'news'];
+            if (!currentAllowed.includes(this.current)) this.current = 'stock';
         } else if (state.user.admin) {
             if (this.isCoordinatorSession()) {
                 if (this.current === 'news') {
@@ -6692,12 +6747,15 @@ const ui = {
                     this.current = 'admin';
                 }
             }
-            currentAllowed = ['admin', 'market', 'dossier', 'news'];
+            currentAllowed = ['admin', 'market', 'dossier', 'news', 'stock'];
             if (!currentAllowed.includes(this.current)) this.current = 'admin';
         } else {
             const effectiveRole = this.getEffectiveRole(co) || role;
             const auxDept = (role === 'AUXILIAR') ? co?.auxRoleDept : null;
             const allowed = (roleAllowedMap[effectiveRole] || ['dashboard', 'contracts', 'orders', 'finance', 'dossier', 'resolutions', 'role_deliverables', 'news']).concat(['company']);
+            if (typeof this.isStudentStockModuleAvailable === 'function' && this.isStudentStockModuleAvailable(co, state.user.coId)) {
+                allowed.push('stock');
+            }
             if (this.isTechEngineeringRole(co) && ['market', 'tech_workshop', 'tech'].includes(this.current)) {
                 this.engineeringSubTab = this.current;
                 this.current = 'engineering';
@@ -6729,11 +6787,11 @@ const ui = {
             }
         }
         
-        const compass = (!state.user.admin && !state.user.isVip && co && this.current !== 'home') ? this.renderNextStepCompass(co) : '';
-        const bankruptBanner = (!state.user.admin && !state.user.isVip && co && typeof this.renderBankruptcyAlertBanner === 'function')
+        const compass = (!state.user.admin && !state.user.isVip && !state.user.isStockGuest && co && this.current !== 'home') ? this.renderNextStepCompass(co) : '';
+        const bankruptBanner = (!state.user.admin && !state.user.isVip && !state.user.isStockGuest && co && typeof this.renderBankruptcyAlertBanner === 'function')
             ? this.renderBankruptcyAlertBanner(co)
             : '';
-        const alertsHub = (state.user.admin || state.user.isVip) ? '' : (this.renderUnifiedAlertsBar ? this.renderUnifiedAlertsBar(co) : '');
+        const alertsHub = (state.user.admin || state.user.isVip || state.user.isStockGuest) ? '' : (this.renderUnifiedAlertsBar ? this.renderUnifiedAlertsBar(co) : '');
         const topContext = compass + bankruptBanner + alertsHub;
         
         try {
@@ -6756,6 +6814,7 @@ const ui = {
                 case 'ailog': vp.innerHTML = topContext; this.viewAILog(vp); break;
                 case 'tech': vp.innerHTML = topContext; this.viewTech(vp); break;
                 case 'resolutions': vp.innerHTML = topContext; this.viewResolutions(vp); break;
+                case 'stock': vp.innerHTML = topContext; if (typeof this.viewStockMarket === 'function') { this.viewStockMarket(vp); } else { this.viewStudentHome(vp); } break;
                 case 'company': vp.innerHTML = topContext; this.viewCompany(vp); break;
                 default: {
                     vp.innerHTML = topContext;
@@ -8077,7 +8136,7 @@ const ui = {
     },
 
     showContestInsuranceInfoModal(mode = 'notice', markSeen = true) {
-        if (!state.user || state.user.admin || state.user.isVip) return;
+        if (!state.user || state.user.admin || state.user.isVip || state.user.isStockGuest) return;
         const coId = state.user.coId;
         const co = coId ? state.data?.companies?.[coId] : null;
         if (!co) return;
@@ -8160,7 +8219,7 @@ const ui = {
         if (ob && !ob.classList.contains('hidden')) return;
         const mo = document.getElementById('modal-overlay');
         if (mo && !mo.classList.contains('hidden')) return;
-        if (!state.user || state.user.admin || state.user.isVip) return;
+        if (!state.user || state.user.admin || state.user.isVip || state.user.isStockGuest) return;
         const coId = state.user.coId;
         const co = coId ? state.data?.companies?.[coId] : null;
         if (!co) return;
@@ -8198,7 +8257,7 @@ const ui = {
     },
 
     openStudentLeagueView(preferredSubTab = null) {
-        if (!state.user || state.user.admin || state.user.isVip) return;
+        if (!state.user || state.user.admin || state.user.isVip || state.user.isStockGuest) return;
         const co = state.data?.companies?.[state.user.coId] || null;
         const leagueOn = Boolean(co && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('league', state.data?.config, co, state.user.coId));
         const duelsOn = Boolean(co && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('duels', state.data?.config, co, state.user.coId));

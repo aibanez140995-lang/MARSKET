@@ -26,6 +26,7 @@ export const CLIENT_SCRIPT_ORDER = [
     'js/ui-empresa-finance.js',
     'js/ui-empresa-ops.js',
     'js/ui-empresa-gov-brand.js',
+    'js/ui-stock-market.js',
     'js/ui-docente-core.js',
     'js/ui-docente-eval.js',
     'js/ui-docente-management.js',

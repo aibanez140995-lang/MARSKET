@@ -4,7 +4,7 @@
 
 declare(strict_types=1);
 
-const IMPLEMENTED_FEATURES_SERVER = ['medals', 'cards', 'league', 'brent', 'duels'];
+const IMPLEMENTED_FEATURES_SERVER = ['medals', 'cards', 'league', 'brent', 'duels', 'stockMarket'];
 
 const DELIVERABLE_TO_RUBRIC_MAP = [
     'preliminaryReport' => ['FYQ', 'c1'],
@@ -44,7 +44,7 @@ function isTestCompanyArr(array $co, string $cid = ''): bool {
 }
 
 function normalizeFeatureFlagsServer($raw, ?array $defaults = null): array {
-    $base = $defaults ?? ['medals' => 'off', 'cards' => 'off', 'league' => 'off', 'brent' => 'off', 'duels' => 'off'];
+    $base = $defaults ?? ['medals' => 'off', 'cards' => 'off', 'league' => 'off', 'brent' => 'off', 'duels' => 'off', 'stockMarket' => 'off'];
     $validModes = ['off', 'test', 'all'];
     $out = [];
     foreach ($base as $k => $defVal) {
@@ -1543,6 +1543,18 @@ function evaluateAchievementsServer(PDO $pdo, array &$state, string $cid, string
         $tryGrant('SEC_04', 'IV');
     }
 
+    // 11. CEO_04 (Toque de Campana IPO) y GLB_09 (Unicornio de Aula en Fase III)
+    if ($curPhaseOrd >= 3 && (isset($active['CEO_04']) || isset($active['GLB_09'])) && function_exists('getCompanyStockMedalFactsServer')) {
+        $stockScope = isTestCompanyArr($co, $cid) ? 'test' : 'promo';
+        $stockFacts = getCompanyStockMedalFactsServer($pdo, $stockScope, $cid, $state);
+        if (isset($active['CEO_04']) && !isset($co['achievements']['CEO_04']) && !empty($stockFacts['ipoAboveBase'])) {
+            $tryGrant('CEO_04', 'III');
+        }
+        if (isset($active['GLB_09']) && !isset($co['achievements']['GLB_09']) && !empty($stockFacts['achievedClassTopInF3'])) {
+            $tryGrant('GLB_09', 'III');
+        }
+    }
+
     return [
         'unlocked' => $unlocked,
         'stolen' => $stolen,
@@ -2396,6 +2408,7 @@ function computeAllCardMetricsServer(?\PDO $pdo, array $state, ?array $fixedTech
         $out[$cidStr]['coordBreakdown'] = [
             'wTotal' => round($wTotal, 1),
             'rawIge' => round($rawIgePrivate, 1),
+            'rawIgeExact' => round($rawIgePrivate, 4),
             'finalIge' => $igePrivate,
             'finalIgePublic' => $igePublic,
             'canShowAcadPublic' => $canShowAcadPublic,
@@ -3764,10 +3777,9 @@ function settleDuelWindowServer(\PDO $pdo, array &$state, string $scope, string 
         if (!empty($resEntry['retired']) || !isset($state['companies'][$cStr]) || !is_array($state['companies'][$cStr])) continue;
         $co = &$state['companies'][$cStr];
 
-        if ($stockOn) {
-            $resEntry['stockBridgeKey'] = 'DUEL_STOCK_' . $windowId . '_' . $cStr;
-        } else {
-            $resEntry['stockBridgeKey'] = null;
+        // Emitir siempre stockBridgeKey para que Bolsa pueda consumir el cierre usando rank + groupSize aunque se active después
+        $resEntry['stockBridgeKey'] = 'DUEL_STOCK_' . $windowId . '_' . $cStr;
+        if (!$stockOn) {
             $resEntry['stockDeltaPct'] = 0.0;
         }
 

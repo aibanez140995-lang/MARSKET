@@ -427,18 +427,23 @@ Object.assign(ui, {
             currentTab = 'gamif_contest';
         }
         if (currentTab === 'gamification' && isCoord) {
-            const subG = ['league', 'medals', 'brent', 'flags', 'dividends', 'duels', 'contest'].includes(this.adminGamifSubTab)
+            const subG = ['league', 'medals', 'brent', 'flags', 'dividends', 'duels', 'stock', 'contest'].includes(this.adminGamifSubTab)
                 ? this.adminGamifSubTab
                 : 'league';
             currentTab = `gamif_${subG}`;
             this.adminTab = currentTab;
         }
+        const stockFlagMode = String(state.data?.config?.featureFlags?.stockMarket || 'off').toLowerCase();
         const coordOnlyTabs = [
             'home', 'finance_admin', 'contest', 'startups', 'gamification',
-            'gamif_league', 'gamif_medals', 'gamif_brent', 'gamif_flags', 'gamif_dividends', 'gamif_duels', 'gamif_contest',
+            'gamif_league', 'gamif_medals', 'gamif_brent', 'gamif_flags', 'gamif_dividends', 'gamif_duels', 'gamif_stock', 'gamif_contest',
             'settings', 'inbox', 'backups', 'telemetry', 'catalog', 'sanctions'
         ];
         if (!isCoord && coordOnlyTabs.includes(currentTab)) {
+            currentTab = 'eval';
+            this.adminTab = 'eval';
+        }
+        if (!isCoord && stockFlagMode === 'off' && currentTab === 'stock_claustro') {
             currentTab = 'eval';
             this.adminTab = 'eval';
         }
@@ -545,6 +550,16 @@ Object.assign(ui, {
                     }">
                     <span>📰 Órbita.</span>
                 </button>
+                ${stockFlagMode !== 'off' ? `
+                <button type="button" role="tab" aria-selected="${currentTab === 'stock_claustro'}"
+                    onclick="ui.navigateAdmin('stock_claustro')"
+                    class="min-h-[44px] lg:min-h-[38px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs leading-tight font-bold uppercase tracking-wider border transition-all flex items-center justify-center gap-2 ${
+                        currentTab === 'stock_claustro'
+                            ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
+                            : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
+                    }">
+                    <span>📈 Bolsa</span>
+                </button>` : ''}
                 <div class="relative ml-auto" data-teacher-more-menu="1">
                     <button type="button" aria-haspopup="menu" aria-expanded="${moreMenuOpen ? 'true' : 'false'}"
                         onclick="ui.teacherMoreMenuOpen = !ui.teacherMoreMenuOpen; ui.teacherEvalMoreMenuOpen = false; ui.render();"
@@ -666,6 +681,8 @@ Object.assign(ui, {
                             badge: duelsPendingCount,
                             tone: duelsPendingCount > 0 ? 'warning' : 'neutral'
                         },
+                        { id: 'gamif_stock', icon: '📈', label: 'Bolsa Fase III', badge: 0, tone: 'neutral' },
+                        { id: 'stock_claustro', icon: '💼', label: 'Bolsa (Claustro)', badge: 0, tone: 'neutral' },
                         { id: 'gamif_contest', icon: '🏁', label: 'Gala Fase V', badge: 0, tone: 'neutral' }
                     ]
                 },
@@ -836,7 +853,7 @@ Object.assign(ui, {
             }
         }
 
-        const hideRadar = ['settings', 'inbox', 'backups', 'catalog', 'contest', 'orbita', 'market', 'dossier', 'gamif_brent', 'gamif_flags', 'gamif_dividends', 'gamif_duels', 'gamif_contest'].includes(currentTab) || (currentTab === 'gamification' && (this.adminGamifSubTab === 'contest' || this.adminGamifSubTab === 'dividends'));
+        const hideRadar = ['settings', 'inbox', 'backups', 'catalog', 'contest', 'orbita', 'market', 'dossier', 'gamif_brent', 'gamif_flags', 'gamif_dividends', 'gamif_duels', 'gamif_stock', 'stock_claustro', 'gamif_contest'].includes(currentTab) || (currentTab === 'gamification' && (this.adminGamifSubTab === 'contest' || this.adminGamifSubTab === 'dividends'));
         const roadmapHtml = '';
         if (!isCoord) {
             wrapper.innerHTML = modeSwitchHtml + tabsHtml + (hideRadar ? '' : radarBarHtml) + roadmapHtml + '<div id="admin-subtab-container" role="tabpanel"></div>';
@@ -984,6 +1001,11 @@ Object.assign(ui, {
                 case 'gamif_flags': subContainer.innerHTML = typeof this.renderFeatureFlagsPanel === 'function' ? this.renderFeatureFlagsPanel() : ''; break;
                 case 'gamif_dividends': subContainer.innerHTML = typeof this.renderDividendsAdminPanel === 'function' ? this.renderDividendsAdminPanel() : ''; break;
                 case 'gamif_duels': subContainer.innerHTML = typeof this.renderDuelsAdminPanel === 'function' ? this.renderDuelsAdminPanel() : ''; break;
+                case 'gamif_stock': subContainer.innerHTML = typeof this.renderStockMarketAdminPanel === 'function' ? this.renderStockMarketAdminPanel() : ''; break;
+                case 'stock_claustro':
+                    subContainer.innerHTML = '';
+                    if (typeof this.viewStockMarket === 'function') this.viewStockMarket(subContainer);
+                    break;
                 case 'gamif_contest': subContainer.innerHTML = typeof this.renderAdminContest === 'function' ? this.renderAdminContest() : ''; break;
                 case 'orbita':
                     subContainer.innerHTML = '';
@@ -1706,6 +1728,7 @@ Object.assign(ui, {
                             throw new Error(errJson.message || errJson.error || `HTTP ${res.status}`);
                         }
                         delete candidateData._peerEvaluationsBackup;
+                        delete candidateData._stockMarketBackup;
                         state.data = candidateData;
                         try { localStorage.setItem('marsket_reset_epoch', String(candidateData.resetEpoch || 0)); } catch(e) {}
                         state.saveLocalOnly();

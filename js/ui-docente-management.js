@@ -2378,7 +2378,8 @@ Object.assign(ui, {
             { key: 'cards', icon: '🃏', title: 'Cartas F1 (4 Niveles)', desc: 'Anverso público y reverso privado de vitrina + lámina PDF.' },
             { key: 'league', icon: '🏆', title: 'Liga Aeroespacial (IGE)', desc: 'Clasificación global 0–100 y reparto de dividendos.' },
             { key: 'brent', icon: '🛢️', title: 'Índice Energético Brent', desc: 'Precios B2C vinculados al petróleo (L/X/V + lock 72h).' },
-            { key: 'duels', icon: '⚔️', title: 'Duelos Generales (Fase III)', desc: '4 divisiones de 8 (IGE puro), 2 retos elegibles (+4 pt) y 2 medallas robables.' }
+            { key: 'duels', icon: '⚔️', title: 'Duelos Generales (Fase III)', desc: '4 divisiones de 8 (IGE puro), 2 retos elegibles (+4 pt) y 2 medallas robables.' },
+            { key: 'stockMarket', icon: '📈', title: 'Bolsa Escolar (Modo Avanzado)', desc: 'Simulador bursátil individual opcional ($) conectado a Duelos 4×8 (L/X/V 08:00).' }
         ];
         const testCo = state.data.companies?.sandbox_master || { id: 'sandbox_master', isTestCompany: true, classGroup: 'TEST' };
         const realCo = { id: 'astra', isTestCompany: false, classGroup: 'A' };
@@ -2509,7 +2510,7 @@ Object.assign(ui, {
         if (!implList.includes(String(key))) {
             return this.notify("⏳ Este módulo se activará en el Bloque 3.", "info");
         }
-        const validKeys = ['medals', 'cards', 'league', 'brent', 'duels'];
+        const validKeys = ['medals', 'cards', 'league', 'brent', 'duels', 'stockMarket'];
         const validModes = ['off', 'test', 'all'];
         if (!validKeys.includes(String(key)) || !validModes.includes(String(mode))) return;
         if (mode === 'all' && !skipConfirm && typeof this.confirmAction === 'function') {
@@ -9789,6 +9790,201 @@ Object.assign(ui, {
                 </div>
             </div>
         </div>`;
+    },
+
+    _stockGuestsList: null,
+    _stockGuestsLoading: false,
+    _stockGuestLastCreated: null,
+
+    renderStockGuestsAdminSection() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return '';
+        if (this._stockGuestsList === null && !this._stockGuestsLoading && typeof state.adminStockMarketAction === 'function') {
+            this.loadStockGuestsAdmin();
+        }
+        const list = Array.isArray(this._stockGuestsList) ? this._stockGuestsList : [];
+        const last = this._stockGuestLastCreated;
+        const lastBanner = (last && last.code && last.plainPin) ? `
+        <div id="stock-guest-created-banner" class="rounded-lg border border-emerald-400/70 bg-emerald-950/50 p-3 flex flex-wrap items-center justify-between gap-2 text-xs font-sans">
+            <div class="text-emerald-200">
+                🔑 <strong>Credenciales listas para ${this.escapeHTML(last.alias || last.code)}:</strong>
+                Código <strong class="font-mono text-white">${this.escapeHTML(last.code)}</strong> ·
+                PIN <strong class="font-mono text-white">${this.escapeHTML(last.plainPin)}</strong>
+                <span class="block text-emerald-300 mt-0.5">Guárdalo ahora: por seguridad el PIN no se vuelve a mostrar.</span>
+            </div>
+            <button type="button" onclick="ui.copyStockGuestCredentials('${this.escapeJsArg(last.code)}', '${this.escapeJsArg(last.plainPin)}')" class="min-h-[44px] px-3.5 py-2 rounded-lg bg-emerald-400 text-black hover:bg-white font-black text-xs uppercase shrink-0">📋 Copiar</button>
+        </div>` : '';
+
+        return `
+        <section id="stock-guests-admin-panel" class="terminal-border bg-mars-card rounded-xl p-4 sm:p-5 space-y-4 border-t-4 border-t-mars-pink">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+                <div>
+                    <h4 class="font-orbitron text-xs sm:text-sm font-bold text-mars-pink-soft uppercase">👥 Perfiles Invitados Externos (PROF-XXXX)</h4>
+                    <p class="text-xs text-slate-300 font-sans mt-0.5">Para docentes o invitados externos: acceso único a <strong>📈 Bolsa</strong> (Liga Claustro) y <strong>📰 Órbita.</strong> Sin datos del alumnado ni impacto en precios.</p>
+                </div>
+                <button type="button" onclick="ui.loadStockGuestsAdmin(true)" class="min-h-[44px] px-3 rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-xs font-bold text-mars-cyan">🔄 Actualizar lista</button>
+            </div>
+
+            ${lastBanner}
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end text-xs font-sans">
+                <div class="space-y-1">
+                    <label for="stock-guest-alias-input" class="block font-bold text-slate-200">Alias visible en Claustro (adulto)</label>
+                    <input id="stock-guest-alias-input" type="text" maxlength="28" placeholder="Ej: Profe Lengua" class="w-full min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-950 text-white">
+                </div>
+                <div class="space-y-1">
+                    <label for="stock-guest-pin-input" class="block font-bold text-slate-200">PIN 4 dígitos (opcional)</label>
+                    <input id="stock-guest-pin-input" type="text" inputmode="numeric" maxlength="4" placeholder="Auto si se deja vacío" class="w-full min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-950 text-white font-mono">
+                </div>
+                <button type="button" onclick="ui.handleCreateStockGuest()" class="min-h-[44px] px-4 py-2 rounded-lg bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase transition-colors">➕ Crear invitado PROF</button>
+            </div>
+
+            ${this._stockGuestsLoading && list.length === 0 ? `
+            <p class="text-xs text-slate-400 font-sans">Cargando invitados...</p>` : (list.length === 0 ? `
+            <p class="text-xs text-slate-400 font-sans bg-slate-950/70 border border-slate-800 rounded-lg p-3">Todavía no hay perfiles invitados creados.</p>` : `
+            <div class="bg-slate-950 border border-slate-800 rounded-xl overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs min-w-[420px]">
+                    <thead class="sticky top-0 bg-slate-900 border-b border-slate-700 text-slate-300 font-mono uppercase">
+                        <tr>
+                            <th class="py-2.5 px-3">Código</th>
+                            <th class="py-2.5 px-3">Alias</th>
+                            <th class="py-2.5 px-3">Estado</th>
+                            <th class="py-2.5 px-3 text-right">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-800">
+                        ${list.map(g => {
+                            const active = Boolean(g.active);
+                            return `
+                            <tr>
+                                <td class="py-2.5 px-3 font-mono font-bold text-white">${this.escapeHTML(g.code || '')}</td>
+                                <td class="py-2.5 px-3 text-slate-200">${this.escapeHTML(g.alias || '')}</td>
+                                <td class="py-2.5 px-3">
+                                    <span class="px-2 py-0.5 rounded border text-[11px] font-bold ${active ? 'bg-emerald-950 border-emerald-500/60 text-emerald-300' : 'bg-red-950 border-red-500/60 text-red-300'}">${active ? 'Activo' : 'Revocado'}</span>
+                                </td>
+                                <td class="py-2.5 px-3">
+                                    <div class="flex items-center justify-end gap-1.5">
+                                        <button type="button" onclick="ui.handleToggleStockGuest('${this.escapeJsArg(g.id)}', ${active ? 'false' : 'true'})" class="min-h-[44px] px-2.5 rounded border text-xs font-bold ${active ? 'border-amber-500/60 text-amber-300 hover:bg-amber-400 hover:text-black' : 'border-emerald-500/60 text-emerald-300 hover:bg-emerald-400 hover:text-black'}">${active ? 'Revocar' : 'Reactivar'}</button>
+                                        <button type="button" onclick="ui.handleResetStockGuestPin('${this.escapeJsArg(g.id)}')" class="min-h-[44px] px-2.5 rounded border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold">🔑 PIN</button>
+                                        <button type="button" onclick="ui.handleDeleteStockGuest('${this.escapeJsArg(g.id)}')" class="min-h-[44px] px-2.5 rounded border border-mars-magenta/60 text-mars-magenta hover:bg-mars-magenta hover:text-white text-xs font-bold">Borrar</button>
+                                    </div>
+                                </td>
+                            </tr>`;
+                        }).join('')}
+                    </tbody>
+                </table>
+            </div>`)}
+        </section>`;
+    },
+
+    async loadStockGuestsAdmin(force = false) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        if (this._stockGuestsLoading) return;
+        if (!force && this._stockGuestsList !== null) return;
+        if (typeof state.adminStockMarketAction !== 'function') return;
+        this._stockGuestsLoading = true;
+        const res = await state.adminStockMarketAction('LIST_GUESTS', {});
+        this._stockGuestsLoading = false;
+        if (res && res.ok && Array.isArray(res.data?.guests)) {
+            this._stockGuestsList = res.data.guests;
+        }
+        if (this.current === 'admin' && this.adminTab === 'gamif_stock') {
+            this.render();
+        }
+    },
+
+    async handleCreateStockGuest() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const aliasEl = document.getElementById('stock-guest-alias-input');
+        const pinEl = document.getElementById('stock-guest-pin-input');
+        const alias = String(aliasEl ? aliasEl.value : '').trim();
+        const pin = String(pinEl ? pinEl.value : '').trim();
+        if (alias.length < 2 || alias.length > 28) {
+            return this.notify('El alias debe tener entre 2 y 28 caracteres.', 'warning');
+        }
+        if (pin !== '' && !/^\d{4}$/.test(pin)) {
+            return this.notify('El PIN debe tener exactamente 4 dígitos o dejarse vacío.', 'warning');
+        }
+        if (this.acquireActionLock && !this.acquireActionLock('stock-guest-create', 800)) return;
+        const res = await state.adminStockMarketAction('CREATE_GUEST', { alias, ...(pin ? { pin } : {}) });
+        if (!res || !res.ok) {
+            return this.notify(res?.error || 'No se pudo crear el perfil invitado.', 'error');
+        }
+        this._stockGuestsList = Array.isArray(res.data?.guests) ? res.data.guests : [];
+        this._stockGuestLastCreated = {
+            code: res.data?.guest?.code || '',
+            alias: res.data?.guest?.alias || alias,
+            plainPin: res.data?.plainPin || ''
+        };
+        if (aliasEl) aliasEl.value = '';
+        if (pinEl) pinEl.value = '';
+        this.notify(`✅ Invitado ${this._stockGuestLastCreated.code} creado.`, 'success');
+        if (this.current === 'admin') this.render();
+    },
+
+    async handleToggleStockGuest(guestId, nextActive) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess() || !guestId) return;
+        if (this.acquireActionLock && !this.acquireActionLock('stock-guest-toggle-' + guestId, 700)) return;
+        const res = await state.adminStockMarketAction('TOGGLE_GUEST', { guestId, active: Boolean(nextActive) });
+        if (!res || !res.ok) {
+            return this.notify(res?.error || 'No se pudo actualizar el invitado.', 'error');
+        }
+        this._stockGuestsList = Array.isArray(res.data?.guests) ? res.data.guests : [];
+        this.notify(nextActive ? 'Perfil invitado reactivado.' : 'Acceso revocado al instante.', 'info');
+        if (this.current === 'admin') this.render();
+    },
+
+    async handleResetStockGuestPin(guestId) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess() || !guestId) return;
+        if (this.acquireActionLock && !this.acquireActionLock('stock-guest-pin-' + guestId, 800)) return;
+        const res = await state.adminStockMarketAction('RESET_GUEST_PIN', { guestId });
+        if (!res || !res.ok) {
+            return this.notify(res?.error || 'No se pudo regenerar el PIN.', 'error');
+        }
+        this._stockGuestsList = Array.isArray(res.data?.guests) ? res.data.guests : [];
+        this._stockGuestLastCreated = {
+            code: res.data?.guest?.code || '',
+            alias: res.data?.guest?.alias || '',
+            plainPin: res.data?.plainPin || ''
+        };
+        this.notify('🔑 Nuevo PIN generado. Las sesiones anteriores quedan cerradas.', 'success');
+        if (this.current === 'admin') this.render();
+    },
+
+    handleDeleteStockGuest(guestId) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess() || !guestId) return;
+        const run = async () => {
+            if (this.acquireActionLock && !this.acquireActionLock('stock-guest-del-' + guestId, 800)) return;
+            const res = await state.adminStockMarketAction('DELETE_GUEST', { guestId });
+            if (!res || !res.ok) {
+                return this.notify(res?.error || 'No se pudo eliminar el invitado.', 'error');
+            }
+            this._stockGuestsList = Array.isArray(res.data?.guests) ? res.data.guests : [];
+            this.notify('Perfil invitado eliminado junto con sus órdenes pendientes.', 'info');
+            if (this.current === 'admin') this.render();
+        };
+        if (typeof this.confirmAction === 'function') {
+            this.confirmAction(
+                'Eliminar perfil invitado',
+                '¿Eliminar este perfil PROF-XXXX y su cartera de la Liga Claustro? Esta acción no se puede deshacer.',
+                run,
+                'Sí, eliminar',
+                true
+            );
+        } else {
+            run();
+        }
+    },
+
+    async copyStockGuestCredentials(code, pin) {
+        const txt = `Acceso Bolsa Escolar MARS-KET — Código: ${code} · PIN: ${pin}`;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(txt);
+                this.notify('📋 Credenciales copiadas al portapapeles.', 'success');
+                return;
+            }
+        } catch (e) {}
+        this.notify(txt, 'info');
     }
 });
 

@@ -305,6 +305,86 @@ function getDatabaseConnection(): PDO {
         $pdo->exec("PRAGMA user_version = 1141;");
     }
 
+    if ($isNewDb || $userVersion < 1142) {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS stock_sessions (
+                scope TEXT NOT NULL,
+                session_seq INTEGER NOT NULL,
+                session_key TEXT NOT NULL,
+                cutoff_ms INTEGER NOT NULL,
+                executed_at INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT 'EXECUTED',
+                phase TEXT NOT NULL DEFAULT 'III',
+                prices_json TEXT NOT NULL,
+                meta_json TEXT NOT NULL,
+                PRIMARY KEY (scope, session_key),
+                UNIQUE (scope, session_seq)
+            );
+            CREATE INDEX IF NOT EXISTS idx_stock_sessions_scope_seq ON stock_sessions(scope, session_seq DESC);
+
+            CREATE TABLE IF NOT EXISTS stock_portfolios (
+                scope TEXT NOT NULL,
+                investor_id TEXT NOT NULL,
+                investor_kind TEXT NOT NULL,
+                company_id TEXT DEFAULT NULL,
+                role_key TEXT DEFAULT NULL,
+                display_label TEXT NOT NULL,
+                class_group TEXT NOT NULL DEFAULT '',
+                cash_usd REAL NOT NULL DEFAULT 1000.0,
+                holdings_json TEXT NOT NULL DEFAULT '{}',
+                executed_buys INTEGER NOT NULL DEFAULT 0,
+                active_sessions INTEGER NOT NULL DEFAULT 0,
+                ui_enabled INTEGER NOT NULL DEFAULT 0,
+                welcome_seen INTEGER NOT NULL DEFAULT 0,
+                updated_at INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (scope, investor_id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_stock_portfolios_scope_kind ON stock_portfolios(scope, investor_kind);
+
+            CREATE TABLE IF NOT EXISTS stock_orders (
+                id TEXT NOT NULL,
+                scope TEXT NOT NULL,
+                investor_id TEXT NOT NULL,
+                investor_kind TEXT NOT NULL,
+                company_id TEXT NOT NULL,
+                side TEXT NOT NULL,
+                amount_usd REAL DEFAULT NULL,
+                qty_req INTEGER DEFAULT NULL,
+                status TEXT NOT NULL DEFAULT 'PENDING',
+                session_key TEXT DEFAULT NULL,
+                exec_price REAL DEFAULT NULL,
+                exec_qty INTEGER DEFAULT NULL,
+                fee_usd REAL DEFAULT NULL,
+                refund_usd REAL DEFAULT NULL,
+                note TEXT DEFAULT NULL,
+                created_at INTEGER NOT NULL,
+                executed_at INTEGER DEFAULT NULL,
+                PRIMARY KEY (id)
+            );
+            CREATE INDEX IF NOT EXISTS idx_stock_orders_scope_status ON stock_orders(scope, status, created_at ASC);
+            CREATE INDEX IF NOT EXISTS idx_stock_orders_investor ON stock_orders(scope, investor_id, created_at DESC);
+        ");
+        $pdo->exec("PRAGMA user_version = 1142;");
+    }
+
+    if ($isNewDb || $userVersion < 1143) {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS stock_guests (
+                id TEXT PRIMARY KEY,
+                code TEXT NOT NULL UNIQUE,
+                alias TEXT NOT NULL,
+                pin_hash TEXT NOT NULL,
+                active INTEGER NOT NULL DEFAULT 1,
+                revoked_at INTEGER DEFAULT NULL,
+                token_version INTEGER NOT NULL DEFAULT 1,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_stock_guests_code ON stock_guests(code);
+        ");
+        $pdo->exec("PRAGMA user_version = 1143;");
+    }
+
     return $pdo;
 }
 
@@ -369,7 +449,9 @@ function seedInitialState(PDO $pdo): void {
                 'medals' => 'off',
                 'cards' => 'off',
                 'league' => 'off',
-                'brent' => 'off'
+                'brent' => 'off',
+                'duels' => 'off',
+                'stockMarket' => 'off'
             ],
             'leagueWeights' => [
                 'tech' => 25,

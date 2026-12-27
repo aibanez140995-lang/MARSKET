@@ -76,6 +76,7 @@ export const filesToUpload = [
     'api/gamification.php',
     'api/contracts.php',
     'api/peer_eval.php',
+    'api/stock_market.php',
     'api/index.php',
     'data/.htaccess',
 
@@ -103,6 +104,7 @@ export const filesToUpload = [
     'js/ui-print-newspaper.js',
     'js/ui-empresa-finance.js',
     'js/ui-empresa-gov-brand.js',
+    'js/ui-stock-market.js',
     'js/ui-empresa-market.js',
     'js/ui-empresa-ops.js',
     'js/ui-empresa-tech.js',

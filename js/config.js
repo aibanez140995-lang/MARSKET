@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.77) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.78) ---
 
-const APP_VERSION = "2.1.77";
+const APP_VERSION = "2.1.78";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -16,7 +16,22 @@ const FEATURE_FLAGS_DEFAULT = Object.freeze({
     cards: 'off',
     league: 'off',
     brent: 'off',
-    duels: 'off'
+    duels: 'off',
+    stockMarket: 'off'
+});
+
+const STOCK_MARKET_CONFIG_DEFAULT = Object.freeze({
+    engine: 'mixed',
+    demandWeightPct: 15,
+    demandCapPct: 2.0,
+    selfInvestPolicy: 'forbid',
+    diversificationCapPct: 40,
+    supplyMode: 'unlimited',
+    supplyTotalShares: 1000,
+    duelScale: 'zerosum',
+    feePct: 1.0,
+    minBuysForRanking: 2,
+    minInvestedUsdForRanking: 500
 });
 
 const DUEL_GROUP_SIZE = 8;
@@ -1905,6 +1920,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.78",
+      date: "2026-12-27",
+      title: "Bolsa Escolar Fase III (opcional), Modo Claustro e invitados PROF-XXXX",
+      highlights: [
+        { type: "MODO AVANZADO OPCIONAL", text: "Cada estudiante puede activar o desactivar la Bolsa Escolar desde el menú de ajustes (⚙️) cuando Coordinación la abra para su grupo. Funciona con 1.000 $ personales totalmente separados del presupuesto del cohete (€v) y sin afectar a la nota de ninguna asignatura (0 % LOMLOE)." },
+        { type: "MERCADO CERRADO Y REGLAS CLARAS", text: "Las órdenes de compra y venta se ejecutan en los cierres de lunes, miércoles y viernes a las 08:00 al nuevo precio de apertura. Incluye límite de diversificación explicado en pantalla, aviso de mercado cerrado, favoritas y ranking por clase, global y Top 10 sin nombres reales." },
+        { type: "PANEL DOCENTE Y PULSO EN ÓRBITA", text: "Coordinación dispone de un panel de parámetros para ajustar las reglas de la Bolsa y probar cortes en el entorno de pruebas, además de un botón de un clic en Órbita para preparar el borrador semanal de «Pulso de Wall Street»." },
+        { type: "CLAUSTRO E INVITADOS EXTERNOS", text: "El profesorado puede participar en una Liga de Claustro separada que nunca altera los precios ni las acciones del alumnado. También se pueden crear perfiles invitados PROF-XXXX con acceso exclusivo a Bolsa y Órbita y revocación inmediata." }
+      ]
+    },
     {
       version: "2.1.77",
       date: "2026-12-27",

@@ -2342,7 +2342,7 @@ Object.assign(ui, {
     },
 
     isOrbitaLeagueVisible() {
-        const isVipMode = Boolean(state.user && (state.user.isVip || state.user.role === 'VIP_READER'));
+        const isVipMode = Boolean(state.user && (state.user.isVip || state.user.isStockGuest || state.user.role === 'VIP_READER'));
         if (isVipMode) {
             return String(state.data?.config?.featureFlags?.league || 'off') === 'all';
         }
@@ -2357,7 +2357,7 @@ Object.assign(ui, {
     },
 
     isOrbitaDuelsVisible() {
-        const isVipMode = Boolean(state.user && (state.user.isVip || state.user.role === 'VIP_READER'));
+        const isVipMode = Boolean(state.user && (state.user.isVip || state.user.isStockGuest || state.user.role === 'VIP_READER'));
         if (isVipMode) {
             return String(state.data?.config?.featureFlags?.duels || 'off') === 'all';
         }
@@ -2373,7 +2373,7 @@ Object.assign(ui, {
 
     renderOrbitaDuelsBlock(lang = 'ES') {
         if (!this.isOrbitaDuelsVisible()) return '';
-        const isVipMode = Boolean(state.user && (state.user.isVip || state.user.role === 'VIP_READER'));
+        const isVipMode = Boolean(state.user && (state.user.isVip || state.user.isStockGuest || state.user.role === 'VIP_READER'));
         const viewerCo = (!isVipMode && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
         const viewerIsTest = Boolean(!isVipMode && viewerCo && typeof gamification !== 'undefined' && gamification.isTestCompany && gamification.isTestCompany(viewerCo, state.user?.coId));
         const scopeKey = viewerIsTest ? 'test' : 'promo';
@@ -2445,7 +2445,7 @@ Object.assign(ui, {
     },
 
     buildOrbitaLeagueEntries(classFilter = 'ALL') {
-        const isVipMode = Boolean(state.user && (state.user.isVip || state.user.role === 'VIP_READER'));
+        const isVipMode = Boolean(state.user && (state.user.isVip || state.user.isStockGuest || state.user.role === 'VIP_READER'));
         const viewerCo = (!isVipMode && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
         const viewerIsTest = Boolean(!isVipMode && viewerCo && typeof gamification !== 'undefined' && gamification.isTestCompany(viewerCo, state.user?.coId));
         const clsFilter = String(classFilter || 'ALL').toUpperCase();
@@ -2503,7 +2503,7 @@ Object.assign(ui, {
 
     renderOrbitaPortadaLeagueBlock(lang = 'ES') {
         if (!this.isOrbitaLeagueVisible()) return '';
-        const isVipMode = Boolean(state.user && (state.user.isVip || state.user.role === 'VIP_READER'));
+        const isVipMode = Boolean(state.user && (state.user.isVip || state.user.isStockGuest || state.user.role === 'VIP_READER'));
         const viewerCo = (!isVipMode && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
         const cardsEnabled = isVipMode
             ? (state.data?.config?.featureFlags?.cards === 'all')
@@ -2685,7 +2685,7 @@ Object.assign(ui, {
 
     renderOrbitaBrentBlock(lang) {
         if (typeof gamification === 'undefined' || !gamification.getBrentInfo) return '';
-        const isVip = Boolean(state.user && state.user.role === 'VIP_READER');
+        const isVip = Boolean(state.user && (state.user.isVip || state.user.isStockGuest || state.user.role === 'VIP_READER'));
         const isTeacherAdmin = Boolean(state.user && state.user.admin);
         const brentMode = gamification.getFeatureFlags
             ? gamification.getFeatureFlags(state.data?.config).brent
@@ -2816,11 +2816,74 @@ Object.assign(ui, {
         }, 40);
     },
 
+    async generateStockPulseOrbitaDraft() {
+        if (!this.isNewsCoordinator()) return this.notify("Solo Coordinación puede generar el borrador de Bolsa.", "error");
+        const flagMode = String(state.data?.config?.featureFlags?.stockMarket || 'off').toLowerCase();
+        if (flagMode === 'off') return this.notify("Activa primero el módulo de Bolsa en Módulos Activos.", "info");
+        if (this.acquireActionLock && !this.acquireActionLock('orbita-stock-pulse', 800)) return;
+        const targetScope = flagMode === 'test' ? 'test' : 'promo';
+        const res = typeof state.fetchStockOverview === 'function'
+            ? await state.fetchStockOverview(targetScope)
+            : { ok: false, error: 'Servicio de Bolsa no disponible.' };
+        if (!res || !res.ok || !res.data) {
+            return this.notify(res?.error || 'No se pudieron obtener los datos de la Bolsa.', 'error');
+        }
+        const ov = res.data;
+        const stocks = Array.isArray(ov.stocks) ? [...ov.stocks] : [];
+        const studentsRank = Array.isArray(ov.rankings?.students) ? ov.rankings.students : [];
+
+        const fmtUsd = (v) => (Number(v) || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' $';
+        const fmtPct = (v) => {
+            const n = Number(v) || 0;
+            return (n > 0 ? '+' : '') + n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' %';
+        };
+
+        const topGainers = [...stocks].sort((a, b) => Number(b.changePct || 0) - Number(a.changePct || 0)).slice(0, 5);
+        const topFund = [...stocks].sort((a, b) => (Number(b.igePublic || 0) - Number(a.igePublic || 0)) || (Number(b.verifiedFlights || 0) - Number(a.verifiedFlights || 0))).slice(0, 3);
+        const topInvestors = studentsRank.filter(r => r && Number(r.returnPct || 0) > 0).slice(0, 5);
+
+        const dateStr = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const scopeTag = targetScope === 'test' ? ' (TEST)' : '';
+
+        const gainersLines = topGainers.length > 0
+            ? topGainers.map((s, idx) => `- #${idx + 1} **${String(s.ticker || s.cid)}** (${String(s.name || s.cid)}): **${fmtUsd(s.price)}** (${fmtPct(s.changePct)}) · ${String(s.reason || 'Sesión estable')}`).join('\n')
+            : '- Todavía no hay cotizaciones registradas en este ciclo.';
+
+        const fundLines = topFund.length > 0
+            ? topFund.map((s, idx) => `- #${idx + 1} **${String(s.ticker || s.cid)}**: IGE **${(Number(s.igePublic) || 0).toFixed(1)}** · ${Number(s.verifiedFlights || 0)} vuelo(s) verificado(s)`).join('\n')
+            : '- Pendiente de actualización de fundamentales.';
+
+        const investorLines = topInvestors.length > 0
+            ? topInvestors.map((r, idx) => `- #${idx + 1} **${String(r.label || 'INVERSOR')}** (${r.classGroup === 'TEST' ? 'TEST' : `4º ${String(r.classGroup || '')}`}): **${fmtPct(r.returnPct)}** · Patrimonio ${fmtUsd(r.netWorthUsd)}`).join('\n')
+            : '- Todavía no hay inversores elegibles en positivo (mínimo de actividad aún por alcanzar).';
+
+        const titleEs = `Pulso de Wall Street${scopeTag}: top 5 del parqué (${dateStr})`;
+        const subEs = `Resumen interno de la Bolsa Escolar MARS-KET: mayores subidas, fundamentales IGE y carteras destacadas (sin nombres reales).`;
+        const bodyEs = `**Top 5 subidas del parqué (%):**\n${gainersLines}\n\n**Radar de Fundamentales (IGE y Vuelos):**\n${fundLines}\n\n**Top 5 Inversores de la Promoción:**\n${investorLines}\n\n*(Borrador generado con datos 100 % internos y pseudónimos EMPRESA-ROL — revisa el texto antes de publicar en Órbita).*`;
+
+        this.modalPublishOfficialNews(null, 'marsket');
+        setTimeout(() => {
+            const tEl = document.getElementById('offnews-title');
+            const sEl = document.getElementById('offnews-subtitle');
+            const bEl = document.getElementById('offnews-body');
+            const cEl = document.getElementById('offnews-category');
+            const ceEl = document.getElementById('offnews-category-en');
+            const oEl = document.getElementById('offnews-origin');
+            if (tEl) tEl.value = titleEs;
+            if (sEl) sEl.value = subEs;
+            if (bEl) bEl.value = bodyEs;
+            if (cEl) cEl.value = 'BOLSA ESCOLAR';
+            if (ceEl) ceEl.value = 'STOCK MARKET';
+            if (oEl) oEl.value = 'SIMULATION';
+            if (typeof this.updateOrbitaEditorMetrics === 'function') this.updateOrbitaEditorMetrics('offnews');
+        }, 40);
+    },
+
     renderWhoIsWhoDirectoryView(lang) {
         const isCoord = this.isNewsCoordinator();
         const presets = (typeof this.getWhoIsWhoRealPresets === 'function') ? this.getWhoIsWhoRealPresets() : [];
         const customLogos = (state.data && state.data.realCompanyLogos) || {};
-        const isVipMode = state.user && state.user.role === 'VIP_READER';
+        const isVipMode = Boolean(state.user && (state.user.isVip || state.user.isStockGuest || state.user.role === 'VIP_READER'));
         const viewerCo = (!isVipMode && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
         const cardsEnabledForWho = isVipMode
             ? (state.data?.config?.featureFlags?.cards === 'all')
@@ -3390,6 +3453,10 @@ Object.assign(ui, {
                             <button type="button" onclick="ui.generateWeeklyOrbitaDraft()" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 bg-amber-100 border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">
                                 <span>📰 Borrador Semanal</span>
                             </button>
+                            ${String(state.data?.config?.featureFlags?.stockMarket || 'off').toLowerCase() !== 'off' ? `
+                            <button type="button" onclick="ui.generateStockPulseOrbitaDraft()" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 bg-emerald-100 border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">
+                                <span>📈 Pulso Wall Street</span>
+                            </button>` : ''}
                             <button type="button" onclick="ui.openPrintEditionStudio()" class="col-span-2 sm:col-span-1 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2 bg-white border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">
                                 ${this.getOrbitaIcon('portada')}
                                 <span>Estudio A3</span>
@@ -3421,7 +3488,7 @@ Object.assign(ui, {
             ${contestShowcaseHtml ? `<div class="bg-[#0b1120] text-white p-4 border border-stone-400">${contestShowcaseHtml}</div>` : ''}
 
             ${(() => {
-                const isStudentOrbita = Boolean(state.user && !state.user.admin && !state.user.isVip && String(state.user.coId || '').toUpperCase() !== 'VIP-0000');
+                const isStudentOrbita = Boolean(state.user && !state.user.admin && !state.user.isVip && !state.user.isStockGuest && String(state.user.coId || '').toUpperCase() !== 'VIP-0000');
                 if (!isStudentOrbita || activeTab !== 'portada') return '';
                 const coOrb = state.data?.companies?.[state.user.coId];
                 const effOrbRole = coOrb && this.getEffectiveRole ? this.getEffectiveRole(coOrb) : state.user.role;
@@ -3560,7 +3627,7 @@ Object.assign(ui, {
             ` : (() => {
                 const studentPressStatusHtml = (() => {
                     if (activeTab !== 'marsket') return '';
-                    const isSt = Boolean(state.user && !state.user.admin && !state.user.isVip && String(state.user.coId || '').toUpperCase() !== 'VIP-0000');
+                    const isSt = Boolean(state.user && !state.user.admin && !state.user.isVip && !state.user.isStockGuest && String(state.user.coId || '').toUpperCase() !== 'VIP-0000');
                     if (!isSt) return '';
                     const coPr = state.data?.companies?.[state.user.coId];
                     if (!coPr) return '';

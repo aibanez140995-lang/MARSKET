@@ -1,34 +1,35 @@
-// sw.js — MARS-KET 2.0 Service Worker (Caché estática versionada v2.1.77, excluyendo /api/*)
-const CACHE_NAME = 'marsket-cache-v2.1.77';
+// sw.js — MARS-KET 2.0 Service Worker (Caché estática versionada v2.1.78, excluyendo /api/*)
+const CACHE_NAME = 'marsket-cache-v2.1.78';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './logo.png',
-  './logo.jpg?v=2.1.77',
-  './manifest.json?v=2.1.77',
-  './css/tailwind.css?v=2.1.77',
+  './logo.jpg?v=2.1.78',
+  './manifest.json?v=2.1.78',
+  './css/tailwind.css?v=2.1.78',
   './css/fonts/newsreader-latin-400-normal.woff2',
   './css/fonts/newsreader-latin-700-normal.woff2',
   './css/fonts/newsreader-latin-400-italic.woff2',
   './css/fonts/orbitron.woff2',
-  './js/lexicon-data.js?v=2.1.77',
-  './js/config.js?v=2.1.77',
-  './js/state.js?v=2.1.77',
-  './js/gamification.js?v=2.1.77',
-  './js/auth.js?v=2.1.77',
-  './js/ui-core.js?v=2.1.77',
-  './js/ui-empresa-core.js?v=2.1.77',
-  './js/ui-orbita.js?v=2.1.77',
-  './js/ui-print-newspaper.js?v=2.1.77',
-  './js/ui-empresa-market.js?v=2.1.77',
-  './js/ui-empresa-tech.js?v=2.1.77',
-  './js/ui-empresa-finance.js?v=2.1.77',
-  './js/ui-empresa-ops.js?v=2.1.77',
-  './js/ui-empresa-gov-brand.js?v=2.1.77',
-  './js/ui-docente-core.js?v=2.1.77',
-  './js/ui-docente-eval.js?v=2.1.77',
-  './js/ui-docente-management.js?v=2.1.77',
-  './js/ui-docente-contest.js?v=2.1.77'
+  './js/lexicon-data.js?v=2.1.78',
+  './js/config.js?v=2.1.78',
+  './js/state.js?v=2.1.78',
+  './js/gamification.js?v=2.1.78',
+  './js/auth.js?v=2.1.78',
+  './js/ui-core.js?v=2.1.78',
+  './js/ui-empresa-core.js?v=2.1.78',
+  './js/ui-orbita.js?v=2.1.78',
+  './js/ui-print-newspaper.js?v=2.1.78',
+  './js/ui-empresa-market.js?v=2.1.78',
+  './js/ui-empresa-tech.js?v=2.1.78',
+  './js/ui-empresa-finance.js?v=2.1.78',
+  './js/ui-empresa-ops.js?v=2.1.78',
+  './js/ui-empresa-gov-brand.js?v=2.1.78',
+  './js/ui-stock-market.js?v=2.1.78',
+  './js/ui-docente-core.js?v=2.1.78',
+  './js/ui-docente-eval.js?v=2.1.78',
+  './js/ui-docente-management.js?v=2.1.78',
+  './js/ui-docente-contest.js?v=2.1.78'
 ].map((path) => new URL(path, self.registration.scope).toString());
 
 self.addEventListener('install', (event) => {

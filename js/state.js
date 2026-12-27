@@ -91,7 +91,8 @@ const DEFAULT_STATE = {
         deliverableSchedule: {},
         welcomeModalMode: 'once',
         peerEvalPhase: 'OFF',
-        featureFlags: { medals: 'off', cards: 'off', league: 'off', brent: 'off', duels: 'off' },
+        featureFlags: { medals: 'off', cards: 'off', league: 'off', brent: 'off', duels: 'off', stockMarket: 'off' },
+        stockMarket: (typeof STOCK_MARKET_CONFIG_DEFAULT !== 'undefined') ? { ...STOCK_MARKET_CONFIG_DEFAULT } : { engine: 'mixed', demandWeightPct: 15, demandCapPct: 2.0, selfInvestPolicy: 'forbid', diversificationCapPct: 40, supplyMode: 'unlimited', supplyTotalShares: 1000, duelScale: 'zerosum', feePct: 1.0, minBuysForRanking: 2, minInvestedUsdForRanking: 500 },
         duelWindows: typeof DUEL_WINDOWS_DEFAULT !== 'undefined' ? DUEL_WINDOWS_DEFAULT.map(w => ({ ...w })) : [],
         leagueWeights: { tech: 25, econ: 20, academic: 20, brand: 15, culture: 20, sanctionCap: 15 },
         guidelines: { techReportDocUrl: "", techReportNotes: "Guía oficial redactada por FYQ." },
@@ -1308,8 +1309,16 @@ const state = {
                 cards: validFlagModes.includes(String(rawFlags.cards || '').toLowerCase()) ? String(rawFlags.cards).toLowerCase() : 'off',
                 league: validFlagModes.includes(String(rawFlags.league || '').toLowerCase()) ? String(rawFlags.league).toLowerCase() : 'off',
                 brent: validFlagModes.includes(String(rawFlags.brent || '').toLowerCase()) ? String(rawFlags.brent).toLowerCase() : 'off',
-                duels: validFlagModes.includes(String(rawFlags.duels || '').toLowerCase()) ? String(rawFlags.duels).toLowerCase() : 'off'
+                duels: validFlagModes.includes(String(rawFlags.duels || '').toLowerCase()) ? String(rawFlags.duels).toLowerCase() : 'off',
+                stockMarket: validFlagModes.includes(String(rawFlags.stockMarket || '').toLowerCase()) ? String(rawFlags.stockMarket).toLowerCase() : 'off'
             };
+        }
+        if (typeof gamification !== 'undefined' && typeof gamification.normalizeStockMarketConfig === 'function') {
+            d.config.stockMarket = gamification.normalizeStockMarketConfig(d.config.stockMarket);
+        } else {
+            d.config.stockMarket = (d.config.stockMarket && typeof d.config.stockMarket === 'object')
+                ? d.config.stockMarket
+                : ((typeof STOCK_MARKET_CONFIG_DEFAULT !== 'undefined') ? { ...STOCK_MARKET_CONFIG_DEFAULT } : { engine: 'mixed', demandWeightPct: 15, demandCapPct: 2.0, selfInvestPolicy: 'forbid', diversificationCapPct: 40, supplyMode: 'unlimited', supplyTotalShares: 1000, duelScale: 'zerosum', feePct: 1.0, minBuysForRanking: 2, minInvestedUsdForRanking: 500 });
         }
         const defaultDuelWinList = (typeof DUEL_WINDOWS_DEFAULT !== 'undefined' && Array.isArray(DUEL_WINDOWS_DEFAULT))
             ? DUEL_WINDOWS_DEFAULT.map(w => ({ ...w, bonusChallengeIds: Array.isArray(w.bonusChallengeIds) ? [...w.bonusChallengeIds] : undefined }))
@@ -2616,6 +2625,11 @@ const state = {
             } else {
                 delete target.myPeerEvalSubmittedPhases;
             }
+            if (winner.myStockMarketSummary && typeof winner.myStockMarketSummary === 'object') {
+                target.myStockMarketSummary = JSON.parse(JSON.stringify(winner.myStockMarketSummary));
+            } else {
+                delete target.myStockMarketSummary;
+            }
             if (typeof winner.hasActiveAuxiliar === 'boolean') {
                 target.hasActiveAuxiliar = winner.hasActiveAuxiliar;
             }
@@ -2794,6 +2808,15 @@ const state = {
             } else if (Array.isArray(serverData.config?.duelWindows)) {
                 merged.config.duelWindows = JSON.parse(JSON.stringify(serverData.config.duelWindows));
                 if (serverDwTime > 0) merged.config.duelWindowsUpdatedAt = serverDwTime;
+            }
+            const localSmTime = Number(localData.config?.stockMarketUpdatedAt) || 0;
+            const serverSmTime = Number(serverData.config?.stockMarketUpdatedAt) || 0;
+            if (isCoordMerge && localSmTime > serverSmTime && localData.config?.stockMarket) {
+                merged.config.stockMarket = JSON.parse(JSON.stringify(localData.config.stockMarket));
+                merged.config.stockMarketUpdatedAt = localSmTime;
+            } else if (serverData.config?.stockMarket) {
+                merged.config.stockMarket = JSON.parse(JSON.stringify(serverData.config.stockMarket));
+                if (serverSmTime > 0) merged.config.stockMarketUpdatedAt = serverSmTime;
             }
             if (serverData.duels && typeof serverData.duels === 'object') {
                 merged.duels = JSON.parse(JSON.stringify(serverData.duels));
@@ -3327,6 +3350,11 @@ const state = {
                     } else {
                         delete targetCo.myPeerEvalSubmittedPhases;
                     }
+                    if (sCo.myStockMarketSummary && typeof sCo.myStockMarketSummary === 'object') {
+                        targetCo.myStockMarketSummary = JSON.parse(JSON.stringify(sCo.myStockMarketSummary));
+                    } else {
+                        delete targetCo.myStockMarketSummary;
+                    }
                     if (typeof sCo.hasActiveAuxiliar === 'boolean') {
                         targetCo.hasActiveAuxiliar = sCo.hasActiveAuxiliar;
                     }
@@ -3340,6 +3368,7 @@ const state = {
                 merged.companies[k] = lCo;
                 delete merged.companies[k].myHrReceipts;
                 delete merged.companies[k].myPeerEvalSubmittedPhases;
+                delete merged.companies[k].myStockMarketSummary;
                 if (Array.isArray(merged.companies[k].notifications)) {
                     merged.companies[k].notifications = merged.companies[k].notifications.filter(n => !n || !n.privateToRole);
                 }
@@ -3621,7 +3650,7 @@ const state = {
             this.revokeSession("Sesión finalizada: El tiempo de autorización de misión (8 horas) ha expirado.");
             return false;
         }
-        if (this.user.isVip) {
+        if (this.user.isVip || this.user.isStockGuest) {
             return true;
         }
 
@@ -3698,6 +3727,19 @@ const state = {
             ui._peerEvalReportLoading = null;
             ui._peerEvalReportError = null;
             ui._adminPeerEvalPhase = null;
+            ui._stockOverviewCache = null;
+            ui._stockOverviewLoading = false;
+            ui._stockOverviewError = null;
+            ui._stockOrderDraft = null;
+            ui._stockAdminScope = null;
+            ui._stockGuestsList = null;
+            ui._stockGuestsLoading = false;
+            ui._stockGuestLastCreated = null;
+            ui._forceShowStockWelcome = false;
+            ui.stockSubTab = 'market';
+            ui.stockClassFilter = 'ALL';
+            ui.stockSortBy = 'change';
+            ui.stockRankTab = 'class';
         }
         if (typeof auth !== 'undefined') auth.verifiedCoId = null;
         try { localStorage.removeItem(this.storageKey); } catch(e) {}
@@ -4113,7 +4155,7 @@ const state = {
             savedSession = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(this.sessionKey) : null;
             if (savedSession) {
                 const parsedPre = JSON.parse(savedSession);
-                if (parsedPre && parsedPre.isVip) isVipSessionHint = true;
+                if (parsedPre && (parsedPre.isVip || parsedPre.isStockGuest)) isVipSessionHint = true;
                 const preRole = String(parsedPre?.role || '').toUpperCase();
                 if (parsedPre && parsedPre.admin && parsedPre.exp >= Date.now() && parsedPre.authProof && (preRole.startsWith('COORD') || preRole === 'LEN')) {
                     canPreserveOrbitaDraftsHint = true;
@@ -4169,7 +4211,9 @@ const state = {
                 // Sesión legítima validada
                 this.user = Object.freeze(sessionUser);
                 this.currentUser = this.user;
-                if (this.user.isVip) {
+                if (this.user.isStockGuest) {
+                    if (typeof ui !== 'undefined') ui.current = 'stock';
+                } else if (this.user.isVip) {
                     if (typeof ui !== 'undefined') ui.current = 'news';
                 } else if (this.user.admin && this.user.role && this.user.role.startsWith('COORD')) {
                     await this.fetchAdminCredentials().catch(() => {});
@@ -4292,7 +4336,7 @@ const state = {
                 });
 
                 window.addEventListener('pagehide', () => {
-                    if (this.syncTimer && this.user && !this.user.isVip && !this.isOfflineContained) {
+                    if (this.syncTimer && this.user && !this.user.isVip && !this.user.isStockGuest && !this.isOfflineContained) {
                         clearTimeout(this.syncTimer);
                         this.syncTimer = null;
                         this.saveLocalOnly();
@@ -4301,7 +4345,7 @@ const state = {
                 });
 
                 window.addEventListener('beforeunload', (e) => {
-                    if (this.user && !this.user.isVip && !this.isOfflineContained && (this.syncTimer || this._activePushPromise || this._hasUnsyncedChanges)) {
+                    if (this.user && !this.user.isVip && !this.user.isStockGuest && !this.isOfflineContained && (this.syncTimer || this._activePushPromise || this._hasUnsyncedChanges)) {
                         if (this.syncTimer) {
                             clearTimeout(this.syncTimer);
                             this.syncTimer = null;
@@ -4328,7 +4372,7 @@ const state = {
         
         await this.fetchFromCloud();
         try {
-            if (this.user && !this.user.isVip && localStorage.getItem('marsket_unsynced_dirty') === '1') {
+            if (this.user && !this.user.isVip && !this.user.isStockGuest && localStorage.getItem('marsket_unsynced_dirty') === '1') {
                 this._hasUnsyncedChanges = true;
                 this.pushToCloud(true);
             }
@@ -6366,7 +6410,7 @@ const state = {
         if (shouldPushEmpty) {
             await this.pushToCloud(false);
         }
-        if (fetchResult && this.user && !this.user.admin && !this.user.isVip && typeof ui !== 'undefined' && typeof ui.maybeShowMedalUnlockModal === 'function') {
+        if (fetchResult && this.user && !this.user.admin && !this.user.isVip && !this.user.isStockGuest && typeof ui !== 'undefined' && typeof ui.maybeShowMedalUnlockModal === 'function') {
             setTimeout(() => {
                 if (typeof ui !== 'undefined' && typeof ui.maybeShowMedalUnlockModal === 'function') {
                     ui.maybeShowMedalUnlockModal();
@@ -6454,6 +6498,142 @@ const state = {
         }
     },
 
+    async fetchStockOverview(scope = null) {
+        const tokenHdr = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('marsket_token') || '') : '');
+        if (!tokenHdr) return { ok: false, error: 'Sesión no válida.' };
+        try {
+            const qs = scope ? `?scope=${encodeURIComponent(String(scope))}` : '';
+            const res = await fetch(`/api/stock/overview${qs}`, {
+                method: 'GET',
+                headers: { 'X-Marsket-Auth': tokenHdr }
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+                if (res.status === 401 && this.user?.isStockGuest) {
+                    this.revokeSession('Tu acceso invitado de Bolsa ha sido revocado o ha expirado.');
+                }
+                return { ok: false, status: res.status, error: data.message || data.error || 'No se pudo cargar la Bolsa.' };
+            }
+            if (this.user && !this.user.admin && this.user.coId && this.data?.companies?.[this.user.coId] && data.me) {
+                this.data.companies[this.user.coId].myStockMarketSummary = {
+                    uiEnabled: Boolean(data.me.uiEnabled),
+                    welcomeSeen: Boolean(data.me.welcomeSeen),
+                    netWorthUsd: Number(data.me.netWorthUsd ?? 1000),
+                    returnPct: Number(data.me.returnPct ?? 0),
+                    pendingCount: Array.isArray(data.me.orders) ? data.me.orders.filter(o => o && o.status === 'PENDING').length : 0,
+                    nextCutoffShortLabel: String(data.session?.nextCutoff?.shortLabelEs || ''),
+                    nextCutoffLabel: String(data.session?.nextCutoff?.labelEs || '')
+                };
+            }
+            return { ok: true, data };
+        } catch (e) {
+            return { ok: false, error: 'Error de red al cargar la Bolsa.' };
+        }
+    },
+
+    async toggleStockAdvancedMode(payload = {}) {
+        const tokenHdr = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('marsket_token') || '') : '');
+        if (!tokenHdr) return { ok: false, error: 'Sesión no válida.' };
+        try {
+            const res = await fetch('/api/stock/toggle', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': tokenHdr },
+                body: JSON.stringify(payload || {})
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+                if (res.status === 401 && this.user?.isStockGuest) {
+                    this.revokeSession('Tu acceso invitado de Bolsa ha sido revocado o ha expirado.');
+                }
+                return { ok: false, status: res.status, error: data.message || data.error || 'No se pudo actualizar el Modo Avanzado.' };
+            }
+            if (this.user && !this.user.admin && this.user.coId && this.data?.companies?.[this.user.coId]) {
+                const prev = this.data.companies[this.user.coId].myStockMarketSummary || {};
+                this.data.companies[this.user.coId].myStockMarketSummary = {
+                    ...prev,
+                    uiEnabled: Boolean(data.uiEnabled),
+                    welcomeSeen: Boolean(data.welcomeSeen)
+                };
+            }
+            this.lastETag = null;
+            return { ok: true, data };
+        } catch (e) {
+            return { ok: false, error: 'Error de red al actualizar la Bolsa.' };
+        }
+    },
+
+    async placeStockOrder(payload = {}) {
+        const tokenHdr = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('marsket_token') || '') : '');
+        if (!tokenHdr) return { ok: false, error: 'Sesión no válida.' };
+        try {
+            const res = await fetch('/api/stock/order', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': tokenHdr },
+                body: JSON.stringify(payload || {})
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+                if (res.status === 401 && this.user?.isStockGuest) {
+                    this.revokeSession('Tu acceso invitado de Bolsa ha sido revocado o ha expirado.');
+                }
+                return { ok: false, status: res.status, code: data.error || '', maxOrderUsd: data.maxOrderUsd, error: data.message || data.error || 'No se pudo enviar la orden.' };
+            }
+            this.lastETag = null;
+            return { ok: true, data };
+        } catch (e) {
+            return { ok: false, error: 'Error de red al enviar la orden.' };
+        }
+    },
+
+    async cancelStockOrder(orderId, scope = null) {
+        const tokenHdr = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('marsket_token') || '') : '');
+        if (!tokenHdr) return { ok: false, error: 'Sesión no válida.' };
+        try {
+            const body = scope ? { orderId, scope } : { orderId };
+            const res = await fetch('/api/stock/cancel-order', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': tokenHdr },
+                body: JSON.stringify(body)
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+                if (res.status === 401 && this.user?.isStockGuest) {
+                    this.revokeSession('Tu acceso invitado de Bolsa ha sido revocado o ha expirado.');
+                }
+                return { ok: false, status: res.status, error: data.message || data.error || 'No se pudo cancelar la orden.' };
+            }
+            this.lastETag = null;
+            return { ok: true, data };
+        } catch (e) {
+            return { ok: false, error: 'Error de red al cancelar la orden.' };
+        }
+    },
+
+    async adminStockMarketAction(action, payload = {}) {
+        if (!this.user?.admin) return { ok: false, status: 403, error: 'Acceso restringido a Coordinación.' };
+        const tokenHdr = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('marsket_token') || '') : '');
+        if (!tokenHdr) return { ok: false, error: 'Sesión docente no válida.' };
+        try {
+            const res = await fetch('/api/admin/stock-market', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': tokenHdr },
+                body: JSON.stringify({ action: String(action || ''), ...(payload || {}) })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.ok) {
+                return { ok: false, status: res.status, error: data.message || data.error || 'No se pudo completar la acción de Bolsa.' };
+            }
+            if (data.config && typeof data.config === 'object') {
+                this.data.config = this.data.config || {};
+                this.data.config.stockMarket = data.config;
+            }
+            this.lastETag = null;
+            return { ok: true, data };
+        } catch (e) {
+            return { ok: false, error: 'Error de red al administrar la Bolsa.' };
+        }
+    },
+
     async fetchPeerEvalReport(phase) {
         const tokenHdr = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('marsket_token') || '') : '');
         if (!tokenHdr) return { ok: false, error: 'Sesión docente no válida.' };
@@ -6501,6 +6681,7 @@ const state = {
             return data;
         }
         delete clean._peerEvaluationsBackup;
+        delete clean._stockMarketBackup;
 
         // Erradicar PINs docentes
         if (clean.config && clean.config.teachers) {
@@ -6545,6 +6726,7 @@ const state = {
                     delete co.inactivityReports;
                     delete co.myHrReceipts;
                     delete co.myPeerEvalSubmittedPhases;
+                    delete co.myStockMarketSummary;
                     if (Array.isArray(co.notifications)) {
                         co.notifications = co.notifications.filter(n => !n || !n.privateToRole);
                     }
@@ -6644,7 +6826,7 @@ const state = {
     },
 
     saveLocalOnly() {
-        if (this.user?.isVip) return;
+        if (this.user?.isVip || this.user?.isStockGuest) return;
         try {
             const clean = this.sanitizeForLocalStorage(this.data);
             const rawStr = JSON.stringify(clean);
@@ -6672,7 +6854,7 @@ const state = {
     },
 
     _markUnsyncedDirty(flag) {
-        if (this.user?.isVip) {
+        if (this.user?.isVip || this.user?.isStockGuest) {
             this._hasUnsyncedChanges = false;
             return;
         }
@@ -6703,7 +6885,7 @@ const state = {
     },
 
     save(targetCid = null) { 
-        if (this.user?.isVip) return;
+        if (this.user?.isVip || this.user?.isStockGuest) return;
         if (targetCid !== '__GLOBAL__') {
             if (this.user && !this.user.admin && this.data.companies?.[this.user.coId]) {
                 this.data.companies[this.user.coId].updatedAt = Date.now();
@@ -6907,7 +7089,7 @@ const state = {
     },
 
     async pushToCloud(debounced = false) {
-        if (this.user?.isVip) return false;
+        if (this.user?.isVip || this.user?.isStockGuest) return false;
         if (!this.verifySessionIntegrity(this.data)) {
             return false;
         }
@@ -6971,7 +7153,7 @@ const state = {
                             const isCoordUser = Boolean(this.user?.admin && String(this.user?.role || '').startsWith('COORD'));
                             const roleSuffix = isCoordUser
                                 ? 'coord'
-                                : (this.user?.admin ? 'teacher' : (this.user?.isVip ? 'vip' : (this.user?.coId ? ('student_' + this.user.coId) : 'pub')));
+                                : (this.user?.admin ? 'teacher' : (this.user?.isVip ? 'vip' : (this.user?.isStockGuest ? 'stock_guest' : (this.user?.coId ? ('student_' + this.user.coId) : 'pub'))));
                             this.lastETag = 'W/"v-' + json.version + '-' + cfgUpd + '-s' + sharedUpd + '-' + roleSuffix + '"';
                         }
                         if (json && json.companyVersion) {
@@ -7083,7 +7265,7 @@ const state = {
     },
 
     async saveOrbitaToCloud(scope = 'digital', options = null, isRetry = false) {
-        if (this.user?.isVip) return { ok: false, error: 'VIP solo lectura' };
+        if (this.user?.isVip || this.user?.isStockGuest) return { ok: false, error: 'VIP solo lectura' };
         let opts = options;
         let retryFlag = Boolean(isRetry);
         if (typeof options === 'boolean') {

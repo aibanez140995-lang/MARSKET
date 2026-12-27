@@ -763,7 +763,7 @@ test('REG-S1-07 [S1-ALTO-09]: getContractDeliverableDeadlineMsServer lee deliver
 test('REG-S1-08 [S1-ALTO-10]: restore_server_backup y restore_backup reconstruyen bitacora_ia_urls y preservan PINs docentes y authVault', () => {
     const php = read('api/index.php');
     assert.equal(php.includes('function rebuildBitacoraIaUrlsTableServer(PDO $pdo, array $stateData): void'), true);
-    const srvBk = extractBlock(php, "if (\$action === 'restore_server_backup')", 6500);
+    const srvBk = extractBlock(php, "if (\$action === 'restore_server_backup')", 7200);
     assert.equal(srvBk.includes('rebuildBitacoraIaUrlsTableServer($pdo, $bkData);'), true);
     assert.equal(srvBk.includes("\$currData['config']['teachers']"), true);
     assert.equal(srvBk.includes("\$currCoBk['authVault']"), true);
@@ -854,7 +854,7 @@ test('REG-S1-13 [S1-MED-05, S1-MED-06, S1-MED-09 y S1-MED-10]: aislamiento docen
     assert.equal(php.includes('function hashRateLimitKey('), true);
     assert.equal(php.includes('DELETE FROM login_attempts WHERE reset_at < :cutoff'), true);
 
-    const verifyFn = extractBlock(php, 'function verifySession(', 4200);
+    const verifyFn = extractBlock(php, 'function verifySession(', 6200);
     assert.equal(verifyFn.includes('deletedCompanyIds'), true);
     assert.equal(verifyFn.includes('json_type(data,'), true);
 

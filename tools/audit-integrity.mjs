@@ -26,6 +26,7 @@ const FILES = [
     'js/ui-empresa-finance.js',
     'js/ui-empresa-ops.js',
     'js/ui-empresa-gov-brand.js',
+    'js/ui-stock-market.js',
     'js/ui-docente-core.js',
     'js/ui-docente-eval.js',
     'js/ui-docente-management.js',
@@ -382,6 +383,12 @@ export function runAudit() {
         }
         if (!/['"]api\/contracts\.php['"]/.test(deployContent) || !fs.existsSync(path.join(ROOT, 'api/contracts.php'))) {
             report.brokenReferences.push('DEPLOY_OMISSION: api/contracts.php faltante en disco o en tools/deploy-cdmon.mjs');
+        }
+        if (!/['"]api\/peer_eval\.php['"]/.test(deployContent) || !fs.existsSync(path.join(ROOT, 'api/peer_eval.php'))) {
+            report.brokenReferences.push('DEPLOY_OMISSION: api/peer_eval.php faltante en disco o en tools/deploy-cdmon.mjs');
+        }
+        if (!/['"]api\/stock_market\.php['"]/.test(deployContent) || !fs.existsSync(path.join(ROOT, 'api/stock_market.php'))) {
+            report.brokenReferences.push('DEPLOY_OMISSION: api/stock_market.php faltante en disco o en tools/deploy-cdmon.mjs');
         }
         for (const dirRel of ['assets/cards', 'assets/medals']) {
             const fullDir = path.join(ROOT, dirRel);
