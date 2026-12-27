@@ -2830,6 +2830,138 @@ Object.assign(ui, {
         const pendTotal = pendFlightsB2b + pendDelivs;
 
         const existingSlotIds = new Set(windows.map(w => String(w.slotId || '').trim() || String(w.id || '').replace(/^duel_(promo|test)_/, '')));
+        const allEnabledWindowsUsed = duelWindows.length > 0
+            && duelWindows.filter(dw => !dw.optional || dw.enabled).every(dw => existingSlotIds.has(String(dw.id)));
+        const preview = (!activeWin && typeof gamification !== 'undefined' && gamification.computeDuelDivisionsPreview)
+            ? gamification.computeDuelDivisionsPreview(state.data, scope)
+            : null;
+        const formatIgeComma = (val) => {
+            const num = Number(val);
+            if (!Number.isFinite(num)) return '0,0';
+            return (Math.round(num * 10) / 10).toFixed(1).replace('.', ',');
+        };
+
+        let previewSectionHtml = '';
+        if (!activeWin && preview) {
+            const maxDivCount = preview.divisions.length;
+            const divBorderClass = (divNum) => {
+                if (divNum === 1) return 'border-t-mars-cyan';
+                if (divNum === 2) return 'border-t-mars-green';
+                if (divNum === 3) return 'border-t-mars-yellow';
+                return 'border-t-slate-600';
+            };
+            const modeTitle = preview.mode === 'from_settled'
+                ? 'Próxima ventana (tras ascensos/descensos)'
+                : 'Reparto inicial por IGE público';
+            const modeSubtitle = preview.mode === 'from_settled' && preview.sourceWindowLabel
+                ? `Proyección calculada a partir de «${this.escapeHTML(preview.sourceWindowLabel)}».`
+                : 'Ordenado al 100 % por IGE público descendente (desempate técnico por ID).';
+
+            const classFilterBarHtml = !isTestScope ? `
+                <div class="space-y-1.5">
+                    <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-1.5 pb-1">
+                        ${['ALL', 'A', 'B', 'C', 'D', 'E', 'F'].map(clsKey => {
+                            const isSel = classFilter === clsKey;
+                            const clsLabel = clsKey === 'ALL' ? '🌐 Todas' : `Clase ${clsKey}`;
+                            return `<button type="button" onclick="ui.setClassFilter('${clsKey}')" class="min-h-[44px] px-3 py-1.5 text-[11px] font-mono font-bold uppercase rounded border shrink-0 whitespace-nowrap transition-colors ${isSel ? 'bg-mars-cyan border-mars-cyan text-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">${clsLabel}</button>`;
+                        }).join('')}
+                    </div>
+                    ${classFilter !== 'ALL' ? `<p class="text-[11px] font-mono text-mars-cyan">Resaltando Clase ${this.escapeHTML(classFilter)} dentro de sus divisiones (rivales atenuados).</p>` : ''}
+                </div>` : '';
+
+            const boundaryTiesHtml = (Array.isArray(preview.boundaryTies) && preview.boundaryTies.length > 0) ? `
+                <div class="bg-amber-950/40 border border-mars-yellow/60 rounded p-3 space-y-1 text-xs">
+                    <div class="font-mono font-bold text-mars-yellow uppercase text-[11px]">⚠️ Empate exacto en corte de división</div>
+                    ${preview.boundaryTies.map(tie => `<p class="text-[11px] text-slate-200 font-mono">Corte D${tie.upperDiv}/D${tie.lowerDiv} con IGE <strong>${formatIgeComma(tie.igePublic)}</strong>: ${this.escapeHTML(tie.upperCompany)} vs ${this.escapeHTML(tie.lowerCompany)} — desempate técnico por ID.</p>`).join('')}
+                </div>` : '';
+
+            const zeroIgeHtml = (Array.isArray(preview.zeroIgeCompanies) && preview.zeroIgeCompanies.length > 0) ? `
+                <div class="bg-slate-950/70 border border-slate-700 rounded p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span class="font-mono text-slate-300">ℹ️ <strong>${preview.zeroIgeCompanies.length}</strong> ${preview.zeroIgeCompanies.length === 1 ? 'startup tiene' : 'startups tienen'} actualmente <strong>IGE 0,0</strong>.</span>
+                    <span class="text-[11px] font-mono text-slate-400">Se ordenarán por ID hasta sumar actividad evaluada.</span>
+                </div>` : '';
+
+            const cardsHtml = preview.divisions.length === 0
+                ? `<div class="bg-black/40 border border-slate-800 rounded p-6 text-center text-xs font-mono text-slate-400">No hay startups activas registradas en este ámbito todavía.</div>`
+                : `<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    ${preview.divisions.map(div => {
+                        const igeBand = (div.maxIge !== null && div.minIge !== null)
+                            ? `IGE ${formatIgeComma(div.maxIge)} – ${formatIgeComma(div.minIge)}`
+                            : 'Sin datos IGE';
+                        const classPills = Object.entries(div.classCounts || {}).map(([clsKey, cnt]) => {
+                            const activePill = (!isTestScope && classFilter !== 'ALL' && clsKey === classFilter);
+                            return `<span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded border ${activePill ? 'bg-cyan-950/60 border-mars-cyan text-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-300'}">${this.escapeHTML(clsKey)}:${Number(cnt)}</span>`;
+                        }).join('');
+                        const showCutZones = !isTestScope && maxDivCount > 1 && div.realCount >= 4;
+                        const hasUpZone = showCutZones && div.division > 1;
+                        const hasDownZone = showCutZones && div.division < maxDivCount;
+                        const downStartSlot = hasDownZone ? Math.max(1, div.realCount - 1) : -1;
+
+                        const rowsHtml = div.members.map(m => {
+                            const isHighlighted = !isTestScope && classFilter !== 'ALL' && !m.isVirtual && m.cls === classFilter;
+                            const isDimmed = !isTestScope && classFilter !== 'ALL' && !isHighlighted;
+                            const rowClass = isHighlighted
+                                ? 'bg-cyan-950/60 border border-mars-cyan/60 ring-1 ring-mars-cyan'
+                                : `bg-black/40 border border-slate-800 ${isDimmed ? 'opacity-50' : ''}`;
+                            let originBadge = '';
+                            if (preview.mode === 'from_settled' && !m.isVirtual) {
+                                if (m.origin === 'UP') {
+                                    originBadge = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-emerald-950/60 border border-mars-green/60 text-mars-green whitespace-nowrap shrink-0">⬆️ D${Number(m.fromDivision || 1)}</span>`;
+                                } else if (m.origin === 'DOWN') {
+                                    originBadge = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-amber-950/60 border border-mars-yellow/60 text-mars-yellow whitespace-nowrap shrink-0">⬇️ D${Number(m.fromDivision || 1)}</span>`;
+                                } else if (m.origin === 'NEW') {
+                                    originBadge = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-cyan-950/60 border border-mars-cyan/60 text-mars-cyan whitespace-nowrap shrink-0">🆕</span>`;
+                                } else {
+                                    originBadge = `<span class="px-2 py-0.5 text-[10px] font-mono rounded bg-slate-900 border border-slate-700 text-slate-400 whitespace-nowrap shrink-0">➖</span>`;
+                                }
+                            }
+                            const sepUpAfter = (hasUpZone && !m.isVirtual && m.slotIndex === 2)
+                                ? `<div class="flex items-center gap-2 py-0.5 px-1 text-[10px] font-mono text-mars-green uppercase"><span>▲ Zona ascenso (Top 2)</span><span class="flex-1 border-b border-mars-green/40"></span></div>`
+                                : '';
+                            const sepDownBefore = (hasDownZone && !m.isVirtual && m.slotIndex === downStartSlot)
+                                ? `<div class="flex items-center gap-2 py-0.5 px-1 text-[10px] font-mono text-mars-yellow uppercase"><span>▼ Zona descenso (Últimos 2)</span><span class="flex-1 border-b border-mars-yellow/40"></span></div>`
+                                : '';
+                            return `${sepDownBefore}
+                            <div class="min-h-[44px] px-2.5 py-1.5 rounded flex items-center gap-2 ${rowClass}">
+                                <span class="font-orbitron font-bold text-slate-300 text-xs w-6 shrink-0">#${m.slotIndex}</span>
+                                <span class="font-bold text-white text-xs truncate flex-1 min-w-0">${this.escapeHTML(m.name)}</span>
+                                <span class="px-2 py-0.5 text-[10px] font-mono rounded border shrink-0 whitespace-nowrap ${m.isVirtual ? 'bg-slate-900 border-slate-700 text-slate-400' : 'bg-slate-900 border-slate-700 text-slate-200'}">${this.escapeHTML(m.cls)}</span>
+                                ${originBadge}
+                                <span class="font-mono font-bold text-xs tabular-nums text-right shrink-0 whitespace-nowrap ${m.isVirtual ? 'text-slate-500' : 'text-mars-cyan'}">${m.isVirtual ? '—' : formatIgeComma(m.igePublic)}</span>
+                            </div>${sepUpAfter}`;
+                        }).join('');
+
+                        return `
+                        <div class="terminal-border bg-mars-card border-t-4 ${divBorderClass(div.division)} p-4 space-y-3">
+                            <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-800 pb-2.5">
+                                <div>
+                                    <h5 class="font-orbitron font-bold text-white text-sm uppercase">${this.escapeHTML(div.label)}</h5>
+                                    <div class="text-[11px] font-mono text-slate-400 mt-0.5">${div.realCount} ${div.realCount === 1 ? 'equipo' : 'equipos'} · ${this.escapeHTML(igeBand)}</div>
+                                </div>
+                                <div class="flex flex-wrap gap-1">${classPills}</div>
+                            </div>
+                            <div class="space-y-1.5">${rowsHtml}</div>
+                        </div>`;
+                    }).join('')}
+                </div>`;
+
+            previewSectionHtml = `
+            <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan space-y-4">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-mars-border pb-3">
+                    <div>
+                        <h4 class="font-orbitron text-mars-cyan text-xs sm:text-sm uppercase tracking-wider font-bold">👀 Vista previa de divisiones · ${this.escapeHTML(modeTitle)}</h4>
+                        <p class="text-[11px] font-mono text-slate-300 mt-0.5">${modeSubtitle}</p>
+                        ${allEnabledWindowsUsed ? `<p class="text-[11px] font-mono text-mars-yellow mt-1">Nota: ya están liquidadas todas las ventanas habilitadas del calendario actual.</p>` : ''}
+                    </div>
+                    <span class="px-2.5 py-1 text-[10px] font-mono font-bold uppercase rounded bg-cyan-950/60 border border-mars-cyan/60 text-mars-cyan shrink-0">Solo Coordinación · En vivo</span>
+                </div>
+                <p class="text-[11px] font-mono text-slate-400">Cálculo en vivo, no visible para alumnos hasta abrir ventana (${preview.totalCompanies} ${preview.totalCompanies === 1 ? 'startup activa' : 'startups activas'}).</p>
+                ${classFilterBarHtml}
+                ${boundaryTiesHtml}
+                ${zeroIgeHtml}
+                ${cardsHtml}
+            </div>`;
+        }
 
         let tableRowsHtml = '';
         if (tableWin) {
@@ -3007,7 +3139,9 @@ Object.assign(ui, {
                 </details>
             </div>
 
-            ${tableWin ? `
+            ${previewSectionHtml}
+
+            ${tableWin ? (activeWin ? `
             <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-slate-600 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h4 class="font-orbitron text-white text-xs sm:text-sm uppercase font-bold">Tabla de Divisiones · ${this.escapeHTML(tableWin.label || tableWin.id)}</h4>
@@ -3040,7 +3174,46 @@ Object.assign(ui, {
                         <tbody>${tableRowsHtml}</tbody>
                     </table>
                 </div>
-            </div>` : ''}
+            </div>` : `
+            <details class="terminal-border bg-mars-card border-t-4 border-t-slate-600">
+                <summary class="min-h-[44px] p-4 flex items-center justify-between gap-2 cursor-pointer font-orbitron text-slate-200 text-xs sm:text-sm uppercase font-bold select-none">
+                    <span>📊 Última ventana liquidada · ${this.escapeHTML(tableWin.label || tableWin.id)}</span>
+                    <span class="shrink-0 text-slate-400">▾</span>
+                </summary>
+                <div class="px-4 pb-4 pt-2 border-t border-slate-800 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] font-mono text-slate-400">Resultados históricos cerrados.</span>
+                        <span class="text-[10px] font-mono text-slate-400 uppercase">Filtro de clase: ${this.escapeHTML(classFilter)}</span>
+                    </div>
+                    ${!isTestScope ? `
+                    <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-1.5 pb-1">
+                        ${['ALL', 'A', 'B', 'C', 'D', 'E', 'F'].map(clsKey => {
+                            const isSel = classFilter === clsKey;
+                            const clsLabel = clsKey === 'ALL' ? '🌐 Todas' : `Clase ${clsKey}`;
+                            return `<button type="button" onclick="ui.setClassFilter('${clsKey}')" class="min-h-[44px] px-3 py-1.5 text-[11px] font-mono font-bold uppercase rounded border shrink-0 whitespace-nowrap transition-colors ${isSel ? 'bg-mars-cyan border-mars-cyan text-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">${clsLabel}</button>`;
+                        }).join('')}
+                    </div>` : ''}
+                    <p class="sm:hidden text-[11px] font-mono text-slate-400">↔ Desliza horizontalmente para ver todas las columnas</p>
+                    <div class="table-responsive-container max-h-[560px] overflow-y-auto overflow-x-auto border border-slate-800 rounded">
+                        <table class="w-full text-left border-separate border-spacing-0 text-xs">
+                            <thead class="sticky top-0 bg-slate-900 text-slate-300 font-mono uppercase text-[10px] z-20">
+                                <tr>
+                                    <th class="sticky top-0 left-0 bg-slate-900 z-30 p-2 border-b border-slate-700 max-w-[170px]">Startup</th>
+                                    <th class="p-2 border-b border-slate-700 whitespace-nowrap">Div.</th>
+                                    <th class="p-2 border-b border-slate-700 whitespace-nowrap">#</th>
+                                    <th class="p-2 border-b border-slate-700 whitespace-nowrap">Clase</th>
+                                    <th class="p-2 border-b border-slate-700 text-right whitespace-nowrap">ΔIGE</th>
+                                    <th class="p-2 border-b border-slate-700 text-right whitespace-nowrap">Bonus</th>
+                                    <th class="p-2 border-b border-slate-700 text-right whitespace-nowrap">Total</th>
+                                    <th class="p-2 border-b border-slate-700 text-center whitespace-nowrap">Mov.</th>
+                                    <th class="p-2 border-b border-slate-700 text-right whitespace-nowrap">Prima</th>
+                                </tr>
+                            </thead>
+                            <tbody>${tableRowsHtml}</tbody>
+                        </table>
+                    </div>
+                </div>
+            </details>`) : ''}
         </div>`;
     },
 

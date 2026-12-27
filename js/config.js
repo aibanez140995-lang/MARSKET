@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.76) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.77) ---
 
-const APP_VERSION = "2.1.76";
+const APP_VERSION = "2.1.77";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1905,6 +1905,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.77",
+      date: "2026-12-27",
+      title: "Vista previa de divisiones de Duelos para Coordinación",
+      highlights: [
+        { type: "REPARTO ANTES DE ACTIVAR", text: "En el panel de Duelos de Coordinación ahora se puede consultar cómo quedarían las 4 divisiones en tiempo real incluso antes de activar el módulo o de abrir una ventana, y también entre una ventana y la siguiente tras ascensos y descensos." },
+        { type: "DIAGNÓSTICO VISUAL", text: "Cada división muestra su banda de puntuación pública, el reparto por clases (A–F) y avisos si hay equipos con 0,0 o empates exactos en el borde entre divisiones. Al filtrar por clase se resaltan sus equipos sin ocultar a sus rivales." },
+        { type: "HISTÓRICO ORDENADO", text: "Cuando no hay ventana abierta, la tabla de la última ventana liquidada queda plegada justo debajo para dar protagonismo a la proyección de la próxima." }
+      ]
+    },
     {
       version: "2.1.76",
       date: "2026-12-27",

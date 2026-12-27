@@ -1262,5 +1262,227 @@ const gamification = {
         if (key === 'final_sprint') return 'Bonus temático completo (4/4 pt) en Sprint Rumbo a la Final.';
         if (key === 'engineering') return 'Bonus temático completo (4/4 pt) en Ingeniería y Taller.';
         return 'Bonus temático completo (4/4 pt) en esta ventana.';
+    },
+
+    computeDuelDivisionsPreview(stateData, scope = 'promo') {
+        const isTestScope = String(scope || '').toLowerCase() === 'test';
+        const scopeKey = isTestScope ? 'test' : 'promo';
+        const companies = (stateData && stateData.companies && typeof stateData.companies === 'object') ? stateData.companies : {};
+        const deletedSet = new Set(Array.isArray(stateData?.deletedCompanyIds) ? stateData.deletedCompanyIds.map(String) : []);
+        const groupSize = (typeof DUEL_GROUP_SIZE === 'number' && DUEL_GROUP_SIZE > 0) ? DUEL_GROUP_SIZE : 8;
+
+        const strcmp = (a, b) => {
+            const sa = String(a ?? '');
+            const sb = String(b ?? '');
+            return sa < sb ? -1 : (sa > sb ? 1 : 0);
+        };
+        const getIgePublic = (co) => {
+            const raw = co?.cardMetrics?.igePublic !== undefined
+                ? co.cardMetrics.igePublic
+                : (co?.cardMetrics?.ige !== undefined ? co.cardMetrics.ige : 0);
+            const num = Number(raw);
+            return Number.isFinite(num) ? Math.round(num * 10) / 10 : 0;
+        };
+
+        const scopeObj = stateData?.duels?.scopes?.[scopeKey] || { windows: [] };
+        const windows = Array.isArray(scopeObj.windows) ? scopeObj.windows.filter(w => w && typeof w === 'object') : [];
+        const latestSettled = windows
+            .filter(w => String(w.status || '').toUpperCase() === 'SETTLED')
+            .sort((a, b) => Number(b.settledAt || 0) - Number(a.settledAt || 0))[0] || null;
+
+        const prevGroups = (latestSettled && Array.isArray(latestSettled.groups)) ? latestSettled.groups : [];
+        const mode = prevGroups.length > 0 ? 'from_settled' : 'initial_ige';
+
+        const makeMemberEntry = (cidStr, origin, fromDivision = null, prevRank = null) => {
+            if (cidStr === 'AEE_INDEX_VIRTUAL') {
+                return {
+                    cid: 'AEE_INDEX_VIRTUAL',
+                    name: 'Índice AEE (Virtual)',
+                    cls: 'AEE',
+                    igePublic: 0,
+                    isVirtual: true,
+                    origin: 'VIRTUAL',
+                    fromDivision: null,
+                    prevRank: null
+                };
+            }
+            const co = companies[cidStr] || {};
+            return {
+                cid: cidStr,
+                name: String(co.name || cidStr),
+                cls: String(co.classGroup || 'A').trim().toUpperCase() || 'A',
+                igePublic: getIgePublic(co),
+                isVirtual: false,
+                origin,
+                fromDivision,
+                prevRank
+            };
+        };
+
+        const rawGroups = [];
+
+        if (mode === 'initial_ige') {
+            const list = [];
+            Object.entries(companies).forEach(([cid, co]) => {
+                const cidStr = String(cid);
+                if (!co || typeof co !== 'object' || deletedSet.has(cidStr)) return;
+                if (this.isTestCompany(co, cidStr) !== isTestScope) return;
+                list.push({ cid: cidStr, igePublic: getIgePublic(co) });
+            });
+            list.sort((a, b) => {
+                if (a.igePublic !== b.igePublic) return b.igePublic - a.igePublic;
+                return strcmp(a.cid, b.cid);
+            });
+            if (list.length > 0) {
+                if (isTestScope) {
+                    const memberItems = list.map(x => makeMemberEntry(x.cid, 'INITIAL'));
+                    if (memberItems.length === 1) memberItems.push(makeMemberEntry('AEE_INDEX_VIRTUAL', 'VIRTUAL'));
+                    rawGroups.push({ division: 1, items: memberItems });
+                } else {
+                    let div = 1;
+                    for (let i = 0; i < list.length; i += groupSize) {
+                        const chunk = list.slice(i, i + groupSize).map(x => makeMemberEntry(x.cid, 'INITIAL'));
+                        if (chunk.length === 1) chunk.push(makeMemberEntry('AEE_INDEX_VIRTUAL', 'VIRTUAL'));
+                        rawGroups.push({ division: div, items: chunk });
+                        div++;
+                    }
+                }
+            }
+        } else {
+            const prevResults = (latestSettled.results && typeof latestSettled.results === 'object') ? latestSettled.results : {};
+            const maxDiv = prevGroups.length;
+            const buckets = {};
+            for (let d = 1; d <= maxDiv; d++) buckets[d] = [];
+            const placed = new Set();
+
+            prevGroups.forEach(g => {
+                const div = Number(g?.division || 1);
+                const mList = Array.isArray(g?.memberIds) ? g.memberIds : [];
+                mList.forEach(mid => {
+                    const mStr = String(mid || '');
+                    if (!mStr || mStr === 'AEE_INDEX_VIRTUAL') return;
+                    const co = companies[mStr];
+                    if (!co || typeof co !== 'object' || deletedSet.has(mStr)) return;
+                    if (this.isTestCompany(co, mStr) !== isTestScope) return;
+                    const res = (prevResults[mStr] && typeof prevResults[mStr] === 'object') ? prevResults[mStr] : {};
+                    const mov = String(res.movement || 'STAY').toUpperCase();
+                    let targetDiv = div;
+                    if (mov === 'UP' && div > 1) targetDiv = div - 1;
+                    else if (mov === 'DOWN' && div < maxDiv) targetDiv = div + 1;
+                    targetDiv = Math.max(1, Math.min(maxDiv, targetDiv));
+                    const prio = mov === 'DOWN' ? 3 : (mov === 'UP' ? 2 : 1);
+                    const rank = Number(res.rank || 8);
+                    const origin = targetDiv < div ? 'UP' : (targetDiv > div ? 'DOWN' : 'STAY');
+                    buckets[targetDiv].push({ cid: mStr, prio, rank, origin, fromDivision: div, prevRank: rank });
+                    placed.add(mStr);
+                });
+            });
+
+            const newOnes = [];
+            Object.entries(companies).forEach(([cid, co]) => {
+                const cidStr = String(cid);
+                if (!co || typeof co !== 'object' || deletedSet.has(cidStr) || placed.has(cidStr)) return;
+                if (this.isTestCompany(co, cidStr) !== isTestScope) return;
+                newOnes.push({ cid: cidStr, igePublic: getIgePublic(co) });
+            });
+            if (newOnes.length > 0) {
+                newOnes.sort((a, b) => (b.igePublic - a.igePublic) || strcmp(a.cid, b.cid));
+                newOnes.forEach(no => {
+                    buckets[maxDiv].push({ cid: no.cid, prio: 4, rank: 99, origin: 'NEW', fromDivision: null, prevRank: null });
+                });
+            }
+
+            const ordered = [];
+            for (let d = 1; d <= maxDiv; d++) {
+                buckets[d].sort((a, b) => {
+                    if (a.prio !== b.prio) return a.prio - b.prio;
+                    if (a.rank !== b.rank) return a.rank - b.rank;
+                    return strcmp(a.cid, b.cid);
+                });
+                buckets[d].forEach(item => {
+                    ordered.push(makeMemberEntry(item.cid, item.origin, item.fromDivision, item.prevRank));
+                });
+            }
+
+            if (ordered.length > 0) {
+                if (isTestScope) {
+                    if (ordered.length === 1) ordered.push(makeMemberEntry('AEE_INDEX_VIRTUAL', 'VIRTUAL'));
+                    rawGroups.push({ division: 1, items: ordered });
+                } else {
+                    let div = 1;
+                    for (let i = 0; i < ordered.length; i += groupSize) {
+                        const chunk = ordered.slice(i, i + groupSize);
+                        if (chunk.length === 1) chunk.push(makeMemberEntry('AEE_INDEX_VIRTUAL', 'VIRTUAL'));
+                        rawGroups.push({ division: div, items: chunk });
+                        div++;
+                    }
+                }
+            }
+        }
+
+        const zeroIgeCompanies = [];
+        let totalCompanies = 0;
+        const divisions = rawGroups.map(g => {
+            const members = g.items.map((item, idx) => ({
+                slotIndex: idx + 1,
+                ...item
+            }));
+            const reals = members.filter(m => !m.isVirtual);
+            totalCompanies += reals.length;
+            let maxIge = null;
+            let minIge = null;
+            const rawClassCounts = {};
+            reals.forEach(m => {
+                if (maxIge === null || m.igePublic > maxIge) maxIge = m.igePublic;
+                if (minIge === null || m.igePublic < minIge) minIge = m.igePublic;
+                rawClassCounts[m.cls] = (rawClassCounts[m.cls] || 0) + 1;
+                if (m.igePublic <= 0) {
+                    zeroIgeCompanies.push({ cid: m.cid, name: m.name, cls: m.cls, division: g.division });
+                }
+            });
+            const classCounts = {};
+            Object.keys(rawClassCounts).sort(strcmp).forEach(k => {
+                classCounts[k] = rawClassCounts[k];
+            });
+            return {
+                division: g.division,
+                label: this.getDuelDivisionLabel(g.division),
+                members,
+                realCount: reals.length,
+                maxIge,
+                minIge,
+                classCounts
+            };
+        });
+
+        const boundaryTies = [];
+        if (mode === 'initial_ige' && !isTestScope) {
+            for (let i = 0; i < divisions.length - 1; i++) {
+                const upperReals = divisions[i].members.filter(m => !m.isVirtual);
+                const lowerReals = divisions[i + 1].members.filter(m => !m.isVirtual);
+                if (upperReals.length === 0 || lowerReals.length === 0) continue;
+                const lastUpper = upperReals[upperReals.length - 1];
+                const firstLower = lowerReals[0];
+                if (lastUpper.igePublic === firstLower.igePublic) {
+                    boundaryTies.push({
+                        upperDiv: divisions[i].division,
+                        lowerDiv: divisions[i + 1].division,
+                        igePublic: lastUpper.igePublic,
+                        upperCompany: lastUpper.name,
+                        lowerCompany: firstLower.name
+                    });
+                }
+            }
+        }
+
+        return {
+            scope: scopeKey,
+            mode,
+            sourceWindowLabel: latestSettled ? String(latestSettled.label || latestSettled.id || '') : null,
+            totalCompanies,
+            divisions,
+            zeroIgeCompanies,
+            boundaryTies
+        };
     }
 };
