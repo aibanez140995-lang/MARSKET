@@ -753,22 +753,30 @@ Object.assign(ui, {
         if (wireNews[0] && ed.pages[2]?.slots?.[0]) fillSlotFromWire(ed.pages[2].slots[0], wireNews[0], 32);
         if (wireNews[1] && ed.pages[2]?.slots?.[1]) fillSlotFromWire(ed.pages[2].slots[1], wireNews[1], 32);
 
-        // Pág. 4: Notas de Prensa DOC_15
+        // Pág. 4: Publicaciones de Lengua (Nota de prensa, Anuncio, Reportaje, Noticia)
+        const _printLenMeta = (ph) => ({
+            I: { kicker: 'NOTA DE PRENSA', src: 'DOC_15' },
+            II: { kicker: 'ANUNCIO PUBLICITARIO', src: 'LEN' },
+            III: { kicker: 'REPORTAJE', src: 'LEN' },
+            IV: { kicker: 'NOTICIA', src: 'LEN' }
+        }[String(ph || '').toUpperCase()] || { kicker: 'PUBLICACIÓN LEN', src: 'LEN' });
         if (publishedPRs[0] && ed.pages[3]?.slots?.[0]) {
             const p = publishedPRs[0];
-            ed.pages[3].slots[0].kicker = `COMUNICADO DOC_15`;
+            const pm = _printLenMeta(p.phase);
+            ed.pages[3].slots[0].kicker = pm.kicker;
             ed.pages[3].slots[0].title = `${p.companyName}: ${p.title}`;
-            ed.pages[3].slots[0].body = p.editorialNote || `Comunicado oficial de cierre de Fase ${p.phase} publicado por ${p.companyName}.`;
+            ed.pages[3].slots[0].body = p.editorialNote || `${pm.kicker} de cierre de Fase ${p.phase} publicado por ${p.companyName}.`;
             ed.pages[3].slots[0].imageUrl = p.nanoBananaImage || '';
-            ed.pages[3].slots[0].mediaSource = `${p.companyName} (DOC_15)`;
+            ed.pages[3].slots[0].mediaSource = `${p.companyName} (${pm.src})`;
         }
         if (publishedPRs[1] && ed.pages[3]?.slots?.[1]) {
             const p = publishedPRs[1];
-            ed.pages[3].slots[1].kicker = `COMUNICADO DOC_15`;
+            const pm = _printLenMeta(p.phase);
+            ed.pages[3].slots[1].kicker = pm.kicker;
             ed.pages[3].slots[1].title = `${p.companyName}: ${p.title}`;
-            ed.pages[3].slots[1].body = p.editorialNote || `Comunicado oficial de cierre de Fase ${p.phase} publicado por ${p.companyName}.`;
+            ed.pages[3].slots[1].body = p.editorialNote || `${pm.kicker} de cierre de Fase ${p.phase} publicado por ${p.companyName}.`;
             ed.pages[3].slots[1].imageUrl = p.nanoBananaImage || '';
-            ed.pages[3].slots[1].mediaSource = `${p.companyName} (DOC_15)`;
+            ed.pages[3].slots[1].mediaSource = `${p.companyName} (${pm.src})`;
         }
 
         // Págs. 5, 6, penúltima y contraportada: Noticias reales o de secciones Historia/Inventos

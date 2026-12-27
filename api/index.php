@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.79
+// Versión: v2.1.80
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -1393,11 +1393,18 @@ function syncCompanyLenDeliverablesServer(array &$co, string $cid = ''): void {
             } elseif (($deliv['status'] ?? '') === 'DELIVERED_TO_TEACHER' && $effPrUrl !== '') {
                 $keepPublished = ($pr && ($pr['status'] ?? '') === 'PUBLISHED' && $prUrl === $effPrUrl);
                 $tsUse = $delivMs > 0 ? $delivMs : (int)round(microtime(true) * 1000);
+                $lenPieceTitles = [
+                    'I' => 'Nota de prensa (Fase I)',
+                    'II' => 'Anuncio publicitario (Fase II)',
+                    'III' => 'Reportaje (Fase III)',
+                    'IV' => 'Noticia (Fase IV)'
+                ];
+                $defaultPrTitle = ($lenPieceTitles[$ph] ?? ('Publicación (Fase ' . $ph . ')')) . ' — ' . ($co['name'] ?? $cid);
                 $prMergedOk = array_merge($pr ?? [], [
                     'id' => $pr['id'] ?? ('PR-' . ($cid !== '' ? $cid : 'CO') . '-' . $ph),
                     'phase' => $ph,
                     'status' => $keepPublished ? 'PUBLISHED' : 'PENDING_REVIEW',
-                    'title' => $pr['title'] ?? ('Nota de Prensa Oficial Fase ' . $ph . ' — ' . ($co['name'] ?? $cid)),
+                    'title' => $pr['title'] ?? $defaultPrTitle,
                     'driveUrl' => $effPrUrl,
                     'returnReason' => '',
                     'returnDriveUrl' => '',

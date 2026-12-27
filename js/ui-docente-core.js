@@ -952,7 +952,7 @@ Object.assign(ui, {
                             <div class="terminal-border bg-mars-card p-6 text-center space-y-3 border-t-4 border-t-emerald-400">
                                 <div class="text-2xl">✅</div>
                                 <h3 class="font-orbitron text-emerald-300 text-sm uppercase font-bold">Todo al día en Validaciones y Aduana</h3>
-                                <p class="text-xs text-slate-300">No hay licencias AESA, vuelos, solicitudes I+D, marketing, notas de prensa ni compraventas B2B pendientes en este filtro.</p>
+                                <p class="text-xs text-slate-300">No hay licencias AESA, vuelos, solicitudes I+D, marketing, publicaciones de Lengua ni compraventas B2B pendientes en este filtro.</p>
                                 <div class="flex flex-wrap justify-center gap-2">
                                     <button type="button" onclick="ui.dashFilter='ALL'; ui.render();" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">
                                         📋 Ver todos los paneles igualmente
@@ -1233,6 +1233,7 @@ Object.assign(ui, {
             ['I', 'II', 'III', 'IV'].forEach(ph => {
                 const pr = prs[ph];
                 if (!pr || !pr.driveUrl) return;
+                const meta = this.getLenPublicationMeta ? this.getLenPublicationMeta(ph) : { shortName: `Publicación Fase ${ph}` };
                 const safeHref = (typeof this.sanitizeDriveUrl === 'function')
                     ? this.sanitizeDriveUrl(pr.driveUrl)
                     : encodeURI(String(pr.driveUrl)).replace(/"/g, '&quot;');
@@ -1246,10 +1247,10 @@ Object.assign(ui, {
                     resolvedRows += `
                     <tr class="border-b border-slate-800/70 text-xs">
                         <td class="p-2.5 font-bold text-white uppercase">${this.escapeHTML(coName)} <span class="text-[10px] text-slate-400">(${this.escapeHTML(co.classGroup || 'A')})</span></td>
-                        <td class="p-2.5 font-mono text-slate-200">Fase ${this.escapeHTML(ph)}</td>
+                        <td class="p-2.5 font-mono text-slate-200">Fase ${this.escapeHTML(ph)} · ${this.escapeHTML(meta.shortName)}</td>
                         <td class="p-2.5 font-mono text-[10px]"><span class="px-2 py-0.5 border rounded ${stCls}">${this.escapeHTML(stLabel)}</span></td>
                         <td class="p-2.5 font-mono text-slate-400">${this.escapeHTML(dateFormatted)}</td>
-                        <td class="p-2.5"><div class="flex flex-wrap items-center gap-1.5"><a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px]">📄 DOC_15 ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(pr.driveUrl) : ''}</div></td>
+                        <td class="p-2.5"><div class="flex flex-wrap items-center gap-1.5"><a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px]">📄 Abrir documento ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(pr.driveUrl) : ''}</div></td>
                     </tr>`;
                     return;
                 }
@@ -1257,12 +1258,12 @@ Object.assign(ui, {
                 rows += `
                     <tr class="border-b border-slate-800 text-xs hover:bg-slate-900/60 transition-colors">
                         <td class="p-2.5 font-bold text-mars-cyan uppercase">${this.escapeHTML(coName)} <span class="text-[10px] text-slate-400">(${this.escapeHTML(co.classGroup || 'A')})</span></td>
-                        <td class="p-2.5 text-white font-mono">Fase ${this.escapeHTML(ph)}${pr.resubmittedAfterTeacherReturn ? ' <span class="ml-1 px-1.5 py-0.5 bg-amber-500/20 border border-amber-400 text-amber-300 text-[10px] font-bold">REENVIADA</span>' : ''}</td>
+                        <td class="p-2.5 text-white font-mono">Fase ${this.escapeHTML(ph)} · ${this.escapeHTML(meta.shortName)}${pr.resubmittedAfterTeacherReturn ? ' <span class="ml-1 px-1.5 py-0.5 bg-amber-500/20 border border-amber-400 text-amber-300 text-[10px] font-bold">REENVIADA</span>' : ''}</td>
                         <td class="p-2.5 text-slate-300 font-mono">${this.escapeHTML(dateFormatted)}</td>
                         <td class="p-2.5">
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px]">
-                                    📄 Abrir DOC_15 ↗
+                                    📄 Abrir documento ↗
                                 </a>
                                 ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(pr.driveUrl) : ''}
                             </div>
@@ -1286,22 +1287,22 @@ Object.assign(ui, {
         <div class="terminal-border bg-mars-card p-5 mb-6 border-l-4 border-l-mars-cyan">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div>
-                    <h4 class="font-orbitron text-mars-cyan text-xs sm:text-sm font-bold uppercase">📰 Notas de Prensa Corporativas (DOC_15 · Lengua y Coordinación)</h4>
-                    <p class="text-[11px] text-slate-300 mt-0.5">Entregas de Notas de Prensa pendientes de revisión editorial o evaluación en Lengua.</p>
+                    <h4 class="font-orbitron text-mars-cyan text-xs sm:text-sm font-bold uppercase">📰 Publicaciones de Prensa y Lengua (LEN · Coordinación)</h4>
+                    <p class="text-[11px] text-slate-300 mt-0.5">Entregas de Nota de prensa (F-I), Anuncio publicitario (F-II), Reportaje (F-III) y Noticia (F-IV) pendientes de revisión editorial o evaluación.</p>
                 </div>
                 <span class="px-2.5 py-1 text-xs font-mono font-bold ${count > 0 ? 'bg-amber-400 text-black' : 'bg-slate-900 text-slate-400 border border-slate-700'}">
                     ${count} pendiente(s)
                 </span>
             </div>
             ${count === 0 ? `
-                <p class="text-xs text-slate-400 font-mono">No hay Notas de Prensa (DOC_15) pendientes de revisión en el filtro actual.</p>
+                <p class="text-xs text-slate-400 font-mono">No hay publicaciones de Lengua pendientes de revisión en el filtro actual.</p>
             ` : `
                 <div class="overflow-x-auto max-h-64 overflow-y-auto border border-slate-800/80">
                     <table class="w-full text-left border-separate border-spacing-0">
                         <thead class="sticky top-0 bg-slate-950 z-10">
                             <tr class="text-[10px] font-mono text-slate-400 uppercase">
                                 <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Empresa</th>
-                                <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Fase</th>
+                                <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Fase / Pieza</th>
                                 <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Fecha</th>
                                 <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Documento Drive</th>
                                 <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Acciones</th>
@@ -1314,7 +1315,7 @@ Object.assign(ui, {
             ${resolvedCount > 0 ? `
             <details class="mt-3 border border-slate-800 bg-slate-950/70 rounded">
                 <summary class="min-h-[44px] px-3 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-mars-cyan select-none">
-                    <span>📂 Histórico de Notas de Prensa Revisadas / Publicadas (${resolvedCount})</span>
+                    <span>📂 Histórico de Publicaciones Revisadas / Publicadas (${resolvedCount})</span>
                     <span class="text-mars-cyan shrink-0">▼ Ver histórico</span>
                 </summary>
                 <div class="overflow-x-auto max-h-64 overflow-y-auto border-t border-slate-800">
@@ -1322,10 +1323,10 @@ Object.assign(ui, {
                         <thead class="sticky top-0 bg-slate-950 z-10">
                             <tr class="text-[10px] font-mono text-slate-400 uppercase">
                                 <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Empresa</th>
-                                <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Fase</th>
+                                <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Fase / Pieza</th>
                                 <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Estado</th>
                                 <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Fecha</th>
-                                <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Documento DOC_15</th>
+                                <th class="p-2.5 sticky top-0 bg-slate-950 border-b border-slate-700">Documento</th>
                             </tr>
                         </thead>
                         <tbody>${resolvedRows}</tbody>
@@ -2420,7 +2421,7 @@ Object.assign(ui, {
         const extraRoleHints = {
             FYQ: 'Además en esta materia: aprueba Licencias AESA (DOC_14), verifica vuelos y evalúa el prototipo físico.',
             MAT: 'Además en esta materia: verifica los vuelos y cálculos trigonométricos desde «Verificación Vuelos».',
-            LEN: 'Además en esta materia: valida Notas de Prensa (DOC_15) y Acciones de Marketing, y revisa los borradores en Órbita.',
+            LEN: 'Además en esta materia: valida publicaciones de Lengua (Nota de prensa, Anuncio, Reportaje, Noticia) y Acciones de Marketing, y revisa los borradores en Órbita.',
             LYE: 'Además en esta materia: valida Acciones de Marketing y supervisa el uso ético de IA (Bitácoras).',
             ECO: 'Sin trámites extra en bandeja: solo evalúa tus entregables económicos y el estudio de variaciones.',
             ING: 'Evaluación presencial/oral continua: Expresión Oral (70%) y Redacciones Escritas (30%), sin entregas en Drive.'
@@ -2533,7 +2534,7 @@ Object.assign(ui, {
         const roleSummaryMap = {
             FYQ: 'Validas la seguridad técnica (Licencia AESA), los ensayos físicos de vuelo y la documentación de ingeniería de cada startup.',
             LYE: 'Evalúas la identidad de marca, el modelo de negocio (escrito y Canvas), el uso ético de IA y las defensas orales.',
-            LEN: 'Evalúas la comunicación corporativa de las startups (Notas de prensa, Anuncio, Reportaje, Noticia, Dossier) y el Pitch oral.',
+            LEN: 'Evalúas la comunicación corporativa de las startups (Nota de prensa, Anuncio, Reportaje, Noticia, Dossier) y el Pitch oral.',
             ECO: 'Evalúas la planificación y control económico de cada startup en 4 hitos: desde el presupuesto inicial al estudio de variaciones.',
             MAT: 'Verificas los cálculos trigonométricos de altura en los vuelos y evalúas el goniómetro y los informes empíricos.',
             ING: 'Evalúas la competencia comunicativa en inglés (70% Expresión Oral y 30% Redacciones Escritas) de forma continua.'
@@ -2542,7 +2543,7 @@ Object.assign(ui, {
         const extraDutiesMap = {
             FYQ: 'En la pestaña «🚀 AESA y Vuelos»: aprobar o denegar licencias AESA (DOC_14), verificar vuelos en el Banco de Pruebas y revisar recepciones técnicas.',
             MAT: 'En la pestaña «📐 Verificación Vuelos»: comprobar las mediciones trigonométricas (h1/h2) de cada lanzamiento registrado.',
-            LEN: 'En la pestaña «📰 Prensa y MKT»: validar Notas de Prensa (DOC_15) y Acciones de Marketing (DOC_12); también puedes revisar borradores en el periódico «Órbita.».',
+            LEN: 'En la pestaña «📰 Prensa y MKT»: validar publicaciones de Lengua (Nota de prensa, Anuncio, Reportaje y Noticia) y Acciones de Marketing (DOC_12); también puedes revisar borradores en el periódico «Órbita.».',
             LYE: 'En la pestaña «📢 Acciones de Marketing»: validar acciones publicitarias (DOC_12) y supervisar los registros de Bitácora IA.',
             ECO: 'Sin trámites extra: todo tu trabajo está dentro de «📝 Evaluar».',
             ING: 'Sin trámites extra ni entregas Drive: puntúa directamente desde «📝 Evaluar».'

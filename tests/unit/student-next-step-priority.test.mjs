@@ -44,7 +44,7 @@ test('NEXTSTEP-01: Nota de Prensa LEN devuelta avisa a CEO y a Marketing con sub
     assert.equal(mktStep.missionLabel, 'Subsanación docente');
     assert.equal(mktStep.directActionView, 'role_deliverables');
     assert.equal(mktStep.phase, 'I');
-    assert.ok(mktStep.missionValue.includes('Nota de Prensa'));
+    assert.ok(mktStep.missionValue.includes('Nota de prensa'));
     assert.ok(mktStep.dlBadge, 'Marketing debe mostrar badge de subsanacionDeadline');
 });
 

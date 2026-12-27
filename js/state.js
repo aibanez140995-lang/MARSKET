@@ -7747,12 +7747,19 @@ const state = {
                     };
                 } else if (deliv.status === 'DELIVERED_TO_TEACHER') {
                     const keepPublished = Boolean(pr && pr.status === 'PUBLISHED' && prUrl === delivUrl);
+                    const lenPieceTitles = {
+                        I: 'Nota de prensa (Fase I)',
+                        II: 'Anuncio publicitario (Fase II)',
+                        III: 'Reportaje (Fase III)',
+                        IV: 'Noticia (Fase IV)'
+                    };
+                    const defaultPrTitle = `${lenPieceTitles[ph] || `Publicación (Fase ${ph})`} — ${co.name || cid}`;
                     co.pressReleases[ph] = {
                         ...(pr || {}),
                         id: pr?.id || `PR-${cid || co.id || 'CO'}-${ph}`,
                         phase: ph,
                         status: keepPublished ? 'PUBLISHED' : 'PENDING_REVIEW',
-                        title: pr?.title || `Nota de Prensa Oficial Fase ${ph} — ${co.name || cid}`,
+                        title: pr?.title || defaultPrTitle,
                         driveUrl: delivUrl,
                         returnReason: '',
                         returnDriveUrl: '',

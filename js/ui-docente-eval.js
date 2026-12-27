@@ -1309,7 +1309,8 @@ Object.assign(ui, {
                                         const prUrl = pr?.driveUrl || '';
                                         const validPr = prUrl && (typeof GOOGLE_DRIVE_REGEX !== 'undefined' ? GOOGLE_DRIVE_REGEX.test(prUrl) : /^https:\/\/(docs|drive)\.google\.com\//i.test(prUrl));
                                         const prPdf = validPr && typeof this.getGooglePdfExportUrl === 'function' ? this.getGooglePdfExportUrl(prUrl) : '';
-                                        if (!validPr) return `<div class="mt-2 text-[11px] font-mono text-slate-400 flex flex-wrap items-center gap-2"><span>⚪ Nota de Prensa Fase ${ph}: sin entregar</span>${critRubricBtn}</div>`;
+                                        const prMetaInline = this.getLenPublicationMeta ? this.getLenPublicationMeta(ph) : { shortName: `Publicación Fase ${ph}` };
+                                        if (!validPr) return `<div class="mt-2 text-[11px] font-mono text-slate-400 flex flex-wrap items-center gap-2"><span>⚪ ${this.escapeHTML(prMetaInline.shortName)} (Fase ${ph}): sin entregar</span>${critRubricBtn}</div>`;
                                         const isPrReturned = (pr.status === 'RETURNED' || pr.status === 'RETURNED_BY_TEACHER');
                                         const stBadge = isPrReturned
                                             ? '<span class="text-red-300 font-bold">↩️ En corrección</span>'
@@ -1547,6 +1548,7 @@ Object.assign(ui, {
         const publishedCount = phases.filter(ph => prs[ph]?.driveUrl && prs[ph]?.status !== 'RETURNED' && prs[ph]?.status !== 'RETURNED_BY_TEACHER').length;
 
         const rowsHtml = phases.map(ph => {
+            const meta = this.getLenPublicationMeta ? this.getLenPublicationMeta(ph) : { shortName: `Publicación Fase ${ph}` };
             const item = prs[ph];
             const hasDoc = item && item.driveUrl;
             if (hasDoc) {
@@ -1564,17 +1566,17 @@ Object.assign(ui, {
                     ? this.canModeratePressReleases()
                     : (typeof this.isNewsCoordinator === 'function' ? this.isNewsCoordinator() : false);
                 const approvePrBtnHtml = (canModeratePr && isPendingReview && targetCid)
-                    ? `<button type="button" onclick="ui.openOrbitaDraftFromDoc15('${this.escapeJsArg(targetCid)}', '${ph}')" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-mars-green text-black hover:bg-white rounded transition-colors font-black uppercase min-h-[44px]" title="Redactar noticia en Órbita. a partir de este DOC_15">📰 Redactar en Órbita.</button>`
+                    ? `<button type="button" onclick="ui.openOrbitaDraftFromDoc15('${this.escapeJsArg(targetCid)}', '${ph}')" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-mars-green text-black hover:bg-white rounded transition-colors font-black uppercase min-h-[44px]" title="Redactar noticia en Órbita. a partir de ${this.escapeAttr(meta.shortName)}">📰 Redactar en Órbita.</button>`
                     : '';
                 const returnBtnHtml = (state.user?.admin && targetCid && !isReturned)
-                    ? `<button type="button" onclick="ui.modalTeacherReturnPressRelease('${this.escapeJsArg(targetCid)}', '${ph}')" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white rounded transition-colors font-bold uppercase min-h-[44px]" title="Requerir subsanación de nota de prensa">↩ Subsanar</button>`
+                    ? `<button type="button" onclick="ui.modalTeacherReturnPressRelease('${this.escapeJsArg(targetCid)}', '${ph}')" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white rounded transition-colors font-bold uppercase min-h-[44px]" title="Requerir subsanación de ${this.escapeAttr(meta.shortName)}">↩ Subsanar</button>`
                     : '';
                 return `
                 <div class="bg-black/70 border ${isReturned ? 'border-red-500/50' : (isPendingReview ? 'border-amber-500/50' : 'border-slate-800')} p-2.5 rounded flex flex-col gap-2 text-xs">
                     <div class="min-w-0 w-full break-words">
                         <div class="flex items-center gap-1.5 flex-wrap">
                             <span class="text-[10px] font-mono bg-mars-cyan/20 text-mars-cyan border border-mars-cyan/40 px-1.5 py-0.5 rounded font-bold shrink-0">FASE ${ph}</span>
-                            <span class="text-white font-bold break-words">${this.escapeHTML(item.title || 'Nota de Prensa')}</span>
+                            <span class="text-white font-bold break-words">${this.escapeHTML(meta.shortName)}</span>
                         </div>
                         <p class="text-[10px] text-slate-400 mt-0.5">Enviada: ${this.escapeHTML(item.publishedDate || item.publishedAt || '')}</p>
                         ${isReturned && item.returnReason ? `<p class="text-[10px] text-red-300 mt-0.5 break-words">⚠️ ${this.escapeHTML(item.returnReason)}</p>` : ''}
@@ -1594,7 +1596,7 @@ Object.assign(ui, {
                 <div class="bg-black/40 border border-slate-800/80 border-dashed p-2 rounded flex flex-wrap justify-between items-center gap-1.5 text-xs text-slate-400">
                     <span class="flex items-center gap-1.5 min-w-0">
                         <span class="text-[10px] font-mono bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded shrink-0">FASE ${ph}</span>
-                        <span class="truncate">${({ I: 'Nota de prensa', II: 'Anuncio publicitario', III: 'Reportaje', IV: 'Noticia' }[ph] || 'Nota de Prensa')}</span>
+                        <span class="truncate">${this.escapeHTML(meta.shortName)}</span>
                     </span>
                     <span class="text-[10px] text-amber-400/80 font-mono shrink-0">[PENDIENTE CIERRE FASE ${ph}]</span>
                 </div>`;
@@ -1604,11 +1606,11 @@ Object.assign(ui, {
         return `
         <div class="mt-4 bg-slate-950 border border-slate-800 p-3 rounded">
             <div class="flex justify-between items-center mb-2 pb-1 border-b border-slate-800">
-                <span class="text-mars-yellow text-xs font-bold uppercase tracking-wider">2. Notas de Prensa Corporativas (${publishedCount}/4)</span>
-                <span class="text-[10px] font-mono text-slate-400">10% LEN • DOC_15</span>
+                <span class="text-mars-yellow text-xs font-bold uppercase tracking-wider">2. Publicaciones de Lengua (${publishedCount}/4)</span>
+                <span class="text-[10px] font-mono text-slate-400">10% LEN (2,5% c/u)</span>
             </div>
             <p class="text-[11px] text-slate-300 mb-3 leading-relaxed">
-                Notas oficiales emitidas por el CEO al cierre de cada fase para prensa y claustro docente.
+                Nota de prensa (F-I, CEO), Anuncio publicitario (F-II, Marketing), Reportaje (F-III, CEO) y Noticia (F-IV, CEO).
             </p>
             <div class="space-y-2">
                 ${rowsHtml}
@@ -1681,7 +1683,7 @@ Object.assign(ui, {
                 V: "La Fase V es el Concurso Final (sin entregables ni notas curriculares)."
             },
             LEN: {
-                I: "En la Fase I revisa y califica las <strong>Notas de Prensa Corporativas (DOC_15)</strong> emitidas por los CEOs (10% conjunto Fases I a IV).",
+                I: "En la Fase I revisa y califica la <strong>Nota de prensa</strong> (2,5% LEN) emitida por los CEOs.",
                 II: "En la Fase II revisa el <strong>Anuncio publicitario de Fase II</strong>.",
                 III: "En la Fase III revisa el <strong>Reportaje de Cierre de Fase III</strong>.",
                 IV: "En la Fase IV evalúa el <strong>Dossier para Inversores (Texto Argumentativo)</strong> (40%), la <strong>Noticia</strong> y la <strong>Producción Oral y Pitch ante Inversores</strong> (50%) al final de la fase.",
@@ -2631,10 +2633,11 @@ Object.assign(ui, {
             ];
         const optionsHtml = reasonsList.map(r => `<option value="${this.escapeAttr(r.id)}">${this.escapeHTML(r.label)}</option>`).join('');
 
+        const prMeta = this.getLenPublicationMeta ? this.getLenPublicationMeta(phaseKey) : { shortName: `Publicación Fase ${phaseKey}`, definite: `la publicación de Fase ${phaseKey}` };
         const bodyHtml = `
             <div class="space-y-4 font-mono text-xs">
                 <div class="bg-red-950/40 border border-red-500/40 p-3 text-red-200 rounded">
-                    <strong>Nota de Prensa DOC_15 · Fase ${this.escapeHTML(phaseKey)}</strong><br>
+                    <strong>${this.escapeHTML(prMeta.shortName)} · Fase ${this.escapeHTML(phaseKey)}</strong><br>
                     Startup: <span class="text-white font-bold">${this.escapeHTML(co.name || coId)}</span>
                 </div>
                 <div>
@@ -2654,9 +2657,9 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.confirmTeacherReturnPressRelease('${this.escapeJsArg(coId)}', '${this.escapeJsArg(phaseKey)}')" class="min-h-[44px] bg-red-600 text-white font-black px-5 py-2 text-xs uppercase hover:bg-red-500 transition-all">Devolver Nota de Prensa</button>
+            <button type="button" onclick="ui.confirmTeacherReturnPressRelease('${this.escapeJsArg(coId)}', '${this.escapeJsArg(phaseKey)}')" class="min-h-[44px] bg-red-600 text-white font-black px-5 py-2 text-xs uppercase hover:bg-red-500 transition-all">Devolver ${this.escapeHTML(prMeta.shortName)}</button>
         `;
-        this.showModal("Devolver Nota de Prensa (DOC_15)", bodyHtml, actions);
+        this.showModal(`Devolver ${prMeta.shortName}`, bodyHtml, actions);
     },
 
     async confirmTeacherReturnPressRelease(coId, phaseKey) {
@@ -2700,6 +2703,7 @@ Object.assign(ui, {
             return false;
         }
 
+        const prMetaConfirm = this.getLenPublicationMeta ? this.getLenPublicationMeta(phaseKey) : { shortName: `Publicación Fase ${phaseKey}`, definite: `la publicación de Fase ${phaseKey}` };
         const teacherName = state.user?.role || 'DOCENTE';
         const prevPrSnap = JSON.parse(JSON.stringify(pr));
         const prevDelivSnap = (co.deliverables && Object.prototype.hasOwnProperty.call(co.deliverables, dKey))
@@ -2734,7 +2738,7 @@ Object.assign(ui, {
             if (prevUpdatedAt === undefined) delete co.updatedAt;
             else co.updatedAt = prevUpdatedAt;
             state.saveLocalOnly();
-            this.notify(`⚠️ No se pudo devolver la Nota de Prensa en el servidor: ${res?.error || 'Error de conexión'}`, 'error');
+            this.notify(`⚠️ No se pudo devolver ${prMetaConfirm.definite} en el servidor: ${res?.error || 'Error de conexión'}`, 'error');
             return false;
         }
 
@@ -2788,8 +2792,7 @@ Object.assign(ui, {
         }
         liveCo.updatedAt = nowTs;
 
-        const isMarketingPhase = String(phaseKey) === 'II';
-        const pieceLabel = isMarketingPhase ? 'el Anuncio publicitario de Fase II' : `la Nota de Prensa de Fase ${phaseKey} (DOC_15)`;
+        const pieceLabel = `${prMetaConfirm.definite} de Fase ${phaseKey}`;
         const prDlLabel = (serverPrSubDl && typeof state.formatSubsanacionDeadlineLabel === 'function')
             ? state.formatSubsanacionDeadlineLabel(serverPrSubDl)
             : serverPrSubDl;
@@ -2800,7 +2803,7 @@ Object.assign(ui, {
 
         state.saveLocalOnly();
         this.closeModal();
-        this.notify(`${isMarketingPhase ? 'Anuncio publicitario Fase II' : `Nota de Prensa Fase ${phaseKey}`} devuelto a ${liveCo.name || coId} para subsanación.`, "info");
+        this.notify(`${prMetaConfirm.shortName} (Fase ${phaseKey}) devuelto a ${liveCo.name || coId} para subsanación.`, "info");
         this.render();
         if (typeof this.renderRubricGraderOverlay === 'function' && this._rubricGraderState) {
             this.renderRubricGraderOverlay();
@@ -4270,15 +4273,19 @@ Object.assign(ui, {
                         <h5 class="font-orbitron text-[11px] text-mars-cyan uppercase font-bold mb-2">📄 Entregables Curriculares (Fase ${this.escapeHTML(targetPhase)})</h5>
                         <div class="max-h-56 overflow-y-auto pr-1">
                             ${delivsHtml}
-                            ${prEntry ? `
+                            ${prEntry ? (() => {
+                                const prMetaCtr = this.getLenPublicationMeta ? this.getLenPublicationMeta(targetPhase) : { shortName: `Publicación Fase ${targetPhase}` };
+                                const prBadgeLbl = String(targetPhase) === 'I' ? 'DOC_15' : 'LEN';
+                                return `
                             <div class="flex items-center justify-between gap-2 pt-2 mt-1 border-t border-slate-700/70">
                                 <div>
-                                    <span class="text-[10px] font-mono px-1.5 py-0.5 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft rounded">DOC_15</span>
-                                    <strong class="text-white text-xs ml-1">Nota de Prensa Fase ${this.escapeHTML(targetPhase)}</strong>
+                                    <span class="text-[10px] font-mono px-1.5 py-0.5 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft rounded">${prBadgeLbl}</span>
+                                    <strong class="text-white text-xs ml-1">${this.escapeHTML(prMetaCtr.shortName)} (Fase ${this.escapeHTML(targetPhase)})</strong>
                                     <span class="text-[10px] text-slate-400 ml-1">(${this.escapeHTML(prEntry.status || '')})</span>
                                 </div>
                                 ${prHasUrl ? `<div class="flex items-center gap-1.5 shrink-0"><a href="${safePrUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center text-cyan-300 hover:underline font-mono text-[11px] shrink-0">Abrir Drive ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(prEntry.driveUrl, true) : ''}</div>` : ''}
-                            </div>` : ''}
+                            </div>`;
+                            })() : ''}
                         </div>
                     </div>
 
@@ -4328,7 +4335,7 @@ Object.assign(ui, {
         const options = isCompleted ? [
             "Validación de evidencias curriculares satisfactoria",
             "Objetivo técnico y telemetría superados con éxito",
-            "Top 3 Notas de Prensa alcanzado en edición oficial",
+            "Top 3 en publicaciones oficiales de Lengua / Órbita.",
             "Auditoría contable y de costes sin descuadres",
             "Cumplimiento estricto de tolerancias de taller y calidad"
         ] : [

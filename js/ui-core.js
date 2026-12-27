@@ -39,6 +39,30 @@ const ui = {
         );
     },
 
+    getLenPublicationMeta(phaseKey) {
+        const ph = String(phaseKey || '').toUpperCase();
+        const defaults = {
+            I: { phase: 'I', key: 'lenPressRelease', shortName: 'Nota de prensa', definite: 'la Nota de prensa', indefinite: 'una Nota de prensa', role: 'CEO', pieceEn: 'Press Release', docKey: 'DOC_15_NOTA_PRENSA' },
+            II: { phase: 'II', key: 'lenAd', shortName: 'Anuncio publicitario', definite: 'el Anuncio publicitario', indefinite: 'un Anuncio publicitario', role: 'MARKETING', pieceEn: 'Advertising Piece', docKey: null },
+            III: { phase: 'III', key: 'lenReportage', shortName: 'Reportaje', definite: 'el Reportaje', indefinite: 'un Reportaje', role: 'CEO', pieceEn: 'Feature Report', docKey: null },
+            IV: { phase: 'IV', key: 'lenNews', shortName: 'Noticia', definite: 'la Noticia', indefinite: 'una Noticia', role: 'CEO', pieceEn: 'News Article', docKey: null }
+        };
+        const base = defaults[ph] || { phase: ph || 'I', key: '', shortName: `Publicación Fase ${ph || '?'}`, definite: `la publicación de Fase ${ph || '?'}`, indefinite: `una publicación de Fase ${ph || '?'}`, role: 'CEO', pieceEn: `Phase ${ph || '?'} Publication`, docKey: null };
+        const arr = (typeof PRESS_RELEASE_PHASES !== 'undefined' && Array.isArray(PRESS_RELEASE_PHASES)) ? PRESS_RELEASE_PHASES : [];
+        const match = arr.find(p => p && String(p.phase).toUpperCase() === ph);
+        if (!match) return base;
+        return {
+            phase: match.phase || base.phase,
+            key: match.deliverableKey || base.key,
+            shortName: match.shortName || base.shortName,
+            definite: match.pieceDefinite || base.definite,
+            indefinite: base.indefinite,
+            role: match.role || base.role,
+            pieceEn: match.pieceEn || base.pieceEn,
+            docKey: match.docKey !== undefined ? match.docKey : base.docKey
+        };
+    },
+
     _loadCoordSidebarPref() {
         if (this._coordSidebarPrefLoaded) return;
         this._coordSidebarPrefLoaded = true;
@@ -3191,7 +3215,7 @@ const ui = {
                             <li>[ ] <strong>1. Filtra por clases con entregas pendientes (🟡 N):</strong> En el <strong>Filtro de Clases</strong> superior, pulsa sobre la clase que quieras revisar (A–F).</li>
                             <li>[ ] <strong>2. Consulta el Asistente Contextual:</strong> El monitor <em>"¿Qué me toca hacer hoy?"</em> detecta tu materia y fase activa. Pulsa <strong class="text-mars-cyan">[👉 Calificar siguiente pendiente ➔]</strong> para abrir la empresa directa.</li>
                             <li>[ ] <strong>3. Califica o Devuelve en 1 Clic:</strong> Abre el Google Doc del alumno en la columna derecha. Califica con notas de <strong>0 a 10</strong> o pulsa <strong class="text-red-400">[↩ Pedir corrección]</strong> si el enlace está privado o incompleto.</li>
-                            ${(isCoord || ['FYQ', 'LYE', 'LEN', 'MAT'].includes(String(state.user?.role || '').toUpperCase())) ? `<li>[ ] <strong>4. Resuelve Validaciones:</strong> En tu pestaña de trámites autoriza licencias AESA y vuelos (FYQ), trigonometría de vuelos (MAT), acciones de marketing (LYE), notas de prensa (LEN) o compraventas (Coordinación).</li>` : ''}
+                            ${(isCoord || ['FYQ', 'LYE', 'LEN', 'MAT'].includes(String(state.user?.role || '').toUpperCase())) ? `<li>[ ] <strong>4. Resuelve Validaciones:</strong> En tu pestaña de trámites autoriza licencias AESA y vuelos (FYQ), trigonometría de vuelos (MAT), acciones de marketing (LYE), publicaciones de prensa (LEN) o compraventas (Coordinación).</li>` : ''}
                         </ul>
                     </div>
 
@@ -4929,15 +4953,16 @@ const ui = {
                 const firstRet = sum.teacherReturnedDefs[0];
                 const firstRetDoc = firstRet ? co?.deliverables?.[firstRet.key] : null;
                 const firstPrRet = !firstRet ? sum.returnedPress[0] : null;
+                const firstPrMeta = firstPrRet ? this.getLenPublicationMeta(firstPrRet.phase || firstPrRet.ph || 'I') : null;
                 const subDlDate = (firstRetDoc?.subsanacionDeadline) || (firstPrRet?.subsanacionDeadline) || (firstRet ? getDlDateFor(firstRet) : null);
                 dlBadge = subDlDate ? this.getDeadlineStatus(subDlDate) : null;
                 const subDlTxt = (subDlDate && typeof state.formatSubsanacionDeadlineLabel === 'function') ? state.formatSubsanacionDeadlineLabel(subDlDate) : '';
                 missionLabel = 'Subsanación docente';
-                missionValue = firstRet ? `↩️ Subsanar: ${this.escapeHTML(firstRet.shortName || firstRet.name)}` : '↩️ Subsanar Nota de Prensa';
+                missionValue = firstRet ? `↩️ Subsanar: ${this.escapeHTML(firstRet.shortName || firstRet.name)}` : `↩️ Subsanar: ${this.escapeHTML(firstPrMeta ? firstPrMeta.shortName : 'Publicación LEN')}`;
                 directActionView = 'dashboard';
                 directAnchorId = 'ceo-executive-tray';
                 directActionLabel = '⚡ Subsanar Ahora ➔';
-                const retDept = firstRet ? (firstRet.role || '').replace('_', ' ') : 'MARKETING';
+                const retDept = firstRet ? (firstRet.role || '').replace('_', ' ') : (firstPrMeta ? firstPrMeta.role : 'MARKETING');
                 tip = `El profesorado pidió correcciones${subDlTxt ? ` (límite: ${subDlTxt})` : ''}. Revisa el enlace o avisa a ${retDept || 'tu equipo'} antes de reenviar.`;
             } else if (imminentSubmittedCeoDef) {
                 const urgDl = getDlDateFor(imminentSubmittedCeoDef);
@@ -5430,15 +5455,16 @@ const ui = {
                     directActionLabel = '⚡ Ir a subsanar ➔';
                     tip = `El profesorado devolvió este entregable${subDlTxt ? ` (límite: ${subDlTxt})` : ''}. Corrígelo y reenvíalo.`;
                 } else {
+                    const mktPrMeta = this.getLenPublicationMeta(returnedPressForMkt.ph);
                     const subDl = returnedPressForMkt.p?.subsanacionDeadline || getDlDateFor(returnedPressForMkt.def);
                     dlBadge = subDl ? this.getDeadlineStatus(subDl) : null;
                     const subDlTxt = (subDl && typeof state.formatSubsanacionDeadlineLabel === 'function') ? state.formatSubsanacionDeadlineLabel(subDl) : '';
                     missionLabel = 'Subsanación docente';
-                    missionValue = `↩️ Subsanar Nota de Prensa (Fase ${this.escapeHTML(returnedPressForMkt.ph)})`;
+                    missionValue = `↩️ Subsanar: ${this.escapeHTML(mktPrMeta.shortName)} (Fase ${this.escapeHTML(returnedPressForMkt.ph)})`;
                     directActionView = 'role_deliverables';
                     directPhase = returnedPressForMkt.def ? getPhaseFor(returnedPressForMkt.def) : returnedPressForMkt.ph;
                     directActionLabel = '⚡ Ir a subsanar ➔';
-                    tip = `El profesorado devolvió la Nota de Prensa${subDlTxt ? ` (límite: ${subDlTxt})` : ''}. Corrígela y reenvíala.`;
+                    tip = `El profesorado devolvió ${mktPrMeta.definite}${subDlTxt ? ` (límite: ${subDlTxt})` : ''}. Corrígelo y reenvíalo.`;
                 }
             } else if (isImminentDeliverable) {
                 applyDeliverableTask(
@@ -8724,7 +8750,7 @@ const ui = {
                     { title: 'Entregables', text: 'Compañero sube Drive → revisas en Sala de Mando o 📋 Supervisión Entregas → Enviar al profesor (o Devolver).' },
                     { title: 'Contratos y Marca', text: 'Firmas contratos en 🤝 Contratos y das el visto bueno al logo y eslogan de Marketing.' },
                     { title: 'Subsanar y seguir al equipo', text: 'Si un profesor devuelve algo, usas Reenviar subsanado; en Estado del equipo ves quién tiene tareas paradas.' },
-                    { title: 'Trámites', text: 'En ⋯ Más → Trámites pides licencias (AESA), cambios de nombre y notas de prensa al cierre de fase.' }
+                    { title: 'Trámites', text: 'En ⋯ Más → Trámites pides cambios de nombre o bajas; las licencias AESA y tus publicaciones de Lengua (Nota de prensa F-I, Reportaje F-III y Noticia F-IV) se gestionan desde Inicio.' }
                 ]
             },
             TECNICO: {

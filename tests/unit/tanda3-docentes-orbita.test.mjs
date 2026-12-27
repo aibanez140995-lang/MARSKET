@@ -418,7 +418,7 @@ test('REG-S3-07 [S3-ALTO-05]: confirmTeacherReturnPressRelease espera DOCENTE_RE
     const evalJs = read('js/ui-docente-eval.js');
     const retPrIdx = evalJs.indexOf('async confirmTeacherReturnPressRelease(coId, phaseKey)');
     assert.notEqual(retPrIdx, -1);
-    const retPrBlock = evalJs.slice(retPrIdx, retPrIdx + 3600);
+    const retPrBlock = evalJs.slice(retPrIdx, retPrIdx + 4200);
     assert.equal(retPrBlock.includes("await state.executeAction('DOCENTE_REVIEW_DELIVERABLE'"), true);
     assert.equal(retPrBlock.includes('co.pressReleases[phaseKey] = prevPrSnap;'), true);
 });

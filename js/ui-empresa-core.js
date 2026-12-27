@@ -1200,6 +1200,7 @@ Object.assign(ui, {
                             </div>`;
                         }).join('')}
                         ${visibleReturnedPress.map(({ ph, p }) => {
+                            const prMeta = this.getLenPublicationMeta ? this.getLenPublicationMeta(ph) : { shortName: `Publicación Fase ${ph}` };
                             const prSubDl = p?.subsanacionDeadline ? String(p.subsanacionDeadline) : '';
                             const prSubBadge = (prSubDl && typeof this.getDeadlineStatus === 'function') ? this.getDeadlineStatus(prSubDl) : null;
                             const prSubLbl = (prSubDl && typeof state.formatSubsanacionDeadlineLabel === 'function') ? state.formatSubsanacionDeadlineLabel(prSubDl) : prSubDl;
@@ -1210,12 +1211,12 @@ Object.assign(ui, {
                                         <span class="text-xs font-black uppercase px-2 py-0.5 bg-red-600 text-white">🚨 SUBSANACIÓN PRENSA · FASE ${this.escapeHTML(ph)}</span>
                                         <span class="text-xs text-slate-300 font-mono">LEN • Órbita.</span>
                                     </div>
-                                    <h4 class="text-white font-bold text-sm uppercase leading-snug">${this.escapeHTML(p.title || `Comunicado Oficial Fase ${ph}`)}</h4>
+                                    <h4 class="text-white font-bold text-sm uppercase leading-snug">${this.escapeHTML(prMeta.shortName)} — Fase ${this.escapeHTML(ph)}</h4>
                                     <p class="text-xs text-red-200 mt-1 font-mono">Motivo: <span class="text-amber-300 italic">"${this.escapeHTML(p.returnReason || 'Revisar documento antes de reenviar.')}"</span></p>
                                     ${prSubDl ? `<div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-amber-200"><span>⏳ Plazo: <strong class="text-white">${this.escapeHTML(prSubLbl)}</strong></span>${prSubBadge ? `<span class="px-1.5 py-0.5 rounded ${prSubBadge.class}">${this.escapeHTML(prSubBadge.text)}</span>` : ''}</div>` : ''}
                                 </div>
                                 <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0">
-                                    <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeJsArg(ph)}')" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">[ 🔄 REENVIAR COMUNICADO ]</button>
+                                    <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeJsArg(ph)}')" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">[ 🔄 REENVIAR ${this.escapeHTML(prMeta.shortName.toUpperCase())} ]</button>
                                 </div>
                             </div>`;
                         }).join('')}
@@ -3674,16 +3675,17 @@ Object.assign(ui, {
             return;
         }
 
+        const meta = this.getLenPublicationMeta ? this.getLenPublicationMeta(phaseKey) : { phase: phaseKey, shortName: 'Nota de prensa', definite: 'la Nota de prensa', docKey: phaseKey === 'I' ? 'DOC_15_NOTA_PRENSA' : null };
         if (!this.isPressReleaseUnlocked(phaseKey, co)) {
             const prPhases = typeof PRESS_RELEASE_PHASES !== 'undefined' ? PRESS_RELEASE_PHASES : [];
             const phaseDef = prPhases.find(p => p.phase === phaseKey);
-            return this.notify(`🔒 La Nota de Prensa de Fase ${phaseKey} permanece bloqueada hasta el cierre oficial de la fase (${phaseDef?.phaseCutoffLabel || ''}).`, "warning");
+            return this.notify(`🔒 ${meta.shortName} de Fase ${phaseKey} permanece bloqueado/a hasta su fecha de apertura (${phaseDef?.phaseCutoffLabel || ''}).`, "warning");
         }
 
         const prPhases = typeof PRESS_RELEASE_PHASES !== 'undefined' ? PRESS_RELEASE_PHASES : [
-            { phase: 'I', title: 'Nota de Prensa Oficial — Cierre Fase I', deadlineLabel: '22/12/2026', requiredContent: 'Presentación del concepto de cohete, capital obtenido por patrocinio y objetivos corporativos.' },
-            { phase: 'III', title: 'Nota de Prensa Oficial — Cierre Fase III', deadlineLabel: '31/03/2027', requiredContent: 'Conclusiones de taller, dificultades de montaje superadas y preparación para el Pitch final.' },
-            { phase: 'IV', title: 'Nota de Prensa Oficial — Cierre Fase IV', deadlineLabel: '30/04/2027', requiredContent: 'Validación científica final, rendimiento de propelentes y propuesta de valor para el Gran Concurso Aeroespacial.' }
+            { phase: 'I', deliverableKey: 'lenPressRelease', title: 'Nota de prensa — Cierre Fase I', deadlineLabel: '22/12/2026', requiredContent: 'Presentación del concepto de cohete, capital obtenido por patrocinio y objetivos corporativos.', docKey: 'DOC_15_NOTA_PRENSA' },
+            { phase: 'III', deliverableKey: 'lenReportage', title: 'Reportaje — Cierre Fase III', deadlineLabel: '31/03/2027', requiredContent: 'Conclusiones de taller, dificultades de montaje superadas y preparación para el Pitch final.', docKey: null },
+            { phase: 'IV', deliverableKey: 'lenNews', title: 'Noticia — Cierre Fase IV', deadlineLabel: '30/04/2027', requiredContent: 'Validación científica final, rendimiento de propelentes y propuesta de valor para el Gran Concurso Aeroespacial.', docKey: null }
         ];
         const phaseDef = prPhases.find(p => p.phase === phaseKey) || prPhases[0];
         const lenPrMap = { I: 'lenPressRelease', III: 'lenReportage', IV: 'lenNews' };
@@ -3694,6 +3696,19 @@ Object.assign(ui, {
         const returnReason = existingDeliv?.returnReason || existingPr?.returnReason || '';
         const returnDriveUrl = existingDeliv?.returnDriveUrl || existingPr?.returnDriveUrl || '';
         const isReturnedPr = Boolean(existingPr?.status === 'RETURNED' || existingDeliv?.returnByTeacher);
+
+        const schedGuideUrl = String(state.data?.config?.deliverableSchedule?.[mappedDocKey]?.guideDocUrl || '').trim();
+        const defGuideObj = (typeof DELIVERABLES_DEF !== 'undefined' && Array.isArray(DELIVERABLES_DEF)) ? DELIVERABLES_DEF.find(d => d && d.key === mappedDocKey) : null;
+        const fallbackGuideUrl = String(defGuideObj?.defaultGuideDocUrl || '').trim();
+        const rawTemplateUrl = schedGuideUrl || fallbackGuideUrl;
+        const safeTemplateUrl = rawTemplateUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(rawTemplateUrl) : encodeURI(rawTemplateUrl).replace(/"/g, '&quot;')) : '';
+        const templateBlockHtml = meta.docKey === 'DOC_15_NOTA_PRENSA'
+            ? this.renderDocTemplateBtn('DOC_15_NOTA_PRENSA', '📄 Plantilla de Nota de prensa')
+            : (safeTemplateUrl
+                ? `<div class="flex flex-wrap gap-2">
+                        <a href="${safeTemplateUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded font-bold text-xs transition-colors">📄 Plantilla de ${this.escapeHTML(meta.shortName)} ↗</a>
+                   </div>`
+                : `<p class="text-[11px] text-slate-300 font-sans leading-relaxed">Coordinación subirá la plantilla oficial de este entregable cuando corresponda. Mientras tanto, puedes redactarlo en un Google Doc propio y compartirlo con permiso de lectura.</p>`);
 
         const dtPr = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('press-release-drive-url', 'press-release-share-ok') : { btn: '', checkbox: '' };
         const html = `
@@ -3719,7 +3734,7 @@ Object.assign(ui, {
                 </div>
                 <div class="p-3 bg-slate-950 border border-slate-800 rounded space-y-2">
                     <span class="text-xs text-mars-cyan font-bold uppercase block">1. Haz tu copia en Drive</span>
-                    ${this.renderDocTemplateBtn('DOC_15_NOTA_PRENSA', '📄 Plantilla de Nota de Prensa')}
+                    ${templateBlockHtml}
                 </div>
                 <div class="p-3 bg-slate-950 border border-slate-800 rounded space-y-2">
                     <label for="press-release-drive-url" class="text-xs text-mars-cyan uppercase font-bold block">
@@ -3742,7 +3757,7 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `<button type="button" id="btn-submit-press-release" onclick="ui.submitPressRelease('${this.escapeJsArg(phaseDef.phase)}')" class="min-h-[44px] bg-mars-cyan text-black px-6 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">📰 Enviar a Redacción de Órbita.</button>`;
-        this.showModal(`Enviar Nota de Prensa (${phaseDef.title})`, html, actions);
+        this.showModal(`Enviar ${meta.shortName} (Fase ${phaseDef.phase})`, html, actions);
     },
 
     openMyStartupArticleInOrbita(phaseHint = '') {
@@ -3776,17 +3791,18 @@ Object.assign(ui, {
         if (String(phaseKey) === 'II') {
             return this.notify("ℹ️ El Anuncio publicitario (Fase II) corresponde a Marketing desde Entregables.", "info");
         }
+        const meta = this.getLenPublicationMeta ? this.getLenPublicationMeta(phaseKey) : { phase: phaseKey, shortName: 'Nota de prensa', definite: 'la Nota de prensa' };
         const elUrl = document.getElementById('press-release-drive-url');
         if (!elUrl) return;
 
-        const urlCheck = this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: 'la Nota de Prensa' });
+        const urlCheck = this.validateStudentDriveUrl(elUrl.value, elUrl, { required: true, label: meta.definite });
         if (!urlCheck.valid) return;
         if (this.requireDrivePermCheck) {
             if (!this.requireDrivePermCheck('press-release-share-ok')) return;
         } else {
             const shareChk = document.getElementById('press-release-share-ok');
             if (shareChk && !shareChk.checked) {
-                return this.notify("⚠️ Marca la casilla confirmando que compartiste la Nota de Prensa con «Fomento centros de enseñanza (Lector)».", "warning");
+                return this.notify(`⚠️ Marca la casilla confirmando que compartiste ${meta.definite} con «Fomento centros de enseñanza (Lector)».`, "warning");
             }
         }
         const driveUrl = urlCheck.url;
@@ -3795,7 +3811,7 @@ Object.assign(ui, {
         if (!co) return;
 
         if (!this.isPressReleaseUnlocked(phaseKey, co)) {
-            return this.notify(`🔒 La Nota de Prensa de Fase ${phaseKey} permanece bloqueada hasta el cierre oficial de la fase.`, "warning");
+            return this.notify(`🔒 ${meta.shortName} de Fase ${phaseKey} permanece bloqueado/a hasta su fecha de apertura.`, "warning");
         }
         const doSendPr = async () => {
             if (this.acquireActionLock && !this.acquireActionLock('submit-pr-' + phaseKey, 1500)) return;
@@ -3840,7 +3856,7 @@ Object.assign(ui, {
             returnDriveUrl: '',
             resubmittedAfterTeacherReturn: wasReturned,
             resubmittedAt: wasReturned ? nowTs : 0,
-            title: `Nota de Prensa Oficial Fase ${phaseKey} — ${coFreshPr.name}`,
+            title: `${meta.shortName} (Fase ${phaseKey}) — ${coFreshPr.name}`,
             driveUrl: driveUrl,
             publishedAt: nowTs,
             updatedAt: nowTs,
@@ -3878,7 +3894,7 @@ Object.assign(ui, {
             classGroup: coFreshPr.classGroup || 'A',
             phase: phaseKey,
             status: 'PENDING_REVIEW',
-            title: `Nota de Prensa Oficial — Cierre Fase ${phaseKey} (${coFreshPr.name})`,
+            title: `${meta.shortName} (Fase ${phaseKey}) — ${coFreshPr.name}`,
             driveUrl: driveUrl,
             publishedAt: nowTs,
             updatedAt: nowTs,
@@ -3886,7 +3902,7 @@ Object.assign(ui, {
         };
         state.data.pressReleases.unshift(item);
 
-        ui.pushNotification(coId, 'ALL', `📰 El CEO ha remitido el comunicado de Fase ${phaseKey} a Lengua y Coordinación para su revisión y publicación.`, 'info', { view: 'news' });
+        ui.pushNotification(coId, 'ALL', `📰 El CEO ha remitido ${meta.definite} de Fase ${phaseKey} a Lengua y Coordinación para su revisión y publicación.`, 'info', { view: 'news' });
         state.saveLocalOnly();
 
         this.closeModal();
@@ -3899,11 +3915,11 @@ Object.assign(ui, {
                 }
             }
         };
-        return this.runWithDriveAccessGate(driveUrl, elUrl, { label: 'la Nota de Prensa', submitBtnId: 'btn-submit-press-release' }, () => {
+        return this.runWithDriveAccessGate(driveUrl, elUrl, { label: meta.definite, submitBtnId: 'btn-submit-press-release' }, () => {
             if (!skipConfirm && typeof this.confirmAction === 'function') {
                 return this.confirmAction(
                     '📰 Confirmar envío a Órbita.',
-                    `Vas a enviar la Nota de Prensa de la Fase ${phaseKey}.\nPasará a revisión de Redacción (profesorado de Lengua / Coordinación).`,
+                    `Vas a enviar ${meta.definite} de la Fase ${phaseKey}.\nPasará a revisión de Redacción (profesorado de Lengua / Coordinación).`,
                     doSendPr,
                     'Sí, Enviar a Redacción'
                 );

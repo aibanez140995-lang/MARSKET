@@ -1103,10 +1103,12 @@ Object.assign(ui, {
     },
 
     openOrbitaDraftFromDoc15(coId, phase) {
-        if (!this.canModeratePressReleases()) return this.notify("Solo Lengua o Coordinación pueden redactar borradores DOC_15 en Órbita.", "error");
+        if (!this.canModeratePressReleases()) return this.notify("Solo Lengua o Coordinación pueden redactar borradores desde publicaciones de Lengua en Órbita.", "error");
         const co = state.data.companies?.[coId];
+        const phUp = String(phase || '').toUpperCase();
+        const meta = this.getLenPublicationMeta ? this.getLenPublicationMeta(phUp) : { shortName: `Publicación Fase ${phUp}`, definite: `la publicación de Fase ${phUp}` };
         const lenPrMap = { I: 'lenPressRelease', II: 'lenAd', III: 'lenReportage', IV: 'lenNews' };
-        const dKey = lenPrMap[String(phase || '').toUpperCase()];
+        const dKey = lenPrMap[phUp];
         const delivPr = dKey ? co?.deliverables?.[dKey] : null;
         const pr = co?.pressReleases?.[phase] || null;
         this.modalPublishOfficialNews(null, 'marsket');
@@ -1123,10 +1125,10 @@ Object.assign(ui, {
             if (originEl) originEl.value = 'SIMULATION';
             if (coSelEl && coId) coSelEl.value = coId;
             if (srcTypeEl) srcTypeEl.value = 'DOC_15';
-            if (doc15PhEl && phase) doc15PhEl.value = String(phase).toUpperCase();
+            if (doc15PhEl && phase) doc15PhEl.value = phUp;
             if (catEl) catEl.value = `MARS-KET 2.0 · FASE ${phase}`;
-            if (titleEl && co) titleEl.value = `Comunicado corporativo de ${co.name} (Fase ${phase})`;
-            if (subEl && co) subEl.value = `Resumen editorial redactado por Coordinación a partir del documento DOC_15 entregado por ${co.name}.`;
+            if (titleEl && co) titleEl.value = `${meta.shortName} de ${co.name} (Fase ${phase})`;
+            if (subEl && co) subEl.value = `Resumen editorial redactado a partir de ${meta.definite} entregado/a por ${co.name} en Fase ${phase}.`;
             if (srcEl && co) srcEl.value = `Órbita. / Dossier ${co.name}`;
             const prUrl = pr?.driveUrl || pr?.docUrl || delivPr?.driveUrl || delivPr?.url || '';
             if (srcUrlEl && prUrl) srcUrlEl.value = prUrl;
@@ -3497,7 +3499,7 @@ Object.assign(ui, {
                 <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-2 pb-1 sm:pb-0">
                     <button type="button" onclick="ui.setNewsSectionTab('marsket')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 bg-white border border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">🏫 MARS-KET 2.0</button>
                     ${leagueOn ? `<button type="button" onclick="ui.scrollToAnchor('orbita-portada-league-slot')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 bg-white border border-[#8B0000] text-[#8B0000] hover:bg-[#8B0000] hover:text-white text-xs font-mono font-bold uppercase transition-colors">🏆 ${lang === 'EN' ? 'View League' : 'Ver Liga'}</button>` : ''}
-                    ${effOrbRole === 'CEO' ? `<button type="button" onclick="ui.navigate('dashboard')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 bg-[#FAF8F5] border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">✍️ ${lang === 'EN' ? 'My Press Releases' : 'Mis Notas de Prensa'}</button>` : ''}
+                    ${effOrbRole === 'CEO' ? `<button type="button" onclick="ui.navigate('dashboard')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 bg-[#FAF8F5] border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">✍️ ${lang === 'EN' ? 'My Publications' : 'Mis Publicaciones'}</button>` : ''}
                     ${effOrbRole === 'MARKETING' ? `<button type="button" onclick="ui.navigate('campaigns')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 bg-[#FAF8F5] border border-stone-400 text-[#111111] hover:bg-[#111111] hover:text-white text-xs font-mono font-bold uppercase transition-colors">📢 ${lang === 'EN' ? 'My Campaigns' : 'Mis Campañas'}</button>` : ''}
                 </div>`;
             })()}
@@ -3632,14 +3634,16 @@ Object.assign(ui, {
                     const coPr = state.data?.companies?.[state.user.coId];
                     if (!coPr) return '';
                     const curPh = this.getCurrentPhaseKey ? this.getCurrentPhaseKey() : 'I';
+                    if (curPh === 'V' || !['I', 'II', 'III', 'IV'].includes(curPh)) return '';
                     const prObj = coPr.pressReleases?.[curPh] || null;
                     const effR = this.getEffectiveRole ? this.getEffectiveRole(coPr) : state.user.role;
+                    const prMeta = this.getLenPublicationMeta ? this.getLenPublicationMeta(curPh) : { shortName: 'Nota de prensa', pieceEn: 'Press Release', role: curPh === 'II' ? 'MARKETING' : 'CEO' };
                     const isPhase2Ad = curPh === 'II';
-                    const ownerRolePr = isPhase2Ad ? 'MARKETING' : 'CEO';
+                    const ownerRolePr = prMeta.role || (isPhase2Ad ? 'MARKETING' : 'CEO');
                     const ownerLabelEs = isPhase2Ad ? 'Marketing' : 'el CEO';
                     const ownerLabelEn = isPhase2Ad ? 'Marketing' : 'CEO';
-                    const pieceTitleEs = isPhase2Ad ? `Tu Anuncio Publicitario (Fase ${curPh})` : `Tu Nota de Prensa (Fase ${curPh})`;
-                    const pieceTitleEn = isPhase2Ad ? `Your Advertising Piece (Phase ${curPh})` : `Your Press Release (Phase ${curPh})`;
+                    const pieceTitleEs = `Tu ${prMeta.shortName} (Fase ${curPh})`;
+                    const pieceTitleEn = `Your ${prMeta.pieceEn} (Phase ${curPh})`;
                     const isPrRet = prObj?.status === 'RETURNED' || prObj?.status === 'RETURNED_BY_TEACHER';
                     const stLbl = prObj?.status === 'PUBLISHED'
                         ? (lang === 'EN' ? '✅ Published in Órbita.' : '✅ Publicada en Órbita.')

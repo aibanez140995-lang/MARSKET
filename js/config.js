@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.79) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.80) ---
 
-const APP_VERSION = "2.1.79";
+const APP_VERSION = "2.1.80";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -666,6 +666,9 @@ const PRESS_RELEASE_PHASES = Object.freeze([
         phase: 'I',
         deliverableKey: 'lenPressRelease',
         role: 'CEO',
+        shortName: 'Nota de prensa',
+        pieceDefinite: 'la Nota de prensa',
+        pieceEn: 'Press Release',
         phaseName: 'Fase I: Fundación y Viabilidad',
         phaseCutoff: '2026-12-01T00:00',
         phaseCutoffLabel: '01/12/2026',
@@ -679,6 +682,9 @@ const PRESS_RELEASE_PHASES = Object.freeze([
         phase: 'II',
         deliverableKey: 'lenAd',
         role: 'MARKETING',
+        shortName: 'Anuncio publicitario',
+        pieceDefinite: 'el Anuncio publicitario',
+        pieceEn: 'Advertising Piece',
         phaseName: 'Fase II: I+D y Prototipado Aeroespacial',
         phaseCutoff: '2026-12-22T00:00',
         phaseCutoffLabel: '22/12/2026',
@@ -686,12 +692,15 @@ const PRESS_RELEASE_PHASES = Object.freeze([
         deadlineLabel: '15/02/2027',
         title: 'Anuncio publicitario — Fase II (Marketing)',
         requiredContent: 'Anuncio publicitario corporativo elaborado por Marketing (con visado del CEO) sobre avances técnicos y propuesta de valor.',
-        docKey: 'DOC_15_NOTA_PRENSA'
+        docKey: null
     },
     {
         phase: 'III',
         deliverableKey: 'lenReportage',
         role: 'CEO',
+        shortName: 'Reportaje',
+        pieceDefinite: 'el Reportaje',
+        pieceEn: 'Feature Report',
         phaseName: 'Fase III: Producción y Finanzas B2B',
         phaseCutoff: '2027-02-15T00:00',
         phaseCutoffLabel: '15/02/2027',
@@ -699,12 +708,15 @@ const PRESS_RELEASE_PHASES = Object.freeze([
         deadlineLabel: '31/03/2027',
         title: 'Reportaje — Cierre Fase III',
         requiredContent: 'Conclusiones de taller, dificultades de montaje superadas y preparación para el Pitch final.',
-        docKey: 'DOC_15_NOTA_PRENSA'
+        docKey: null
     },
     {
         phase: 'IV',
         deliverableKey: 'lenNews',
         role: 'CEO',
+        shortName: 'Noticia',
+        pieceDefinite: 'la Noticia',
+        pieceEn: 'News Article',
         phaseName: 'Fase IV: Validación Científica y Comercialización',
         phaseCutoff: '2027-04-23T00:00',
         phaseCutoffLabel: '23/04/2027',
@@ -712,7 +724,7 @@ const PRESS_RELEASE_PHASES = Object.freeze([
         deadlineLabel: '30/04/2027',
         title: 'Noticia — Cierre Fase IV',
         requiredContent: 'Validación científica final, rendimiento de propelentes y propuesta de valor para el Gran Concurso Aeroespacial.',
-        docKey: 'DOC_15_NOTA_PRENSA'
+        docKey: null
     }
 ]);
 
@@ -1920,6 +1932,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.80",
+      date: "2026-12-27",
+      title: "Nombres y plantillas exactos para cada publicación de Lengua",
+      highlights: [
+        { type: "UNA SOLA NOTA DE PRENSA", text: "Cada fase muestra ahora su publicación oficial de Lengua: Nota de prensa en Fase I (CEO), Anuncio publicitario en Fase II (Marketing), Reportaje en Fase III (CEO) y Noticia en Fase IV (CEO), en los avisos, en la entrega, en Órbita. y en el panel del profesorado." },
+        { type: "PLANTILLAS POR FASE", text: "La plantilla oficial de Nota de prensa aparece únicamente en la Fase I. En el Reportaje (Fase III) y la Noticia (Fase IV) se mostrará la plantilla oficial en cuanto Coordinación la suba al Calendario de Entregables; mientras tanto, cada equipo puede redactarlo en un Google Doc propio y compartirlo." },
+        { type: "DEVOLUCIONES Y PERIÓDICO CLAROS", text: "Si el profesorado pide corregir una entrega de Lengua, el aviso y el botón de reenvío nombran la pieza exacta (Nota de prensa, Anuncio publicitario, Reportaje o Noticia). También se actualiza el bloque de evidencias, las validaciones docentes y las cabeceras de la edición impresa de Órbita." }
+      ]
+    },
     {
       version: "2.1.79",
       date: "2026-12-27",
