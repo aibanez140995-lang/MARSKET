@@ -1648,6 +1648,38 @@ const state = {
             }
         }
 
+        if (d.config.scheduleBaselineVersion < 2184) {
+            d.config.scheduleBaselineVersion = 2184;
+            d.config.deliverableSchedule = d.config.deliverableSchedule || {};
+            d.config.deadlines = d.config.deadlines || {};
+            if (typeof DELIVERABLES_DEF !== 'undefined') {
+                ['budgetPostProto', 'balanceSheet', 'incomeStatement'].forEach(eKey => {
+                    const def = DELIVERABLES_DEF.find(x => x.key === eKey);
+                    if (!def || !def.defaultGuideDocUrl) return;
+                    const prev = d.config.deliverableSchedule[eKey] || {};
+                    const prevUrl = String(prev.guideDocUrl || '').trim();
+                    const prevDeadline = String(prev.deadline || '').trim();
+                    const shouldFillGuide = !prevUrl && prev.clearedGuide !== true;
+                    const shouldUpdateF2Deadline = eKey === 'budgetPostProto' && (!prevDeadline || prevDeadline.startsWith('2027-01-09'));
+                    if (shouldFillGuide || shouldUpdateF2Deadline) {
+                        d.config.deliverableSchedule[eKey] = {
+                            ...prev,
+                            phase: prev.phase || def.phase || "I",
+                            openDate: hasOwn.call(prev, 'openDate') ? prev.openDate : def.defaultOpenDate,
+                            deadline: shouldUpdateF2Deadline ? '2027-02-15T23:59' : (prevDeadline || d.config.deadlines[eKey] || def.defaultDate),
+                            guideDocUrl: shouldFillGuide ? def.defaultGuideDocUrl : prevUrl,
+                            clearedGuide: shouldFillGuide ? false : prev.clearedGuide,
+                            updatedAt: Number(prev.updatedAt) || 0
+                        };
+                    }
+                });
+                const prevDlF2 = String(d.config.deadlines.budgetPostProto || '').trim();
+                if (!prevDlF2 || prevDlF2.startsWith('2027-01-09')) {
+                    d.config.deadlines.budgetPostProto = '2027-02-15T23:59';
+                }
+            }
+        }
+
         if (!d.config.catalogBaselineVersion || d.config.catalogBaselineVersion < 1131) {
             d.config.catalogBaselineVersion = 1131;
             const officialCatalog = DEFAULT_STATE.catalog;

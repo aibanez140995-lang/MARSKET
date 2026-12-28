@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.83) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.84) ---
 
-const APP_VERSION = "2.1.83";
+const APP_VERSION = "2.1.84";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -876,8 +876,8 @@ const CONTRACTS_CATALOG_DEF = Object.freeze([
         id: 'F2-C04',
         phase: 'II',
         company: 'SAP Enterprise',
-        title: 'Rebalanceo Presupuestario Post-Prototipo',
-        requirements: 'Entregar a tiempo el Presupuesto post-prototipo (09/01/2027) reflejando de forma exacta la inyección del patrocinio obtenido y compras sin descuadres.',
+        title: 'Control Contable y Registro de Fase II',
+        requirements: 'Entregar a tiempo el Libro de registro de ingresos y gastos FII (15/02/2027) reflejando de forma exacta la inyección del patrocinio obtenido y compras sin descuadres.',
         reward: 100,
         penalty: 20,
         verification: 'Auditoría de la entrega de Economía por el profesorado.',
@@ -923,7 +923,7 @@ const CONTRACTS_CATALOG_DEF = Object.freeze([
         phase: 'III',
         company: 'BBVA Spark',
         title: 'Línea de Liquidez y Solvencia Corporativa',
-        requirements: 'Presentar Ingresos-gastos reales al 31/03/2027 con Fondo de Maniobra positivo y tesorería disponible superior a 650 €v libres en caja.',
+        requirements: 'Presentar el Libro de registro de ingresos y gastos FIII al 31/03/2027 con Fondo de Maniobra positivo y tesorería disponible superior a 650 €v libres en caja.',
         reward: 150,
         penalty: 45,
         verification: 'Cuadre contable y ratios auditados por el profesor de Economía.',
@@ -990,11 +990,11 @@ const CONTRACTS_CATALOG_DEF = Object.freeze([
         id: 'F4-C02',
         phase: 'IV',
         company: 'KPMG / PwC',
-        title: 'Auditoría y Cierre Fiscal Pulcro',
-        requirements: 'Obtener una calificación superior a 8,5 en el Estudio de Variaciones Previsión vs Realidad presentado al profesor de Economía, con cero descuadres.',
+        title: 'Auditoría y Cierre Económico',
+        requirements: 'Obtener una calificación superior a 8,5 en el Análisis y reflexión económica presentado al profesor de Economía, justificando las desviaciones y decisiones con datos propios.',
         reward: 250,
         penalty: 100,
-        verification: 'Auditoría contable y calificación oficial en Economía.',
+        verification: 'Auditoría económica y calificación oficial en Economía.',
         dept: 'FINANZAS'
     },
     {
@@ -1074,7 +1074,7 @@ const FINANCIAL_PHASE_BALANCES_DEF = Object.freeze([
         windowEndLabel: '14/04/2027',
         deadlineLabel: '14/04/2027 (Corte: 31/03 + 14 días)',
         title: 'Balance Contable de Cierre — Fase III',
-        desc: 'Costes de taller, transacciones del mercado B2B, campañas publicitarias e Ingresos-gastos reales.',
+        desc: 'Costes de taller, transacciones del mercado B2B, campañas publicitarias y Libro de registro de ingresos y gastos FIII.',
         docKey: 'DOC_17_BALANCE_FASE'
     },
     {
@@ -1085,7 +1085,7 @@ const FINANCIAL_PHASE_BALANCES_DEF = Object.freeze([
         windowEndLabel: '07/05/2027',
         deadlineLabel: '07/05/2027 (Corte: 23/04 + 14 días)',
         title: 'Balance Contable de Cierre — Fase IV',
-        desc: 'Liquidación final, Estudio de Variaciones Previsión vs Realidad, solvencia y preparación del Pitch.',
+        desc: 'Liquidación final, Análisis y reflexión económica, solvencia y preparación del Pitch.',
         docKey: 'DOC_17_BALANCE_FASE'
     }
 ]);
@@ -1243,9 +1243,9 @@ const RUBRIC_CONFIG = {
     ] },
     ECO: { name: "Economía", criteria: [
         {id: 'c2', name: 'Presupuesto inicial', weight: 0.25}, 
-        {id: 'c4', name: 'Presupuesto post-prototipo', weight: 0.25}, 
-        {id: 'c3', name: 'Ingresos-gastos reales', weight: 0.25}, 
-        {id: 'c5', name: 'Estudio de Variaciones Previsión vs Realidad', weight: 0.25}
+        {id: 'c4', name: 'Libro de registro de ingresos y gastos FII', weight: 0.25}, 
+        {id: 'c3', name: 'Libro de registro de ingresos y gastos FIII', weight: 0.25}, 
+        {id: 'c5', name: 'Análisis y reflexión económica', weight: 0.25}
     ] },
     LYE: { name: "Liderazgo y Emprend.", criteria: [
         {id: 'c1', name: 'Identidad y Misión Dic', weight: 0.10}, 
@@ -1471,6 +1471,60 @@ const STRUCTURED_RUBRICS_PRESETS = {
             }
         ]
     },
+    "ECO:c5": {
+        version: 1,
+        title: "Rúbrica — Análisis y reflexión económica (ECO)",
+        items: [
+            {
+                id: "b1",
+                title: "1. Interpretación del presupuesto y saldo final",
+                weightPct: 25,
+                isBonus: false,
+                levels: {
+                    l1: "No compara los importes previstos y reales, o la respuesta es incorrecta o muy incompleta. No interpreta las diferencias ni identifica el saldo.",
+                    l2: "Compara algunos importes o identifica el saldo, pero omite datos relevantes o explica de forma superficial las diferencias.",
+                    l3: "Compara ingresos y gastos, identifica el saldo final y explica las principales diferencias con datos propios. Presenta algún detalle mejorable.",
+                    l4: "Compara correctamente ingresos y gastos previstos y reales con cifras, explica las causas de las desviaciones e interpreta el saldo final de forma coherente."
+                }
+            },
+            {
+                id: "b2",
+                title: "2. Compras, precios y mercado de segunda mano",
+                weightPct: 25,
+                isBonus: false,
+                levels: {
+                    l1: "No analiza las operaciones ni los cambios de precios, o presenta errores económicos importantes.",
+                    l2: "Identifica algunas compras, ventas o cambios de precios, pero apenas explica sus consecuencias económicas o la ausencia de operaciones.",
+                    l3: "Explica el efecto de las compras adicionales, cambios de precios y mercado de segunda mano según su situación, con datos cuando procede.",
+                    l4: "Analiza y cuantifica, cuando es posible, el efecto de las operaciones y de los cambios de precios sobre ingresos y gastos. Justifica por qué no realizó las operaciones que no necesitó."
+                }
+            },
+            {
+                id: "b3",
+                title: "3. Eficiencia de los recursos y gestión",
+                weightPct: 25,
+                isBonus: false,
+                levels: {
+                    l1: "No valora el aprovechamiento de materiales y dinero, o responde sin justificar.",
+                    l2: "Identifica algún ahorro, aprovechamiento o desperdicio, pero su valoración es genérica o no se relaciona con los objetivos.",
+                    l3: "Valora la gestión del dinero y los materiales con ejemplos concretos y considera los objetivos alcanzados.",
+                    l4: "Argumenta con ejemplos propios el aprovechamiento o desperdicio de recursos y relaciona las decisiones de gasto con el logro de los objetivos y la eficiencia económica."
+                }
+            },
+            {
+                id: "b4",
+                title: "4. Reflexión y toma de decisiones",
+                weightPct: 25,
+                isBonus: false,
+                levels: {
+                    l1: "No propone cambios o propone decisiones sin justificación económica.",
+                    l2: "Propone algún cambio, pero su explicación es superficial o no aclara cómo mejoraría la gestión.",
+                    l3: "Propone cambios realistas y explica su posible efecto económico.",
+                    l4: "Propone decisiones concretas y realistas, relacionadas con los resultados y las causas detectadas, y justifica cómo mejorarían la gestión del proyecto."
+                }
+            }
+        ]
+    },
     "LEN:c3": buildLenGenreRubricPreset(
         "Rúbrica — Nota de prensa (LEN)",
         "NOTA DE PRENSA",
@@ -1517,19 +1571,19 @@ const PROJECT_PHASES_DEF = Object.freeze({
         id: "II",
         name: "Fase II: Análisis Matemático y Lanzamientos de Prueba",
         startDate: "2026-12-15",
-        desc: "Centrada en el análisis matemático a través de informes técnicos con datos empíricos y la elaboración de un goniómetro (Matemáticas), además de la actualización del presupuesto tras la presentación del prototipo (Economía). Fase de lanzamientos de prueba."
+        desc: "Centrada en el análisis matemático a través de informes técnicos con datos empíricos y la elaboración de un goniómetro (Matemáticas), además del Libro de registro de ingresos y gastos FII (Economía). Fase de lanzamientos de prueba."
     },
     III: {
         id: "III",
-        name: "Fase III: Documentación Técnica, Ingresos-Gastos Reales y Modelo de Negocio",
+        name: "Fase III: Documentación Técnica, Registro Económico FIII y Modelo de Negocio",
         startDate: "2027-02-15",
-        desc: "Consiste en la documentación técnica del montaje del prototipo definitivo mediante la hoja de taller (Física y Química), el registro de Ingresos-gastos reales (Economía), la definición de la imagen corporativa y la redacción del modelo de negocio (Liderazgo y Emprendimiento)."
+        desc: "Consiste en la documentación técnica del montaje del prototipo definitivo mediante la hoja de taller (Física y Química), el Libro de registro de ingresos y gastos FIII (Economía), la definición de la imagen corporativa y la redacción del modelo de negocio (Liderazgo y Emprendimiento)."
     },
     IV: {
         id: "IV",
-        name: "Fase IV: Cierre Formal, Dossier de Inversión y Estudio de Variaciones",
+        name: "Fase IV: Cierre Formal, Dossier de Inversión y Reflexión Económica",
         startDate: "2027-03-31",
-        desc: "Fase de síntesis y cierre formal que abarca el informe técnico exhaustivo (Física y Química), el Business Model Canvas y la bitácora de decisiones (Liderazgo y Emprendimiento), el dossier argumentativo para inversores (Lengua) y el Estudio de Variaciones Previsión vs Realidad (Economía). Se realiza la presentación de la Start-up ante inversores."
+        desc: "Fase de síntesis y cierre formal que abarca el informe técnico exhaustivo (Física y Química), el Business Model Canvas y la bitácora de decisiones (Liderazgo y Emprendimiento), el dossier argumentativo para inversores (Lengua) y el Análisis y reflexión económica (Economía). Se realiza la presentación de la Start-up ante inversores."
     },
     V: {
         id: "V",
@@ -1828,40 +1882,40 @@ const DELIVERABLES_DEF = [
       key: "budgetPostProto",
       subject: "ECO",
       phase: "II",
-      name: "Presupuesto post-prototipo",
-      shortName: "Presupuesto post-prototipo",
-      desc: "Presupuesto recalculado tras las pruebas físicas de apogeo y taller.",
+      name: "Libro de registro de ingresos y gastos FII",
+      shortName: "Libro Ingresos y Gastos FII",
+      desc: "Registro contable de ingresos, patrocinios y gastos ejecutados durante la Fase II.",
       role: "FINANZAS",
       defaultOpenDate: "2026-12-15T00:00",
-      defaultDate: "2027-01-09T23:59",
+      defaultDate: "2027-02-15T23:59",
       weight: "25% ECO",
-      defaultGuideDocUrl: ""
+      defaultGuideDocUrl: "https://docs.google.com/spreadsheets/d/1Zg9ATlMVrsP90fYH8KDhK89AmRT7FCUXvIc26p_pFqw/copy"
     },
     {
       key: "balanceSheet",
       subject: "ECO",
       phase: "III",
-      name: "Ingresos-gastos reales",
-      shortName: "Ingresos-gastos reales",
-      desc: "Registro real de ingresos y gastos ejecutados al cierre de la Fase III.",
+      name: "Libro de registro de ingresos y gastos FIII",
+      shortName: "Libro Ingresos y Gastos FIII",
+      desc: "Registro real de ingresos, ventas B2B y gastos ejecutados al cierre de la Fase III.",
       role: "FINANZAS",
       defaultOpenDate: "2027-02-15T00:00",
       defaultDate: "2027-03-31T23:59",
       weight: "25% ECO",
-      defaultGuideDocUrl: ""
+      defaultGuideDocUrl: "https://docs.google.com/spreadsheets/d/1uSuFaP2txwTpgQp1VcCu6cA1feaOcz7_RA7rygZ8tic/copy"
     },
     {
       key: "incomeStatement",
       subject: "ECO",
       phase: "IV",
-      name: "Estudio de Variaciones Previsión vs Realidad",
-      shortName: "Estudio Variaciones",
-      desc: "Estudio comparativo de variaciones entre la previsión financiera y la realidad ejecutada.",
+      name: "Análisis y reflexión económica",
+      shortName: "Análisis y reflexión ECO",
+      desc: "Reflexión económica final sobre presupuesto, saldo, compras, precios, B2B, eficiencia y toma de decisiones.",
       role: "FINANZAS",
       defaultOpenDate: "2027-03-31T00:00",
       defaultDate: "2027-04-23T23:59",
       weight: "25% ECO",
-      defaultGuideDocUrl: ""
+      defaultGuideDocUrl: "https://docs.google.com/document/d/19SKPvbwgUdddfND_I-iu4FedU2mz6qnmAaKqKxlIsOA/copy"
     }
 ];
 
@@ -1932,6 +1986,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.84",
+      date: "2026-12-28",
+      title: "Nuevos entregables de Economía (Fases II, III y IV), rúbrica de reflexión final y fecha de entrega FII",
+      highlights: [
+        { type: "NUEVOS ENTREGABLES Y PLANTILLAS DE ECONOMÍA", text: "Se mantiene «Presupuesto inicial» en Fase I y se actualizan los tres entregables siguientes con sus plantillas oficiales listas para ver y clonar: «Libro de registro de ingresos y gastos FII» (Fase II, entrega el 15/02/2027), «Libro de registro de ingresos y gastos FIII» (Fase III, 31/03/2027) y «Análisis y reflexión económica» (Fase IV, 23/04/2027)." },
+        { type: "RÚBRICA INTERACTIVA DE FASE IV", text: "El profesorado de Economía dispone ya de la rúbrica oficial precargada de «Análisis y reflexión económica» con los 4 bloques al 25 % y los 4 tramos de puntuación (0–5, 5–7, 7–9 y 9–10)." },
+        { type: "CONTRATOS Y GUÍAS ACTUALIZADOS", text: "Los contratos de SAP Enterprise (Fase II, ajustado al 15/02/2027), BBVA Spark (Fase III) y KPMG / PwC (Fase IV), así como los paneles y guías de Finanzas y Economía, reflejan ahora los nuevos títulos y fechas oficiales." }
+      ]
+    },
     {
       version: "2.1.83",
       date: "2026-12-27",

@@ -94,8 +94,8 @@ test('M-05 y F-05: contratos MKT asignados a MARKETING y nombres oficiales de Ec
     assert.equal(byId['F4-C03'].dept, 'MARKETING');
     assert.equal(byId['F4-C04'].dept, 'MARKETING');
     assert.equal(byId['F3-C05'].verification.includes('LyE / Coordinación'), true);
-    assert.equal(byId['F3-C02'].requirements.includes('Ingresos-gastos reales'), true);
-    assert.equal(byId['F4-C02'].requirements.includes('Estudio de Variaciones Previsión vs Realidad'), true);
+    assert.equal(byId['F3-C02'].requirements.includes('Libro de registro de ingresos y gastos FIII'), true);
+    assert.equal(byId['F4-C02'].requirements.includes('Análisis y reflexión económica'), true);
 });
 
 test('E3-Ledger: buildLedgerBalanceMap usa capital inicial 2400, filtra borrados/duplicados, ordena por timestamp y conserva saldo 0.00', () => {
@@ -157,9 +157,9 @@ test('E3-Contratos: getContractsCatalogServer en api/index.php sincronizado con 
         assert.equal(lineMatch[0].includes("'dept' => 'MARKETING'"), true, `${id} debe tener dept MARKETING en PHP`);
     }
     const f3c02 = body.match(/'F3-C02'\s*=>\s*\[[^\n]+\]/);
-    assert.equal(f3c02[0].includes('Ingresos-gastos reales'), true);
+    assert.equal(f3c02[0].includes('Libro de registro de ingresos y gastos FIII'), true);
     const f3c05 = body.match(/'F3-C05'\s*=>\s*\[[^\n]+\]/);
     assert.equal(f3c05[0].includes('LyE / Coordinación'), true);
     const f4c02 = body.match(/'F4-C02'\s*=>\s*\[[^\n]+\]/);
-    assert.equal(f4c02[0].includes('Estudio de Variaciones Previsión vs Realidad'), true);
+    assert.equal(f4c02[0].includes('Análisis y reflexión económica'), true);
 });

@@ -2423,7 +2423,7 @@ Object.assign(ui, {
             MAT: 'Además en esta materia: verifica los vuelos y cálculos trigonométricos desde «Verificación Vuelos».',
             LEN: 'Además en esta materia: valida publicaciones de Lengua (Nota de prensa, Anuncio, Reportaje, Noticia) y Acciones de Marketing, y revisa los borradores en Órbita.',
             LYE: 'Además en esta materia: valida Acciones de Marketing y supervisa el uso ético de IA (Bitácoras).',
-            ECO: 'Sin trámites extra en bandeja: solo evalúa tus entregables económicos y el estudio de variaciones.',
+            ECO: 'Sin trámites extra en bandeja: solo evalúa tus entregables económicos y el análisis y reflexión económica.',
             ING: 'Evaluación presencial/oral continua: Expresión Oral (70%) y Redacciones Escritas (30%), sin entregas en Drive.'
         };
 
@@ -2535,7 +2535,7 @@ Object.assign(ui, {
             FYQ: 'Validas la seguridad técnica (Licencia AESA), los ensayos físicos de vuelo y la documentación de ingeniería de cada startup.',
             LYE: 'Evalúas la identidad de marca, el modelo de negocio (escrito y Canvas), el uso ético de IA y las defensas orales.',
             LEN: 'Evalúas la comunicación corporativa de las startups (Nota de prensa, Anuncio, Reportaje, Noticia, Dossier) y el Pitch oral.',
-            ECO: 'Evalúas la planificación y control económico de cada startup en 4 hitos: desde el presupuesto inicial al estudio de variaciones.',
+            ECO: 'Evalúas la planificación y control económico de cada startup en 4 hitos: desde el presupuesto inicial hasta el análisis y reflexión económica.',
             MAT: 'Verificas los cálculos trigonométricos de altura en los vuelos y evalúas el goniómetro y los informes empíricos.',
             ING: 'Evalúas la competencia comunicativa en inglés (70% Expresión Oral y 30% Redacciones Escritas) de forma continua.'
         };

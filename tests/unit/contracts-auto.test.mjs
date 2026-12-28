@@ -117,13 +117,17 @@ test('Evaluador automático de contratos: los 15 AUTO (negativo, límite y posit
         ]
     }), 'co-test', 'II', baseState).met, true);
 
-    // F2-C04: SAP Enterprise (entrega budgetPostProto <= 09/01/2027 23:59 y nota ECO c4 >= 5.0)
+    // F2-C04: SAP Enterprise (entrega budgetPostProto <= 15/02/2027 23:59 y nota ECO c4 >= 5.0)
     assert.equal(g.evaluateContractProgress(makeCompany('II', 'F2-C04', {
-        deliverables: { budgetPostProto: { driveUrl: 'https://docs.google.com/spreadsheets/d/eco_1234567890', status: 'DELIVERED_TO_TEACHER', firstDeliveredAt: '2027-01-08T12:00:00+01:00' } },
+        deliverables: { budgetPostProto: { driveUrl: 'https://docs.google.com/spreadsheets/d/eco_1234567890', status: 'DELIVERED_TO_TEACHER', firstDeliveredAt: '2027-02-15T20:00:00+01:00' } },
         grades: { ECO: { scores: { c4: 4.9 } } }
     }), 'co-test', 'II', baseState).met, false);
     assert.equal(g.evaluateContractProgress(makeCompany('II', 'F2-C04', {
-        deliverables: { budgetPostProto: { driveUrl: 'https://docs.google.com/spreadsheets/d/eco_1234567890', status: 'DELIVERED_TO_TEACHER', firstDeliveredAt: '2027-01-09T20:00:00+01:00' } },
+        deliverables: { budgetPostProto: { driveUrl: 'https://docs.google.com/spreadsheets/d/eco_1234567890', status: 'DELIVERED_TO_TEACHER', firstDeliveredAt: '2027-02-16T10:00:00+01:00' } },
+        grades: { ECO: { scores: { c4: 9.0 } } }
+    }), 'co-test', 'II', baseState).met, false);
+    assert.equal(g.evaluateContractProgress(makeCompany('II', 'F2-C04', {
+        deliverables: { budgetPostProto: { driveUrl: 'https://docs.google.com/spreadsheets/d/eco_1234567890', status: 'DELIVERED_TO_TEACHER', firstDeliveredAt: '2027-02-15T20:00:00+01:00' } },
         grades: { ECO: { scores: { c4: 5.0 } } }
     }), 'co-test', 'II', baseState).met, true);
 

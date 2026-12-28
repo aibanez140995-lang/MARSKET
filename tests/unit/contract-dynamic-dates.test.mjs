@@ -49,7 +49,7 @@ test('Contratos con fechas dinamicas: actualizacion automatica en JS ante cambio
     const defaultCfg = { deliverableSchedule: {}, deadlines: {}, phaseDeadlines: {} };
     assert.match(gamification.getContractRequirementsText('F1-C03', '', defaultCfg), /antes del 13\/12\/2026/);
     assert.match(gamification.getContractRequirementsText('F1-C05', '', defaultCfg), /20\/11\/2026.*15\/12\/2026/);
-    assert.match(gamification.getContractRequirementsText('F2-C04', '', defaultCfg), /\(09\/01\/2027\)/);
+    assert.match(gamification.getContractRequirementsText('F2-C04', '', defaultCfg), /Libro de registro de ingresos y gastos FII \(15\/02\/2027\)/);
     assert.match(gamification.getContractRequirementsText('F3-C02', '', defaultCfg), /al 31\/03\/2027/);
     assert.match(gamification.getContractRequirementsText('F3-C05', '', defaultCfg), /antes del 31\/03\/2027/);
     assert.match(gamification.getContractRequirementsText('F4-C04', '', defaultCfg), /el 23\/04\/2027/);
@@ -69,8 +69,8 @@ test('Contratos con fechas dinamicas: actualizacion automatica en JS ante cambio
     };
 
     // Tambien debe sobrescribir textos antiguos de un contrato ya firmado
-    const oldSigned = { contractId: 'F2-C04', requirements: 'Entregar a tiempo el Presupuesto post-prototipo (09/01/2027) reflejando...' };
-    assert.match(gamification.getContractRequirementsText(oldSigned, oldSigned.requirements, customCfg), /\(14\/01\/2027\)/);
+    const oldSigned = { contractId: 'F2-C04', requirements: 'Entregar a tiempo el Libro de registro de ingresos y gastos FII (15/02/2027) reflejando...' };
+    assert.match(gamification.getContractRequirementsText(oldSigned, oldSigned.requirements, customCfg), /Libro de registro de ingresos y gastos FII \(14\/01\/2027\)/);
     assert.match(gamification.getContractRequirementsText('F1-C03', '', customCfg), /antes del 16\/12\/2026/);
     assert.match(gamification.getContractRequirementsText('F1-C05', '', customCfg), /25\/11\/2026.*20\/12\/2026/);
     assert.match(gamification.getContractRequirementsText('F3-C02', '', customCfg), /al 05\/04\/2027/);

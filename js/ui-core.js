@@ -3297,9 +3297,9 @@ const ui = {
                             </div>
                             <ul class="text-[11px] text-slate-300 space-y-1 pl-1">
                                 <li>• <strong>Presupuesto inicial (25%):</strong> Fase I (Dpto. Financiero).</li>
-                                <li>• <strong>Presupuesto post-prototipo (25%):</strong> Fase II (Dpto. Financiero).</li>
-                                <li>• <strong>Ingresos-gastos reales (25%):</strong> Fase III (Dpto. Financiero).</li>
-                                <li>• <strong>Estudio de Variaciones Previsión vs Realidad (25%):</strong> Fase IV (Dpto. Financiero).</li>
+                                <li>• <strong>Libro de registro de ingresos y gastos FII (25%):</strong> Fase II (Dpto. Financiero).</li>
+                                <li>• <strong>Libro de registro de ingresos y gastos FIII (25%):</strong> Fase III (Dpto. Financiero).</li>
+                                <li>• <strong>Análisis y reflexión económica (25%):</strong> Fase IV (Dpto. Financiero).</li>
                             </ul>
                         </div>
 
@@ -3479,7 +3479,7 @@ const ui = {
                 <ul class="space-y-1.5 text-xs text-slate-300 pl-1 font-sans">
                     <li>[ ] <strong>1. Vigila el Saldo Libre Real:</strong> En <strong>[💰 Finanzas &amp; ECO]</strong>, mira el dinero realmente libre (descontando pedidos ya aprobados en taller).</li>
                     <li>[ ] <strong>2. Autoriza en la Bandeja:</strong> Revisa las solicitudes de I+D, Marketing y B2B directamente en la Bandeja de <strong>[💰 Finanzas &amp; ECO]</strong> antes de aprobar o denegar.</li>
-                    <li>[ ] <strong>3. Entregables de Economía (4×25%):</strong> En <strong>[📤 Entregables &amp; Dossier]</strong> entrega <em>Presupuesto inicial</em>, <em>Presupuesto post-prototipo</em>, <em>Ingresos-gastos reales</em> y <em>Estudio de Variaciones Previsión vs Realidad</em>.</li>
+                    <li>[ ] <strong>3. Entregables de Economía (4×25%):</strong> En <strong>[📤 Entregables &amp; Dossier]</strong> entrega <em>Presupuesto inicial</em>, <em>Libro de registro de ingresos y gastos FII</em>, <em>Libro de registro de ingresos y gastos FIII</em> y <em>Análisis y reflexión económica</em>.</li>
                 </ul>`;
                 teamChain = `Técnico o Marketing te envían peticiones de compra ➔ Tú autorizas los fondos en Finanzas & ECO ➔ Se descuenta del saldo al ejecutarse.`;
                 contingencyHtml = `

@@ -9469,7 +9469,7 @@ Object.assign(ui, {
                 roleTips: {
                     CEO: 'Coordina los Contratos de Fase II, vigila las fechas límite y revisa que ningún departamento quede bloqueado.',
                     TECNICO: 'En tu nueva pestaña Ingeniería tienes SUPER-MARSKET, Taller y Banco I+D. Monta el BOM antes de registrar vuelos.',
-                    FINANZAS: 'Revisa precios del catálogo antes de autorizar compras B2C, controla el saldo de tesorería y prepara el Presupuesto post-prototipo.',
+                    FINANZAS: 'Revisa precios del catálogo antes de autorizar compras B2C, controla el saldo de tesorería y prepara el Libro de registro de ingresos y gastos FII.',
                     MARKETING: 'Prepara los mensajes comerciales de fase y coordina las campañas en Órbita. para ganar visibilidad.',
                     OPERACIONES_IA: 'Recepciona piezas a tiempo, documenta la Bitácora IA y colabora con el Técnico en la Hoja de Taller.',
                     AUXILIAR: 'Apoya al departamento asignado y mantén al día las entregas para evitar retrasos de fase.'
@@ -9484,13 +9484,13 @@ Object.assign(ui, {
                 highlights: [
                     { icon: '🔧', title: 'Hoja de Taller Definitiva (FYQ)', text: 'Elevad el histórico de montaje al CEO y al profesorado de Física y Química con las tolerancias y el BOM final.', requiresFeature: '' },
                     { icon: '⚖️', title: 'Mercado Secundario B2B', text: 'Podéis vender lotes sobrantes (incluso por unidades separadas) o comprar componentes a otras startups pasando por Aduana.', requiresFeature: '' },
-                    { icon: '💰', title: 'Ingresos y Gastos Reales (ECO)', text: 'Toca cuadrar la contabilidad real en Finanzas y demostrar la rentabilidad de vuestra startup.', requiresFeature: '' },
+                    { icon: '💰', title: 'Libro de registro de ingresos y gastos FIII (ECO)', text: 'Toca cuadrar la contabilidad real en Finanzas y demostrar la rentabilidad de vuestra startup.', requiresFeature: '' },
                     { icon: '🏆', title: 'Carrera por el IGE y Dividendos', text: 'Cada entrega, vuelo verificado y medalla sigue sumando en la Clasificación General.', requiresFeature: 'league' }
                 ],
                 roleTips: {
                     CEO: 'Supervisa la elevación de la Hoja de Taller y firma los contratos de Fase III sin perder de vista el Dossier.',
                     TECNICO: 'Cierra los últimos ensayos de vuelo y documenta cada ajuste mecánico en la Hoja de Taller.',
-                    FINANZAS: 'Audita el Libro Mayor, autoriza operaciones B2B rentables y presenta Ingresos-gastos reales.',
+                    FINANZAS: 'Audita el Libro Mayor, autoriza operaciones B2B rentables y presenta el Libro de registro de ingresos y gastos FIII.',
                     MARKETING: 'Lanza las acciones promocionales de Fase III y prepara el Reportaje para Lengua.',
                     OPERACIONES_IA: 'Verifica el montaje final junto al Técnico y registra los prompts clave en la Bitácora IA.',
                     AUXILIAR: 'Refuerza los entregables críticos de tu área para llegar al cierre sin penalizaciones.'
@@ -9503,14 +9503,14 @@ Object.assign(ui, {
                 intro: 'Llegamos a la fase decisiva antes del Gran Concurso Final. Es el momento de comparar previsiones contra realidad y defender vuestro proyecto.',
                 imageUrl: '',
                 highlights: [
-                    { icon: '📊', title: 'Estudio de Variaciones (ECO)', text: 'Comparad vuestro presupuesto inicial frente al resultado real obtenido durante el proyecto.', requiresFeature: '' },
+                    { icon: '📊', title: 'Análisis y reflexión económica (ECO)', text: 'Comparad vuestro presupuesto inicial frente al resultado real obtenido y justificad vuestras decisiones.', requiresFeature: '' },
                     { icon: '📰', title: 'Noticia Final y Dossier', text: 'Completad las últimas entregas de Lengua, Inglés y Dossier para optar a la selección final de vuestra clase.', requiresFeature: '' },
                     { icon: '🏆', title: 'Selección de Finalistas (1 por clase)', text: 'Solo una startup por clase representará a su grupo en el Concurso Final de Fase V.', requiresFeature: '' }
                 ],
                 roleTips: {
                     CEO: 'Asegura el cierre limpio de todos los entregables y lidera la preparación del Pitch.',
                     TECNICO: 'Resume vuestras mejores marcas verificadas de altura y eficiencia E para la defensa técnica.',
-                    FINANZAS: 'Redacta el Estudio de Variaciones Previsión vs Realidad con datos exactos de tesorería.',
+                    FINANZAS: 'Redacta el Análisis y reflexión económica con datos exactos de tesorería, compras, B2B y toma de decisiones.',
                     MARKETING: 'Pule la identidad visual, la noticia final y el atractivo comercial del equipo.',
                     OPERACIONES_IA: 'Cierra la Bitácora IA de abril con evidencias reales de mejora durante el proyecto.',
                     AUXILIAR: 'Revisa que no quede ningún trámite pendiente en tu departamento.'

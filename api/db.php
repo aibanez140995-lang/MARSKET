@@ -483,7 +483,7 @@ function seedInitialState(PDO $pdo): void {
                 'mathReportTwoPoints' => '2027-02-15T23:59',
                 'mathReportFinal' => '2027-02-15T23:59',
                 'budgetInitial' => '2026-11-20T23:59',
-                'budgetPostProto' => '2027-01-09T23:59',
+                'budgetPostProto' => '2027-02-15T23:59',
                 'balanceSheet' => '2027-03-31T23:59',
                 'incomeStatement' => '2027-04-23T23:59'
             ],

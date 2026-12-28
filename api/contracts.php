@@ -12,7 +12,7 @@ function getContractDeliverableDeadlineMsServer(string $delivKey, array $config)
         'budgetInitial' => '2026-11-20T23:59',
         'preliminaryReport' => '2026-12-15T23:59',
         'brandIdentity_dec' => '2026-12-15T23:59',
-        'budgetPostProto' => '2027-01-09T23:59',
+        'budgetPostProto' => '2027-02-15T23:59',
         'balanceSheet' => '2027-03-31T23:59',
         'businessModelCanvas' => '2027-04-23T23:59',
         'phase3Close' => '2027-03-31T23:59'
@@ -283,7 +283,7 @@ function evaluateCompanyContractServer(array $co, string $cid, string $phase, ar
                 'needsSubsanacion' => $sub['needsSubsanacion'],
                 'deliveredDateLabel' => $sub['deliveredDateLabel'],
                 'progressText' => implode(' · ', $parts),
-                'reasonNote' => 'Auto-validado: Presupuesto post-prototipo entregado en plazo y aprobado en Economía (' . number_format($score, 2, ',', '') . '/10).'
+                'reasonNote' => 'Auto-validado: Libro de registro de ingresos y gastos FII entregado en plazo y aprobado en Economía (' . number_format($score, 2, ',', '') . '/10).'
             ];
         }
 
@@ -640,12 +640,12 @@ function getContractRequirementsTextServer(string $contractId, string $fallbackT
         case 'F2-C04': {
             $dStr = formatMadridDateOnlyServer(getContractDeliverableDeadlineMsServer('budgetPostProto', $config));
             if ($dStr === '') return $fallbackText;
-            return "Entregar a tiempo el Presupuesto post-prototipo ({$dStr}) reflejando de forma exacta la inyección del patrocinio obtenido y compras sin descuadres.";
+            return "Entregar a tiempo el Libro de registro de ingresos y gastos FII ({$dStr}) reflejando de forma exacta la inyección del patrocinio obtenido y compras sin descuadres.";
         }
         case 'F3-C02': {
             $dStr = formatMadridDateOnlyServer(getContractDeliverableDeadlineMsServer('balanceSheet', $config));
             if ($dStr === '') return $fallbackText;
-            return "Presentar Ingresos-gastos reales al {$dStr} con Fondo de Maniobra positivo y tesorería disponible superior a 650 €v libres en caja.";
+            return "Presentar el Libro de registro de ingresos y gastos FIII al {$dStr} con Fondo de Maniobra positivo y tesorería disponible superior a 650 €v libres en caja.";
         }
         case 'F3-C05': {
             $dStr = formatMadridDateOnlyServer(getContractDeliverableDeadlineMsServer('phase3Close', $config));

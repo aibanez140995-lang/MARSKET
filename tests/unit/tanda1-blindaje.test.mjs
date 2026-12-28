@@ -442,7 +442,7 @@ test('T1-04 Ponderaciones: cada materia suma 100 %, las 6 materias suman 100 % y
     }
     const len = RUBRIC_CONFIG.LEN.criteria;
     assert.deepEqual(Array.from(len.filter((c) => c.weight === 0.025), (c) => c.name), ['Nota de prensa', 'Anuncio publicitario', 'Reportaje', 'Noticia']);
-    assert.deepEqual(Array.from(RUBRIC_CONFIG.ECO.criteria, (c) => c.name), ['Presupuesto inicial', 'Presupuesto post-prototipo', 'Ingresos-gastos reales', 'Estudio de Variaciones Previsión vs Realidad']);
+    assert.deepEqual(Array.from(RUBRIC_CONFIG.ECO.criteria, (c) => c.name), ['Presupuesto inicial', 'Libro de registro de ingresos y gastos FII', 'Libro de registro de ingresos y gastos FIII', 'Análisis y reflexión económica']);
 
     const lw = DEFAULT_LEAGUE_WEIGHTS;
     assert.equal(lw.tech + lw.econ + lw.academic + lw.brand + lw.culture, 100, 'Los 5 bloques del IGE deben sumar 100');
