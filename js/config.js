@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.84) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.85) ---
 
-const APP_VERSION = "2.1.84";
+const APP_VERSION = "2.1.85";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1986,6 +1986,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.85",
+      date: "2026-12-28",
+      title: "Eliminado el falso aviso de «Acceso denegado» al entrar en Bolsa y Sanciones",
+      highlights: [
+        { type: "ACCESO LIMPIO A LA BOLSA", text: "Al entrar en la Bolsa desde cuentas de prueba (TEST), desde profesorado que no es de Coordinación o desde códigos de invitado, ya no aparece el aviso rojo de «Acceso denegado». Los botones de configuración siguen reservados a Coordinación." },
+        { type: "PESTAÑA DE SANCIONES", text: "El profesorado no coordinador puede consultar la pestaña de Sanciones sin que salte el falso aviso de permisos de Coordinación." }
+      ]
+    },
     {
       version: "2.1.84",
       date: "2026-12-28",

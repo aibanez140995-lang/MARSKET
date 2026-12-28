@@ -292,7 +292,7 @@ Object.assign(ui, {
         const showWelcome = (!me.welcomeSeen || this._forceShowStockWelcome);
         const favs = this._getStockFavoritesSet();
         const isStudent = !state.user.admin && !state.user.isVip && !state.user.isStockGuest;
-        const isCoord = Boolean(this.checkCoordinatorAccess && this.checkCoordinatorAccess());
+        const isCoord = Boolean(this.isCoordinatorSession && this.isCoordinatorSession());
         const facultyBannerHtml = state.user.admin ? `
         <div id="stock-faculty-banner" class="bg-slate-900/90 border border-mars-pink/60 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
             <div class="text-xs text-slate-200 font-sans min-w-0">

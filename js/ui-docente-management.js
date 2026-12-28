@@ -8136,7 +8136,7 @@ Object.assign(ui, {
             .map(([cid, co]) => `<option value="${this.escapeAttr(cid)}">[${this.escapeHTML(co.classGroup || 'A')}] ${this.escapeHTML(co.name || cid)}</option>`)
             .join('');
 
-        const isCoordSanc = Boolean(this.checkCoordinatorAccess && this.checkCoordinatorAccess());
+        const isCoordSanc = Boolean(this.isCoordinatorSession && this.isCoordinatorSession());
         const autoLateOn = Boolean(state.data?.config?.autoLateSanctions);
         const autoLateBarHtml = isCoordSanc ? `
                 <div class="bg-slate-950/90 border border-mars-cyan/40 p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded">
