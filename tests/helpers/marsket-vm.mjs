@@ -13,6 +13,7 @@ export const ROOT_DIR = path.resolve(__dirname, '..', '..');
 
 export const CLIENT_SCRIPT_ORDER = [
     'js/lexicon-data.js',
+    'js/icons.js',
     'js/config.js',
     'js/state.js',
     'js/gamification.js',

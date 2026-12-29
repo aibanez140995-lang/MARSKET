@@ -250,6 +250,6 @@ test('Regresiones Cross-Block Finales: verifySessionIntegrity, solo-lectura PC c
     // 5. UX móvil 360px: flex flex-col en Parqué y gap-2 + flex-1 en #gear-btn-toggle-stock
     assert.match(readText('js/ui-stock-market.js'), /min-h-\[44px\] flex flex-col items-start justify-center text-left py-1/);
     assert.match(readText('js/ui-core.js'), /id="gear-btn-toggle-stock"[\s\S]*?justify-between gap-2/);
-    assert.match(readText('js/ui-core.js'), /<span class="flex-1 text-left">📈 Modo Avanzado: Bolsa<\/span>/);
+    assert.match(readText('js/ui-core.js'), /iconFn\('trending-up'\).*Modo Avanzado: Bolsa<\/span>/);
     assert.match(readText('js/ui-stock-market.js'), /r\.ordersProcessed \?\? r\.executedOrders/);
 });

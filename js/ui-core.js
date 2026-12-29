@@ -2553,10 +2553,12 @@ const ui = {
     updateCalmButtonUI(mode) {
         const isCalm = mode === 'calm';
         const btn = document.getElementById('hud-btn-calm');
-        const hideInStudentHud = Boolean(state.user && !state.user.admin && !state.user.isVip && !state.user.isStockGuest);
-        const calmDisplayCls = hideInStudentHud ? 'hidden' : 'flex';
+        const hideInCompactHud = Boolean(state.user && !state.user.isVip && !state.user.isStockGuest);
+        const calmDisplayCls = hideInCompactHud ? 'hidden' : 'flex';
+        const moonSvg = typeof marsIcon === 'function' ? marsIcon('moon', 'w-4 h-4') : '';
+        const checkSvg = typeof marsIcon === 'function' ? marsIcon('check', 'w-4 h-4') : '';
         if (btn) {
-            btn.innerHTML = `<span id="hud-calm-label" class="text-xs font-bold">${isCalm ? '🌙✓<span class="hidden sm:inline"> Calma ON</span>' : '🌙<span class="hidden sm:inline"> Calma</span>'}</span>`;
+            btn.innerHTML = `<span id="hud-calm-label" class="text-xs font-bold inline-flex items-center gap-1">${moonSvg}${isCalm ? `<span class="inline sm:hidden">${checkSvg}</span><span class="hidden sm:inline">Calma ON</span>` : '<span class="hidden sm:inline">Calma</span>'}</span>`;
             btn.title = isCalm ? 'Modo Calma activo (pulsa para volver al modo visual completo)' : 'Activar Modo Calma (detiene parpadeos y avisos sonoros)';
             if (isCalm) {
                 btn.className = `min-h-[44px] min-w-[44px] px-2 py-1 bg-emerald-950/70 border-2 border-emerald-400 text-emerald-300 font-mono font-bold text-xs uppercase ${calmDisplayCls} items-center justify-center gap-1 transition-all rounded-sm active:scale-95`;
@@ -2566,10 +2568,10 @@ const ui = {
         }
         const loginBtn = document.getElementById('login-btn-calm');
         if (loginBtn) {
-            loginBtn.innerText = isCalm ? '🌙 Calma ON' : '🌙 Calma';
+            loginBtn.innerHTML = `${moonSvg}<span>${isCalm ? 'Calma ON' : 'Calma'}</span>`;
             loginBtn.className = isCalm
-                ? 'min-h-[44px] px-2.5 py-1.5 bg-emerald-950/70 border border-emerald-400 text-emerald-300 font-mono font-bold text-[11px] uppercase rounded-sm transition-all'
-                : 'min-h-[44px] px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all';
+                ? 'min-h-[44px] px-2.5 py-1.5 bg-emerald-950/70 border border-emerald-400 text-emerald-300 font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1'
+                : 'min-h-[44px] px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1';
         }
     },
 
@@ -2603,10 +2605,10 @@ const ui = {
     updateZoomButtonUI(level) {
         const lbl = document.getElementById('hud-zoom-label');
         const btn = document.getElementById('hud-btn-zoom');
-        const hideInStudentHud = Boolean(state.user && !state.user.admin && !state.user.isVip && !state.user.isStockGuest);
-        const zoomDisplayCls = hideInStudentHud ? 'hidden' : 'flex';
+        const hideInCompactHud = Boolean(state.user && !state.user.isVip && !state.user.isStockGuest);
+        const zoomDisplayCls = hideInCompactHud ? 'hidden' : 'flex';
         const labels = { normal: '100%', large: '110%', xlarge: '120%' };
-        const text = labels[level] || '100%';
+        const text = Object.prototype.hasOwnProperty.call(labels, level) ? labels[level] : '100%';
         if (lbl) lbl.innerText = text;
         if (btn) {
             btn.title = `Tamaño de texto: ${text}. Pulsa para alternar (100% ➔ 110% ➔ 120%)`;
@@ -2618,7 +2620,8 @@ const ui = {
         }
         const loginZoomBtn = document.getElementById('login-btn-zoom');
         if (loginZoomBtn) {
-            loginZoomBtn.innerText = `🔠 ${text}`;
+            const typeSvg = typeof marsIcon === 'function' ? marsIcon('type', 'w-4 h-4') : '';
+            loginZoomBtn.innerHTML = `${typeSvg}<span>${this.escapeHTML(text)}</span>`;
         }
     },
 
@@ -6414,24 +6417,28 @@ const ui = {
 
         if(cloudEl) {
             const cloudDisp = state.user?.admin ? 'hidden sm:inline-flex' : 'hidden';
+            const icoCloud = typeof marsIcon === 'function' ? marsIcon('cloud', 'w-4 h-4') : '';
+            const icoCloudCheck = typeof marsIcon === 'function' ? marsIcon('cloud-check', 'w-4 h-4') : '';
+            const icoCloudOff = typeof marsIcon === 'function' ? marsIcon('cloud-off', 'w-4 h-4') : '';
+            const icoAlert = typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4') : '';
             if(state.isSyncing) {
-                cloudEl.className = `min-h-[44px] ${cloudDisp} items-center text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-cyan text-mars-cyan bg-mars-cyan/10 whitespace-nowrap`;
-                cloudEl.innerHTML = '<span class="inline sm:hidden">☁️⚡</span><span class="hidden sm:inline">☁️ Guardando...</span>';
+                cloudEl.className = `min-h-[44px] ${cloudDisp} items-center gap-1 text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-cyan text-mars-cyan bg-mars-cyan/10 whitespace-nowrap`;
+                cloudEl.innerHTML = `${icoCloud}<span class="hidden sm:inline">Guardando...</span>`;
                 cloudEl.onclick = null;
                 cloudEl.removeAttribute('title');
             } else if(state._hasUnsyncedChanges) {
-                cloudEl.className = `min-h-[44px] ${cloudDisp} items-center text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-amber-400 text-amber-200 bg-amber-950/70 cursor-pointer hover:bg-amber-400 hover:text-black whitespace-nowrap`;
-                cloudEl.innerHTML = '<span class="inline sm:hidden">⚠️ Reint.</span><span class="hidden sm:inline">⚠️ Sin subir (Reintentar)</span>';
+                cloudEl.className = `min-h-[44px] ${cloudDisp} items-center gap-1 text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-amber-400 text-amber-200 bg-amber-950/70 cursor-pointer hover:bg-amber-400 hover:text-black whitespace-nowrap`;
+                cloudEl.innerHTML = `${icoAlert}<span class="inline sm:hidden">Reint.</span><span class="hidden sm:inline">Sin subir (Reintentar)</span>`;
                 cloudEl.setAttribute('title', 'Hay cambios locales pendientes de subir al servidor. Pulsa para reintentar ahora');
                 cloudEl.onclick = () => { if (typeof state !== 'undefined' && typeof state.pushToCloud === 'function') state.pushToCloud(false); };
             } else if(state.isCloudOnline) {
-                cloudEl.className = `min-h-[44px] ${cloudDisp} items-center text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-green/60 text-mars-green bg-mars-green/10 whitespace-nowrap`;
-                cloudEl.innerHTML = '<span class="inline sm:hidden">☁️✓</span><span class="hidden sm:inline">☁️ Guardado</span>';
+                cloudEl.className = `min-h-[44px] ${cloudDisp} items-center gap-1 text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-green/60 text-mars-green bg-mars-green/10 whitespace-nowrap`;
+                cloudEl.innerHTML = `${icoCloudCheck}<span class="hidden sm:inline">Guardado</span>`;
                 cloudEl.onclick = null;
                 cloudEl.removeAttribute('title');
             } else {
-                cloudEl.className = `min-h-[44px] ${cloudDisp} items-center text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-yellow/60 text-mars-yellow bg-slate-900 cursor-pointer hover:bg-mars-yellow/20 whitespace-nowrap`;
-                cloudEl.innerHTML = '<span class="inline sm:hidden">☁️⚠️</span><span class="hidden sm:inline">☁️ Sin red</span>';
+                cloudEl.className = `min-h-[44px] ${cloudDisp} items-center gap-1 text-xs font-bold uppercase tracking-normal sm:tracking-wider px-2 sm:px-2.5 py-1 border border-mars-yellow/60 text-mars-yellow bg-slate-900 cursor-pointer hover:bg-mars-yellow/20 whitespace-nowrap`;
+                cloudEl.innerHTML = `${icoCloudOff}<span class="hidden sm:inline">Sin red</span>`;
                 cloudEl.setAttribute('title', 'Sin conexión confirmada con el servidor. Pulsa para reintentar ahora');
                 cloudEl.onclick = async () => {
                     if (typeof state !== 'undefined' && typeof state.fetchFromCloud === 'function') {
@@ -6447,8 +6454,9 @@ const ui = {
         const loginNotice = document.getElementById('login-offline-notice');
         if (loginNotice) {
             if (!state.isCloudOnline) {
+                const icoWarn = typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4') : '';
                 loginNotice.className = 'mt-3 pt-2 border-t border-mars-yellow/30 text-center';
-                loginNotice.innerHTML = '<p class="text-xs text-mars-yellow font-mono tracking-wider">⚠️ MODO LOCAL // SIN CONEXIÓN CON NUBE CDMON</p>';
+                loginNotice.innerHTML = `<p class="text-xs text-mars-yellow font-mono tracking-wider inline-flex items-center justify-center gap-1.5">${icoWarn}<span>MODO LOCAL // SIN CONEXIÓN CON NUBE CDMON</span></p>`;
             } else {
                 loginNotice.className = 'hidden';
                 loginNotice.innerHTML = '';
@@ -6531,8 +6539,16 @@ const ui = {
         const ver = typeof APP_VERSION !== 'undefined' ? `v${APP_VERSION}` : 'v2.1.69';
         const isCalm = (typeof localStorage !== 'undefined' && localStorage.getItem('marsket_focus_mode') === 'calm');
         const zoomMap = { normal: '100%', large: '110%', xlarge: '120%' };
-        const zoomVal = (typeof localStorage !== 'undefined' && zoomMap[localStorage.getItem('marsket_text_zoom')]) || '100%';
-        const cloudTxt = state.isSyncing ? '☁️ Guardando...' : (state._hasUnsyncedChanges ? '⚠️ Sin subir (Reintentar)' : (state.isCloudOnline ? '☁️ Guardado' : '☁️ Sin red (Reintentar)'));
+        const storedZoom = (typeof localStorage !== 'undefined' && localStorage.getItem('marsket_text_zoom')) || 'normal';
+        const zoomVal = Object.prototype.hasOwnProperty.call(zoomMap, storedZoom) ? zoomMap[storedZoom] : '100%';
+        const iconFn = (n) => (typeof marsIcon === 'function' ? marsIcon(n, 'w-4 h-4') : '');
+        const cloudTxt = state.isSyncing
+            ? `${iconFn('cloud')}<span>Guardando...</span>`
+            : (state._hasUnsyncedChanges
+                ? `${iconFn('alert-triangle')}<span>Sin subir (Reintentar)</span>`
+                : (state.isCloudOnline
+                    ? `${iconFn('cloud-check')}<span>Guardado</span>`
+                    : `${iconFn('cloud-off')}<span>Sin red (Reintentar)</span>`));
         const cloudCls = state._hasUnsyncedChanges ? 'text-amber-300' : (state.isCloudOnline ? 'text-mars-green' : 'text-mars-yellow');
         const gearOfflineDot = document.getElementById('hud-gear-offline-dot');
         if (gearOfflineDot) gearOfflineDot.classList.toggle('hidden', !state._hasUnsyncedChanges && Boolean(state.isCloudOnline));
@@ -6542,38 +6558,38 @@ const ui = {
         const stockActiveGear = stockAvailGear && typeof this.isStudentStockShortcutActive === 'function' && this.isStudentStockShortcutActive(coGear, state.user.coId);
         const stockToggleHtml = stockAvailGear ? `
             <button type="button" id="gear-btn-toggle-stock" role="menuitem" onclick="ui.handleToggleStudentStockAdvancedMode()" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 border border-amber-500/40 bg-amber-950/20 text-left flex items-center justify-between gap-2 text-amber-200 font-bold">
-                <span class="flex-1 text-left">📈 Modo Avanzado: Bolsa</span>
+                <span class="flex-1 text-left inline-flex items-center gap-2">${iconFn('trending-up')}<span>Modo Avanzado: Bolsa</span></span>
                 <span class="text-[11px] font-mono font-black shrink-0 ${stockActiveGear ? 'text-mars-green' : 'text-slate-400'}">${stockActiveGear ? 'ON' : 'OFF'}</span>
             </button>` : '';
         const cloudStatusHtml = needsRetryCloud
-            ? `<button type="button" onclick="if(typeof state!=='undefined' && typeof state.pushToCloud==='function'){ state.pushToCloud(false); } ui.syncStudentGearPopover();" class="min-h-[44px] px-2 -ml-1 rounded hover:bg-slate-800 ${cloudCls} font-bold text-left">${cloudTxt}</button>`
-            : `<span class="${cloudCls} font-bold">${cloudTxt}</span>`;
+            ? `<button type="button" onclick="if(typeof state!=='undefined' && typeof state.pushToCloud==='function'){ state.pushToCloud(false); } ui.syncStudentGearPopover();" class="min-h-[44px] px-2 -ml-1 rounded hover:bg-slate-800 ${cloudCls} font-bold text-left inline-flex items-center gap-1.5">${cloudTxt}</button>`
+            : `<span class="${cloudCls} font-bold inline-flex items-center gap-1.5">${cloudTxt}</span>`;
         pop.innerHTML = `
             <div class="px-2.5 py-1.5 border-b border-slate-800 flex items-center justify-between gap-2 text-[11px] font-mono">
                 ${cloudStatusHtml}
                 <span class="text-slate-400 shrink-0">${this.escapeHTML(ver)}</span>
             </div>
             <button type="button" role="menuitem" onclick="ui.toggleFocusMode(); ui.syncStudentGearPopover();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center justify-between text-slate-200">
-                <span>🌙 Modo Calma</span>
+                <span class="inline-flex items-center gap-2">${iconFn('moon')}<span>Modo Calma</span></span>
                 <span class="text-[11px] font-bold ${isCalm ? 'text-mars-cyan' : 'text-slate-400'}">${isCalm ? 'ON' : 'OFF'}</span>
             </button>
             <button type="button" role="menuitem" onclick="ui.toggleTextZoom(); ui.syncStudentGearPopover();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center justify-between text-slate-200">
-                <span>🔠 Tamaño de texto</span>
-                <span class="text-[11px] font-mono text-slate-300">${zoomVal}</span>
+                <span class="inline-flex items-center gap-2">${iconFn('type')}<span>Tamaño de texto</span></span>
+                <span class="text-[11px] font-mono text-slate-300">${this.escapeHTML(zoomVal)}</span>
             </button>
             ${stockToggleHtml}
             <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); ui.showGuide();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center gap-2 text-mars-cyan font-bold">
-                <span>${isAdminUser ? '❓ Guía' : '📋 Mi Chuleta (Guía)'}</span>
+                <span class="inline-flex items-center gap-2">${iconFn(isAdminUser ? 'help-circle' : 'clipboard-list')}<span>${isAdminUser ? 'Guía' : 'Mi Chuleta (Guía)'}</span></span>
             </button>
             <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); ui.modalChangelog();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center gap-2 text-slate-200">
-                <span>🚀 Novedades</span>
+                <span class="inline-flex items-center gap-2">${iconFn('rocket')}<span>Novedades</span></span>
             </button>
             <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); ui.handleHudSuggClick();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center gap-2 text-slate-200">
-                <span>💡 Sugerir mejora</span>
+                <span class="inline-flex items-center gap-2">${iconFn('lightbulb')}<span>Sugerir mejora</span></span>
             </button>
             <div class="border-t border-slate-800 pt-1">
                 <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); auth.logout();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-mars-magenta/15 text-mars-magenta font-bold text-left flex items-center gap-2">
-                    <span>🚪 Cerrar sesión</span>
+                    <span class="inline-flex items-center gap-2">${iconFn('log-out')}<span>Cerrar sesión</span></span>
                 </button>
             </div>`;
     },

@@ -8,8 +8,8 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 test('Phase 1 UX: updateCalmButtonUI and updateZoomButtonUI preserve hidden in student HUD', () => {
     const src = read('js/ui-core.js');
-    assert.match(src, /updateCalmButtonUI\(mode\)[\s\S]*?const hideInStudentHud = Boolean\(state\.user && !state\.user\.admin && !state\.user\.isVip && !state\.user\.isStockGuest\);[\s\S]*?const calmDisplayCls = hideInStudentHud \? 'hidden' : 'flex';/);
-    assert.match(src, /updateZoomButtonUI\(level\)[\s\S]*?const hideInStudentHud = Boolean\(state\.user && !state\.user\.admin && !state\.user\.isVip && !state\.user\.isStockGuest\);[\s\S]*?const zoomDisplayCls = hideInStudentHud \? 'hidden' : 'flex';/);
+    assert.match(src, /updateCalmButtonUI\(mode\)[\s\S]*?const hideInCompactHud = Boolean\(state\.user && !state\.user\.isVip && !state\.user\.isStockGuest\);[\s\S]*?const calmDisplayCls = hideInCompactHud \? 'hidden' : 'flex';/);
+    assert.match(src, /updateZoomButtonUI\(level\)[\s\S]*?const hideInCompactHud = Boolean\(state\.user && !state\.user\.isVip && !state\.user\.isStockGuest\);[\s\S]*?const zoomDisplayCls = hideInCompactHud \? 'hidden' : 'flex';/);
 });
 
 test('Phase 1 UX: getWelcomeModalMode defaults to once and onboarding button preserves nav options', () => {
@@ -65,7 +65,8 @@ test('Phase 1 UX: readable font-sans modals, plain Spanish labels, and no studen
     assert.match(html, /id="hud-drawer-body"[^>]*font-sans/);
     assert.match(html, /Cerrar e ir al Inicio/);
 
-    assert.match(emp, /\[ 🛡️ PRIVACIDAD DEL CENTRO \]/);
+    assert.match(emp, /PRIVACIDAD DEL CENTRO/);
+    assert.match(emp, /marsIcon\('shield-check'/);
     assert.match(emp, /Coste de piezas/);
     assert.match(emp, /Mejor Eficiencia/);
     assert.match(emp, /Cambio IGE/);

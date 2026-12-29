@@ -13,6 +13,7 @@ const ROOT = path.resolve(__dirname, '..');
 
 const FILES = [
     'index.html',
+    'js/icons.js',
     'js/config.js',
     'js/state.js',
     'js/gamification.js',

@@ -54,11 +54,12 @@ test('Todos los archivos clave del proyecto están en UTF-8 estricto sin caracte
     assert.deepEqual(hasReplacement, [], `Archivos con carácter corrupto \\uFFFD: ${hasReplacement.join(', ')}`);
 });
 
-test('index.html conserva sus emojis, tildes y flecha de navegación sin signos ?? ni GUA', () => {
+test('index.html conserva sus iconos SVG del HUD, tildes y flecha de navegación sin signos ?? ni GUA', () => {
     const html = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
-    for (const expected of ['🤖', '🌙', '🚀', '💡', '🚪', '›', 'Guía']) {
+    for (const expected of ['<svg', 'aria-hidden="true"', 'stroke="currentColor"', 'Menú', 'Novedades', 'Sugerir', 'Guía', 'Salir', '›']) {
         assert.equal(html.includes(expected), true, `Falta el símbolo o texto "${expected}" en index.html`);
     }
+    assert.equal(html.includes('js/icons.js'), true, 'index.html debe cargar js/icons.js');
     assert.equal(/\?\?\s*<\/button>|\?\?\s*<span/i.test(html), false, 'Se detectó "??" en botones de index.html');
     assert.equal(html.includes('GUA'), false, 'Se detectó "GUA" corrupto en lugar de "Guía" en index.html');
 });

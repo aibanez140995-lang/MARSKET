@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.85) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.86) ---
 
-const APP_VERSION = "2.1.85";
+const APP_VERSION = "2.1.86";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1986,6 +1986,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.86",
+      date: "2026-12-29",
+      title: "Nuevos iconos vectoriales limpios en la barra superior y la pantalla de acceso",
+      highlights: [
+        { type: "ICONOS NÍTIDOS EN CUALQUIER PANTALLA", text: "Los botones de la barra superior (IA, Menú, Modo Calma, Zoom, estado de guardado en la nube, Novedades, Sugerir, Guía y Salir), el desplegable de opciones del alumnado, el aviso sin conexión y la pantalla de acceso usan ahora iconos vectoriales uniformes que se ven igual de claros en móvil, Chromebook y ordenador." },
+        { type: "MISMA ESTÉTICA Y MODO CALMA", text: "Los nuevos iconos adaptan automáticamente su color a la paleta Cyberpunk y al Modo Calma, sin afectar al rendimiento ni a los datos del aula." }
+      ]
+    },
     {
       version: "2.1.85",
       date: "2026-12-28",

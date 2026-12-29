@@ -41,14 +41,14 @@ Object.assign(ui, {
         `;
         const offlineHtml = `
             <div id="login-offline-notice" role="status" aria-live="polite" class="${isOffline ? 'mt-3 pt-2 border-t border-mars-yellow/30 text-center' : 'hidden'}">
-                <p class="text-xs text-mars-yellow font-mono tracking-wider">⚠️ MODO LOCAL // SIN CONEXIÓN CON NUBE CDMON</p>
+                <p class="text-xs text-mars-yellow font-mono tracking-wider inline-flex items-center justify-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4') : ''}<span>MODO LOCAL // SIN CONEXIÓN CON NUBE CDMON</span></p>
             </div>
         `;
 
         const rgpdClauseHtml = `
             <div id="login-rgpd-footer" class="mt-4 text-center">
-                <button type="button" id="btn-open-rgpd-modal" onclick="ui.openRgpdModal()" class="min-h-[44px] min-w-[44px] px-3 py-2 text-xs text-slate-300 hover:text-mars-cyan font-mono tracking-wider transition-colors inline-flex items-center justify-center">
-                    [ 🛡️ PRIVACIDAD DEL CENTRO ]
+                <button type="button" id="btn-open-rgpd-modal" onclick="ui.openRgpdModal()" class="min-h-[44px] min-w-[44px] px-3 py-2 text-xs text-slate-300 hover:text-mars-cyan font-mono tracking-wider transition-colors inline-flex items-center justify-center gap-1.5">
+                    <span>[</span>${typeof marsIcon === 'function' ? marsIcon('shield-check', 'w-4 h-4') : ''}<span>PRIVACIDAD DEL CENTRO ]</span>
                 </button>
                 <p id="login-rgpd-clause-text" class="text-[10px] text-slate-400 text-center mt-2 tracking-wider font-mono leading-relaxed">Tratamiento de datos con fines exclusivamente educativos. Responsable del Tratamiento: Colegio Miravalles-El Redín. No se ceden datos a terceros.</p>
             </div>
@@ -56,8 +56,8 @@ Object.assign(ui, {
 
         const loginAccessBarHtml = `
             <div class="flex justify-end items-center gap-1.5 mb-2">
-                <button type="button" id="login-btn-calm" onclick="ui.toggleFocusMode()" class="min-h-[44px] px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all">Calma</button>
-                <button type="button" id="login-btn-zoom" onclick="ui.toggleTextZoom()" class="min-h-[44px] px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all">🔠 100%</button>
+                <button type="button" id="login-btn-calm" onclick="ui.toggleFocusMode()" class="min-h-[44px] px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('moon', 'w-4 h-4') : ''}<span>Calma</span></button>
+                <button type="button" id="login-btn-zoom" onclick="ui.toggleTextZoom()" class="min-h-[44px] px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('type', 'w-4 h-4') : ''}<span>100%</span></button>
             </div>
         `;
 

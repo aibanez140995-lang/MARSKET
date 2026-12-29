@@ -9,11 +9,11 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="MARS-KET 2.0">
-    <link rel="manifest" href="manifest.json?v=2.1.85">
-    <link rel="icon" type="image/jpeg" href="logo.jpg?v=2.1.85">
-    <link rel="shortcut icon" href="logo.jpg?v=2.1.85">
-    <link rel="apple-touch-icon" href="logo.jpg?v=2.1.85">
-    <link rel="apple-touch-icon-precomposed" href="logo.jpg?v=2.1.85">
+    <link rel="manifest" href="manifest.json?v=2.1.86">
+    <link rel="icon" type="image/jpeg" href="logo.jpg?v=2.1.86">
+    <link rel="shortcut icon" href="logo.jpg?v=2.1.86">
+    <link rel="apple-touch-icon" href="logo.jpg?v=2.1.86">
+    <link rel="apple-touch-icon-precomposed" href="logo.jpg?v=2.1.86">
     
     <!-- Script de Precarga de Zoom y Modo Calma (Zero-Shift / Cero Parpadeo) -->
     <script>
@@ -31,7 +31,7 @@
     </script>
 
     <!-- Tailwind CSS (Compilado localmente v1.1.03 - Bloque T) -->
-    <link rel="stylesheet" href="css/tailwind.css?v=2.1.85">
+    <link rel="stylesheet" href="css/tailwind.css?v=2.1.86">
     <style>
         :root {
             color-scheme: dark;
@@ -48,7 +48,7 @@
                 grid-template-columns: repeat(6, minmax(0, 1fr));
             }
         }
-        /* Visor Split-Screen de Corrección (v2.1.85) — CSS Grid nativo */
+        /* Visor Split-Screen de Corrección (v2.1.86) — CSS Grid nativo */
         #rubric-grader-overlay {
             position: fixed;
             inset: 0;
@@ -660,9 +660,9 @@
     <!-- CONTENEDOR PRINCIPAL -->
     <div id="app-container" class="hidden max-w-7xl mx-auto w-full min-w-0 overflow-x-clip p-2 sm:px-4 sm:pb-4 sm:pt-0 flex-grow flex flex-col">
         
-        <!-- HEADER HUD COMPACTO (v2.1.85: 1 FILA LIMPIA PARA ALUMNOS CON ⚙️, DOCENTE INTACTO) -->
+        <!-- HEADER HUD COMPACTO (v2.1.86: Iconos SVG vectoriales limpios en HUD y Login) -->
         <header id="hud-header" class="hidden relative terminal-border bg-mars-card/95 backdrop-blur-md px-2.5 py-2 sm:px-3.5 sm:py-2.5 mb-2.5 sm:mb-3 border-b-2 border-b-mars-cyan sm:sticky sm:top-0 z-40">
-            <!-- Fila 1: Logo/Startup, Saldo, IA, ⚙️ (Alumnos) | Utilidades Clásicas (Docente/VIP) -->
+            <!-- Fila 1: Logo/Startup, Saldo, IA, Menú (Alumnos) | Utilidades Clásicas (Docente/VIP) -->
             <div id="hud-top-row" class="flex flex-wrap justify-between items-center gap-1.5 sm:gap-2">
                 <div id="hud-brand-block" class="flex items-center gap-1.5 sm:gap-2 min-w-0">
                     <img id="hud-marsket-logo" src="logo.png" alt="MARS-KET 2.0" width="32" height="32" onerror="this.onerror=null;this.src='logo.png';" class="w-7 h-7 sm:w-8 sm:h-8 object-contain drop-shadow-[0_0_8px_rgba(0,240,255,0.65)] shrink-0">
@@ -670,27 +670,30 @@
                         <h1 class="font-orbitron font-black text-xs sm:text-base text-white tracking-wider leading-none flex items-center gap-1 whitespace-nowrap">
                             MARS-KET <span class="text-mars-cyan">2.0</span>
                         </h1>
-                        <span id="hud-version" class="text-[11px] text-slate-400 font-mono tracking-wider hidden sm:inline">v2.1.85</span>
+                        <span id="hud-version" class="text-[11px] text-slate-400 font-mono tracking-wider hidden sm:inline">v2.1.86</span>
                     </div>
                 </div>
                 <div id="hud-student-chip" class="hidden items-center gap-2 min-w-0 flex-1"></div>
                 <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 flex-wrap justify-end">
                     <span id="hud-balance" class="hidden text-mars-green font-mono font-bold text-xs sm:text-sm tracking-wider whitespace-nowrap bg-mars-green/10 border border-mars-green/30 px-2 py-1 rounded-sm shrink-0">-- €v</span>
                     <button type="button" id="hud-btn-ia" onclick="ui.modalReportAI()" title="Declaración y Registro Oficial de Uso de IA" class="hidden min-h-[44px] min-w-[44px] px-2 sm:px-2.5 py-1 bg-cyan-950/50 border border-mars-cyan/70 text-mars-cyan hover:bg-mars-cyan hover:text-black font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shrink-0 active:scale-95">
-                        <span>🤖</span> <span class="hidden sm:inline">IA</span>
+                        <svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><path d="M8 16h.01M16 16h.01"/></svg>
+                        <span class="hidden sm:inline">IA</span>
                     </button>
                     <button type="button" id="hud-btn-gear" onclick="ui.toggleStudentGearMenu()" aria-haspopup="menu" aria-expanded="false" title="Opciones, Calma, Chuleta, Novedades y Salir" class="hidden relative min-h-[44px] min-w-[44px] px-2.5 py-1 bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-200 hover:text-mars-cyan font-mono font-bold text-sm items-center justify-center gap-1 transition-all rounded-sm shrink-0 active:scale-95">
-                        <span>⚙️</span><span class="hidden sm:inline text-[11px] font-bold uppercase">Menú</span><span id="hud-gear-offline-dot" class="hidden absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-amber-400 border border-black" aria-label="Cambios sin subir o sin conexión"></span>
+                        <svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                        <span class="hidden sm:inline text-[11px] font-bold uppercase">Menú</span><span id="hud-gear-offline-dot" class="hidden absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-amber-400 border border-black" aria-label="Cambios sin subir o sin conexión"></span>
                     </button>
                     <button type="button" id="hud-btn-calm" onclick="ui.toggleFocusMode()" title="Activar Modo Calma (detiene parpadeos y avisos sonoros)" class="min-h-[44px] min-w-[44px] px-2 py-1 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shadow-sm active:scale-95">
-                        <span id="hud-calm-label" class="text-xs font-bold">🌙<span class="hidden sm:inline"> Calma</span></span>
+                        <span id="hud-calm-label" class="text-xs font-bold inline-flex items-center gap-1"><svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg><span class="hidden sm:inline">Calma</span></span>
                     </button>
                     <button type="button" id="hud-btn-zoom" onclick="ui.toggleTextZoom()" title="Ajustar tamaño de letra para accesibilidad (Normal 100% / Grande 110% / Extra 120%)" class="min-h-[44px] min-w-[44px] px-2 py-1 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shadow-sm active:scale-95">
-                        <span class="text-sm">🔠</span> <span id="hud-zoom-label" class="hidden md:inline text-xs font-bold">100%</span>
+                        <svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+                        <span id="hud-zoom-label" class="hidden md:inline text-xs font-bold">100%</span>
                     </button>
-                    <span id="hud-cloud-status" role="status" aria-live="polite" class="min-h-[44px] inline-flex items-center text-xs font-bold uppercase tracking-normal px-2 py-1 border border-mars-green/60 text-mars-green bg-mars-green/10 whitespace-nowrap"><span class="inline sm:hidden">☁️✓</span><span class="hidden sm:inline">☁️ Guardado</span></span>
-                    <button type="button" id="hud-btn-mobile-more" onclick="ui.toggleHudMobileMenu()" aria-expanded="false" aria-controls="hud-action-bar" title="Más opciones (Calma, Zoom, Guía, Salir)" class="sm:hidden min-h-[44px] min-w-[44px] px-2.5 py-1 bg-slate-900/90 border border-slate-700 hover:border-mars-cyan text-slate-200 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 rounded-sm shrink-0 active:scale-95"><span>⚙️</span><span class="text-[11px] font-bold">Ajustes</span></button>
-                    <button type="button" id="hud-btn-vip-exit" onclick="auth.logout()" title="Cerrar sesión" class="hidden sm:hidden min-h-[44px] min-w-[44px] px-2.5 py-1 bg-slate-900/90 border border-mars-magenta/60 text-mars-magenta hover:bg-mars-magenta hover:text-white font-mono font-bold text-xs uppercase items-center justify-center gap-1 rounded-sm shrink-0 active:scale-95"><span>🚪</span><span>Salir</span></button>
+                    <span id="hud-cloud-status" role="status" aria-live="polite" class="min-h-[44px] inline-flex items-center gap-1 text-xs font-bold uppercase tracking-normal px-2 py-1 border border-mars-green/60 text-mars-green bg-mars-green/10 whitespace-nowrap"><svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><path d="M9 14l2 2 4-4"/></svg><span class="hidden sm:inline">Guardado</span></span>
+                    <button type="button" id="hud-btn-mobile-more" onclick="ui.toggleHudMobileMenu()" aria-expanded="false" aria-controls="hud-action-bar" title="Más opciones (Calma, Zoom, Guía, Salir)" class="sm:hidden min-h-[44px] min-w-[44px] px-2.5 py-1 bg-slate-900/90 border border-slate-700 hover:border-mars-cyan text-slate-200 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 rounded-sm shrink-0 active:scale-95"><svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="text-[11px] font-bold">Ajustes</span></button>
+                    <button type="button" id="hud-btn-vip-exit" onclick="auth.logout()" title="Cerrar sesión" class="hidden sm:hidden min-h-[44px] min-w-[44px] px-2.5 py-1 bg-slate-900/90 border border-mars-magenta/60 text-mars-magenta hover:bg-mars-magenta hover:text-white font-mono font-bold text-xs uppercase items-center justify-center gap-1 rounded-sm shrink-0 active:scale-95"><svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span>Salir</span></button>
                 </div>
             </div>
             <div id="hud-student-gear-popover" role="menu" aria-label="Menú de opciones y sesión" class="hidden absolute right-2 top-full mt-1.5 w-64 bg-slate-950 border border-mars-cyan/50 rounded-lg shadow-2xl z-50 p-2 space-y-1 text-xs"></div>
@@ -706,16 +709,20 @@
                 </div>
                 <div id="hud-action-bar" style="visibility: hidden;" class="grid grid-cols-4 sm:flex sm:items-center gap-1.5 shrink-0">
                     <button type="button" id="hud-btn-changelog" onclick="ui.modalChangelog()" title="Ver Novedades de la versión" class="min-h-[44px] bg-slate-900/90 border border-slate-700 hover:border-mars-green text-slate-200 hover:text-mars-green px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center rounded-sm">
-                        <span>🚀</span><span><span class="sm:hidden">Noved.</span><span class="hidden sm:inline">Novedades</span></span>
+                        <svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>
+                        <span><span class="sm:hidden">Noved.</span><span class="hidden sm:inline">Novedades</span></span>
                     </button>
                     <button type="button" id="hud-btn-suggs" onclick="ui.handleHudSuggClick()" title="Enviar sugerencia o incidencia" class="min-h-[44px] bg-slate-900/90 border border-slate-700 hover:border-mars-yellow text-slate-200 hover:text-mars-yellow px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center rounded-sm">
-                        <span>💡</span><span>Sugerir</span>
+                        <svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2z"/></svg>
+                        <span>Sugerir</span>
                     </button>
                     <button type="button" id="hud-btn-guide" onclick="ui.showGuide()" title="Abrir Guía de mi puesto" class="min-h-[44px] bg-slate-900/90 border border-cyan-500/50 hover:border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center rounded-sm">
-                        <span>❓</span><span>Guía</span>
+                        <svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                        <span>Guía</span>
                     </button>
                     <button type="button" onclick="auth.logout()" title="Cerrar sesión" class="min-h-[44px] bg-slate-900/90 border border-mars-magenta/50 text-mars-magenta hover:bg-mars-magenta hover:text-white px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-black uppercase tracking-wide transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center rounded-sm">
-                        <span>🚪</span><span>Salir</span>
+                        <svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                        <span>Salir</span>
                     </button>
                 </div>
             </div>
@@ -748,7 +755,7 @@
             <div class="font-orbitron font-black text-xs sm:text-sm tracking-[0.2em] text-white uppercase mb-1.5 flex items-center justify-center gap-2">
                 <span>MARS-KET <span class="text-mars-cyan">2.0</span></span>
                 <span class="text-slate-600 font-mono">|</span>
-                <span id="footer-version" class="text-slate-400 font-mono text-[11px] sm:text-xs tracking-widest font-normal">v2.1.85</span>
+                <span id="footer-version" class="text-slate-400 font-mono text-[11px] sm:text-xs tracking-widest font-normal">v2.1.86</span>
             </div>
 
             <!-- Capa 2: Descriptor Institucional y Académico -->
@@ -774,7 +781,7 @@
         </div>
     </div>
 
-    <!-- VISOR SPLIT-SCREEN DE CORRECCIÓN Y RÚBRICAS INTERACTIVAS (v2.1.85) -->
+    <!-- VISOR SPLIT-SCREEN DE CORRECCIÓN Y RÚBRICAS INTERACTIVAS (v2.1.86) -->
     <div id="rubric-grader-overlay" role="dialog" aria-modal="true" aria-labelledby="rubric-grader-title" class="fixed inset-0 bg-slate-950/95 backdrop-blur-md z-[55] hidden flex flex-col">
     </div>
 
@@ -792,7 +799,7 @@
     <!-- OVERLAY DE CONTENCIÓN OFFLINE ESTRICTA (v1.0.19) -->
     <div id="hud-offline-containment" role="alertdialog" aria-modal="true" aria-labelledby="offline-containment-title" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-[9999] flex items-center justify-center p-4 hidden">
         <div class="terminal-border bg-mars-card max-w-lg w-full max-h-[90dvh] overflow-y-auto overscroll-contain p-6 sm:p-8 border-2 border-mars-yellow shadow-[0_0_30px_rgba(255,183,3,0.35)] text-center space-y-4">
-            <div class="inline-flex items-center justify-center w-14 h-14 border-2 border-mars-yellow bg-mars-yellow/10 text-mars-yellow font-orbitron font-black text-2xl animate-pulse">⚠️</div>
+            <div class="inline-flex items-center justify-center w-14 h-14 border-2 border-mars-yellow bg-mars-yellow/10 text-mars-yellow font-orbitron font-black text-2xl animate-pulse"><svg viewBox="0 0 24 24" class="inline-block shrink-0 w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
             <h2 id="offline-containment-title" class="font-orbitron font-black text-sm sm:text-base text-mars-yellow uppercase tracking-widest leading-snug">
                 SIN CONEXIÓN CON EL SERVIDOR // VENTANA PAUSADA TEMPORALMENTE
             </h2>
@@ -800,14 +807,17 @@
                 Se ha interrumpido temporalmente la conexión a internet. No cierres esta ventana: tus cambios quedan protegidos hasta recuperar la señal y podrás seguir trabajando enseguida.
             </p>
             <div class="pt-2 flex flex-col sm:flex-row gap-2 justify-center flex-wrap">
-                <button type="button" id="btn-offline-retry" onclick="state.retryCloudConnection()" class="min-h-[44px] bg-mars-yellow text-black font-black px-6 py-2.5 text-xs uppercase tracking-widest hover:bg-white transition-all">
-                    🔄 Reintentar conexión
+                <button type="button" id="btn-offline-retry" onclick="state.retryCloudConnection()" class="min-h-[44px] bg-mars-yellow text-black font-black px-6 py-2.5 text-xs uppercase tracking-widest hover:bg-white transition-all inline-flex items-center justify-center gap-1.5">
+                    <svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                    <span>Reintentar conexión</span>
                 </button>
-                <button type="button" onclick="window.location.reload()" class="min-h-[44px] bg-slate-800 border border-slate-500 text-slate-100 font-black px-5 py-2.5 text-xs uppercase tracking-widest hover:bg-slate-700 transition-all">
-                    ↻ Recargar página
+                <button type="button" onclick="window.location.reload()" class="min-h-[44px] bg-slate-800 border border-slate-500 text-slate-100 font-black px-5 py-2.5 text-xs uppercase tracking-widest hover:bg-slate-700 transition-all inline-flex items-center justify-center gap-1.5">
+                    <svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                    <span>Recargar página</span>
                 </button>
-                <button type="button" onclick="auth.logout()" class="min-h-[44px] bg-slate-900 border border-mars-magenta/50 text-red-200 font-bold px-5 py-2.5 text-xs uppercase tracking-widest hover:bg-mars-magenta/30 transition-all">
-                    🚪 Volver al login
+                <button type="button" onclick="auth.logout()" class="min-h-[44px] bg-slate-900 border border-mars-magenta/50 text-red-200 font-bold px-5 py-2.5 text-xs uppercase tracking-widest hover:bg-mars-magenta/30 transition-all inline-flex items-center justify-center gap-1.5">
+                    <svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                    <span>Volver al login</span>
                 </button>
             </div>
         </div>
@@ -834,25 +844,26 @@
     <div id="credentials-print-area" class="hidden"></div>
 
     <!-- SCRIPTS ORDENADOS DEL SISTEMA -->
-    <script src="js/lexicon-data.js?v=2.1.85"></script>
-    <script src="js/config.js?v=2.1.85"></script>
-    <script src="js/state.js?v=2.1.85"></script>
-    <script src="js/gamification.js?v=2.1.85"></script>
-    <script src="js/auth.js?v=2.1.85"></script>
-    <script src="js/ui-core.js?v=2.1.85"></script>
-    <script src="js/ui-empresa-core.js?v=2.1.85"></script>
-    <script src="js/ui-orbita.js?v=2.1.85"></script>
-    <script src="js/ui-print-newspaper.js?v=2.1.85"></script>
-    <script src="js/ui-empresa-market.js?v=2.1.85"></script>
-    <script src="js/ui-empresa-tech.js?v=2.1.85"></script>
-    <script src="js/ui-empresa-finance.js?v=2.1.85"></script>
-    <script src="js/ui-empresa-ops.js?v=2.1.85"></script>
-    <script src="js/ui-empresa-gov-brand.js?v=2.1.85"></script>
-    <script src="js/ui-stock-market.js?v=2.1.85"></script>
-    <script src="js/ui-docente-core.js?v=2.1.85"></script>
-    <script src="js/ui-docente-eval.js?v=2.1.85"></script>
-    <script src="js/ui-docente-management.js?v=2.1.85"></script>
-    <script src="js/ui-docente-contest.js?v=2.1.85"></script>
+    <script src="js/lexicon-data.js?v=2.1.86"></script>
+    <script src="js/icons.js?v=2.1.86"></script>
+    <script src="js/config.js?v=2.1.86"></script>
+    <script src="js/state.js?v=2.1.86"></script>
+    <script src="js/gamification.js?v=2.1.86"></script>
+    <script src="js/auth.js?v=2.1.86"></script>
+    <script src="js/ui-core.js?v=2.1.86"></script>
+    <script src="js/ui-empresa-core.js?v=2.1.86"></script>
+    <script src="js/ui-orbita.js?v=2.1.86"></script>
+    <script src="js/ui-print-newspaper.js?v=2.1.86"></script>
+    <script src="js/ui-empresa-market.js?v=2.1.86"></script>
+    <script src="js/ui-empresa-tech.js?v=2.1.86"></script>
+    <script src="js/ui-empresa-finance.js?v=2.1.86"></script>
+    <script src="js/ui-empresa-ops.js?v=2.1.86"></script>
+    <script src="js/ui-empresa-gov-brand.js?v=2.1.86"></script>
+    <script src="js/ui-stock-market.js?v=2.1.86"></script>
+    <script src="js/ui-docente-core.js?v=2.1.86"></script>
+    <script src="js/ui-docente-eval.js?v=2.1.86"></script>
+    <script src="js/ui-docente-management.js?v=2.1.86"></script>
+    <script src="js/ui-docente-contest.js?v=2.1.86"></script>
 
     <script>
         window.addEventListener('DOMContentLoaded', () => {

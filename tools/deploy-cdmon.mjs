@@ -90,6 +90,7 @@ export const filesToUpload = [
 
     // JS (subidos ANTES que index.html y sw.js para evitar condiciones de carrera en caché)
     'js/lexicon-data.js',
+    'js/icons.js',
     'js/auth.js',
     'js/config.js',
     'js/state.js',
