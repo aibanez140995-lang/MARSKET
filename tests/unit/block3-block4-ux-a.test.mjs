@@ -91,9 +91,9 @@ test('BLK3-RESOLUTIONS: 3 subpestañas en lenguaje de aula, Buzón Confidencial 
     ui.viewResolutions(vp);
     restore();
     const h = vp.innerHTML;
-    assert.equal(h.includes('🗳️ Decisiones'), true);
-    assert.equal(h.includes('📋 Gestiones'), true);
-    assert.equal(h.includes('🛡️ Normas'), true);
+    assert.equal(h.includes('Decisiones') && h.includes('<svg '), true);
+    assert.equal(h.includes('Gestiones') && h.includes('<svg '), true);
+    assert.equal(h.includes('Normas') && h.includes('<svg '), true);
     assert.equal(h.includes('+ Proponer votación'), true);
     assert.equal(h.includes('🔒 Buzón confidencial al profesorado'), true);
     assert.equal(h.includes('Ni el CEO ni tus compañeros lo verán jamás.'), true);
@@ -214,8 +214,8 @@ test('BLK4-FIN-OPS-ORDERS: Finanzas 2 subpestañas y gastos con "-", Bitácora I
     });
     const vpF = makeEl('viewport');
     ui.viewFinance(vpF);
-    assert.equal(vpF.innerHTML.includes('⚡ Por aprobar (1)'), true);
-    assert.equal(vpF.innerHTML.includes('📊 Movimientos y Sheets'), true);
+    assert.equal(vpF.innerHTML.includes('Por aprobar (1)') && vpF.innerHTML.includes('<svg '), true);
+    assert.equal(vpF.innerHTML.includes('Movimientos y Sheets') && vpF.innerHTML.includes('<svg '), true);
     assert.equal(vpF.innerHTML.includes('-48.00 €v'), true);
     assert.equal(vpF.innerHTML.includes('en la Bandeja inferior'), false);
 

@@ -1113,9 +1113,9 @@ const ui = {
         const curEngPhase = (typeof this.getCurrentPhaseKey === 'function') ? this.getCurrentPhaseKey() : 'I';
         const isPhase1Eng = curEngPhase === 'I';
         const subTabs = [
-            { id: 'market', labelMobile: '1. 🛒 Tienda', labelDesktop: '1. 🛒 SUPER-MARSKET', badgeId: 'badge-market' },
-            { id: 'tech_workshop', labelMobile: '2. 🔧 Taller', labelDesktop: '2. 🔧 Taller y Hoja', badgeId: 'badge-workshop' },
-            { id: 'tech', labelMobile: isPhase1Eng ? '3. 🧪 Vuelos (F2)' : '3. 🧪 Vuelos', labelDesktop: isPhase1Eng ? '3. 🧪 Banco de Vuelos (Próximo · Fase II)' : '3. 🧪 Banco de Vuelos', badgeId: null }
+            { id: 'market', icon: 'shopping-cart', labelMobile: '1. Tienda', labelDesktop: '1. SUPER-MARSKET', badgeId: 'badge-market' },
+            { id: 'tech_workshop', icon: 'wrench', labelMobile: '2. Taller', labelDesktop: '2. Taller y Hoja', badgeId: 'badge-workshop' },
+            { id: 'tech', icon: 'flask', labelMobile: isPhase1Eng ? '3. Vuelos (F2)' : '3. Vuelos', labelDesktop: isPhase1Eng ? '3. Banco de Vuelos (Próximo · Fase II)' : '3. Banco de Vuelos', badgeId: null }
         ];
 
         const bar = document.createElement('div');
@@ -1124,9 +1124,11 @@ const ui = {
         bar.setAttribute('aria-label', 'Submódulos de Ingeniería');
         bar.innerHTML = subTabs.map(t => {
             const isAct = activeSub === t.id;
+            const ico = typeof marsIcon === 'function' ? marsIcon(t.icon, 'w-4 h-4') : '';
             return `
             <button type="button" role="tab" aria-selected="${isAct}" onclick="ui.setEngineeringSubTab('${t.id}')"
                 class="min-h-[44px] px-2 sm:px-4 py-2 text-[11px] sm:text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center justify-center gap-1 sm:gap-2 text-center leading-tight ${isAct ? 'bg-mars-cyan text-black shadow-[0_0_12px_rgba(0,240,255,0.35)]' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-white'}">
+                ${ico}
                 <span class="sm:hidden">${t.labelMobile}</span>
                 <span class="hidden sm:inline">${t.labelDesktop}</span>
                 ${t.badgeId ? `<span id="${t.badgeId}" class="hidden inline-flex items-center justify-center bg-mars-magenta text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0">0</span>` : ''}
@@ -1535,15 +1537,16 @@ const ui = {
     viewCompany(vp) {
         const subTab = this.companySubTab || 'resolutions';
         const subTabs = [
-            { id: 'resolutions', label: '⚖️ Gobernanza & Asamblea' },
-            { id: 'orders', label: '📋 Historial de Órdenes' },
-            { id: 'market', label: '🛒 SUPER-MARSKET' }
+            { id: 'resolutions', icon: 'scale', label: 'Gobernanza & Asamblea' },
+            { id: 'orders', icon: 'clipboard-list', label: 'Historial de Órdenes' },
+            { id: 'market', icon: 'shopping-cart', label: 'SUPER-MARSKET' }
         ];
 
         const navHtml = `
         <div class="mb-6 flex flex-wrap gap-2 border-b border-slate-800 pb-3" role="tablist">
             ${subTabs.map(t => {
                 const isActive = (subTab === t.id);
+                const ico = typeof marsIcon === 'function' ? marsIcon(t.icon, 'w-4 h-4') : '';
                 return `
                 <button type="button" role="tab" aria-selected="${isActive}" onclick="ui.setCompanySubTab('${t.id}')"
                     class="min-h-[44px] px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition-all rounded-sm flex items-center gap-2 ${
@@ -1551,7 +1554,7 @@ const ui = {
                             ? 'bg-mars-cyan text-black shadow-[0_0_12px_rgba(0,240,255,0.4)]'
                             : 'bg-slate-900 text-slate-300 hover:text-white hover:bg-slate-800 border border-slate-800'
                     }">
-                    ${t.label}
+                    ${ico}<span>${t.label}</span>
                 </button>
                 `;
             }).join('')}
@@ -6374,7 +6377,8 @@ const ui = {
                 const canOpenLeague = canOpenLeagueOnly || canOpenDuelsOnly;
                 leagueNavTab.classList.toggle('hidden', !canOpenLeague);
                 if (canOpenLeague) {
-                    leagueNavTab.textContent = canOpenLeagueOnly ? '🏆 Liga' : '⚔️ Duelos';
+                    const icoLeague = typeof marsIcon === 'function' ? marsIcon(canOpenLeagueOnly ? 'trophy' : 'swords', 'w-4 h-4') : '';
+                    leagueNavTab.innerHTML = `${icoLeague}<span>${canOpenLeagueOnly ? 'Liga' : 'Duelos'}</span>`;
                 }
             }
             const stockNavTab = document.getElementById('nav-tab-stock');
@@ -6404,7 +6408,7 @@ const ui = {
                         <img src="${chipLogoSrc}" alt="Logo ${this.escapeAttr(co.name || '')}" width="28" height="28" onerror="this.onerror=null;this.src='logo.png';" class="w-7 h-7 rounded object-cover border border-mars-cyan/50 shrink-0 bg-black">
                         <span class="min-w-0 text-left">
                             <span class="block text-xs font-orbitron font-black text-white uppercase truncate max-w-[82px] sm:max-w-[200px]">${this.escapeHTML(co.name || co.id)}</span>
-                            <span class="block text-[10px] font-mono text-mars-cyan truncate">${this.escapeHTML(roleChipLabel)} · FASE ${this.escapeHTML(phMetaChip.phaseInfo.key)}</span>
+                            <span class="text-[10px] font-mono text-mars-cyan truncate flex items-center gap-1">${typeof marsRoleIcon === 'function' ? marsRoleIcon(effRoleChip, 'w-4 h-4 hidden sm:inline-block') : ''}<span class="truncate">${this.escapeHTML(roleChipLabel)} · FASE ${this.escapeHTML(phMetaChip.phaseInfo.key)}</span></span>
                         </span>
                         ${canOpenCardChip ? `<span aria-hidden="true" class="text-[11px] shrink-0">🃏</span>` : ''}
                     </button>

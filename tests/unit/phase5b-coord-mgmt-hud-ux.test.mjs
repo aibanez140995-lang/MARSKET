@@ -219,7 +219,7 @@ test('P5B-5: HUD elimina botones gemelos ☰ Menú, ancla popover Más opciones 
     const mgmtSrc = read('js/ui-docente-management.js');
 
     assert.match(indexHtml, /id="hud-btn-mobile-more"[\s\S]*?>Ajustes<\/span>/);
-    assert.match(coreSrc, /☰ Secciones/);
+    assert.match(coreSrc, /docIco\('menu', 'w-4 h-4'\)[\s\S]*?<span>Secciones<\/span>/);
     assert.match(coreSrc, /right-0 mt-1\.5 w-64/);
     assert.match(coreSrc, /flex flex-nowrap overflow-x-auto/);
     assert.match(mgmtSrc, /Revisar en Aduana ➔/);

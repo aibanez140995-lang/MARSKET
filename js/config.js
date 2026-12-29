@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.86) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.87) ---
 
-const APP_VERSION = "2.1.86";
+const APP_VERSION = "2.1.87";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1986,6 +1986,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.87",
+      date: "2026-12-29",
+      title: "Iconos vectoriales limpios en todas las pestañas, menús docentes y sub-pestañas clave",
+      highlights: [
+        { type: "NAVEGACIÓN DE ALUMNADO E INVITADOS", text: "Todas las pestañas principales (Inicio, Sala de Mando, Contratos, Entregables, Finanzas, Ingeniería, Marketing, Operaciones, Liga/Duelos, Bolsa y Órbita.), el menú «Más» y las vistas de invitados usan ahora iconos vectoriales uniformes y nítidos en cualquier pantalla." },
+        { type: "MENÚ DEL CLAUSTRO Y COORDINACIÓN", text: "Tanto la barra de pestañas del profesorado de especialidad como el menú lateral de Coordinación (expandido, colapsado a iconos y cajón móvil) y los filtros de Validaciones y Aduana muestran iconos vectoriales consistentes." },
+        { type: "SUB-PESTAÑAS Y ROLES", text: "Actualizadas a iconos vectoriales las sub-pestañas de Ingeniería, Finanzas, Bolsa y Trámites y Asamblea, además del icono de departamento en la ficha del estudiante en pantallas medianas y grandes." }
+      ]
+    },
     {
       version: "2.1.86",
       date: "2026-12-29",

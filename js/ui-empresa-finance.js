@@ -2075,8 +2075,8 @@ Object.assign(ui, {
 
             <!-- 3. Subpestañas Finanzas -->
             <div role="tablist" aria-label="Secciones de Finanzas" class="grid grid-cols-2 gap-2">
-                <button type="button" role="tab" aria-selected="${activeFinTab === 'approve'}" onclick="ui.setFinanceSubTab('approve')" class="min-h-[44px] px-2.5 sm:px-4 py-2 rounded-lg border text-xs font-bold uppercase transition-colors ${finTabCls('approve')}">⚡ Por aprobar (${totalPendingFinCount})</button>
-                <button type="button" role="tab" aria-selected="${activeFinTab === 'ledger'}" onclick="ui.setFinanceSubTab('ledger')" class="min-h-[44px] px-2.5 sm:px-4 py-2 rounded-lg border text-xs font-bold uppercase transition-colors ${finTabCls('ledger')}">📊 Movimientos y Sheets</button>
+                <button type="button" role="tab" aria-selected="${activeFinTab === 'approve'}" onclick="ui.setFinanceSubTab('approve')" class="min-h-[44px] px-2.5 sm:px-4 py-2 rounded-lg border text-xs font-bold uppercase transition-colors inline-flex items-center justify-center gap-1.5 ${finTabCls('approve')}">${typeof marsIcon === 'function' ? marsIcon('zap', 'w-4 h-4') : ''}<span>Por aprobar (${totalPendingFinCount})</span></button>
+                <button type="button" role="tab" aria-selected="${activeFinTab === 'ledger'}" onclick="ui.setFinanceSubTab('ledger')" class="min-h-[44px] px-2.5 sm:px-4 py-2 rounded-lg border text-xs font-bold uppercase transition-colors inline-flex items-center justify-center gap-1.5 ${finTabCls('ledger')}">${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4') : ''}<span>Movimientos y Sheets</span></button>
             </div>
 
             <!-- Panel 1: Por aprobar -->

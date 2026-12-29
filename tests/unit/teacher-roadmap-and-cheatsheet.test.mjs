@@ -6,6 +6,7 @@ import vm from 'node:vm';
 function buildTeacherHarness(userOverrides = {}, companiesOverrides = null) {
     const notifications = [];
     const openedWindows = [];
+    const iconsCode = fs.readFileSync('js/icons.js', 'utf8');
     const configCode = fs.readFileSync('js/config.js', 'utf8');
     const docenteCoreCode = fs.readFileSync('js/ui-docente-core.js', 'utf8');
     const docenteEvalCode = fs.readFileSync('js/ui-docente-eval.js', 'utf8');
@@ -129,6 +130,7 @@ function buildTeacherHarness(userOverrides = {}, companiesOverrides = null) {
     };
 
     vm.createContext(sandbox);
+    vm.runInContext(iconsCode, sandbox);
     vm.runInContext(configCode + '\nthis.DELIVERABLES_DEF = DELIVERABLES_DEF; this.RUBRIC_CONFIG = RUBRIC_CONFIG; this.PROJECT_PHASES_DEF = PROJECT_PHASES_DEF; this.GLOBAL_WEIGHTS = GLOBAL_WEIGHTS;', sandbox);
     vm.runInContext(docenteCoreCode, sandbox);
     vm.runInContext(docenteEvalCode, sandbox);
@@ -195,8 +197,9 @@ test('Navegación docente simplificada: agrupa opciones secundarias y mantiene C
     const docH = buildTeacherHarness({ role: 'ECO', isCoordinator: false });
     const mount = { innerHTML: '', appendChild(node) { this._node = node; } };
     docH.sandbox.ui.viewAdmin(mount);
-    assert.match(mount._node.innerHTML, /📝 Evaluar/);
-    assert.match(mount._node.innerHTML, /⋯ Más/);
+    assert.match(mount._node.innerHTML, /Evaluar<\/span>/);
+    assert.match(mount._node.innerHTML, /<svg /);
+    assert.match(mount._node.innerHTML, /Más<\/span>/);
     assert.doesNotMatch(mount._node.innerHTML, /Tu Hoja de Ruta Hoy/);
     assert.doesNotMatch(mount._node.innerHTML, /Copias de Seguridad/);
 

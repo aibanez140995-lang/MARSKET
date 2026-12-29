@@ -68,11 +68,13 @@ function buildStudentNavHarness(userOverrides = {}) {
         }
     };
 
+    const iconsCode = fs.readFileSync('js/icons.js', 'utf8');
     const configCode = fs.readFileSync('js/config.js', 'utf8');
     const uiCoreCode = fs.readFileSync('js/ui-core.js', 'utf8');
     const authCode = fs.readFileSync('js/auth.js', 'utf8');
 
     vm.createContext(sandbox);
+    vm.runInContext(iconsCode, sandbox);
     vm.runInContext(configCode + '\nthis.DELIVERABLES_DEF = DELIVERABLES_DEF; this.PROJECT_PHASES_DEF = PROJECT_PHASES_DEF;', sandbox);
     vm.runInContext(uiCoreCode + '\nthis.ui = ui;', sandbox);
     sandbox.ui.notify = (msg, type) => notifications.push({ msg, type });
@@ -117,7 +119,8 @@ test('auth.buildNav(false): 3 pestañas fijas (incl. 🤝 Contratos), sin chulet
     assert.match(navHtml, /data-tab-id="engineering"/);
     assert.match(navHtml, /data-tab-id="role_deliverables"/);
     assert.match(navHtml, /data-tab-id="contracts"/);
-    assert.match(navHtml, /🤝 Contratos/);
+    assert.match(navHtml, /Contratos<\/span>/);
+    assert.match(navHtml, /<svg /);
     assert.doesNotMatch(navHtml, /Mi Startup y Contratos/);
     assert.match(navHtml, /id="nav-btn-student-more"/);
     assert.doesNotMatch(navHtml, /data-tab-id="news"/);

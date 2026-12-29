@@ -57,7 +57,15 @@ const MARSKET_ICONS = Object.freeze({
     'heart-handshake': '<path d="M12 21s-7-4.5-9-9a5 5 0 0 1 9-4 5 5 0 0 1 9 4c-2 4.5-9 9-9 9z"/>',
     'graduation-cap': '<path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/>',
     'user-check': '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 11l2 2 4-4"/>',
-    'lock': '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'
+    'lock': '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    'file-edit': '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    'bar-chart': '<line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/>',
+    'shield-alert': '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
+    'compass': '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
+    'zap': '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+    'vote': '<path d="M9 12l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="2"/>',
+    'star': '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+    'more-horizontal': '<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>'
 });
 
 function marsIcon(name, cls = 'w-4 h-4') {
@@ -70,7 +78,26 @@ function marsIcon(name, cls = 'w-4 h-4') {
     return `<svg viewBox="0 0 24 24" class="inline-block shrink-0 ${safeCls}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MARSKET_ICONS[key]}</svg>`;
 }
 
+const MARSKET_ROLE_ICON_MAP = Object.freeze({
+    CEO: 'award',
+    FINANZAS: 'coins',
+    TECNICO: 'wrench',
+    OPERACIONES: 'package',
+    OPERACIONES_IA: 'package',
+    MARKETING: 'palette',
+    AUXILIAR: 'handshake'
+});
+
+function marsRoleIcon(role, cls = 'w-4 h-4') {
+    const key = typeof role === 'string' ? role.toUpperCase().trim() : '';
+    if (!key || !Object.prototype.hasOwnProperty.call(MARSKET_ROLE_ICON_MAP, key)) {
+        return '';
+    }
+    return marsIcon(MARSKET_ROLE_ICON_MAP[key], cls);
+}
+
 if (typeof window !== 'undefined') {
     window.MARSKET_ICONS = MARSKET_ICONS;
     window.marsIcon = marsIcon;
+    window.marsRoleIcon = marsRoleIcon;
 }

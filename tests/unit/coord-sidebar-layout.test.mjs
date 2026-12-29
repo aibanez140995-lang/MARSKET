@@ -6,6 +6,7 @@ import vm from 'node:vm';
 function buildUiHarness(userOverrides = {}, extraCompanies = null) {
     const configCode = fs.readFileSync('js/config.js', 'utf8');
     const uiCoreCode = fs.readFileSync('js/ui-core.js', 'utf8');
+    const iconsCode = fs.readFileSync('js/icons.js', 'utf8');
     const docenteCoreCode = fs.readFileSync('js/ui-docente-core.js', 'utf8');
     const docenteEvalCode = fs.readFileSync('js/ui-docente-eval.js', 'utf8');
     const docenteMgmtCode = fs.readFileSync('js/ui-docente-management.js', 'utf8');
@@ -121,6 +122,7 @@ function buildUiHarness(userOverrides = {}, extraCompanies = null) {
     };
 
     vm.createContext(sandbox);
+    vm.runInContext(iconsCode, sandbox);
     vm.runInContext(configCode, sandbox);
     vm.runInContext(uiCoreCode, sandbox);
     vm.runInContext('globalThis.ui = ui;', sandbox);
@@ -257,7 +259,7 @@ test('Aislamiento de docentes de asignatura (FYQ): sin sidebar de Coordinación 
 
     assert.equal(ui.adminTab, 'eval', 'Docente FYQ debe caer en eval');
     assert.ok(!host.innerHTML.includes('Menú lateral de Coordinación'), 'Docente FYQ no debe ver sidebar de Coordinación');
-    assert.ok(host.innerHTML.includes('📝 Evaluar'), 'Docente FYQ mantiene su barra simplificada');
+    assert.ok(host.innerHTML.includes('Evaluar</span>') && host.innerHTML.includes('<svg '), 'Docente FYQ mantiene su barra simplificada con iconos SVG');
 
     // Selector de entregables compacto (<select>) en FYQ
     const evalHtmlAll = host._sub.innerHTML;

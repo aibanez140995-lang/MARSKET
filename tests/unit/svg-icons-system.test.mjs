@@ -144,3 +144,57 @@ test('updateCalmButtonUI, updateZoomButtonUI y syncStudentGearPopover renderizan
 
     ctx.document.getElementById = origGet;
 });
+
+test('marsRoleIcon cubre los 6 roles y auth.buildNav usa SVG en alumnado e invitados (v2.1.87)', () => {
+    const ctx = createMarsketContext();
+    assert.equal(typeof ctx.marsRoleIcon, 'function', 'marsRoleIcon debe existir');
+    for (const r of ['CEO', 'FINANZAS', 'TECNICO', 'OPERACIONES', 'OPERACIONES_IA', 'MARKETING', 'AUXILIAR']) {
+        const svg = ctx.marsRoleIcon(r, 'w-4 h-4');
+        assert.ok(svg.startsWith('<svg ') && svg.includes('aria-hidden="true"'), `Rol ${r} debe devolver SVG válido`);
+    }
+    assert.equal(ctx.marsRoleIcon('__proto__'), '');
+    assert.equal(ctx.marsRoleIcon('DESCONOCIDO'), '');
+
+    const navEl = { innerHTML: '', children: [] };
+    const popEl = { innerHTML: '', classList: { add() {}, remove() {}, toggle() {} } };
+    const origGet = ctx.document.getElementById;
+    ctx.document.getElementById = (id) => {
+        if (id === 'nav-container') return navEl;
+        if (id === 'student-nav-more-popover') return popEl;
+        return origGet(id);
+    };
+
+    const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+
+    ctx.state.user = { admin: false, coId: 'co1', role: 'CEO', isVip: false, isStockGuest: false };
+    ctx.state.data = { companies: { co1: { name: 'Alpha', classGroup: 'A' } }, config: {} };
+    ctx.auth.buildNav(false);
+    assert.ok(navEl.innerHTML.includes('<svg '), 'buildNav alumno debe renderizar SVG');
+    assert.equal(emojiRe.test(navEl.innerHTML), false, 'buildNav alumno no debe contener emojis');
+    assert.ok(popEl.innerHTML.includes('<svg '), 'popover Más de alumno debe renderizar SVG');
+    assert.equal(emojiRe.test(popEl.innerHTML), false, 'popover Más de alumno no debe contener emojis');
+
+    ctx.state.user = { admin: false, coId: null, role: 'STOCK_GUEST', isVip: false, isStockGuest: true };
+    ctx.auth.buildNav(false);
+    assert.ok(navEl.innerHTML.includes('<svg '), 'buildNav invitado Bolsa debe renderizar SVG');
+    assert.equal(emojiRe.test(navEl.innerHTML), false, 'buildNav invitado Bolsa no debe contener emojis');
+
+    ctx.document.getElementById = origGet;
+});
+
+test('Sub-pestañas de Ingeniería, Finanzas, Bolsa, Gobernanza y navegación docente usan SVG (v2.1.87)', () => {
+    const read = (rel) => fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8');
+    const docCore = read('js/ui-docente-core.js');
+    assert.ok(docCore.includes("docIco('home'") || docCore.includes("iconKey: 'home'"), 'ui-docente-core debe usar iconKey home');
+    assert.ok(docCore.includes('activeCoordItemIcon'), 'ui-docente-core debe separar icono SVG de texto escapado');
+    assert.equal(docCore.includes('escapeHTML(activeCoordItemIcon)'), false, 'Nunca escapar HTML sobre activeCoordItemIcon');
+
+    const fin = read('js/ui-empresa-finance.js');
+    assert.ok(fin.includes("marsIcon('zap'") && fin.includes("marsIcon('bar-chart'"), 'Finanzas sub-tabs deben usar SVG');
+
+    const stock = read('js/ui-stock-market.js');
+    assert.ok(stock.includes("marsIcon('trending-up'") && stock.includes("marsIcon('briefcase'") && stock.includes("marsIcon('trophy'"), 'Bolsa sub-tabs deben usar SVG');
+
+    const gov = read('js/ui-empresa-gov-brand.js');
+    assert.ok(gov.includes("marsIcon('vote'") && gov.includes("marsIcon('clipboard-list'") && gov.includes("marsIcon('shield-check'"), 'Gobernanza sub-tabs deben usar SVG');
+});

@@ -509,6 +509,8 @@ Object.assign(ui, {
         let coordDesktopHeaderHtml = '';
         let coordMobileDrawerHtml = '';
         let activeCoordItemLabel = 'Resumen Hoy';
+        let activeCoordItemIcon = '';
+        const docIco = (k, cls = 'w-4 h-4') => (typeof marsIcon === 'function' ? marsIcon(k, cls) : '');
         const teacherRoleUpper = String(state.user.role || '').toUpperCase();
         if (!isCoord) {
             // MODO AULA / CALIFICACIÓN DIARIA (Simplificado para los 6 roles docentes de asignatura y BIO)
@@ -527,7 +529,7 @@ Object.assign(ui, {
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
-                    <span>${teacherRoleUpper === 'BIO' ? '📊 Acta General (Consulta)' : '📝 Evaluar'}</span>
+                    <span class="inline-flex items-center gap-1.5">${docIco(teacherRoleUpper === 'BIO' ? 'bar-chart' : 'file-edit')}<span>${teacherRoleUpper === 'BIO' ? 'Acta General (Consulta)' : 'Evaluar'}</span></span>
                     ${teacherRoleUpper !== 'BIO' && deliveredCount > 0 ? `<span class="${isEval ? 'bg-black text-mars-green border border-black/40' : 'bg-mars-green text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${deliveredCount}</span>` : ''}
                 </button>
                 ${canSeeAduanaTab ? `
@@ -538,7 +540,7 @@ Object.assign(ui, {
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
-                    <span>${isFyqTeacher ? '🚀 AESA y Vuelos' : (isMatTeacher ? '📐 Verificación Vuelos' : (isLenTeacher ? '📰 Prensa y MKT' : '📢 Acciones de Marketing'))}</span>
+                    <span class="inline-flex items-center gap-1.5">${docIco(isFyqTeacher ? 'rocket' : (isMatTeacher ? 'compass' : (isLenTeacher ? 'newspaper' : 'megaphone')))}<span>${isFyqTeacher ? 'AESA y Vuelos' : (isMatTeacher ? 'Verificación Vuelos' : (isLenTeacher ? 'Prensa y MKT' : 'Acciones de Marketing'))}</span></span>
                     ${customsPendingCount > 0 ? `<span class="${isDash ? 'bg-black text-amber-300 border border-black/40' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0">${customsPendingCount}</span>` : ''}
                 </button>` : ''}
                 <button type="button" role="tab" aria-selected="${isOrbita}"
@@ -548,7 +550,7 @@ Object.assign(ui, {
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
-                    <span>📰 Órbita.</span>
+                    <span class="inline-flex items-center gap-1.5">${docIco('newspaper')}<span>Órbita.</span></span>
                 </button>
                 ${stockFlagMode !== 'off' ? `
                 <button type="button" role="tab" aria-selected="${currentTab === 'stock_claustro'}"
@@ -558,7 +560,7 @@ Object.assign(ui, {
                             ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]'
                             : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'
                     }">
-                    <span>📈 Bolsa</span>
+                    <span class="inline-flex items-center gap-1.5">${docIco('trending-up')}<span>Bolsa</span></span>
                 </button>` : ''}
                 <div class="relative ml-auto" data-teacher-more-menu="1">
                     <button type="button" aria-haspopup="menu" aria-expanded="${moreMenuOpen ? 'true' : 'false'}"
@@ -568,11 +570,11 @@ Object.assign(ui, {
                                 ? 'bg-mars-pink text-white border-mars-pink shadow-[0_0_10px_rgba(255,42,133,0.3)]'
                                 : (moreMenuOpen ? 'bg-slate-800 text-white border-mars-pink' : 'bg-mars-card text-mars-pink-soft border-mars-border hover:text-white hover:border-mars-pink/60')
                         }">
-                        <span>⋯ Más${moreActiveLabel}</span>
+                        <span class="inline-flex items-center gap-1.5">${docIco('more-horizontal')}<span>Más${moreActiveLabel}</span></span>
                         ${pendingHrAll > 0
                             ? `<span class="${isMoreActiveTab ? 'bg-black/90 text-white border border-white/40' : 'bg-mars-pink text-white'} px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black shrink-0">${pendingHrAll}</span>`
                             : (['I', 'II', 'III', 'IV'].includes(String(state.data?.config?.peerEvalPhase || 'OFF').toUpperCase())
-                                ? `<span class="bg-emerald-500 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0" title="Coevaluación abierta">🚦</span>`
+                                ? `<span class="bg-emerald-500 text-black px-1.5 py-0.5 rounded text-[10px] font-mono font-black shrink-0 inline-flex items-center" title="Coevaluación abierta">${docIco('traffic-light', 'w-4 h-4')}</span>`
                                 : '')}
                         <span aria-hidden="true" class="text-[10px] opacity-80">${moreMenuOpen ? '▴' : '▾'}</span>
                     </button>
@@ -581,40 +583,40 @@ Object.assign(ui, {
                         <button type="button" role="menuitem"
                             onclick="ui.navigateAdmin('dossier')"
                             class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center gap-2 transition-colors ${currentTab === 'dossier' ? 'bg-mars-cyan text-black' : 'text-slate-200 hover:bg-slate-800'}">
-                            <span>📁 Inspeccionar Dossiers</span>
+                            <span class="inline-flex items-center gap-2">${docIco('folder')}<span>Inspeccionar Dossiers</span></span>
                         </button>
                         <button type="button" role="menuitem"
                             onclick="ui.navigateAdmin('market')"
                             class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center gap-2 transition-colors ${currentTab === 'market' ? 'bg-mars-cyan text-black' : 'text-slate-200 hover:bg-slate-800'}">
-                            <span>🛒 Inspeccionar Mercado</span>
+                            <span class="inline-flex items-center gap-2">${docIco('shopping-cart')}<span>Inspeccionar Mercado</span></span>
                         </button>
                         <button type="button" role="menuitem"
                             onclick="ui.navigateAdmin('hr')"
                             class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors ${currentTab === 'hr' ? 'bg-mars-magenta text-white' : 'text-slate-200 hover:bg-slate-800'}">
-                            <span>🕊️ Avisos de Participación (HR)</span>
+                            <span class="inline-flex items-center gap-2">${docIco('heart-handshake')}<span>Avisos de Participación (HR)</span></span>
                             ${pendingHrAll > 0 ? `<span class="bg-mars-magenta text-white border border-white/30 px-2 py-0.5 text-[10px] font-black rounded-full">${pendingHrAll}</span>` : ''}
                         </button>
                         <button type="button" role="menuitem"
                             onclick="ui.navigateAdmin('peer_eval')"
                             class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors ${currentTab === 'peer_eval' ? 'bg-mars-cyan text-black' : 'text-slate-200 hover:bg-slate-800'}">
-                            <span>🚦 Coevaluación de Equipo</span>
+                            <span class="inline-flex items-center gap-2">${docIco('traffic-light')}<span>Coevaluación de Equipo</span></span>
                             ${['I', 'II', 'III', 'IV'].includes(String(state.data?.config?.peerEvalPhase || 'OFF').toUpperCase()) ? `<span class="bg-emerald-500 text-black px-1.5 py-0.5 text-[10px] font-mono font-black rounded">F-${this.escapeHTML(String(state.data.config.peerEvalPhase).toUpperCase())}</span>` : ''}
                         </button>
                         <button type="button" role="menuitem"
                             onclick="ui.navigateAdmin('contracts')"
                             class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors ${currentTab === 'contracts' ? 'bg-mars-cyan text-black' : 'text-slate-200 hover:bg-slate-800'}">
-                            <span>🤝 Retos y Contratos (Consulta)</span>
+                            <span class="inline-flex items-center gap-2">${docIco('handshake')}<span>Retos y Contratos (Consulta)</span></span>
                         </button>
                         <button type="button" role="menuitem"
                             onclick="ui.teacherMoreMenuOpen = false; ui.render(); ui.modalQuickCompanyLookup();"
                             class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-mars-cyan hover:bg-slate-800 flex items-center gap-2 transition-colors">
-                            <span>🔍 Buscar Startup</span>
+                            <span class="inline-flex items-center gap-2">${docIco('search')}<span>Buscar Startup</span></span>
                         </button>
                         <div class="border-t border-slate-800 my-1"></div>
                         <button type="button" role="menuitem"
                             onclick="ui.teacherMoreMenuOpen = false; ui.render(); ui.exportOfficialCatalogPDF();"
                             class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-cyan-300 hover:bg-slate-800 flex items-center gap-2 transition-colors">
-                            <span>📦 Catálogo Oficial (PDF A4)</span>
+                            <span class="inline-flex items-center gap-2">${docIco('package')}<span>Catálogo Oficial (PDF A4)</span></span>
                         </button>
                     </div>` : ''}
                 </div>
@@ -644,67 +646,71 @@ Object.assign(ui, {
             })();
 
             const coordPinnedItems = [
-                { id: 'home', icon: '🏠', label: 'Resumen Hoy', badge: 0, tone: 'neutral' },
-                { id: 'dash', icon: '🛃', label: 'Trámites', badge: customsPendingCount, tone: 'warning' },
-                { id: 'eval', icon: '📝', label: 'Evaluación y Actas', badge: deliveredCount, tone: 'success' }
+                { id: 'home', iconKey: 'home', label: 'Resumen Hoy', badge: 0, tone: 'neutral' },
+                { id: 'dash', iconKey: 'shield-alert', label: 'Trámites', badge: customsPendingCount, tone: 'warning' },
+                { id: 'eval', iconKey: 'file-edit', label: 'Evaluación y Actas', badge: deliveredCount, tone: 'success' }
             ];
 
             const coordAccordionGroups = [
                 {
                     key: 'atencion',
-                    title: '🏢 Atención y Startups',
+                    iconKey: 'building',
+                    title: 'Atención y Startups',
                     summaryBadge: activeSuggsCount + pendingHrAll + pendingAuxAll + pendingSanctionWithdrawals + criticalBalanceCount,
                     items: [
-                        { id: 'inbox', icon: '💡', label: 'Buzón Consultas', badge: activeSuggsCount, tone: 'warning', badgeId: 'tab-badge-inbox' },
-                        { id: 'hr', icon: '🕊️', label: 'Avisos HR', badge: pendingHrAll, tone: 'error' },
-                        { id: 'peer_eval', icon: '🚦', label: ['I', 'II', 'III', 'IV'].includes(String(state.data?.config?.peerEvalPhase || 'OFF').toUpperCase()) ? `Coevaluación (F-${String(state.data.config.peerEvalPhase).toUpperCase()})` : 'Coevaluación', badge: 0, tone: 'cyan' },
-                        { id: 'startups', icon: '🔑', label: 'Startups y PINs', badge: pendingAuxAll, tone: 'success' },
-                        { id: 'finance_admin', icon: '💰', label: 'Finanzas', badge: criticalBalanceCount, tone: 'error', badgeTitle: 'Startups con saldo crítico (< 300 €v)' },
-                        { id: 'contracts', icon: '🤝', label: 'Contratos y Ventanas', badge: 0, tone: 'neutral' },
-                        { id: 'sanctions', icon: '⚖️', label: 'Sanciones AEE', badge: pendingSanctionWithdrawals > 0 ? pendingSanctionWithdrawals : activeSanctionsCount, tone: pendingSanctionWithdrawals > 0 ? 'error' : 'warning' },
-                        { id: 'dossier', icon: '📁', label: 'Inspeccionar Dossiers', badge: 0, tone: 'neutral' }
+                        { id: 'inbox', iconKey: 'lightbulb', label: 'Buzón Consultas', badge: activeSuggsCount, tone: 'warning', badgeId: 'tab-badge-inbox' },
+                        { id: 'hr', iconKey: 'heart-handshake', label: 'Avisos HR', badge: pendingHrAll, tone: 'error' },
+                        { id: 'peer_eval', iconKey: 'traffic-light', label: ['I', 'II', 'III', 'IV'].includes(String(state.data?.config?.peerEvalPhase || 'OFF').toUpperCase()) ? `Coevaluación (F-${String(state.data.config.peerEvalPhase).toUpperCase()})` : 'Coevaluación', badge: 0, tone: 'cyan' },
+                        { id: 'startups', iconKey: 'key', label: 'Startups y PINs', badge: pendingAuxAll, tone: 'success' },
+                        { id: 'finance_admin', iconKey: 'coins', label: 'Finanzas', badge: criticalBalanceCount, tone: 'error', badgeTitle: 'Startups con saldo crítico (< 300 €v)' },
+                        { id: 'contracts', iconKey: 'handshake', label: 'Contratos y Ventanas', badge: 0, tone: 'neutral' },
+                        { id: 'sanctions', iconKey: 'scale', label: 'Sanciones AEE', badge: pendingSanctionWithdrawals > 0 ? pendingSanctionWithdrawals : activeSanctionsCount, tone: pendingSanctionWithdrawals > 0 ? 'error' : 'warning' },
+                        { id: 'dossier', iconKey: 'folder', label: 'Inspeccionar Dossiers', badge: 0, tone: 'neutral' }
                     ]
                 },
                 {
                     key: 'gamif',
-                    title: '🎮 Gamificación',
+                    iconKey: 'gamepad',
+                    title: 'Gamificación',
                     summaryBadge: duelsPendingCount,
                     items: [
-                        { id: 'gamif_league', icon: '🏆', label: 'Liga & IGE', badge: 0, tone: 'neutral' },
-                        { id: 'gamif_medals', icon: '🏅', label: 'Medallas', badge: 0, tone: 'neutral' },
-                        { id: 'gamif_brent', icon: '⛽', label: 'Índice Brent', badge: 0, tone: 'neutral' },
-                        { id: 'gamif_dividends', icon: '💸', label: 'Dividendos F2', badge: 0, tone: 'neutral' },
+                        { id: 'gamif_league', iconKey: 'trophy', label: 'Liga & IGE', badge: 0, tone: 'neutral' },
+                        { id: 'gamif_medals', iconKey: 'medal', label: 'Medallas', badge: 0, tone: 'neutral' },
+                        { id: 'gamif_brent', iconKey: 'fuel', label: 'Índice Brent', badge: 0, tone: 'neutral' },
+                        { id: 'gamif_dividends', iconKey: 'coins', label: 'Dividendos F2', badge: 0, tone: 'neutral' },
                         {
                             id: 'gamif_duels',
-                            icon: '⚔️',
+                            iconKey: 'swords',
                             label: 'Duelos Fase III',
                             badge: duelsPendingCount,
                             tone: duelsPendingCount > 0 ? 'warning' : 'neutral'
                         },
-                        { id: 'gamif_stock', icon: '📈', label: 'Bolsa Fase III', badge: 0, tone: 'neutral' },
-                        { id: 'stock_claustro', icon: '💼', label: 'Bolsa (Claustro)', badge: 0, tone: 'neutral' },
-                        { id: 'gamif_contest', icon: '🏁', label: 'Gala Fase V', badge: 0, tone: 'neutral' }
+                        { id: 'gamif_stock', iconKey: 'trending-up', label: 'Bolsa Fase III', badge: 0, tone: 'neutral' },
+                        { id: 'stock_claustro', iconKey: 'briefcase', label: 'Bolsa (Claustro)', badge: 0, tone: 'neutral' },
+                        { id: 'gamif_contest', iconKey: 'flag', label: 'Gala Fase V', badge: 0, tone: 'neutral' }
                     ]
                 },
                 {
                     key: 'mundo',
-                    title: '📰 Mundo MARS-KET',
+                    iconKey: 'newspaper',
+                    title: 'Mundo MARS-KET',
                     summaryBadge: pendingCustomCount,
                     items: [
-                        { id: 'orbita', icon: '📰', label: 'Órbita.', badge: 0, tone: 'neutral' },
-                        { id: 'catalog', icon: '🛒', label: 'Catálogo B2C', badge: pendingCustomCount, tone: 'cyan' },
-                        { id: 'market', icon: '🔍', label: 'Inspeccionar Mercado', badge: 0, tone: 'neutral' }
+                        { id: 'orbita', iconKey: 'newspaper', label: 'Órbita.', badge: 0, tone: 'neutral' },
+                        { id: 'catalog', iconKey: 'shopping-cart', label: 'Catálogo B2C', badge: pendingCustomCount, tone: 'cyan' },
+                        { id: 'market', iconKey: 'search', label: 'Inspeccionar Mercado', badge: 0, tone: 'neutral' }
                     ]
                 },
                 {
                     key: 'sistema',
-                    title: '⚙️ Sistema',
+                    iconKey: 'settings',
+                    title: 'Sistema',
                     summaryBadge: 0,
                     items: [
-                        { id: 'gamif_flags', icon: '🎛️', label: 'Módulos Activos', badge: 0, tone: 'neutral' },
-                        { id: 'settings', icon: '⏳', label: 'Fases y Plazos', badge: 0, tone: 'neutral' },
-                        { id: 'telemetry', icon: '📈', label: 'Telemetría', badge: 0, tone: 'neutral' },
-                        { id: 'backups', icon: '💾', label: 'Copias Seguridad', badge: 0, tone: 'neutral' }
+                        { id: 'gamif_flags', iconKey: 'sliders', label: 'Módulos Activos', badge: 0, tone: 'neutral' },
+                        { id: 'settings', iconKey: 'clock', label: 'Fases y Plazos', badge: 0, tone: 'neutral' },
+                        { id: 'telemetry', iconKey: 'bar-chart', label: 'Telemetría', badge: 0, tone: 'neutral' },
+                        { id: 'backups', iconKey: 'database', label: 'Copias Seguridad', badge: 0, tone: 'neutral' }
                     ]
                 }
             ];
@@ -716,7 +722,8 @@ Object.assign(ui, {
                 this.adminTab = 'home';
                 activeItemObj = coordPinnedItems[0];
             }
-            activeCoordItemLabel = `${activeItemObj.icon} ${activeItemObj.label}`;
+            activeCoordItemLabel = activeItemObj.label;
+            activeCoordItemIcon = docIco(activeItemObj.iconKey, 'w-4 h-4');
             this.adminMode = ['home', 'dash', 'eval', 'contracts', 'hr', 'peer_eval', 'inbox'].includes(currentTab) ? 'aula' : 'coord';
 
             const renderBadgeSpan = (it, isActive) => {
@@ -752,7 +759,7 @@ Object.assign(ui, {
                     return `<button type="button" role="tab" aria-selected="${isActive}" title="${this.escapeAttr(it.label)}"
                         onclick="ui.selectCoordTab('${this.escapeJsArg(it.id)}')"
                         class="relative w-full min-h-[44px] flex items-center justify-center rounded-sm border transition-all ${activeCls}">
-                        <span class="text-base">${it.icon}</span>
+                        <span class="shrink-0 inline-flex items-center">${docIco(it.iconKey, 'w-4 h-4')}</span>
                         ${it.badge > 0 ? `<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${isActive ? 'bg-black' : dotColor}"></span>` : ''}
                     </button>`;
                 }
@@ -760,7 +767,7 @@ Object.assign(ui, {
                     onclick="ui.selectCoordTab('${this.escapeJsArg(it.id)}')"
                     class="w-full min-h-[44px] px-2.5 py-1.5 rounded-sm border text-left text-xs flex items-center justify-between gap-2 transition-all ${activeCls}">
                     <span class="flex items-center gap-2 min-w-0">
-                        <span class="shrink-0">${it.icon}</span>
+                        <span class="shrink-0 inline-flex items-center">${docIco(it.iconKey, 'w-4 h-4')}</span>
                         <span class="truncate">${this.escapeHTML(it.label)}</span>
                     </span>
                     ${renderBadgeSpan(it, isActive)}
@@ -770,7 +777,7 @@ Object.assign(ui, {
             const buildNavTree = (collapsedMode) => {
                 const pinnedHtml = `
                 <div class="space-y-1">
-                    ${!collapsedMode ? '<div class="px-2 pt-0.5 text-[10px] font-mono font-bold uppercase tracking-widest text-mars-cyan">⭐ Uso Diario</div>' : ''}
+                    ${!collapsedMode ? `<div class="px-2 pt-0.5 text-[10px] font-mono font-bold uppercase tracking-widest text-mars-cyan inline-flex items-center gap-1.5">${docIco('star', 'w-4 h-4')}<span>Uso Diario</span></div>` : ''}
                     ${coordPinnedItems.map(it => renderNavItem(it, collapsedMode)).join('')}
                 </div>`;
 
@@ -786,7 +793,7 @@ Object.assign(ui, {
                         <button type="button" aria-expanded="${isOpen}"
                             onclick="ui.toggleCoordGroup('${this.escapeJsArg(g.key)}')"
                             class="w-full min-h-[44px] px-2.5 py-2 text-left text-xs font-bold uppercase tracking-wide flex items-center justify-between gap-2 text-slate-200 hover:bg-slate-900 transition-colors">
-                            <span class="truncate">${g.title}</span>
+                            <span class="inline-flex items-center gap-2 truncate min-w-0">${docIco(g.iconKey, 'w-4 h-4')}<span class="truncate">${this.escapeHTML(g.title)}</span></span>
                             <span class="flex items-center gap-1.5 shrink-0">
                                 ${g.summaryBadge > 0 && !isOpen ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-amber-400 text-black">${g.summaryBadge}</span>` : ''}
                                 <span class="text-slate-400 text-[11px]">${isOpen ? '▾' : '▸'}</span>
@@ -817,22 +824,22 @@ Object.assign(ui, {
             coordMobileBarHtml = `
             <div class="flex lg:hidden items-center justify-between gap-2 mb-3 p-2 bg-mars-card border border-mars-border rounded-sm">
                 <button type="button" onclick="ui.openCoordMobileDrawer()" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-mars-border hover:border-mars-cyan text-white text-xs font-bold uppercase tracking-wider rounded-sm flex items-center gap-2 shrink-0">
-                    <span>☰ Secciones</span>
+                    ${docIco('menu', 'w-4 h-4')}<span>Secciones</span>
                     ${totalDrawerBadge > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-amber-400 text-black">${totalDrawerBadge}</span>` : ''}
                 </button>
-                <span class="font-orbitron text-xs font-bold text-mars-cyan uppercase truncate text-center flex-1">${this.escapeHTML(activeCoordItemLabel)}</span>
+                <span class="font-orbitron text-xs font-bold text-mars-cyan uppercase truncate text-center flex-1 inline-flex items-center justify-center gap-1.5 min-w-0">${activeCoordItemIcon}<span class="truncate">${this.escapeHTML(activeCoordItemLabel)}</span></span>
                 <button type="button" onclick="ui.modalQuickCompanyLookup()" aria-label="Buscar Startup" class="min-h-[44px] min-w-[44px] px-2.5 bg-cyan-950/30 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded-sm text-xs font-bold flex items-center justify-center shrink-0">
-                    🔍
+                    ${docIco('search', 'w-4 h-4')}
                 </button>
             </div>`;
 
             coordDesktopHeaderHtml = `
             <div class="hidden lg:flex items-center justify-between gap-3 mb-3 pb-2.5 border-b border-mars-border">
                 <div class="flex items-center gap-2 min-w-0">
-                    <h2 class="font-orbitron text-sm font-black text-white uppercase tracking-wider truncate">${this.escapeHTML(activeCoordItemLabel)}</h2>
+                    <h2 class="font-orbitron text-sm font-black text-white uppercase tracking-wider truncate flex items-center gap-2">${activeCoordItemIcon}<span class="truncate">${this.escapeHTML(activeCoordItemLabel)}</span></h2>
                 </div>
                 <button type="button" onclick="ui.modalQuickCompanyLookup()" class="min-h-[44px] px-3.5 py-2 text-xs font-bold uppercase tracking-wider border border-mars-cyan/60 bg-cyan-950/30 text-mars-cyan hover:bg-mars-cyan hover:text-black transition-all flex items-center gap-1.5 shrink-0">
-                    <span>🔍 Buscar Startup</span>
+                    ${docIco('search', 'w-4 h-4')}<span>Buscar Startup</span>
                 </button>
             </div>`;
 
@@ -914,27 +921,27 @@ Object.assign(ui, {
                     const dashPanel = this.renderAdminDash();
                     const activeDashFilter = this.dashFilter || 'PENDING';
                     const dashBlocks = [
-                        { id: 'aesa', label: '🚀 AESA', count: aesaPend, html: launchLicensePanel },
-                        { id: 'flights', label: '📐 Vuelos', count: flightsPend, html: flightVerifPanel },
-                        { id: 'mkt', label: '📢 Marketing', count: mktPend, html: mktActionPanel },
-                        { id: 'press', label: '📰 Prensa', count: pressPend, html: pressReleasePanel },
-                        { id: 'b2b', label: '🛃 Aduana, I+D y Marca', count: b2bPend, html: dashPanel }
+                        { id: 'aesa', iconKey: 'rocket', label: 'AESA', count: aesaPend, html: launchLicensePanel },
+                        { id: 'flights', iconKey: 'compass', label: 'Vuelos', count: flightsPend, html: flightVerifPanel },
+                        { id: 'mkt', iconKey: 'megaphone', label: 'Marketing', count: mktPend, html: mktActionPanel },
+                        { id: 'press', iconKey: 'newspaper', label: 'Prensa', count: pressPend, html: pressReleasePanel },
+                        { id: 'b2b', iconKey: 'shield-alert', label: 'Aduana, I+D y Marca', count: b2bPend, html: dashPanel }
                     ];
 
                     const pillsHtml = `
                     <div class="terminal-border bg-mars-card/90 p-3 mb-4 flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible items-center gap-2">
                         <button type="button" onclick="ui.dashFilter='PENDING'; ui.render();" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded border transition-all flex items-center gap-1.5 ${activeDashFilter === 'PENDING' ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
-                            <span>⚡ Solo pendientes</span>
+                            <span class="inline-flex items-center gap-1">${docIco('zap', 'w-4 h-4')}<span>Solo pendientes</span></span>
                             <span class="px-1.5 py-0.5 rounded text-[10px] font-mono ${totalDashPend > 0 ? 'bg-black text-amber-300' : 'bg-emerald-950 text-emerald-300'}">${totalDashPend}</span>
                         </button>
-                        <button type="button" onclick="ui.dashFilter='ALL'; ui.render();" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 text-xs font-bold uppercase rounded border transition-all ${activeDashFilter === 'ALL' ? 'bg-amber-400 text-black border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
-                            📋 Ver todos (5)
+                        <button type="button" onclick="ui.dashFilter='ALL'; ui.render();" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 text-xs font-bold uppercase rounded border transition-all inline-flex items-center gap-1.5 ${activeDashFilter === 'ALL' ? 'bg-amber-400 text-black border-amber-400' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
+                            ${docIco('clipboard-list', 'w-4 h-4')}<span>Ver todos (5)</span>
                         </button>
                         <span class="hidden sm:inline-block h-6 w-px bg-slate-700 mx-1"></span>
                         ${dashBlocks.map(b => {
                             const isSel = activeDashFilter === b.id;
                             return `<button type="button" onclick="ui.dashFilter='${b.id}'; ui.render();" class="shrink-0 whitespace-nowrap min-h-[44px] px-2.5 py-1.5 text-[11px] font-bold uppercase rounded border transition-all flex items-center gap-1.5 ${isSel ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-950 text-slate-300 border-slate-700 hover:text-white'}">
-                                <span>${b.label}</span>
+                                <span class="inline-flex items-center gap-1">${docIco(b.iconKey, 'w-4 h-4')}<span>${b.label}</span></span>
                                 ${b.count > 0 ? `<span class="${isSel ? 'bg-black text-amber-300' : 'bg-amber-400 text-black'} px-1.5 py-0.5 rounded text-[10px] font-mono font-black">${b.count}</span>` : `<span class="${isSel ? 'text-black/75' : 'text-slate-400'} font-mono text-[10px]">0</span>`}
                             </button>`;
                         }).join('')}
