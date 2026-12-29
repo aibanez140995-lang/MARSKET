@@ -129,7 +129,9 @@ test('B1-2: getStudentNextStep asigna anclas exactas CEO/Finanzas y viewFinance 
     fin.ui.current = 'finance';
     const compactCompass = fin.ui.renderNextStepCompass(fin.co);
     assert.equal(compactCompass.includes('↓ Ir a la tarea'), true);
-    assert.equal(compactCompass.includes('💡'), true, 'En alreadyThere la brújula mantiene visible el tip de 1 línea');
+    assert.equal(compactCompass.includes('<svg '), true, 'En alreadyThere la brújula mantiene visible el icono SVG del tip');
+    assert.equal(compactCompass.includes(finStep.tip), true, 'En alreadyThere la brújula mantiene visible el tip de 1 línea');
+    assert.equal(compactCompass.includes('💡'), false, 'La brújula ya no debe usar emoji 💡');
 });
 
 test('B1-3: RETURNED_BY_TEACHER en hoja_taller_fyq enciende badge-workshop y no duplica badge-deliverables', () => {

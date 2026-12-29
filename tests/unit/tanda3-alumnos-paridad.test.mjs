@@ -568,7 +568,9 @@ test('T3-07b: Micro-recordatorios prácticos (tip) en Hoy te toca y maquetación
     assert.equal(typeof step.tip, 'string');
     assert.equal(step.tip.length > 10, true);
     const compassHtml = ui.renderNextStepCompass(co);
-    assert.equal(compassHtml.includes('💡 '), true);
+    assert.equal(compassHtml.includes('<svg '), true);
+    assert.equal(compassHtml.includes(step.tip), true);
+    assert.equal(compassHtml.includes('💡'), false);
 
     const uiCoreSrc = read('js/ui-core.js');
     assert.equal(uiCoreSrc.includes('flex flex-col sm:flex-row items-start gap-1.5 sm:gap-2.5'), true);

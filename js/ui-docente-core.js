@@ -605,7 +605,7 @@ Object.assign(ui, {
                         <button type="button" role="menuitem"
                             onclick="ui.navigateAdmin('contracts')"
                             class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center justify-between gap-2 transition-colors ${currentTab === 'contracts' ? 'bg-mars-cyan text-black' : 'text-slate-200 hover:bg-slate-800'}">
-                            <span class="inline-flex items-center gap-2">${docIco('handshake')}<span>Retos y Contratos (Consulta)</span></span>
+                            <span class="inline-flex items-center gap-2">${docIco('file-signature')}<span>Retos y Contratos (Consulta)</span></span>
                         </button>
                         <button type="button" role="menuitem"
                             onclick="ui.teacherMoreMenuOpen = false; ui.render(); ui.modalQuickCompanyLookup();"
@@ -663,7 +663,7 @@ Object.assign(ui, {
                         { id: 'peer_eval', iconKey: 'traffic-light', label: ['I', 'II', 'III', 'IV'].includes(String(state.data?.config?.peerEvalPhase || 'OFF').toUpperCase()) ? `Coevaluación (F-${String(state.data.config.peerEvalPhase).toUpperCase()})` : 'Coevaluación', badge: 0, tone: 'cyan' },
                         { id: 'startups', iconKey: 'key', label: 'Startups y PINs', badge: pendingAuxAll, tone: 'success' },
                         { id: 'finance_admin', iconKey: 'coins', label: 'Finanzas', badge: criticalBalanceCount, tone: 'error', badgeTitle: 'Startups con saldo crítico (< 300 €v)' },
-                        { id: 'contracts', iconKey: 'handshake', label: 'Contratos y Ventanas', badge: 0, tone: 'neutral' },
+                        { id: 'contracts', iconKey: 'file-signature', label: 'Contratos y Ventanas', badge: 0, tone: 'neutral' },
                         { id: 'sanctions', iconKey: 'scale', label: 'Sanciones AEE', badge: pendingSanctionWithdrawals > 0 ? pendingSanctionWithdrawals : activeSanctionsCount, tone: pendingSanctionWithdrawals > 0 ? 'error' : 'warning' },
                         { id: 'dossier', iconKey: 'folder', label: 'Inspeccionar Dossiers', badge: 0, tone: 'neutral' }
                     ]
@@ -957,15 +957,15 @@ Object.assign(ui, {
                         } else {
                             blocksHtml = `
                             <div class="terminal-border bg-mars-card p-6 text-center space-y-3 border-t-4 border-t-emerald-400">
-                                <div class="text-2xl">✅</div>
+                                <div class="flex justify-center text-emerald-300">${docIco('check-circle', 'w-6 h-6')}</div>
                                 <h3 class="font-orbitron text-emerald-300 text-sm uppercase font-bold">Todo al día en Validaciones y Aduana</h3>
                                 <p class="text-xs text-slate-300">No hay licencias AESA, vuelos, solicitudes I+D, marketing, publicaciones de Lengua ni compraventas B2B pendientes en este filtro.</p>
                                 <div class="flex flex-wrap justify-center gap-2">
-                                    <button type="button" onclick="ui.dashFilter='ALL'; ui.render();" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">
-                                        📋 Ver todos los paneles igualmente
+                                    <button type="button" onclick="ui.dashFilter='ALL'; ui.render();" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors inline-flex items-center justify-center gap-1.5">
+                                        ${docIco('clipboard-list', 'w-4 h-4')}<span>Ver todos los paneles igualmente</span>
                                     </button>
-                                    <button type="button" onclick="ui.dashFilter='b2b'; ui.render();" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-mars-magenta text-red-300 hover:bg-mars-magenta hover:text-white text-xs font-bold uppercase rounded transition-colors">
-                                        🛡️ Directorio de Marca e Históricos
+                                    <button type="button" onclick="ui.dashFilter='b2b'; ui.render();" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-mars-magenta text-red-300 hover:bg-mars-magenta hover:text-white text-xs font-bold uppercase rounded transition-colors inline-flex items-center justify-center gap-1.5">
+                                        ${docIco('shield-alert', 'w-4 h-4')}<span>Directorio de Marca e Históricos</span>
                                     </button>
                                 </div>
                             </div>`;
@@ -977,11 +977,11 @@ Object.assign(ui, {
                         } else {
                             blocksHtml = `
                             <div class="terminal-border bg-mars-card p-6 text-center space-y-3 border-t-4 border-t-emerald-400">
-                                <div class="text-2xl">✅</div>
+                                <div class="flex justify-center text-emerald-300">${docIco('check-circle', 'w-6 h-6')}</div>
                                 <h3 class="font-orbitron text-emerald-300 text-sm uppercase font-bold">Sin pendientes en ${this.escapeHTML(chosen ? chosen.label : 'esta sección')}</h3>
                                 <p class="text-xs text-slate-300">No hay elementos que requieran validación en este bloque para el filtro de clase actual.</p>
-                                <button type="button" onclick="ui.dashFilter='PENDING'; ui.render();" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">
-                                    ⚡ Volver a Solo pendientes
+                                <button type="button" onclick="ui.dashFilter='PENDING'; ui.render();" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors inline-flex items-center justify-center gap-1.5">
+                                    ${docIco('zap', 'w-4 h-4')}<span>Volver a Solo pendientes</span>
                                 </button>
                             </div>`;
                         }
@@ -1055,21 +1055,22 @@ Object.assign(ui, {
         const press = Number(s.pendingPressReleases || 0);
         const b2b = Number(s.pendingB2B || 0) + Number(s.pendingBrands || 0) + Number(s.pendingNameChanges || 0) + Number(s.pendingIncidents || 0) + Number(s.pendingAux || 0) + Number(s.pendingCustom || 0);
 
+        const hIco = (k, c = 'w-4 h-4') => (typeof marsIcon === 'function' ? marsIcon(k, c) : '');
         return `
         <div class="space-y-4">
             <div class="terminal-border bg-mars-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                    <h3 class="font-orbitron text-sm sm:text-base font-black text-mars-cyan uppercase tracking-wider">🏠 Resumen de Coordinación · Hoy</h3>
+                    <h3 class="font-orbitron text-sm sm:text-base font-black text-mars-cyan uppercase tracking-wider inline-flex items-center gap-2">${hIco('home', 'w-4 h-4')}<span>Resumen de Coordinación · Hoy</span></h3>
                     <p class="text-xs text-slate-300 mt-0.5">Vista rápida para actuar sin ruido · Filtro activo: <strong class="text-mars-yellow">${this.escapeHTML(clsLabel)}</strong></p>
                 </div>
-                <button type="button" onclick="ui.modalPhaseDeliverablesReport()" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/50 hover:border-mars-cyan text-xs font-bold text-mars-cyan hover:text-white rounded-sm shrink-0">📄 Informe de Fase</button>
+                <button type="button" onclick="ui.modalPhaseDeliverablesReport()" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/50 hover:border-mars-cyan text-xs font-bold text-mars-cyan hover:text-white rounded-sm shrink-0 inline-flex items-center justify-center gap-1.5">${hIco('file-text', 'w-4 h-4')}<span>Informe de Fase</span></button>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="terminal-border bg-mars-card p-4 flex flex-col justify-between gap-3">
                     <div>
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-orbitron text-xs font-bold uppercase text-slate-200">🛃 Trámites y Validaciones</span>
+                            <span class="font-orbitron text-xs font-bold uppercase text-slate-200 inline-flex items-center gap-1.5">${hIco('shield-alert', 'w-4 h-4 text-mars-cyan')}<span>Trámites y Validaciones</span></span>
                             <span class="px-2 py-0.5 rounded-full text-xs font-mono font-black ${customsPend > 0 ? 'bg-amber-400 text-black' : 'bg-emerald-950 text-emerald-300 border border-emerald-500/40'}">${customsPend > 0 ? customsPend : 'Al día'}</span>
                         </div>
                         <p class="text-xs text-slate-300 mt-2 leading-relaxed">
@@ -1086,7 +1087,7 @@ Object.assign(ui, {
                 <div class="terminal-border bg-mars-card p-4 flex flex-col justify-between gap-3">
                     <div>
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-orbitron text-xs font-bold uppercase text-slate-200">📝 Evaluación y Actas</span>
+                            <span class="font-orbitron text-xs font-bold uppercase text-slate-200 inline-flex items-center gap-1.5">${hIco('file-edit', 'w-4 h-4 text-mars-green')}<span>Evaluación y Actas</span></span>
                             <span class="px-2 py-0.5 rounded-full text-xs font-mono font-black bg-mars-green text-black">${deliveredCount}</span>
                         </div>
                         <p class="text-xs text-slate-300 mt-2 leading-relaxed">
@@ -1101,19 +1102,19 @@ Object.assign(ui, {
                 <div class="terminal-border bg-mars-card p-4 flex flex-col justify-between gap-3">
                     <div>
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-orbitron text-xs font-bold uppercase text-slate-200">💬 Buzón y Avisos HR</span>
+                            <span class="font-orbitron text-xs font-bold uppercase text-slate-200 inline-flex items-center gap-1.5">${hIco('inbox', 'w-4 h-4 text-mars-yellow')}<span>Buzón y Avisos HR</span></span>
                             <span class="px-2 py-0.5 rounded-full text-xs font-mono font-black ${(suggsCount + hrCount) > 0 ? 'bg-mars-magenta text-white' : 'bg-slate-800 text-slate-300'}">${suggsCount + hrCount}</span>
                         </div>
                         <p class="text-xs text-slate-300 mt-2 leading-relaxed">
-                            💡 <strong>${suggsCount}</strong> consulta(s) en Buzón · 🕊️ <strong>${hrCount}</strong> aviso(s) confidenciales HR.
+                            <strong>${suggsCount}</strong> consulta(s) en Buzón · <strong>${hrCount}</strong> aviso(s) confidenciales HR.
                         </p>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                        <button type="button" onclick="ui.selectCoordTab('inbox')" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-mars-border hover:border-mars-cyan text-slate-200 hover:text-white font-bold text-xs uppercase rounded-sm transition-colors">
-                            💡 Buzón (${suggsCount})
+                        <button type="button" onclick="ui.selectCoordTab('inbox')" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-mars-border hover:border-mars-cyan text-slate-200 hover:text-white font-bold text-xs uppercase rounded-sm transition-colors inline-flex items-center justify-center gap-1.5">
+                            ${hIco('inbox', 'w-4 h-4')}<span>Buzón (${suggsCount})</span>
                         </button>
-                        <button type="button" onclick="ui.selectCoordTab('hr')" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-mars-border hover:border-mars-magenta text-slate-200 hover:text-white font-bold text-xs uppercase rounded-sm transition-colors">
-                            🕊️ Avisos HR (${hrCount})
+                        <button type="button" onclick="ui.selectCoordTab('hr')" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-mars-border hover:border-mars-magenta text-slate-200 hover:text-white font-bold text-xs uppercase rounded-sm transition-colors inline-flex items-center justify-center gap-1.5">
+                            ${hIco('heart-handshake', 'w-4 h-4')}<span>Avisos HR (${hrCount})</span>
                         </button>
                     </div>
                 </div>
@@ -1121,17 +1122,17 @@ Object.assign(ui, {
                 <div class="terminal-border bg-mars-card p-4 flex flex-col justify-between gap-3">
                     <div>
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-orbitron text-xs font-bold uppercase text-slate-200">🏢 Salud del Aula y Gamificación</span>
+                            <span class="font-orbitron text-xs font-bold uppercase text-slate-200 inline-flex items-center gap-1.5">${hIco('building', 'w-4 h-4 text-cyan-300')}<span>Salud del Aula y Gamificación</span></span>
                             <span class="px-2 py-0.5 rounded-full text-xs font-mono font-black ${critBal > 0 ? 'bg-mars-magenta text-white' : 'bg-slate-800 text-slate-300'}">${critBal} &lt;300€v</span>
                         </div>
                         <p class="text-xs text-slate-300 mt-2 leading-relaxed">
-                            💸 <strong>${critBal}</strong> saldo crítico · 🧩 <strong>${auxCount}</strong> sol. auxiliar · ⚖️ <strong>${sanctReq}</strong> sol. sanción.
+                            <strong>${critBal}</strong> saldo crítico · <strong>${auxCount}</strong> sol. auxiliar · <strong>${sanctReq}</strong> sol. sanción.
                         </p>
                     </div>
                     <div class="grid grid-cols-3 gap-2">
-                        <button type="button" onclick="ui.selectCoordTab('finance_admin')" class="min-h-[44px] px-2 py-2 bg-slate-900 border border-mars-border hover:border-mars-cyan text-slate-200 hover:text-white font-bold text-[11px] uppercase rounded-sm transition-colors">💰 Finanzas</button>
-                        <button type="button" onclick="ui.selectCoordTab('startups')" class="min-h-[44px] px-2 py-2 bg-slate-900 border border-mars-border hover:border-mars-cyan text-slate-200 hover:text-white font-bold text-[11px] uppercase rounded-sm transition-colors">🔑 PINs</button>
-                        <button type="button" onclick="ui.selectCoordTab('gamif_league')" class="min-h-[44px] px-2 py-2 bg-slate-900 border border-mars-border hover:border-mars-cyan text-slate-200 hover:text-white font-bold text-[11px] uppercase rounded-sm transition-colors">🎮 Gamif.</button>
+                        <button type="button" onclick="ui.selectCoordTab('finance_admin')" class="min-h-[44px] px-1.5 sm:px-2 py-1.5 sm:py-2 bg-slate-900 border border-mars-border hover:border-mars-cyan text-slate-200 hover:text-white font-bold text-[11px] uppercase rounded-sm transition-colors inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1">${hIco('coins', 'w-4 h-4')}<span>Finanzas</span></button>
+                        <button type="button" onclick="ui.selectCoordTab('startups')" class="min-h-[44px] px-1.5 sm:px-2 py-1.5 sm:py-2 bg-slate-900 border border-mars-border hover:border-mars-cyan text-slate-200 hover:text-white font-bold text-[11px] uppercase rounded-sm transition-colors inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1">${hIco('key', 'w-4 h-4')}<span>PINs</span></button>
+                        <button type="button" onclick="ui.selectCoordTab('gamif_league')" class="min-h-[44px] px-1.5 sm:px-2 py-1.5 sm:py-2 bg-slate-900 border border-mars-border hover:border-mars-cyan text-slate-200 hover:text-white font-bold text-[11px] uppercase rounded-sm transition-colors inline-flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1">${hIco('gamepad', 'w-4 h-4')}<span>Gamif.</span></button>
                     </div>
                 </div>
             </div>

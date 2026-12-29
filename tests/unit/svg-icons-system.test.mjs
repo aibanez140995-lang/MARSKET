@@ -198,3 +198,137 @@ test('Sub-pestañas de Ingeniería, Finanzas, Bolsa, Gobernanza y navegación do
     const gov = read('js/ui-empresa-gov-brand.js');
     assert.ok(gov.includes("marsIcon('vote'") && gov.includes("marsIcon('clipboard-list'") && gov.includes("marsIcon('shield-check'"), 'Gobernanza sub-tabs deben usar SVG');
 });
+
+test('Bloque 1: file-signature en Contratos (handshake en Auxiliar), updateBadges HUD docente SVG y modales de vuelo', () => {
+    const ctx = createMarsketContext();
+    for (const k of ['file-signature', 'inbox', 'save', 'ruler', 'map', 'tag', 'file-text', 'check-circle']) {
+        assert.ok(Object.prototype.hasOwnProperty.call(ctx.MARSKET_ICONS, k), `Falta icono "${k}" en MARSKET_ICONS`);
+    }
+
+    // Auxiliar sigue usando handshake
+    const auxSvg = ctx.marsRoleIcon('AUXILIAR', 'w-4 h-4');
+    assert.ok(auxSvg.includes(ctx.MARSKET_ICONS.handshake), 'AUXILIAR debe mantener el icono handshake');
+
+    // Contratos usa file-signature en auth.buildNav
+    const navEl = { innerHTML: '', children: [] };
+    const popEl = { innerHTML: '', classList: { add() {}, remove() {}, toggle() {} } };
+    const origGet = ctx.document.getElementById;
+    ctx.document.getElementById = (id) => {
+        if (id === 'nav-container') return navEl;
+        if (id === 'student-nav-more-popover') return popEl;
+        return origGet(id);
+    };
+    ctx.state.user = { admin: false, coId: 'co1', role: 'CEO', isVip: false, isStockGuest: false };
+    ctx.state.data = { companies: { co1: { name: 'Alpha', classGroup: 'A' } }, config: {} };
+    ctx.auth.buildNav(false);
+    assert.ok(navEl.innerHTML.includes(ctx.MARSKET_ICONS['file-signature']), 'La pestaña Contratos debe usar file-signature');
+
+    // HUD docente updateBadges() sin emojis en #hud-btn-suggs
+    const suggBtn = { innerHTML: '', className: '', title: '' };
+    const tabInbox = { innerText: '', classList: { add() {}, remove() {} } };
+    ctx.document.getElementById = (id) => {
+        if (id === 'hud-btn-suggs') return suggBtn;
+        if (id === 'tab-badge-inbox') return tabInbox;
+        return null;
+    };
+    ctx.state.data.suggestionsToAlex = [{ id: 's1', status: 'PENDIENTE' }];
+
+    ctx.state.user = { admin: true, role: 'COORD_FYQ', isVip: false, isStockGuest: false };
+    ctx.ui.updateBadges();
+    assert.ok(suggBtn.innerHTML.includes('<svg '), 'COORD Buzón con pendientes debe usar SVG');
+    assert.equal(suggBtn.innerHTML.includes('📬'), false, 'COORD Buzón no debe usar emoji 📬');
+
+    ctx.state.data.suggestionsToAlex = [];
+    ctx.ui.updateBadges();
+    assert.ok(suggBtn.innerHTML.includes('<svg '), 'COORD Buzón vacío debe usar SVG');
+    assert.equal(suggBtn.innerHTML.includes('📬'), false, 'COORD Buzón vacío no debe usar emoji 📬');
+
+    ctx.state.user = { admin: true, role: 'FYQ', isVip: false, isStockGuest: false };
+    ctx.ui.updateBadges();
+    assert.ok(suggBtn.innerHTML.includes('<svg '), 'Docente Sugerir debe usar SVG');
+    assert.equal(suggBtn.innerHTML.includes('💡'), false, 'Docente Sugerir no debe usar emoji 💡');
+
+    ctx.document.getElementById = origGet;
+
+    // Modales de vuelo usan items-end y marsIcon
+    const tech = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-tech.js'), 'utf8');
+    assert.ok(tech.includes('grid-cols-1 sm:grid-cols-3 gap-2.5 items-end'), 'Modal registro vuelo debe alinear 3 columnas con items-end');
+    assert.ok(tech.includes('grid-cols-1 sm:grid-cols-2 gap-3 items-end'), 'Modal edición vuelo debe alinear columnas con items-end');
+    assert.ok(tech.includes("fIco('zap'") && tech.includes("fIco('ruler'") && tech.includes("fIco('rocket'") && tech.includes("fIco('save'"), 'Modales de vuelo deben usar iconos SVG vía marsIcon');
+
+    // ui-docente-core usa file-signature en Contratos
+    const docCore = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-docente-core.js'), 'utf8');
+    assert.ok(docCore.includes("docIco('file-signature')"), 'Menú docente debe usar file-signature para Contratos');
+    assert.ok(docCore.includes("iconKey: 'file-signature'"), 'Sidebar Coordinación debe usar file-signature para Contratos');
+});
+
+test('Bloque 2: Brújula, Inicio (6 roles), Banner Tu Misión, Resumen Hoy y Carta Oficial usan SVG', () => {
+    const ctx = createMarsketContext();
+    const { ui, state, MARSKET_ICONS } = ctx;
+    const co = { id: 'co1', name: 'Alpha', classGroup: 'A', balance: 500, deliverables: {}, orders: [], flightTests: [], contracts: {} };
+    state.data = { companies: { co1: co }, config: { phaseSchedule: { I: { start: '2026-09-01', end: '2027-06-30' } } }, b2bMarket: [] };
+
+    // 1. Brújula sin emojis 🎯 / ⏳ / 💡
+    state.user = { admin: false, coId: 'co1', role: 'CEO', isVip: false, isStockGuest: false };
+    ui.current = 'home';
+    ui.getStudentNextStep = () => ({
+        isWaitingTurn: false,
+        missionLabel: 'Entregable',
+        missionValue: 'Subir presupuesto',
+        tip: 'Revisa permisos Drive',
+        directActionView: 'role_deliverables',
+        directActionLabel: 'Ir ahora →'
+    });
+    const compassHtml = ui.renderNextStepCompass(co);
+    assert.ok(compassHtml.includes('<svg '), 'renderNextStepCompass debe renderizar SVG');
+    assert.ok(compassHtml.includes(MARSKET_ICONS.compass), 'renderNextStepCompass debe usar icono compass');
+    assert.ok(compassHtml.includes(MARSKET_ICONS.lightbulb), 'renderNextStepCompass debe usar icono lightbulb en tip');
+    for (const e of ['🎯', '⏳', '💡']) {
+        assert.equal(compassHtml.includes(e), false, `renderNextStepCompass no debe contener emoji ${e}`);
+    }
+
+    // 2. getStudentHomeTools devuelve iconKey válido para los 6 roles
+    for (const role of ['CEO', 'TECNICO', 'FINANZAS', 'MARKETING', 'OPERACIONES_IA', 'AUXILIAR']) {
+        state.user.role = role;
+        const tools = ui.getStudentHomeTools(co, role);
+        assert.ok(tools.length > 0, `getStudentHomeTools debe devolver herramientas para ${role}`);
+        for (const t of tools) {
+            assert.ok(t.iconKey && Object.prototype.hasOwnProperty.call(MARSKET_ICONS, t.iconKey), `Rol ${role}, herramienta ${t.id} debe tener iconKey válido en MARSKET_ICONS (actual: ${t.iconKey})`);
+        }
+    }
+
+    // 3. Banner Tu Misión (fuente) sin emojis de chip de cuenta atrás ni cabecera
+    const empCore = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-core.js'), 'utf8');
+    assert.ok(empCore.includes("bIco('clock', 'w-4 h-4')"), 'Banner Tu Misión debe usar SVG clock');
+    assert.ok(empCore.includes("bIco('alert-triangle', 'w-4 h-4')"), 'Banner Tu Misión debe usar SVG alert-triangle');
+    assert.ok(empCore.includes("bIco('check', 'w-4 h-4')"), 'Banner Tu Misión debe usar SVG check');
+    assert.ok(empCore.includes("bIco('map', 'w-4 h-4')"), 'Banner Tu Misión debe usar SVG map');
+    for (const e of ['⏱️ Cierre en', '🚨 ¡Último', '⌛ Plazo vencido']) {
+        assert.equal(empCore.includes(e), false, `Banner Tu Misión no debe contener ${e}`);
+    }
+
+    // 4. renderAdminHome y estados vacíos de dashBlocks sin emojis sustituidos
+    const adminHomeHtml = ui.renderAdminHome({ activeStats: {}, customsPendingCount: 0, deliveredCount: 2, activeSuggsCount: 1, pendingHrAll: 0, pendingAuxAll: 0, criticalBalanceCount: 0, pendingSanctionWithdrawals: 0 });
+    assert.ok(adminHomeHtml.includes('<svg '), 'renderAdminHome debe renderizar SVG');
+    for (const e of ['🏠', '📄', '🛃', '📝', '💬', '💡', '🕊️', '🏢', '💸', '🧩', '⚖️', '💰', '🔑', '🎮']) {
+        assert.equal(adminHomeHtml.includes(e), false, `renderAdminHome no debe contener emoji ${e}`);
+    }
+
+    // 5. openCompanyCardModal usa SVG en botones de pie
+    const uiCore = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-core.js'), 'utf8');
+    assert.ok(uiCore.includes("mIco('refresh', 'w-4 h-4')"), 'Carta Oficial debe usar SVG refresh');
+    assert.ok(uiCore.includes("mIco('search', 'w-4 h-4')"), 'Carta Oficial debe usar SVG search');
+    assert.ok(uiCore.includes("mIco('bar-chart', 'w-4 h-4')"), 'Carta Oficial debe usar SVG bar-chart');
+    assert.ok(uiCore.includes("mIco('file-text', 'w-4 h-4')"), 'Carta Oficial debe usar SVG file-text');
+    assert.ok(uiCore.includes("sm:whitespace-nowrap leading-tight text-center"), 'Carta Oficial debe evitar desborde en 360px con sm:whitespace-nowrap');
+
+    // 6. Regresiones Goldfish (mt-0.5 en marsIcon, group-hover compilado, 360px renderAdminHome y previewFlightEfficiency)
+    const bulbSvg = ctx.marsIcon('lightbulb', 'w-4 h-4 text-amber-300 mt-0.5');
+    assert.ok(bulbSvg.includes('mt-0.5') && !bulbSvg.includes('mt-05'), 'marsIcon debe preservar el punto decimal en mt-0.5');
+    assert.equal(empCore.includes('group-hover:text-white'), false, 'ui-empresa-core no debe usar group-hover:text-white (no compilada)');
+    const docCore = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-docente-core.js'), 'utf8');
+    assert.ok(docCore.includes('flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1'), 'renderAdminHome grid-cols-3 debe apilar icono/texto en móvil 360px');
+    const techJs = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-tech.js'), 'utf8');
+    assert.ok(techJs.includes("pIco('zap', 'w-4 h-4 text-mars-cyan')"), 'previewFlightEfficiency debe mantener icono SVG zap');
+    assert.equal(techJs.includes('⚡ Pre-cálculo en vivo:'), false, 'previewFlightEfficiency no debe revertir #ft-live-preview a emoji');
+});

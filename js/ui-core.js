@@ -5650,17 +5650,18 @@ const ui = {
         if (step.directActionView === 'role_deliverables' && step.phase) navOptsParts.push(`phase: '${this.escapeJsArg(step.phase)}'`);
         if (step.anchorId) navOptsParts.push(`anchorId: '${this.escapeJsArg(step.anchorId)}'`);
         const navOptsArg = navOptsParts.length > 0 ? `, { ${navOptsParts.join(', ')} }` : '';
+        const cIco = (k, c = 'w-4 h-4') => (typeof marsIcon === 'function' ? marsIcon(k, c) : '');
         const plainMissionTitle = String(step.missionLabel + ': ' + step.missionValue).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
         if (alreadyThere) {
             return `
         <div id="student-next-step-compass" class="bg-slate-950/95 border ${step.isWaitingTurn ? 'border-slate-700' : 'border-mars-cyan/35'} px-2.5 py-1.5 mb-2.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 rounded-sm">
             <div class="flex flex-col gap-0.5 min-w-0 flex-1 font-sans text-xs">
                 <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                    <span class="shrink-0 font-mono font-black ${step.isWaitingTurn ? 'text-slate-300' : 'text-mars-cyan'} uppercase">${step.isWaitingTurn ? '⏳' : '🎯'}</span>
+                    <span class="shrink-0 inline-flex items-center gap-1 font-mono font-black ${step.isWaitingTurn ? 'text-slate-300' : 'text-mars-cyan'} uppercase">${cIco(step.isWaitingTurn ? 'clock' : 'compass', 'w-4 h-4')}</span>
                     <span class="text-slate-100 font-semibold break-words sm:truncate min-w-0" title="${this.escapeAttr(plainMissionTitle)}">${step.missionValue}</span>
                     ${step.dlBadge ? `<span class="inline-block px-1.5 py-0.5 font-mono font-bold uppercase text-xs shrink-0 ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : ''}
                 </div>
-                ${step.tip ? `<div class="text-[11px] text-amber-200/90 leading-snug break-words">💡 ${this.escapeHTML(step.tip)}</div>` : ''}
+                ${step.tip ? `<div class="inline-flex items-start gap-1.5 text-[11px] text-amber-200/90 leading-snug break-words">${cIco('lightbulb', 'w-4 h-4 text-amber-300')}<span>${this.escapeHTML(step.tip)}</span></div>` : ''}
             </div>
             <button type="button" onclick="ui.handleCompassHereAction('${this.escapeJsArg(step.directActionView)}', '${this.escapeJsArg(step.anchorId || '')}')" class="w-full sm:w-auto shrink-0 justify-center min-h-[44px] px-3 py-1 bg-mars-green/15 border border-mars-green/60 text-mars-green hover:bg-mars-green hover:text-black font-mono font-bold text-xs uppercase rounded-sm transition-colors whitespace-nowrap">↓ Ir a la tarea</button>
         </div>`;
@@ -5669,11 +5670,11 @@ const ui = {
         <div id="student-next-step-compass" class="bg-slate-950/95 border ${step.isWaitingTurn ? 'border-slate-700' : 'border-mars-cyan/40 shadow-[0_0_10px_rgba(0,240,255,0.08)]'} px-3 py-1.5 mb-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 rounded-sm">
             <div class="flex flex-col gap-0.5 min-w-0 flex-1 font-sans">
                 <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                    <span class="shrink-0 font-mono font-black ${step.isWaitingTurn ? 'text-slate-300' : 'text-mars-cyan'} uppercase">${step.isWaitingTurn ? '⏳ En espera:' : '🎯 Hoy te toca:'}</span>
+                    <span class="shrink-0 inline-flex items-center gap-1 font-mono font-black ${step.isWaitingTurn ? 'text-slate-300' : 'text-mars-cyan'} uppercase">${cIco(step.isWaitingTurn ? 'clock' : 'compass', 'w-4 h-4')}<span>${step.isWaitingTurn ? 'En espera:' : 'Hoy te toca:'}</span></span>
                     <span class="text-slate-100 font-semibold break-words sm:truncate max-w-full" title="${this.escapeAttr(plainMissionTitle)}">${step.missionValue}</span>
                     ${step.dlBadge ? `<span class="px-1.5 py-0.5 font-mono font-bold uppercase text-xs shrink-0 inline-block ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : ''}
                 </div>
-                ${step.tip ? `<div class="text-[11px] text-amber-200/90 leading-snug break-words">💡 ${this.escapeHTML(step.tip)}</div>` : ''}
+                ${step.tip ? `<div class="inline-flex items-start gap-1.5 text-[11px] text-amber-200/90 leading-snug break-words">${cIco('lightbulb', 'w-4 h-4 text-amber-300')}<span>${this.escapeHTML(step.tip)}</span></div>` : ''}
             </div>
             <button type="button" onclick="ui.roleDeliverablesScope='${this.escapeJsArg(step.directScope || 'MY_ROLE')}'; ui.navigate('${this.escapeJsArg(step.directActionView)}'${navOptsArg});" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 ${step.isWaitingTurn ? 'bg-slate-800 border border-slate-600 text-slate-100 hover:border-mars-cyan hover:text-mars-cyan' : 'bg-mars-cyan text-black hover:bg-white'} font-mono font-black text-xs uppercase rounded-sm transition-colors">${step.directActionLabel}</button>
         </div>`;
@@ -5704,16 +5705,17 @@ const ui = {
 
             const btnSugg = document.getElementById('hud-btn-suggs');
             if (btnSugg) {
+                const ico = (k, c = 'w-4 h-4') => (typeof marsIcon === 'function' ? marsIcon(k, c) : '');
                 if (isCoord && pendingCount > 0) {
-                    btnSugg.innerHTML = `<span>📬</span><span class="inline-flex items-center gap-1">Buzón <span class="bg-mars-yellow text-black px-1 py-0.5 rounded text-[11px] font-black">${pendingCount}</span></span>`;
+                    btnSugg.innerHTML = `${ico('inbox', 'w-4 h-4')}<span class="inline-flex items-center gap-1">Buzón <span class="bg-mars-yellow text-black px-1 py-0.5 rounded text-[11px] font-black">${pendingCount}</span></span>`;
                     btnSugg.className = 'min-h-[44px] bg-mars-yellow/20 border-2 border-mars-yellow text-mars-yellow px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-black uppercase tracking-wide hover:bg-mars-yellow hover:text-black transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center rounded-sm shadow-[0_0_10px_rgba(255,200,0,0.35)]';
                     btnSugg.title = `${pendingCount} reporte(s) de mejora o bugs pendientes en Buzón`;
                 } else if (isCoord) {
-                    btnSugg.innerHTML = `<span>📬</span><span>Buzón</span>`;
+                    btnSugg.innerHTML = `${ico('inbox', 'w-4 h-4')}<span>Buzón</span>`;
                     btnSugg.className = 'min-h-[44px] bg-slate-900/90 border border-slate-700 hover:border-mars-yellow text-slate-200 hover:text-mars-yellow px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center rounded-sm';
                     btnSugg.title = 'Buzón de Desarrollo y Consultas de Alumnos';
                 } else {
-                    btnSugg.innerHTML = `<span>💡</span><span>Sugerir</span>`;
+                    btnSugg.innerHTML = `${ico('lightbulb', 'w-4 h-4')}<span>Sugerir</span>`;
                     btnSugg.className = 'min-h-[44px] bg-slate-900/90 border border-slate-700 hover:border-mars-yellow text-slate-200 hover:text-mars-yellow px-1.5 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wide transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 text-center rounded-sm';
                 }
             }
@@ -8417,17 +8419,18 @@ const ui = {
             </div>` : ''}
         </div>`;
 
+        const mIco = (k, c = 'w-4 h-4') => (typeof marsIcon === 'function' ? marsIcon(k, c) : '');
         const igeBtnHtml = (isCoordUser && co.cardMetrics?.igeBreakdown)
-            ? `<button type="button" onclick="ui.openIgeBreakdownModal('${this.escapeJsArg(co.id)}')" class="min-h-[44px] whitespace-nowrap px-2 sm:px-3 py-1.5 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-bold uppercase rounded w-full sm:w-auto">🔍 Desglose IGE</button>`
+            ? `<button type="button" onclick="ui.openIgeBreakdownModal('${this.escapeJsArg(co.id)}')" class="min-h-[44px] sm:whitespace-nowrap leading-tight text-center px-1.5 sm:px-3 py-1.5 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-[11px] sm:text-xs font-bold uppercase rounded w-full sm:w-auto inline-flex items-center justify-center gap-1 sm:gap-1.5">${mIco('search', 'w-4 h-4')}<span>Desglose IGE</span></button>`
             : ((!isCoordUser && co.cardMetrics)
-                ? `<button type="button" onclick="ui.openStudentIgeBreakdownModal('${this.escapeJsArg(co.id)}')" class="min-h-[44px] whitespace-nowrap px-2 sm:px-3 py-1.5 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-bold uppercase rounded w-full sm:w-auto">${state.user?.admin ? '📊 Ver IGE' : '📊 Mi IGE'}</button>`
+                ? `<button type="button" onclick="ui.openStudentIgeBreakdownModal('${this.escapeJsArg(co.id)}')" class="min-h-[44px] sm:whitespace-nowrap leading-tight text-center px-1.5 sm:px-3 py-1.5 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-[11px] sm:text-xs font-bold uppercase rounded w-full sm:w-auto inline-flex items-center justify-center gap-1 sm:gap-1.5">${mIco('bar-chart', 'w-4 h-4')}<span>${state.user?.admin ? 'Ver IGE' : 'Mi IGE'}</span></button>`
                 : '');
         const actions = canSeeBack
             ? `<div class="grid grid-cols-2 sm:flex sm:flex-nowrap items-center justify-end gap-2 w-full">
-                   <button type="button" onclick="ui.toggleCompanyCardFlip()" class="min-h-[44px] whitespace-nowrap px-2 sm:px-3 py-1.5 bg-slate-800 border border-slate-600 text-white hover:bg-slate-700 text-xs font-bold uppercase rounded w-full sm:w-auto">🔄 Girar Carta</button>
+                   <button type="button" onclick="ui.toggleCompanyCardFlip()" class="min-h-[44px] sm:whitespace-nowrap leading-tight text-center px-1.5 sm:px-3 py-1.5 bg-slate-800 border border-slate-600 text-white hover:bg-slate-700 text-[11px] sm:text-xs font-bold uppercase rounded w-full sm:w-auto inline-flex items-center justify-center gap-1 sm:gap-1.5">${mIco('refresh', 'w-4 h-4')}<span>Girar Carta</span></button>
                    ${igeBtnHtml}
-                   <button type="button" onclick="ui.exportCompanyCardPDF('${this.escapeJsArg(co.id)}')" class="min-h-[44px] whitespace-nowrap px-2 sm:px-3 py-1.5 bg-mars-cyan text-black hover:bg-white text-xs font-black uppercase rounded w-full sm:w-auto">📄 Descargar PDF</button>
-                   <button type="button" onclick="ui.closeModal()" class="min-h-[44px] whitespace-nowrap px-3 sm:px-4 py-1.5 bg-slate-800 border border-slate-600 text-white hover:bg-slate-700 text-xs font-bold uppercase rounded w-full sm:w-auto">Cerrar</button>
+                   <button type="button" onclick="ui.exportCompanyCardPDF('${this.escapeJsArg(co.id)}')" class="min-h-[44px] sm:whitespace-nowrap leading-tight text-center px-1.5 sm:px-3 py-1.5 bg-mars-cyan text-black hover:bg-white text-[11px] sm:text-xs font-black uppercase rounded w-full sm:w-auto inline-flex items-center justify-center gap-1 sm:gap-1.5">${mIco('file-text', 'w-4 h-4')}<span>Descargar PDF</span></button>
+                   <button type="button" onclick="ui.closeModal()" class="min-h-[44px] sm:whitespace-nowrap leading-tight text-center px-2 sm:px-4 py-1.5 bg-slate-800 border border-slate-600 text-white hover:bg-slate-700 text-[11px] sm:text-xs font-bold uppercase rounded w-full sm:w-auto">Cerrar</button>
                </div>`
             : '';
 

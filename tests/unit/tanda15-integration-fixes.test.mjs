@@ -139,7 +139,7 @@ test('15B: textos de docente no-COORD en Carta/IGE, icono SECRET_LOCKED.svg, mod
     assert.match(uiCore, /assets\/medals\/SECRET_LOCKED\.svg/);
 
     // Botón Ver IGE para docentes no-COORD
-    assert.match(uiCore, /state\.user\?\.admin \? '📊 Ver IGE' : '📊 Mi IGE'/);
+    assert.match(uiCore, /state\.user\?\.admin \? 'Ver IGE' : 'Mi IGE'/);
     assert.match(uiCore, /state\.user\?\.admin \? '← Volver a la Carta' : '← Volver a mi Carta'/);
 
     // Ancla ceo-slogan-approval-panel eliminada para no-CEO

@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.87) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.88) ---
 
-const APP_VERSION = "2.1.87";
+const APP_VERSION = "2.1.88";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1986,6 +1986,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.88",
+      date: "2026-12-29",
+      title: "Nuevo icono de Contratos, mejoras en el registro de vuelos y unificación visual de portadas",
+      highlights: [
+        { type: "REGISTRO Y EDICIÓN DE VUELOS", text: "En las ventanas para registrar o editar un vuelo, los tres campos de la mezcla (Bicarbonato, Vinagre y % Ácido) quedan perfectamente alineados y el botón «Usar coste del cohete» ocupa todo el ancho para leerse siempre en una sola línea sin cortarse." },
+        { type: "NUEVO ICONO DE CONTRATOS", text: "Contratos estrena un icono propio de documento con firma en todas las pestañas y menús, diferenciándose claramente del icono del Socio Auxiliar." },
+        { type: "PORTADAS, BRÚJULA Y CARTA UNIFICADAS", text: "La pantalla de Inicio de los 6 puestos, la franja «Hoy te toca», el banner de misión con su cuenta atrás, los botones de la Carta Oficial y el Resumen Hoy de Coordinación usan ahora los mismos iconos vectoriales nítidos y adaptados al móvil." }
+      ]
+    },
     {
       version: "2.1.87",
       date: "2026-12-29",

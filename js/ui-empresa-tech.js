@@ -38,12 +38,13 @@ Object.assign(ui, {
         const co = (typeof state !== 'undefined' && state.user?.coId) ? state.data?.companies?.[state.user.coId] : null;
         const bomFloor = (co && typeof state.calculateBomCost === 'function') ? state.calculateBomCost(co) : 0;
 
+        const pIco = (k, c = 'w-4 h-4') => (typeof marsIcon === 'function' ? marsIcon(k, c) : '');
         let extraBadges = '';
         if (Number.isFinite(na) && na > 0 && Number.isFinite(vin) && vin > 0 && Number.isFinite(conc) && conc > 0 && conc <= 100) {
-            extraBadges += ` <span class="ml-1.5 px-1.5 py-0.5 rounded border text-[10px] bg-slate-900 border-slate-700 text-slate-300">⚗️ Reactivos registrados</span>`;
+            extraBadges += ` <span class="ml-1.5 px-1.5 py-0.5 rounded border text-[10px] bg-slate-900 border-slate-700 text-slate-300 inline-flex items-center gap-1">${pIco('flask', 'w-4 h-4')}<span>Reactivos registrados</span></span>`;
         }
         if (Number.isFinite(h1) && h1 > 0 && Number.isFinite(h2) && h2 > 0) {
-            extraBadges += ` <span class="ml-1.5 px-1.5 py-0.5 rounded border text-[10px] bg-slate-900 border-slate-700 text-slate-300">📐 Mediciones h1/h2 registradas</span>`;
+            extraBadges += ` <span class="ml-1.5 px-1.5 py-0.5 rounded border text-[10px] bg-slate-900 border-slate-700 text-slate-300 inline-flex items-center gap-1">${pIco('ruler', 'w-4 h-4')}<span>Mediciones h1/h2 registradas</span></span>`;
         }
 
         const bomWarn = (!isNaN(c) && c > 0 && bomFloor > 0 && c < bomFloor && !state.user?.admin)
@@ -56,9 +57,9 @@ Object.assign(ui, {
             const unitHint = (h > 0 && h < 100)
                 ? `<span class="block text-[10px] text-amber-300 mt-1">⚠️ ¿Seguro que son ${h} mm (&lt; 10 cm)? Recuerda: 1 metro = 1000 mm (ej. 6,5 m = 6500 mm).</span>`
                 : '';
-            elOut.innerHTML = `⚡ Pre-cálculo en vivo: <strong class="${eCls} font-orbitron">E = ${eVal.toFixed(2)} mm/€v</strong> <span class="text-slate-400">(${h.toFixed(0)} mm / ${c.toFixed(2)} €v)</span>${extraBadges}${bomWarn}${unitHint}`;
+            elOut.innerHTML = `<span class="inline-flex items-center gap-1.5 align-middle">${pIco('zap', 'w-4 h-4 text-mars-cyan')}<span>Pre-cálculo en vivo:</span></span> <strong class="${eCls} font-orbitron">E = ${eVal.toFixed(2)} mm/€v</strong> <span class="text-slate-400">(${h.toFixed(0)} mm / ${c.toFixed(2)} €v)</span>${extraBadges}${bomWarn}${unitHint}`;
         } else {
-            elOut.innerHTML = `⚡ Pre-cálculo en vivo: <span class="text-slate-400">Introduce Coste (&gt; 0) y Altura (mm) para estimar E = H / C</span>${extraBadges}${bomWarn}`;
+            elOut.innerHTML = `<span class="inline-flex items-center gap-1.5 align-middle">${pIco('zap', 'w-4 h-4 text-mars-cyan')}<span>Pre-cálculo en vivo:</span></span> <span class="text-slate-400">Introduce Coste (&gt; 0) y Altura (mm) para estimar E = H / C</span>${extraBadges}${bomWarn}`;
         }
     },
 
@@ -1577,11 +1578,12 @@ Object.assign(ui, {
         ]);
         const dt = this.renderDriveTestBtnHtml ? this.renderDriveTestBtnHtml('ft-video-url', 'ft-video-perm-check') : { btn: '', checkbox: '' };
         const hasPrevFlights = Array.isArray(co.flightTests) && co.flightTests.length > 0;
+        const fIco = (k, c = 'w-4 h-4') => (typeof marsIcon === 'function' ? marsIcon(k, c) : '');
         const html = `
             <div class="space-y-4 text-xs">
                 ${hasPrevFlights ? `
                 <div class="flex justify-end">
-                    <button type="button" onclick="ui.prefillLastFlightTest()" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs rounded transition-colors">⚡ Repetir último vuelo</button>
+                    <button type="button" onclick="ui.prefillLastFlightTest()" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs rounded transition-colors inline-flex items-center gap-1.5">${fIco('zap', 'w-4 h-4')}<span>Repetir último vuelo</span></button>
                 </div>` : ''}
 
                 <div class="space-y-2.5">
@@ -1592,7 +1594,7 @@ Object.assign(ui, {
                             ${bottles.map(b => `<option value="${this.escapeHTML(b)}">${this.escapeHTML(b)}</option>`).join('')}
                         </select>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
                         <div>
                             <label for="ft-nahco3" class="text-xs text-slate-300 uppercase block mb-1">Bicarbonato (g)</label>
                             <input type="text" inputmode="decimal" id="ft-nahco3" oninput="ui.previewFlightEfficiency()" placeholder="Ej: 15,0" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan w-full rounded">
@@ -1602,7 +1604,7 @@ Object.assign(ui, {
                             <input type="number" inputmode="numeric" min="1" step="1" id="ft-vinegar" oninput="ui.previewFlightEfficiency()" placeholder="Ej: 150" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan w-full rounded">
                         </div>
                         <div>
-                            <label for="ft-acid-conc" class="text-xs text-slate-300 uppercase block mb-1">% Ácido del vinagre (ver etiqueta, ej. 5)</label>
+                            <label for="ft-acid-conc" title="Ver etiqueta del vinagre, ej. 5" class="text-xs text-slate-300 uppercase block mb-1">% Ácido vinagre (ej. 5)</label>
                             <input type="text" inputmode="decimal" value="5" id="ft-acid-conc" oninput="ui.previewFlightEfficiency()" placeholder="Ej: 5" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan w-full rounded">
                         </div>
                     </div>
@@ -1610,7 +1612,7 @@ Object.assign(ui, {
 
                 <div class="space-y-2.5 border-t border-slate-800 pt-3">
                     <p class="font-orbitron text-mars-green text-xs font-bold uppercase">2. Altura y coste</p>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
                         <div>
                             <label for="ft-height-mm" class="text-xs text-slate-300 uppercase block mb-1">Altura H (mm)</label>
                             <input type="number" inputmode="numeric" min="1" step="1" id="ft-height-mm" oninput="ui.previewFlightEfficiency()" placeholder="Ej: 5850" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] bg-slate-900 border border-mars-green/60 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-green font-bold w-full rounded">
@@ -1618,13 +1620,13 @@ Object.assign(ui, {
                         <div>
                             <label for="ft-cost" class="text-xs text-slate-300 uppercase block mb-1">Coste (€v) ${currentBomCost > 0 ? `<span class="text-cyan-300">(mín. ${currentBomCost.toFixed(2)})</span>` : ''}</label>
                             <input id="ft-cost" type="text" inputmode="decimal" value="${currentBomCost > 0 ? currentBomCost.toFixed(2) : ''}" oninput="ui.previewFlightEfficiency()" placeholder="Coste (€v)" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-magenta w-full rounded">
-                            ${currentBomCost > 0 ? `<button type="button" onclick="const el=document.getElementById('ft-cost'); if(el){el.value='${currentBomCost.toFixed(2)}'; ui.previewFlightEfficiency();}" class="mt-1.5 min-h-[44px] w-full text-xs font-mono px-2.5 py-1.5 bg-cyan-950/60 border border-mars-cyan/50 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded font-bold transition-colors">⚡ Usar coste cohete (${currentBomCost.toFixed(2)} €v)</button>` : ''}
                         </div>
                     </div>
+                    ${currentBomCost > 0 ? `<button type="button" onclick="const el=document.getElementById('ft-cost'); if(el){el.value='${currentBomCost.toFixed(2)}'; ui.previewFlightEfficiency();}" class="min-h-[44px] w-full text-xs font-mono px-2.5 py-1.5 bg-cyan-950/60 border border-mars-cyan/50 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded font-bold transition-colors inline-flex items-center justify-center gap-1.5">${fIco('zap', 'w-4 h-4')}<span>Usar coste del cohete (${currentBomCost.toFixed(2)} €v)</span></button>` : ''}
                     <p class="text-xs text-slate-400">Solo calcula E = H / C · No descuenta saldo.</p>
                     <details class="bg-slate-950 border border-slate-800 rounded">
                         <summary class="min-h-[44px] px-3 py-2 cursor-pointer flex items-center justify-between text-xs font-mono text-mars-pink-soft hover:text-white select-none">
-                            <span>📐 Mediciones h1 / h2 (opcional)</span>
+                            <span class="inline-flex items-center gap-1.5">${fIco('ruler', 'w-4 h-4')}<span>Mediciones h1 / h2 (opcional)</span></span>
                             <span>▼</span>
                         </summary>
                         <div class="p-3 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1651,10 +1653,10 @@ Object.assign(ui, {
                 </div>
 
                 <div id="ft-live-preview" class="text-xs font-mono text-slate-300 bg-slate-950 border border-slate-800 px-3 py-2.5 rounded">
-                    ⚡ Pre-cálculo en vivo: <span class="text-slate-400">Introduce Coste (&gt; 0) y Altura (mm) para estimar E = H / C</span>
+                    <span class="inline-flex items-center gap-1.5 align-middle">${fIco('zap', 'w-4 h-4 text-mars-cyan')}<span>Pre-cálculo en vivo:</span></span> <span class="text-slate-400">Introduce Coste (&gt; 0) y Altura (mm) para estimar E = H / C</span>
                 </div>
             </div>`;
-        const actions = `<button type="button" id="btn-submit-flight-test" onclick="ui.submitFlightTest()" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors rounded">🚀 Registrar Vuelo</button>`;
+        const actions = `<button type="button" id="btn-submit-flight-test" onclick="ui.submitFlightTest()" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors rounded inline-flex items-center justify-center gap-1.5">${fIco('rocket', 'w-4 h-4')}<span>Registrar Vuelo</span></button>`;
         this.showModal("Registrar Nuevo Vuelo", html, actions);
     },
 
@@ -1715,6 +1717,7 @@ Object.assign(ui, {
         const hMm = !isNaN(Number(f.heightMm)) ? Number(f.heightMm) : (!isNaN(Number(f.heightM)) ? Number(f.heightM) * 1000 : 100);
         const bomFloor = state.calculateBomCost ? state.calculateBomCost(co) : 0;
         const bottleOpts = bottles.includes(curBottle) ? bottles : [curBottle, ...bottles];
+        const fIco = (k, c = 'w-4 h-4') => (typeof marsIcon === 'function' ? marsIcon(k, c) : '');
         const html = `
             <div class="space-y-3 font-sans text-xs">
                 <div>
@@ -1723,7 +1726,7 @@ Object.assign(ui, {
                         ${bottleOpts.map(b => `<option value="${this.escapeHTML(b)}" ${b === curBottle ? 'selected' : ''}>${this.escapeHTML(b)}</option>`).join('')}
                     </select>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                     <div>
                         <label for="edit-ft-nahco3" class="text-slate-300 uppercase font-bold block mb-1">Bicarbonato (g)</label>
                         <input type="text" id="edit-ft-nahco3" inputmode="decimal" value="${naVal}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
@@ -1735,21 +1738,21 @@ Object.assign(ui, {
                     <div>
                         <label for="edit-ft-cost" class="text-slate-300 uppercase font-bold block mb-1">Coste (€v) ${bomFloor > 0 ? `<span class="text-cyan-300">(mín. cohete ${bomFloor.toFixed(2)})</span>` : ''}</label>
                         <input type="text" id="edit-ft-cost" inputmode="decimal" value="${costVal}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" oninput="const w=document.getElementById('edit-ft-cost-warn'); if(w){const v=parseFloat(String(this.value||'').replace(',','.')); w.classList.toggle('hidden', !(${bomFloor > 0 && !state.user?.admin ? 'true' : 'false'} && Number.isFinite(v) && v < ${bomFloor.toFixed(2)}));}" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-magenta">
-                        ${bomFloor > 0 ? `<button type="button" onclick="const el=document.getElementById('edit-ft-cost'); if(el){el.value='${bomFloor.toFixed(2)}'; el.dispatchEvent(new Event('input'));}" class="mt-1.5 min-h-[44px] w-full text-xs font-mono px-2 py-1 bg-cyan-950/60 border border-mars-cyan/50 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded font-bold transition-colors">⚡ Usar coste del cohete (${bomFloor.toFixed(2)} €v)</button>` : ''}
-                        <p id="edit-ft-cost-warn" class="${(bomFloor > 0 && !state.user?.admin && costVal < bomFloor) ? '' : 'hidden '}text-[11px] text-red-300 font-sans mt-1">⛔ No puede ser inferior al coste de tus piezas (${bomFloor.toFixed(2)} €v).</p>
                     </div>
                     <div>
                         <label for="edit-ft-height" class="text-slate-300 uppercase font-bold block mb-1">Altura H (mm)</label>
                         <input type="number" id="edit-ft-height" inputmode="numeric" min="1" step="1" value="${hMm.toFixed(0)}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-green">
                     </div>
                     <div>
-                        <label for="edit-ft-acid-conc" class="text-slate-300 uppercase font-bold block mb-1">% Ácido del vinagre (ver etiqueta, ej. 5)</label>
+                        <label for="edit-ft-acid-conc" title="Ver etiqueta del vinagre, ej. 5" class="text-slate-300 uppercase font-bold block mb-1">% Ácido vinagre (ej. 5)</label>
                         <input type="text" id="edit-ft-acid-conc" inputmode="decimal" value="${Number(f.acidConcPct || 5)}" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan">
                     </div>
                 </div>
+                <p id="edit-ft-cost-warn" class="${(bomFloor > 0 && !state.user?.admin && costVal < bomFloor) ? '' : 'hidden '}text-[11px] text-red-300 font-sans">⛔ No puede ser inferior al coste de tus piezas (${bomFloor.toFixed(2)} €v).</p>
+                ${bomFloor > 0 ? `<button type="button" onclick="const el=document.getElementById('edit-ft-cost'); if(el){el.value='${bomFloor.toFixed(2)}'; el.dispatchEvent(new Event('input'));}" class="min-h-[44px] w-full text-xs font-mono px-2.5 py-1.5 bg-cyan-950/60 border border-mars-cyan/50 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded font-bold transition-colors inline-flex items-center justify-center gap-1.5">${fIco('zap', 'w-4 h-4')}<span>Usar coste del cohete (${bomFloor.toFixed(2)} €v)</span></button>` : ''}
                 <details class="bg-slate-950 border border-slate-800 rounded">
                     <summary class="min-h-[44px] px-3 py-2 cursor-pointer flex items-center justify-between text-xs font-mono text-mars-pink-soft hover:text-white select-none">
-                        <span>📐 Mediciones h1 / h2 (opcional)</span>
+                        <span class="inline-flex items-center gap-1.5">${fIco('ruler', 'w-4 h-4')}<span>Mediciones h1 / h2 (opcional)</span></span>
                         <span>▼</span>
                     </summary>
                     <div class="p-3 pt-1 space-y-2">
@@ -1767,7 +1770,7 @@ Object.assign(ui, {
                     </div>
                 </details>
             </div>`;
-        const actions = `<button type="button" onclick="ui.saveEditedFlightTest('${this.escapeJsArg(String(f.id))}')" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors">💾 Guardar Cambios</button>`;
+        const actions = `<button type="button" onclick="ui.saveEditedFlightTest('${this.escapeJsArg(String(f.id))}')" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors inline-flex items-center justify-center gap-1.5">${fIco('save', 'w-4 h-4')}<span>Guardar Cambios</span></button>`;
         this.showModal("Editar Ensayo de Vuelo", html, actions);
     },
 

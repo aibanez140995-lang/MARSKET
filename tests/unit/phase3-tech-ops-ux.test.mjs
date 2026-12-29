@@ -169,7 +169,7 @@ test('P3-5: UX Taller, Bitácora IA (pending arriba + salto 4A/4B + filtro AUX),
     assert.ok(opsJs.includes('text-base sm:text-xs p-2.5 rounded outline-none'));
     assert.ok(!techJs.includes('Mix (Sól/Líq)'));
     assert.ok(techJs.includes('Mezcla (g / ml)'));
-    assert.ok(techJs.includes('% Ácido del vinagre (ver etiqueta, ej. 5)'));
+    assert.ok(techJs.includes('% Ácido vinagre (ej. 5)'));
     assert.ok(techJs.includes('hover:bg-white') && !techJs.includes('hover:bg-mars-pink hover:text-black'));
     assert.ok(!opsJs.includes('hover:bg-mars-pink hover:text-black'));
 });

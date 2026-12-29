@@ -741,7 +741,7 @@ const auth = (function() {
             const tabDefs = {
                 'home': { id: 'home', icon: 'home', label: 'Inicio' },
                 'dashboard': { id: 'dashboard', icon: isUnassignedAuxNav ? 'handshake' : 'award', label: isUnassignedAuxNav ? 'Panel Auxiliar' : 'Sala de Mando', badge: 'badge-dashboard' },
-                'contracts': { id: 'contracts', icon: 'handshake', label: 'Contratos', badge: 'badge-contracts' },
+                'contracts': { id: 'contracts', icon: 'file-signature', label: 'Contratos', badge: 'badge-contracts' },
                 'orders': { id: 'orders', icon: 'radio', label: 'Seguimiento de Órdenes', badge: 'badge-orders' },
                 'role_deliverables': { id: 'role_deliverables', icon: isCeoNav ? 'clipboard-list' : 'upload', label: isCeoNav ? 'Supervisión Entregas' : 'Entregables', badge: 'badge-deliverables' },
                 'finance': { id: 'finance', icon: 'coins', label: 'Finanzas & ECO', badge: 'badge-finance' },
