@@ -231,14 +231,14 @@ Object.assign(ui, {
             const y = h - pad - ((v - minV) / range) * (h - pad * 2);
             return `${x.toFixed(1)},${y.toFixed(1)}`;
         }).join(' ');
-        const stroke = isPositive ? '#34d399' : '#f87171';
+        const stroke = isPositive ? 'var(--mars-chart-up, #34d399)' : 'var(--mars-chart-down, #f87171)';
         return `
         <svg viewBox="0 0 ${w} ${h}" class="w-full h-24" role="img" aria-label="Evolución histórica de la acción">
-            <line x1="${pad}" y1="${pad}" x2="${w - pad}" y2="${pad}" stroke="#334155" stroke-dasharray="3,3" stroke-width="1"></line>
-            <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#334155" stroke-dasharray="3,3" stroke-width="1"></line>
+            <line x1="${pad}" y1="${pad}" x2="${w - pad}" y2="${pad}" stroke="var(--mars-chart-grid, #334155)" stroke-dasharray="3,3" stroke-width="1"></line>
+            <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="var(--mars-chart-grid, #334155)" stroke-dasharray="3,3" stroke-width="1"></line>
             <polyline fill="none" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${pts}"></polyline>
-            <text x="${pad}" y="14" font-size="12" fill="#94a3b8">${this.escapeHTML(this.formatStockUsd(maxV))}</text>
-            <text x="${pad}" y="${h - 2}" font-size="12" fill="#94a3b8">${this.escapeHTML(this.formatStockUsd(minV))}</text>
+            <text x="${pad}" y="14" font-size="12" fill="var(--mars-chart-muted, #94a3b8)">${this.escapeHTML(this.formatStockUsd(maxV))}</text>
+            <text x="${pad}" y="${h - 2}" font-size="12" fill="var(--mars-chart-muted, #94a3b8)">${this.escapeHTML(this.formatStockUsd(minV))}</text>
         </svg>`;
     },
 

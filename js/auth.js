@@ -913,6 +913,7 @@ const auth = (function() {
                 const savedDelCat = localStorage.getItem('marsket_deleted_catalog_ids');
                 const savedFocusMode = localStorage.getItem('marsket_focus_mode');
                 const savedTextZoom = localStorage.getItem('marsket_text_zoom');
+                const savedTheme = localStorage.getItem('marsket_theme');
                 const savedPhaseAnns = {};
                 const savedSeenMedals = {};
                 const savedSeenWelcome = {};
@@ -935,6 +936,7 @@ const auth = (function() {
                 if (savedDelCat !== null) localStorage.setItem('marsket_deleted_catalog_ids', savedDelCat);
                 if (savedFocusMode !== null) localStorage.setItem('marsket_focus_mode', savedFocusMode);
                 if (savedTextZoom !== null) localStorage.setItem('marsket_text_zoom', savedTextZoom);
+                if (savedTheme === 'day' || savedTheme === 'night') localStorage.setItem('marsket_theme', savedTheme);
                 Object.keys(savedPhaseAnns).forEach(lk => {
                     if (savedPhaseAnns[lk] !== null) localStorage.setItem(lk, savedPhaseAnns[lk]);
                 });

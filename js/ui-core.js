@@ -2509,6 +2509,85 @@ const ui = {
         const currentZoom = localStorage.getItem('marsket_text_zoom') || 'normal';
         this.applyTextZoom(currentZoom);
         this.initFocusMode();
+        this.initThemeMode();
+    },
+
+    initThemeMode() {
+        if (typeof window === 'undefined' || !window.localStorage) return;
+        const mode = localStorage.getItem('marsket_theme') || 'night';
+        this.applyThemeMode(mode);
+    },
+
+    isDayMode() {
+        if (typeof document !== 'undefined' && document.documentElement && typeof document.documentElement.getAttribute === 'function' && document.documentElement.getAttribute('data-theme') === 'day') {
+            return true;
+        }
+        try {
+            return typeof localStorage !== 'undefined' && localStorage.getItem('marsket_theme') === 'day';
+        } catch (e) { return false; }
+    },
+
+    toggleThemeMode() {
+        const nextMode = this.isDayMode() ? 'night' : 'day';
+        this.applyThemeMode(nextMode);
+        this.notify(
+            nextMode === 'day'
+                ? 'Modo Día activado: contraste claro de aula.'
+                : 'Modo Noche activado: tema espacial oscuro.',
+            'info'
+        );
+    },
+
+    applyThemeMode(mode) {
+        if (typeof document === 'undefined') return;
+        const target = mode === 'day' ? 'day' : 'night';
+        if (document.documentElement) {
+            if (target === 'day' && typeof document.documentElement.setAttribute === 'function') {
+                document.documentElement.setAttribute('data-theme', 'day');
+            } else if (target !== 'day' && typeof document.documentElement.removeAttribute === 'function') {
+                document.documentElement.removeAttribute('data-theme');
+            }
+        }
+        const metaTheme = typeof document.querySelector === 'function' ? document.querySelector('meta[name="theme-color"]') : null;
+        if (metaTheme && typeof metaTheme.setAttribute === 'function') {
+            metaTheme.setAttribute('content', target === 'day' ? '#f1f5f9' : '#05070f');
+        }
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem('marsket_theme', target);
+            }
+        } catch (e) {}
+        this.updateThemeButtonUI(target);
+    },
+
+    updateThemeButtonUI(mode) {
+        const isDay = mode === 'day';
+        const btn = typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('hud-btn-theme') : null;
+        const hideInCompactHud = Boolean(state.user && !state.user.isVip && !state.user.isStockGuest);
+        const themeDisplayCls = hideInCompactHud ? 'hidden' : 'flex';
+        const iconSvg = typeof marsIcon === 'function' ? marsIcon(isDay ? 'moon' : 'sun', 'w-4 h-4') : '';
+        const actionTxt = isDay ? 'Noche' : 'Día';
+        const titleTxt = isDay
+            ? 'Volver a Modo Noche (tema espacial oscuro)'
+            : 'Cambiar a Modo Día (fondo claro de alta legibilidad)';
+        const ariaTxt = isDay ? 'Volver a Modo Noche' : 'Cambiar a Modo Día';
+        if (btn) {
+            btn.innerHTML = `<span id="hud-theme-label" class="text-xs font-bold inline-flex items-center gap-1">${iconSvg}<span class="hidden sm:inline">${actionTxt}</span></span>`;
+            btn.title = titleTxt;
+            if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-label', ariaTxt);
+            btn.className = isDay
+                ? `min-h-[44px] min-w-[44px] px-2 py-1 bg-mars-cyan/15 border-2 border-mars-cyan text-mars-cyan font-mono font-bold text-xs uppercase ${themeDisplayCls} items-center justify-center gap-1 transition-all rounded-sm active:scale-95`
+                : `min-h-[44px] min-w-[44px] px-2 py-1 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase ${themeDisplayCls} items-center justify-center gap-1 transition-all rounded-sm shadow-sm active:scale-95`;
+        }
+        const loginBtn = typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('login-btn-theme') : null;
+        if (loginBtn) {
+            loginBtn.innerHTML = `${iconSvg}<span>${actionTxt}</span>`;
+            loginBtn.title = titleTxt;
+            if (typeof loginBtn.setAttribute === 'function') loginBtn.setAttribute('aria-label', ariaTxt);
+            loginBtn.className = isDay
+                ? 'min-h-[44px] px-2 sm:px-2.5 py-1.5 bg-mars-cyan/15 border border-mars-cyan text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1'
+                : 'min-h-[44px] px-2 sm:px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1';
+        }
     },
 
     initFocusMode() {
@@ -2532,7 +2611,7 @@ const ui = {
         this.notify(
             nextMode === 'calm'
                 ? 'Modo Calma activado: animaciones y avisos sonoros pausados.'
-                : '✨ Modo Estándar activado: efectos visuales espaciales restaurados.',
+                : 'Modo Estándar activado: efectos visuales espaciales restaurados.',
             'info'
         );
     },
@@ -2558,10 +2637,10 @@ const ui = {
         const btn = document.getElementById('hud-btn-calm');
         const hideInCompactHud = Boolean(state.user && !state.user.isVip && !state.user.isStockGuest);
         const calmDisplayCls = hideInCompactHud ? 'hidden' : 'flex';
-        const moonSvg = typeof marsIcon === 'function' ? marsIcon('moon', 'w-4 h-4') : '';
+        const flowerSvg = typeof marsIcon === 'function' ? marsIcon('flower', 'w-4 h-4') : '';
         const checkSvg = typeof marsIcon === 'function' ? marsIcon('check', 'w-4 h-4') : '';
         if (btn) {
-            btn.innerHTML = `<span id="hud-calm-label" class="text-xs font-bold inline-flex items-center gap-1">${moonSvg}${isCalm ? `<span class="inline sm:hidden">${checkSvg}</span><span class="hidden sm:inline">Calma ON</span>` : '<span class="hidden sm:inline">Calma</span>'}</span>`;
+            btn.innerHTML = `<span id="hud-calm-label" class="text-xs font-bold inline-flex items-center gap-1">${flowerSvg}${isCalm ? `<span class="inline sm:hidden">${checkSvg}</span><span class="hidden sm:inline">Calma ON</span>` : '<span class="hidden sm:inline">Calma</span>'}</span>`;
             btn.title = isCalm ? 'Modo Calma activo (pulsa para volver al modo visual completo)' : 'Activar Modo Calma (detiene parpadeos y avisos sonoros)';
             if (isCalm) {
                 btn.className = `min-h-[44px] min-w-[44px] px-2 py-1 bg-emerald-950/70 border-2 border-emerald-400 text-emerald-300 font-mono font-bold text-xs uppercase ${calmDisplayCls} items-center justify-center gap-1 transition-all rounded-sm active:scale-95`;
@@ -2571,10 +2650,10 @@ const ui = {
         }
         const loginBtn = document.getElementById('login-btn-calm');
         if (loginBtn) {
-            loginBtn.innerHTML = `${moonSvg}<span>${isCalm ? 'Calma ON' : 'Calma'}</span>`;
+            loginBtn.innerHTML = `${flowerSvg}<span class="sm:hidden">Calma</span><span class="hidden sm:inline">${isCalm ? 'Calma ON' : 'Calma'}</span>`;
             loginBtn.className = isCalm
-                ? 'min-h-[44px] px-2.5 py-1.5 bg-emerald-950/70 border border-emerald-400 text-emerald-300 font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1'
-                : 'min-h-[44px] px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1';
+                ? 'min-h-[44px] px-2 sm:px-2.5 py-1.5 bg-emerald-950/70 border border-emerald-400 text-emerald-300 font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1'
+                : 'min-h-[44px] px-2 sm:px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1';
         }
     },
 
@@ -2629,8 +2708,10 @@ const ui = {
     },
 
     setupNavigationHistory() {
-        const metaTheme = document.querySelector('meta[name="theme-color"]');
-        if (metaTheme) metaTheme.setAttribute('content', '#05070f');
+        const metaTheme = typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector('meta[name="theme-color"]') : null;
+        if (metaTheme && typeof metaTheme.setAttribute === 'function') {
+            metaTheme.setAttribute('content', this.isDayMode() ? '#f1f5f9' : '#05070f');
+        }
 
         // Al cargar, si history.state?.layer existe, haz replaceState limpio
         if (typeof window !== 'undefined' && window.history && window.history.state && window.history.state.layer !== undefined) {
@@ -6146,6 +6227,7 @@ const ui = {
         if (typeof localStorage !== 'undefined') {
             this.updateZoomButtonUI(localStorage.getItem('marsket_text_zoom') || 'normal');
             this.updateCalmButtonUI(localStorage.getItem('marsket_focus_mode') || 'standard');
+            this.updateThemeButtonUI(localStorage.getItem('marsket_theme') || 'night');
         }
 
         const balEl = document.getElementById('hud-balance');
@@ -6161,6 +6243,7 @@ const ui = {
         const studentChipEl = document.getElementById('hud-student-chip');
         const btnGearEl = document.getElementById('hud-btn-gear');
         const btnCalmEl = document.getElementById('hud-btn-calm');
+        const btnThemeEl = document.getElementById('hud-btn-theme');
         const btnZoomEl = document.getElementById('hud-btn-zoom');
         const gearPopoverEl = document.getElementById('hud-student-gear-popover');
         
@@ -6175,6 +6258,7 @@ const ui = {
             if (btnGearEl) { btnGearEl.classList.add('hidden'); btnGearEl.classList.remove('flex'); }
             if (gearPopoverEl) gearPopoverEl.classList.add('hidden');
             if (btnCalmEl) { btnCalmEl.classList.remove('hidden'); btnCalmEl.classList.add('flex'); }
+            if (btnThemeEl) { btnThemeEl.classList.remove('hidden'); btnThemeEl.classList.add('flex'); }
             if (btnZoomEl) { btnZoomEl.classList.remove('hidden'); btnZoomEl.classList.add('flex'); }
             if(tacticalRow) tacticalRow.classList.remove('hidden');
             if(phaseBadgeEl) phaseBadgeEl.classList.add('hidden');
@@ -6185,7 +6269,7 @@ const ui = {
             if(balEl) balEl.classList.add('hidden');
             if(btnIaEl) btnIaEl.classList.add('hidden');
             if(cloudEl) cloudEl.classList.add('hidden');
-            if(mobileMoreBtn) mobileMoreBtn.classList.add('hidden');
+            if(mobileMoreBtn) mobileMoreBtn.classList.remove('hidden');
             if(vipExitBtn) { vipExitBtn.classList.remove('hidden'); vipExitBtn.classList.add('flex'); }
             if(infoEl) {
                 infoEl.innerText = 'Órbita. · LECTOR INVITADO';
@@ -6203,6 +6287,7 @@ const ui = {
             if (btnGearEl) { btnGearEl.classList.add('hidden'); btnGearEl.classList.remove('flex'); }
             if (gearPopoverEl) gearPopoverEl.classList.add('hidden');
             if (btnCalmEl) { btnCalmEl.classList.remove('hidden'); btnCalmEl.classList.add('flex'); }
+            if (btnThemeEl) { btnThemeEl.classList.remove('hidden'); btnThemeEl.classList.add('flex'); }
             if (btnZoomEl) { btnZoomEl.classList.remove('hidden'); btnZoomEl.classList.add('flex'); }
             if(tacticalRow) tacticalRow.classList.remove('hidden');
             if(phaseBadgeEl) phaseBadgeEl.classList.add('hidden');
@@ -6213,7 +6298,7 @@ const ui = {
             if(balEl) balEl.classList.add('hidden');
             if(btnIaEl) btnIaEl.classList.add('hidden');
             if(cloudEl) cloudEl.classList.add('hidden');
-            if(mobileMoreBtn) mobileMoreBtn.classList.add('hidden');
+            if(mobileMoreBtn) mobileMoreBtn.classList.remove('hidden');
             if(vipExitBtn) { vipExitBtn.classList.remove('hidden'); vipExitBtn.classList.add('flex'); }
             if(infoEl) {
                 const gDisp = state.user.guestAlias || state.user.guestCode || 'INVITADO';
@@ -6231,6 +6316,7 @@ const ui = {
             if (studentChipEl) { studentChipEl.classList.remove('hidden'); studentChipEl.classList.add('flex'); }
             if (btnGearEl) { btnGearEl.classList.remove('hidden'); btnGearEl.classList.add('flex'); }
             if (btnCalmEl) { btnCalmEl.classList.add('hidden'); btnCalmEl.classList.remove('flex'); }
+            if (btnThemeEl) { btnThemeEl.classList.add('hidden'); btnThemeEl.classList.remove('flex'); }
             if (btnZoomEl) { btnZoomEl.classList.add('hidden'); btnZoomEl.classList.remove('flex'); }
             if (cloudEl) { cloudEl.classList.add('hidden', 'sm:inline-flex'); cloudEl.classList.remove('inline-flex'); }
             if (mobileMoreBtn) mobileMoreBtn.classList.add('hidden');
@@ -6277,6 +6363,7 @@ const ui = {
             if (studentChipEl) { studentChipEl.classList.remove('hidden'); studentChipEl.classList.add('flex'); }
             if (btnGearEl) { btnGearEl.classList.remove('hidden'); btnGearEl.classList.add('flex'); }
             if (btnCalmEl) { btnCalmEl.classList.add('hidden'); btnCalmEl.classList.remove('flex'); }
+            if (btnThemeEl) { btnThemeEl.classList.add('hidden'); btnThemeEl.classList.remove('flex'); }
             if (btnZoomEl) { btnZoomEl.classList.add('hidden'); btnZoomEl.classList.remove('flex'); }
             if(cloudEl) cloudEl.classList.add('hidden');
             if(mobileMoreBtn) mobileMoreBtn.classList.add('hidden');
@@ -6544,6 +6631,7 @@ const ui = {
         const isAdminUser = Boolean(state.user.admin);
         const ver = typeof APP_VERSION !== 'undefined' ? `v${APP_VERSION}` : 'v2.1.69';
         const isCalm = (typeof localStorage !== 'undefined' && localStorage.getItem('marsket_focus_mode') === 'calm');
+        const isDay = typeof this.isDayMode === 'function' ? this.isDayMode() : (typeof localStorage !== 'undefined' && localStorage.getItem('marsket_theme') === 'day');
         const zoomMap = { normal: '100%', large: '110%', xlarge: '120%' };
         const storedZoom = (typeof localStorage !== 'undefined' && localStorage.getItem('marsket_text_zoom')) || 'normal';
         const zoomVal = Object.prototype.hasOwnProperty.call(zoomMap, storedZoom) ? zoomMap[storedZoom] : '100%';
@@ -6575,26 +6663,30 @@ const ui = {
                 ${cloudStatusHtml}
                 <span class="text-slate-400 shrink-0">${this.escapeHTML(ver)}</span>
             </div>
-            <button type="button" role="menuitem" onclick="ui.toggleFocusMode(); ui.syncStudentGearPopover();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center justify-between text-slate-200">
-                <span class="inline-flex items-center gap-2">${iconFn('moon')}<span>Modo Calma</span></span>
-                <span class="text-[11px] font-bold ${isCalm ? 'text-mars-cyan' : 'text-slate-400'}">${isCalm ? 'ON' : 'OFF'}</span>
+            <button type="button" role="menuitem" onclick="ui.toggleFocusMode(); ui.syncStudentGearPopover();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center justify-between gap-2 text-slate-200">
+                <span class="flex-1 text-left inline-flex items-center gap-2">${iconFn('flower')}<span>Modo Calma</span></span>
+                <span class="text-[11px] font-bold shrink-0 ${isCalm ? 'text-mars-cyan' : 'text-slate-400'}">${isCalm ? 'ON' : 'OFF'}</span>
             </button>
-            <button type="button" role="menuitem" onclick="ui.toggleTextZoom(); ui.syncStudentGearPopover();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center justify-between text-slate-200">
-                <span class="inline-flex items-center gap-2">${iconFn('type')}<span>Tamaño de texto</span></span>
-                <span class="text-[11px] font-mono text-slate-300">${this.escapeHTML(zoomVal)}</span>
+            <button type="button" id="gear-btn-toggle-theme" role="menuitem" onclick="ui.toggleThemeMode(); ui.syncStudentGearPopover();" title="${isDay ? 'Tema actual: Día (pulsa para cambiar a Modo Noche)' : 'Tema actual: Noche (pulsa para cambiar a Modo Día)'}" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center justify-between gap-2 text-slate-200">
+                <span class="flex-1 text-left inline-flex items-center gap-2">${iconFn(isDay ? 'sun' : 'moon')}<span>Tema visual</span></span>
+                <span class="text-[11px] font-bold shrink-0 ${isDay ? 'text-mars-cyan' : 'text-slate-400'}">${isDay ? 'DÍA' : 'NOCHE'}</span>
+            </button>
+            <button type="button" role="menuitem" onclick="ui.toggleTextZoom(); ui.syncStudentGearPopover();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center justify-between gap-2 text-slate-200">
+                <span class="flex-1 text-left inline-flex items-center gap-2">${iconFn('type')}<span>Tamaño de texto</span></span>
+                <span class="text-[11px] font-mono shrink-0 text-slate-300">${this.escapeHTML(zoomVal)}</span>
             </button>
             ${stockToggleHtml}
-            <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); ui.showGuide();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center gap-2 text-mars-cyan font-bold">
+            <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); ui.showGuide();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center justify-start gap-2 text-mars-cyan font-bold">
                 <span class="inline-flex items-center gap-2">${iconFn(isAdminUser ? 'help-circle' : 'clipboard-list')}<span>${isAdminUser ? 'Guía' : 'Mi Chuleta (Guía)'}</span></span>
             </button>
-            <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); ui.modalChangelog();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center gap-2 text-slate-200">
+            <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); ui.modalChangelog();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center justify-start gap-2 text-slate-200">
                 <span class="inline-flex items-center gap-2">${iconFn('rocket')}<span>Novedades</span></span>
             </button>
-            <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); ui.handleHudSuggClick();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center gap-2 text-slate-200">
+            <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); ui.handleHudSuggClick();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-slate-800 text-left flex items-center justify-start gap-2 text-slate-200">
                 <span class="inline-flex items-center gap-2">${iconFn('lightbulb')}<span>Sugerir mejora</span></span>
             </button>
             <div class="border-t border-slate-800 pt-1">
-                <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); auth.logout();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-mars-magenta/15 text-mars-magenta font-bold text-left flex items-center gap-2">
+                <button type="button" role="menuitem" onclick="ui.closeStudentGearMenu(); auth.logout();" class="w-full min-h-[44px] px-2.5 rounded hover:bg-mars-magenta/15 text-mars-magenta font-bold text-left flex items-center justify-start gap-2">
                     <span class="inline-flex items-center gap-2">${iconFn('log-out')}<span>Cerrar sesión</span></span>
                 </button>
             </div>`;
@@ -8404,7 +8496,7 @@ const ui = {
 
         const html = `
         <div class="space-y-1.5 pb-1">
-            <div id="company-card-stage" ${canSeeBack ? 'onclick="ui.toggleCompanyCardFlip()" title="Pulsa sobre la carta para girar"' : ''} style="width: ${cardWidthExpr};" class="mx-auto ${canSeeBack ? 'cursor-pointer' : ''}">
+            <div id="company-card-stage" data-preserve-theme="true" ${canSeeBack ? 'onclick="ui.toggleCompanyCardFlip()" title="Pulsa sobre la carta para girar"' : ''} style="width: ${cardWidthExpr};" class="mx-auto ${canSeeBack ? 'cursor-pointer' : ''}">
                 <div id="company-card-front" class="${this._cardModalFlipped ? 'hidden' : ''}">${frontHtml}</div>
                 ${canSeeBack ? `<div id="company-card-back" class="${this._cardModalFlipped ? '' : 'hidden'}">${backHtml}</div>` : ''}
             </div>

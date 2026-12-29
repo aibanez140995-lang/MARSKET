@@ -332,3 +332,25 @@ test('Bloque 2: Brújula, Inicio (6 roles), Banner Tu Misión, Resumen Hoy y Car
     assert.ok(techJs.includes("pIco('zap', 'w-4 h-4 text-mars-cyan')"), 'previewFlightEfficiency debe mantener icono SVG zap');
     assert.equal(techJs.includes('⚡ Pre-cálculo en vivo:'), false, 'previewFlightEfficiency no debe revertir #ft-live-preview a emoji');
 });
+
+test('v2.1.89: Iconos sun y flower en MARSKET_ICONS y Modo Calma usa flower (no moon)', () => {
+    const ctx = createMarsketContext();
+    assert.ok(Object.prototype.hasOwnProperty.call(ctx.MARSKET_ICONS, 'sun'), 'Falta icono sun en MARSKET_ICONS');
+    assert.ok(Object.prototype.hasOwnProperty.call(ctx.MARSKET_ICONS, 'flower'), 'Falta icono flower en MARSKET_ICONS');
+    assert.ok(Object.prototype.hasOwnProperty.call(ctx.MARSKET_ICONS, 'moon'), 'Debe mantenerse moon para Modo Noche');
+
+    const calmBtn = { innerHTML: '', className: '', title: '' };
+    const loginCalmBtn = { innerHTML: '', className: '', title: '' };
+    const origGet = ctx.document.getElementById;
+    ctx.document.getElementById = (id) => {
+        if (id === 'hud-btn-calm') return calmBtn;
+        if (id === 'login-btn-calm') return loginCalmBtn;
+        return origGet(id);
+    };
+    ctx.state.user = { admin: false, isVip: true, isStockGuest: false };
+    ctx.ui.updateCalmButtonUI('calm');
+    assert.ok(calmBtn.innerHTML.includes(ctx.MARSKET_ICONS.flower), 'hud-btn-calm debe renderizar flower');
+    assert.equal(calmBtn.innerHTML.includes(ctx.MARSKET_ICONS.moon), false, 'hud-btn-calm ya no debe renderizar moon');
+    assert.ok(loginCalmBtn.innerHTML.includes(ctx.MARSKET_ICONS.flower), 'login-btn-calm debe renderizar flower');
+    ctx.document.getElementById = origGet;
+});

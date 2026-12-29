@@ -838,11 +838,11 @@ Object.assign(ui, {
                                     const opCosts = state.getCompanyOperatingCosts ? state.getCompanyOperatingCosts(c) : { gross: (state.getCleanLedger ? state.getCleanLedger(c) : c.ledger).filter(l => l.delta < 0).reduce((s, l) => s + Math.abs(Number(l.delta)||0), 0), sponsorReduction: 0, net: (state.getCleanLedger ? state.getCleanLedger(c) : c.ledger).filter(l => l.delta < 0).reduce((s, l) => s + Math.abs(Number(l.delta)||0), 0) };
                                     
                                     const tierStyles = {
-                                        'ORO': 'style="color: #FFD700 !important; border: 1.5px solid #FFD700 !important; background-color: rgba(255, 215, 0, 0.15) !important;"',
-                                        'PLATA': 'style="color: #E2E8F0 !important; border: 1.5px solid #E2E8F0 !important; background-color: rgba(226, 232, 240, 0.15) !important;"',
-                                        'BRONCE': 'style="color: #CD7F32 !important; border: 1.5px solid #CD7F32 !important; background-color: rgba(205, 127, 50, 0.15) !important;"',
-                                        'COBRE': 'style="color: #E04F33 !important; border: 1.5px solid #E04F33 !important; background-color: rgba(224, 79, 51, 0.15) !important;"',
-                                        'COLABORADOR': 'style="color: #00F0FF !important; border: 1.5px solid #00F0FF !important; background-color: rgba(0, 240, 255, 0.15) !important;"'
+                                        'ORO': 'style="color: var(--mars-tier-oro-fg, #FFD700) !important; border: 1.5px solid var(--mars-tier-oro-bd, #FFD700) !important; background-color: var(--mars-tier-oro-bg, rgba(255, 215, 0, 0.15)) !important;"',
+                                        'PLATA': 'style="color: var(--mars-tier-plata-fg, #E2E8F0) !important; border: 1.5px solid var(--mars-tier-plata-bd, #E2E8F0) !important; background-color: var(--mars-tier-plata-bg, rgba(226, 232, 240, 0.15)) !important;"',
+                                        'BRONCE': 'style="color: var(--mars-tier-bronce-fg, #CD7F32) !important; border: 1.5px solid var(--mars-tier-bronce-bd, #CD7F32) !important; background-color: var(--mars-tier-bronce-bg, rgba(205, 127, 50, 0.15)) !important;"',
+                                        'COBRE': 'style="color: var(--mars-tier-cobre-fg, #E04F33) !important; border: 1.5px solid var(--mars-tier-cobre-bd, #E04F33) !important; background-color: var(--mars-tier-cobre-bg, rgba(224, 79, 51, 0.15)) !important;"',
+                                        'COLABORADOR': 'style="color: var(--mars-tier-colab-fg, #00F0FF) !important; border: 1.5px solid var(--mars-tier-colab-bd, #00F0FF) !important; background-color: var(--mars-tier-colab-bg, rgba(0, 240, 255, 0.15)) !important;"'
                                     };
                                     const cl = tierStyles[c.sponsorAwarded] || 'class="text-slate-300 border border-slate-700 bg-slate-900"';
 
@@ -8495,7 +8495,7 @@ Object.assign(ui, {
         const barcodeSvg = generateDynamicBarcode(matricula);
 
         return `
-        <div class="credential-card-pair flex flex-col md:flex-row gap-4 justify-center items-center font-mono text-white select-none" style="page-break-inside: avoid; break-inside: avoid;">
+        <div data-preserve-theme="true" class="credential-card-pair flex flex-col md:flex-row gap-4 justify-center items-center font-mono text-white select-none" style="page-break-inside: avoid; break-inside: avoid;">
             
             <!-- ANVERSO // FRONT CARD -->
             <div class="credential-card relative w-[300px] h-[520px] bg-[#07090E] border-2 border-[#1A2333] p-4 flex flex-col justify-between overflow-hidden shadow-[0_0_25px_rgba(0,240,255,0.15)]" style="page-break-inside: avoid; break-inside: avoid;">
@@ -8796,7 +8796,7 @@ Object.assign(ui, {
         const barcodeSvg = generateDynamicBarcode(matricula);
 
         return `
-        <div class="credential-card-pair flex flex-col md:flex-row gap-4 justify-center items-center font-mono text-white select-none my-3" style="page-break-inside: avoid; break-inside: avoid;">
+        <div data-preserve-theme="true" class="credential-card-pair flex flex-col md:flex-row gap-4 justify-center items-center font-mono text-white select-none my-3" style="page-break-inside: avoid; break-inside: avoid;">
             
             <!-- ANVERSO // FRONT CARD -->
             <div class="credential-card relative w-[300px] h-[520px] bg-[#07090E] border-2 border-[#1A2333] p-4 flex flex-col justify-between overflow-hidden shadow-[0_0_25px_rgba(0,240,255,0.15)]" style="page-break-inside: avoid; break-inside: avoid;">

@@ -3701,7 +3701,7 @@ Object.assign(ui, {
                                 ${this.renderPrintPageToolbarHtml(ed.pages[sp.leftIdx], sp.leftIdx, true, totalPages)}
                                 ${this.renderPrintPageToolbarHtml(ed.pages[sp.rightIdx], sp.rightIdx, true, totalPages)}
                             </div>
-                            <div data-print-scale-outer class="w-full overflow-hidden border-2 border-amber-400/60 shadow-2xl bg-slate-900">
+                            <div data-print-scale-outer data-preserve-theme="true" class="w-full overflow-hidden border-2 border-amber-400/60 shadow-2xl bg-slate-900">
                                 <div data-print-scale-inner style="width:420mm;display:grid;grid-template-columns:210mm 210mm;">
                                     <div style="border-right:1px dashed #ef4444;">${this.renderPrintStudioPageHtml(ed, ed.pages[sp.leftIdx], sp.leftIdx, false)}</div>
                                     <div>${this.renderPrintStudioPageHtml(ed, ed.pages[sp.rightIdx], sp.rightIdx, false)}</div>
@@ -3716,7 +3716,7 @@ Object.assign(ui, {
                     ${(ed.pages || []).map((pg, idx) => `
                         <div class="space-y-1.5 min-w-0">
                             ${this.renderPrintPageToolbarHtml(pg, idx, false, totalPages)}
-                            <div data-print-scale-outer class="w-full overflow-hidden shadow-xl bg-slate-900">
+                            <div data-print-scale-outer data-preserve-theme="true" class="w-full overflow-hidden shadow-xl bg-slate-900">
                                 <div data-print-scale-inner style="width:210mm;">
                                     ${this.renderPrintStudioPageHtml(ed, pg, idx, false)}
                                 </div>

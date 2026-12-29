@@ -399,7 +399,7 @@ Object.assign(ui, {
             const imgSrc = rawImg ? this.getNewsImageSrc(rawImg) : '';
             const fitCls = imgFit === 'contain' ? 'object-contain bg-stone-100' : 'object-cover';
             prevEl.innerHTML = `
-                <article class="bg-[#FAF8F5] text-stone-900 p-5 sm:p-7 rounded border border-stone-300 max-h-[55vh] overflow-y-auto space-y-3">
+                <article data-preserve-theme="true" class="bg-[#FAF8F5] text-stone-900 p-5 sm:p-7 rounded border border-stone-300 max-h-[55vh] overflow-y-auto space-y-3">
                     <span class="text-[10px] font-mono font-bold uppercase tracking-widest text-[#8B0000]">${this.escapeHTML(cat)}</span>
                     <h2 class="font-orbita-serif font-black text-2xl sm:text-3xl leading-tight text-[#111111]">${this.escapeHTML(title)}</h2>
                     ${sub ? `<p class="font-orbita-serif italic text-base text-stone-700 leading-snug border-l-2 border-stone-400 pl-3">${this.escapeHTML(sub)}</p>` : ''}
@@ -3403,6 +3403,7 @@ Object.assign(ui, {
             const readerHtml = this.renderFullArticleReaderHtml(lang);
             if (readerHtml) {
                 const wrap = document.createElement('div');
+                wrap.setAttribute('data-preserve-theme', 'true');
                 wrap.className = 'fade-in w-full min-w-0 bg-[#FAF8F5] text-[#111111] border border-stone-300 shadow-xl p-3 sm:p-8 max-w-6xl mx-auto my-0 sm:my-2 space-y-5 sm:space-y-6 overflow-x-clip';
                 wrap.innerHTML = readerHtml;
                 el.appendChild(wrap);
@@ -3432,6 +3433,7 @@ Object.assign(ui, {
         const activeMeta = this.getOrbitaSectionMeta(activeTab);
 
         const wrapper = document.createElement('div');
+        wrapper.setAttribute('data-preserve-theme', 'true');
         wrapper.className = 'fade-in w-full min-w-0 bg-[#FAF8F5] text-[#111111] border border-stone-300 shadow-2xl p-3 sm:p-8 max-w-6xl mx-auto my-0 sm:my-2 space-y-5 sm:space-y-6 overflow-x-clip';
         wrapper.innerHTML = `
             ${canModPr && draftsList.length > 0 ? `

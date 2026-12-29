@@ -5,11 +5,11 @@ Object.assign(ui, {
     getSponsorTierBadge(tier) {
         if (!tier) return '';
         const styles = {
-            'ORO': 'color: #FFD700 !important; border: 1px solid #FFD700 !important; background-color: rgba(255, 215, 0, 0.18) !important;',
-            'PLATA': 'color: #E2E8F0 !important; border: 1px solid #E2E8F0 !important; background-color: rgba(226, 232, 240, 0.18) !important;',
-            'BRONCE': 'color: #CD7F32 !important; border: 1px solid #CD7F32 !important; background-color: rgba(205, 127, 50, 0.20) !important;',
-            'COBRE': 'color: #E04F33 !important; border: 1px solid #E04F33 !important; background-color: rgba(224, 79, 51, 0.20) !important;',
-            'COLABORADOR': 'color: #00F0FF !important; border: 1px solid #00F0FF !important; background-color: rgba(0, 240, 255, 0.18) !important;'
+            'ORO': 'color: var(--mars-tier-oro-fg, #FFD700) !important; border: 1px solid var(--mars-tier-oro-bd, #FFD700) !important; background-color: var(--mars-tier-oro-bg, rgba(255, 215, 0, 0.18)) !important;',
+            'PLATA': 'color: var(--mars-tier-plata-fg, #E2E8F0) !important; border: 1px solid var(--mars-tier-plata-bd, #E2E8F0) !important; background-color: var(--mars-tier-plata-bg, rgba(226, 232, 240, 0.18)) !important;',
+            'BRONCE': 'color: var(--mars-tier-bronce-fg, #CD7F32) !important; border: 1px solid var(--mars-tier-bronce-bd, #CD7F32) !important; background-color: var(--mars-tier-bronce-bg, rgba(205, 127, 50, 0.20)) !important;',
+            'COBRE': 'color: var(--mars-tier-cobre-fg, #E04F33) !important; border: 1px solid var(--mars-tier-cobre-bd, #E04F33) !important; background-color: var(--mars-tier-cobre-bg, rgba(224, 79, 51, 0.20)) !important;',
+            'COLABORADOR': 'color: var(--mars-tier-colab-fg, #00F0FF) !important; border: 1px solid var(--mars-tier-colab-bd, #00F0FF) !important; background-color: var(--mars-tier-colab-bg, rgba(0, 240, 255, 0.18)) !important;'
         };
         const s = styles[tier] || 'color: #94a3b8; border: 1px solid #475569; background-color: rgba(15, 23, 42, 0.6);';
         return `<span style="${s}" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded uppercase whitespace-nowrap">[${this.escapeHTML(tier)}]</span>`;
@@ -55,9 +55,10 @@ Object.assign(ui, {
         `;
 
         const loginAccessBarHtml = `
-            <div class="flex justify-end items-center gap-1.5 mb-2">
-                <button type="button" id="login-btn-calm" onclick="ui.toggleFocusMode()" class="min-h-[44px] px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('moon', 'w-4 h-4') : ''}<span>Calma</span></button>
-                <button type="button" id="login-btn-zoom" onclick="ui.toggleTextZoom()" class="min-h-[44px] px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('type', 'w-4 h-4') : ''}<span>100%</span></button>
+            <div class="flex flex-wrap justify-end items-center gap-1 sm:gap-1.5 mb-2">
+                <button type="button" id="login-btn-calm" onclick="ui.toggleFocusMode()" class="min-h-[44px] px-2 sm:px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('flower', 'w-4 h-4') : ''}<span>Calma</span></button>
+                <button type="button" id="login-btn-theme" onclick="ui.toggleThemeMode()" title="Cambiar a Modo Día (fondo claro de alta legibilidad)" aria-label="Cambiar a Modo Día" class="min-h-[44px] px-2 sm:px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('sun', 'w-4 h-4') : ''}<span>Día</span></button>
+                <button type="button" id="login-btn-zoom" onclick="ui.toggleTextZoom()" class="min-h-[44px] px-2 sm:px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('type', 'w-4 h-4') : ''}<span>100%</span></button>
             </div>
         `;
 
@@ -87,6 +88,7 @@ Object.assign(ui, {
             setTimeout(() => {
                 document.getElementById('login-company-code')?.focus();
                 this.updateCalmButtonUI(this.isFocusCalmMode() ? 'calm' : 'standard');
+                this.updateThemeButtonUI(this.isDayMode() ? 'day' : 'night');
                 this.updateZoomButtonUI(localStorage.getItem('marsket_text_zoom') || 'normal');
             }, 50);
             return;
@@ -150,6 +152,7 @@ Object.assign(ui, {
         setTimeout(() => {
             auth.updateRoleOptions();
             this.updateCalmButtonUI(this.isFocusCalmMode() ? 'calm' : 'standard');
+            this.updateThemeButtonUI(this.isDayMode() ? 'day' : 'night');
             this.updateZoomButtonUI(localStorage.getItem('marsket_text_zoom') || 'normal');
         }, 30);
     },
@@ -1693,8 +1696,8 @@ Object.assign(ui, {
                                 : `<span style="background-color: #ef4444 !important; color: #ffffff !important; font-weight: 900 !important;" class="text-[11px] uppercase px-1.5 py-0.5 rounded font-mono">↩️ ${this.escapeHTML(shortDeptName)}</span>`;
                         } else if (isDelivered) {
                             badgeHtml = urg.tone === 'DELIVERED_LATE'
-                                ? '<span style="background-color: rgba(255, 0, 85, 0.2) !important; border: 1px solid #ff0055 !important; color: #fecaca !important; font-weight: bold !important;" class="text-[11px] uppercase px-1.5 py-0.5 rounded font-mono">⚠️ Fuera de plazo</span>'
-                                : '<span style="background-color: rgba(0, 255, 102, 0.15) !important; border: 1px solid #00ff66 !important; color: #00ff66 !important; font-weight: bold !important;" class="text-[11px] uppercase px-1.5 py-0.5 rounded font-mono">🏛️ En Claustro</span>';
+                                ? '<span style="background-color: var(--mars-inline-err-bg, rgba(255, 0, 85, 0.2)) !important; border: 1px solid var(--mars-inline-err-bd, #ff0055) !important; color: var(--mars-inline-err-soft-fg, #fecaca) !important; font-weight: bold !important;" class="text-[11px] uppercase px-1.5 py-0.5 rounded font-mono">⚠️ Fuera de plazo</span>'
+                                : '<span style="background-color: var(--mars-inline-ok-bg, rgba(0, 255, 102, 0.15)) !important; border: 1px solid var(--mars-inline-ok-bd, #00ff66) !important; color: var(--mars-inline-ok-fg, #00ff66) !important; font-weight: bold !important;" class="text-[11px] uppercase px-1.5 py-0.5 rounded font-mono">🏛️ En Claustro</span>';
                         }
                         const showUrgLine = (urg.tone === 'OVERDUE' || urg.tone === 'URGENT' || urg.tone === 'SOON' || urg.tone === 'DELIVERED_LATE') && urg.label;
 
@@ -4147,16 +4150,16 @@ Object.assign(ui, {
             const isCompleted = signed.status === 'CUMPLIDO';
             const isFailed = signed.status === 'NO_CUMPLIDO';
             const statusBadge = isCompleted
-                ? '<span style="background-color: #00ff66 !important; color: #000000 !important; font-weight: 900 !important; box-shadow: 0 0 8px rgba(0,255,102,0.45) !important;" class="text-[10px] font-mono px-2 py-0.5 rounded whitespace-nowrap">✅ CUMPLIDO</span>'
+                ? '<span style="background-color: var(--mars-inline-ok-solid-bg, #00ff66) !important; color: var(--mars-inline-ok-solid-fg, #000000) !important; font-weight: 900 !important; box-shadow: var(--mars-inline-ok-glow, 0 0 8px rgba(0,255,102,0.45)) !important;" class="text-[10px] font-mono px-2 py-0.5 rounded whitespace-nowrap">✅ CUMPLIDO</span>'
                 : (isFailed
-                    ? '<span style="background-color: #ff0055 !important; color: #ffffff !important; font-weight: 900 !important; box-shadow: 0 0 8px rgba(255,0,85,0.45) !important;" class="text-[10px] font-mono px-2 py-0.5 rounded whitespace-nowrap">❌ NO CUMPLIDO</span>'
-                    : '<span style="background-color: rgba(0, 240, 255, 0.2) !important; border: 1px solid #00f0ff !important; color: #cffafe !important; font-weight: bold !important;" class="text-[10px] font-mono px-2 py-0.5 rounded whitespace-nowrap">⏳ EN CURSO</span>');
+                    ? '<span style="background-color: var(--mars-inline-err-solid-bg, #ff0055) !important; color: #ffffff !important; font-weight: 900 !important; box-shadow: var(--mars-inline-err-glow, 0 0 8px rgba(255,0,85,0.45)) !important;" class="text-[10px] font-mono px-2 py-0.5 rounded whitespace-nowrap">❌ NO CUMPLIDO</span>'
+                    : '<span style="background-color: var(--mars-inline-cyan-bg, rgba(0, 240, 255, 0.2)) !important; border: 1px solid var(--mars-inline-cyan-bd, #00f0ff) !important; color: var(--mars-inline-cyan-soft-fg, #cffafe) !important; font-weight: bold !important;" class="text-[10px] font-mono px-2 py-0.5 rounded whitespace-nowrap">⏳ EN CURSO</span>');
 
-            let bannerStyle = 'background-color: rgba(0, 240, 255, 0.07) !important; border: 2px solid #00f0ff !important; box-shadow: 0 0 12px rgba(0, 240, 255, 0.16) !important;';
+            let bannerStyle = 'background-color: var(--mars-inline-cyan-tint, rgba(0, 240, 255, 0.07)) !important; border: 2px solid var(--mars-inline-cyan-bd, #00f0ff) !important; box-shadow: var(--mars-inline-cyan-glow, 0 0 12px rgba(0, 240, 255, 0.16)) !important;';
             if (isCompleted) {
-                bannerStyle = 'background-color: rgba(0, 255, 102, 0.08) !important; border: 2px solid #00ff66 !important; box-shadow: 0 0 16px rgba(0, 255, 102, 0.25) !important;';
+                bannerStyle = 'background-color: var(--mars-inline-ok-tint, rgba(0, 255, 102, 0.08)) !important; border: 2px solid var(--mars-inline-ok-bd, #00ff66) !important; box-shadow: var(--mars-inline-ok-glow-lg, 0 0 16px rgba(0, 255, 102, 0.25)) !important;';
             } else if (isFailed) {
-                bannerStyle = 'background-color: rgba(255, 0, 85, 0.08) !important; border: 2px solid #ff0055 !important; box-shadow: 0 0 16px rgba(255, 0, 85, 0.25) !important;';
+                bannerStyle = 'background-color: var(--mars-inline-err-tint, rgba(255, 0, 85, 0.08)) !important; border: 2px solid var(--mars-inline-err-bd, #ff0055) !important; box-shadow: var(--mars-inline-err-glow-lg, 0 0 16px rgba(255, 0, 85, 0.25)) !important;';
             }
 
             return `
@@ -4181,8 +4184,8 @@ Object.assign(ui, {
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/60">
                         <div class="flex items-center gap-1.5 font-mono text-xs">
-                            <span style="background-color: rgba(0, 255, 102, 0.15) !important; border: 1px solid #00ff66 !important; color: #00ff66 !important;" class="px-2 py-1 font-bold rounded">+${signed.reward} €v</span>
-                            <span style="background-color: rgba(255, 0, 85, 0.15) !important; border: 1px solid #ff0055 !important; color: #ff0055 !important;" class="px-2 py-1 font-bold rounded">-${signed.penalty} €v</span>
+                            <span style="background-color: var(--mars-inline-ok-bg, rgba(0, 255, 102, 0.15)) !important; border: 1px solid var(--mars-inline-ok-bd, #00ff66) !important; color: var(--mars-inline-ok-fg, #00ff66) !important;" class="px-2 py-1 font-bold rounded">+${signed.reward} €v</span>
+                            <span style="background-color: var(--mars-inline-err-bg, rgba(255, 0, 85, 0.15)) !important; border: 1px solid var(--mars-inline-err-bd, #ff0055) !important; color: var(--mars-inline-err-fg, #ff0055) !important;" class="px-2 py-1 font-bold rounded">-${signed.penalty} €v</span>
                         </div>
                         ${!isAdmin ? `<button type="button" onclick="ui.navigate('contracts', { subTab: 'contracts' })" class="min-h-[44px] px-3 py-1.5 bg-mars-pink/15 hover:bg-mars-pink text-mars-pink-soft hover:text-white border border-mars-pink/40 font-bold text-xs uppercase tracking-wider transition-all">Ver Misión ➔</button>` : ''}
                     </div>
@@ -4272,13 +4275,13 @@ Object.assign(ui, {
                 statusBadge = `<span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-400 inline-flex items-center gap-1">${bIco(targetRole === 'CEO' ? 'alert-triangle' : 'clock', 'w-4 h-4')}<span>${targetRole === 'CEO' ? 'Tu turno · VISAR' : 'Turno de: CEO'}</span></span>`;
                 borderStyle = 'border: 1px solid rgba(0, 240, 255, 0.5);';
             } else if (rawStatus === 'DELIVERED_TO_TEACHER') {
-                statusBadge = `<span style="background-color: rgba(0, 255, 102, 0.15); border: 1px solid #00ff66; color: #00ff66;" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded inline-flex items-center gap-1">${bIco('check-circle', 'w-4 h-4')}<span>ENTREGADO A DOCENTE</span></span>`;
+                statusBadge = `<span style="background-color: var(--mars-inline-ok-bg, rgba(0, 255, 102, 0.15)); border: 1px solid var(--mars-inline-ok-bd, #00ff66); color: var(--mars-inline-ok-fg, #00ff66);" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded inline-flex items-center gap-1">${bIco('check-circle', 'w-4 h-4')}<span>ENTREGADO A DOCENTE</span></span>`;
                 borderStyle = 'border: 1px solid rgba(0, 255, 102, 0.4);';
             } else if (rawStatus === 'CEO_REVISION' || rawStatus === 'DEVUELTO_A_TECNICO' || rawStatus === 'RETURNED_BY_CEO' || rawStatus === 'RETURNED_BY_TEACHER') {
-                statusBadge = `<span style="background-color: rgba(255, 0, 85, 0.15); border: 1px solid #ff0055; color: #ff0055;" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded inline-flex items-center gap-1">${bIco('refresh', 'w-4 h-4')}<span>SUBSANAR</span></span>`;
+                statusBadge = `<span style="background-color: var(--mars-inline-err-bg, rgba(255, 0, 85, 0.15)); border: 1px solid var(--mars-inline-err-bd, #ff0055); color: var(--mars-inline-err-fg, #ff0055);" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded inline-flex items-center gap-1">${bIco('refresh', 'w-4 h-4')}<span>SUBSANAR</span></span>`;
                 borderStyle = 'border: 1px solid rgba(255, 0, 85, 0.5);';
             } else if (rawStatus === 'REVIEWED' || rawStatus === 'ACCEPTED') {
-                statusBadge = '<span style="background-color: #00ff66; color: #000; font-weight: 900;" class="text-[11px] font-mono px-2 py-0.5 rounded">✓ CALIFICADO</span>';
+                statusBadge = '<span style="background-color: var(--mars-inline-ok-solid-bg, #00ff66); color: var(--mars-inline-ok-solid-fg, #000); font-weight: 900;" class="text-[11px] font-mono px-2 py-0.5 rounded">✓ CALIFICADO</span>';
                 borderStyle = 'border: 1px solid #00ff66;';
             }
 
@@ -4876,7 +4879,7 @@ Object.assign(ui, {
             </div>
             <div class="terminal-border p-2 sm:p-3 bg-black/60 border border-slate-800 rounded">
                 <span class="text-[10px] font-mono uppercase text-slate-400 block font-bold leading-tight">Impacto Neto Caja</span>
-                <span style="color: ${netImpact >= 0 ? '#00ff66' : '#ff0055'} !important;" class="text-sm sm:text-lg font-orbitron font-bold mt-0.5 block">${netImpact >= 0 ? '+' : ''}${netImpact.toFixed(0)} €v</span>
+                <span style="color: ${netImpact >= 0 ? 'var(--mars-inline-ok-fg, #00ff66)' : 'var(--mars-inline-err-fg, #ff0055)'} !important;" class="text-sm sm:text-lg font-orbitron font-bold mt-0.5 block">${netImpact >= 0 ? '+' : ''}${netImpact.toFixed(0)} €v</span>
                 <span class="text-[10px] text-slate-400 font-mono leading-tight block">Balance en cuenta</span>
             </div>
         </div>`;
@@ -4887,11 +4890,11 @@ Object.assign(ui, {
         const sponsorAmount = state.getCompanySponsorAmount ? state.getCompanySponsorAmount(co) : (sponsorData.amount || 0);
 
         const tierStyles = {
-            'ORO': 'style="color: #FFD700 !important; border-color: #FFD700 !important; background-color: rgba(255, 215, 0, 0.15) !important;"',
-            'PLATA': 'style="color: #E2E8F0 !important; border-color: #E2E8F0 !important; background-color: rgba(226, 232, 240, 0.15) !important;"',
-            'BRONCE': 'style="color: #CD7F32 !important; border-color: #CD7F32 !important; background-color: rgba(205, 127, 50, 0.15) !important;"',
-            'COBRE': 'style="color: #E04F33 !important; border-color: #E04F33 !important; background-color: rgba(224, 79, 51, 0.15) !important;"',
-            'COLABORADOR': 'style="color: #00F0FF !important; border-color: #00F0FF !important; background-color: rgba(0, 240, 255, 0.15) !important;"'
+            'ORO': 'style="color: var(--mars-tier-oro-fg, #FFD700) !important; border-color: var(--mars-tier-oro-bd, #FFD700) !important; background-color: var(--mars-tier-oro-bg, rgba(255, 215, 0, 0.15)) !important;"',
+            'PLATA': 'style="color: var(--mars-tier-plata-fg, #E2E8F0) !important; border-color: var(--mars-tier-plata-bd, #E2E8F0) !important; background-color: var(--mars-tier-plata-bg, rgba(226, 232, 240, 0.15)) !important;"',
+            'BRONCE': 'style="color: var(--mars-tier-bronce-fg, #CD7F32) !important; border-color: var(--mars-tier-bronce-bd, #CD7F32) !important; background-color: var(--mars-tier-bronce-bg, rgba(205, 127, 50, 0.15)) !important;"',
+            'COBRE': 'style="color: var(--mars-tier-cobre-fg, #E04F33) !important; border-color: var(--mars-tier-cobre-bd, #E04F33) !important; background-color: var(--mars-tier-cobre-bg, rgba(224, 79, 51, 0.15)) !important;"',
+            'COLABORADOR': 'style="color: var(--mars-tier-colab-fg, #00F0FF) !important; border-color: var(--mars-tier-colab-bd, #00F0FF) !important; background-color: var(--mars-tier-colab-bg, rgba(0, 240, 255, 0.15)) !important;"'
         };
         const sponsorStyle = sponsorAwarded ? (tierStyles[sponsorAwarded] || 'class="text-slate-300 border-slate-700 bg-slate-900"') : '';
 
@@ -4944,6 +4947,14 @@ Object.assign(ui, {
                         'COBRE': 'rgba(224, 79, 51, 0.16)',
                         'COLABORADOR': 'rgba(0, 240, 255, 0.14)'
                     };
+                    const tierFgVarMap = {
+                        ORO: 'var(--mars-tier-oro-fg, #FFD700)',
+                        PLATA: 'var(--mars-tier-plata-fg, #E2E8F0)',
+                        BRONCE: 'var(--mars-tier-bronce-fg, #CD7F32)',
+                        COBRE: 'var(--mars-tier-cobre-fg, #E04F33)',
+                        COLABORADOR: 'var(--mars-tier-colab-fg, #00F0FF)'
+                    };
+                    const tierFgCss = tierFgVarMap[t.id] || t.colorHex;
                     const cardStyle = isMyTier
                         ? `background: ${bgMap[t.id] || 'rgba(255, 215, 0, 0.2)'}; border: 2px solid ${t.colorHex}; --mars-glow-size: 25px; --mars-glow-color: ${t.colorHex}77;`
                         : `background: ${bgMap[t.id] || 'rgba(15, 23, 42, 0.7)'}; border: 1.5px solid ${t.colorHex}; --mars-glow-size: 10px; --mars-glow-color: ${t.colorHex}33;`;
@@ -4958,11 +4969,11 @@ Object.assign(ui, {
                                     <span class="text-[10px] font-mono uppercase text-slate-400">${sponsorAwarded ? 'Otro nivel' : 'En Juego'}</span>
                                 `}
                             </div>
-                            <h4 style="color: ${t.colorHex};" class="font-orbitron font-bold text-xs uppercase">${this.escapeHTML(t.name)}</h4>
+                            <h4 style="color: ${tierFgCss};" class="font-orbitron font-bold text-xs uppercase">${this.escapeHTML(t.name)}</h4>
                             <p class="text-[10px] text-slate-300 mt-1 leading-snug">${this.escapeHTML(t.perk)}</p>
                         </div>
                         <div class="mt-3 pt-2 border-t border-slate-800/80 text-right">
-                            <span style="color: ${isMyTier ? '#00ff66' : t.colorHex};" class="text-sm sm:text-base font-orbitron font-black">+${t.amount} €v</span>
+                            <span style="color: ${isMyTier ? 'var(--mars-inline-ok-fg, #00ff66)' : tierFgCss};" class="text-sm sm:text-base font-orbitron font-black">+${t.amount} €v</span>
                         </div>
                     </div>`;
                 }).join('')}
@@ -5261,15 +5272,15 @@ Object.assign(ui, {
                             const isTabFailed = cSigned.status === 'NO_CUMPLIDO';
                             const badgeStyle = isTab
                                 ? (isTabCompleted
-                                    ? 'background-color: #05070f !important; border: 1px solid #05070f !important; color: #4ade80 !important;'
+                                    ? 'background-color: var(--mars-inline-tab-bg, #05070f) !important; border: 1px solid var(--mars-inline-tab-bd, #05070f) !important; color: var(--mars-inline-tab-ok-fg, #4ade80) !important;'
                                     : (isTabFailed
-                                        ? 'background-color: #05070f !important; border: 1px solid #05070f !important; color: #ff66a8 !important;'
-                                        : 'background-color: #05070f !important; border: 1px solid #05070f !important; color: #00f0ff !important;'))
+                                        ? 'background-color: var(--mars-inline-tab-bg, #05070f) !important; border: 1px solid var(--mars-inline-tab-bd, #05070f) !important; color: var(--mars-inline-tab-err-fg, #ff66a8) !important;'
+                                        : 'background-color: var(--mars-inline-tab-bg, #05070f) !important; border: 1px solid var(--mars-inline-tab-bd, #05070f) !important; color: var(--mars-inline-tab-cyan-fg, #00f0ff) !important;'))
                                 : (isTabCompleted
-                                    ? 'background-color: rgba(0, 255, 102, 0.2) !important; border: 1px solid #00ff66 !important; color: #00ff66 !important;'
+                                    ? 'background-color: var(--mars-inline-ok-bg, rgba(0, 255, 102, 0.2)) !important; border: 1px solid var(--mars-inline-ok-bd, #00ff66) !important; color: var(--mars-inline-ok-fg, #00ff66) !important;'
                                     : (isTabFailed
-                                        ? 'background-color: rgba(255, 0, 85, 0.2) !important; border: 1px solid #ff0055 !important; color: #ff0055 !important;'
-                                        : 'background-color: rgba(0, 240, 255, 0.16) !important; border: 1px solid #00f0ff !important; color: #67e8f9 !important;'));
+                                        ? 'background-color: var(--mars-inline-err-bg, rgba(255, 0, 85, 0.2)) !important; border: 1px solid var(--mars-inline-err-bd, #ff0055) !important; color: var(--mars-inline-err-fg, #ff0055) !important;'
+                                        : 'background-color: var(--mars-inline-cyan-bg, rgba(0, 240, 255, 0.16)) !important; border: 1px solid var(--mars-inline-cyan-bd, #00f0ff) !important; color: var(--mars-inline-cyan-fg, #67e8f9) !important;'));
                             const icon = isTabCompleted ? '✓' : (isTabFailed ? '✗' : '⏳');
                             badge = `<span style="${badgeStyle}" class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">${icon}<span class="hidden sm:inline"> ${this.escapeHTML(cSigned.company)}</span></span>`;
                         } else if (showContractAlertBadge && unsignedOpenPhasesView.includes(ph)) {
@@ -5419,21 +5430,21 @@ Object.assign(ui, {
                     const isSuccess = signedForTab.status === 'CUMPLIDO';
                     const isFailed = signedForTab.status === 'NO_CUMPLIDO';
 
-                    let boxStyle = 'background-color: rgba(0, 240, 255, 0.07); border: 2px solid #00f0ff; --mars-glow-size: 20px; --mars-glow-color: rgba(0, 240, 255, 0.2);';
-                    let headerBorderStyle = 'border-bottom: 1px solid rgba(0, 240, 255, 0.4);';
-                    let labelColorStyle = 'color: #67e8f9;';
-                    let innerBoxStyle = 'background-color: rgba(0, 0, 0, 0.7); border: 1px solid rgba(0, 240, 255, 0.3);';
+                    let boxStyle = 'background-color: var(--mars-inline-cyan-tint, rgba(0, 240, 255, 0.07)); border: 2px solid var(--mars-inline-cyan-bd, #00f0ff); --mars-glow-size: 20px; --mars-glow-color: rgba(0, 240, 255, 0.2);';
+                    let headerBorderStyle = 'border-bottom: 1px solid var(--mars-inline-cyan-bd, rgba(0, 240, 255, 0.4));';
+                    let labelColorStyle = 'color: var(--mars-inline-cyan-fg, #67e8f9);';
+                    let innerBoxStyle = 'background-color: var(--mars-inline-inner-bg, rgba(0, 0, 0, 0.7)); border: 1px solid var(--mars-inline-cyan-bd, rgba(0, 240, 255, 0.3));';
 
                     if (isSuccess) {
-                        boxStyle = 'background-color: rgba(0, 255, 102, 0.08); border: 2px solid #00ff66; --mars-glow-size: 25px; --mars-glow-color: rgba(0, 255, 102, 0.35);';
-                        headerBorderStyle = 'border-bottom: 1px solid rgba(0, 255, 102, 0.4);';
-                        labelColorStyle = 'color: #00ff66; --mars-glow-color: rgba(0, 255, 102, 0.4);';
-                        innerBoxStyle = 'background-color: rgba(0, 0, 0, 0.7); border: 1px solid rgba(0, 255, 102, 0.3);';
+                        boxStyle = 'background-color: var(--mars-inline-ok-tint, rgba(0, 255, 102, 0.08)); border: 2px solid var(--mars-inline-ok-bd, #00ff66); --mars-glow-size: 25px; --mars-glow-color: rgba(0, 255, 102, 0.35);';
+                        headerBorderStyle = 'border-bottom: 1px solid var(--mars-inline-ok-bd, rgba(0, 255, 102, 0.4));';
+                        labelColorStyle = 'color: var(--mars-inline-ok-fg, #00ff66); --mars-glow-color: rgba(0, 255, 102, 0.4);';
+                        innerBoxStyle = 'background-color: var(--mars-inline-inner-bg, rgba(0, 0, 0, 0.7)); border: 1px solid var(--mars-inline-ok-bd, rgba(0, 255, 102, 0.3));';
                     } else if (isFailed) {
-                        boxStyle = 'background-color: rgba(255, 0, 85, 0.08); border: 2px solid #ff0055; --mars-glow-size: 25px; --mars-glow-color: rgba(255, 0, 85, 0.35);';
-                        headerBorderStyle = 'border-bottom: 1px solid rgba(255, 0, 85, 0.4);';
-                        labelColorStyle = 'color: #ff0055; --mars-glow-color: rgba(255, 0, 85, 0.4);';
-                        innerBoxStyle = 'background-color: rgba(0, 0, 0, 0.7); border: 1px solid rgba(255, 0, 85, 0.3);';
+                        boxStyle = 'background-color: var(--mars-inline-err-tint, rgba(255, 0, 85, 0.08)); border: 2px solid var(--mars-inline-err-bd, #ff0055); --mars-glow-size: 25px; --mars-glow-color: rgba(255, 0, 85, 0.35);';
+                        headerBorderStyle = 'border-bottom: 1px solid var(--mars-inline-err-bd, rgba(255, 0, 85, 0.4));';
+                        labelColorStyle = 'color: var(--mars-inline-err-fg, #ff0055); --mars-glow-color: rgba(255, 0, 85, 0.4);';
+                        innerBoxStyle = 'background-color: var(--mars-inline-inner-bg, rgba(0, 0, 0, 0.7)); border: 1px solid var(--mars-inline-err-bd, rgba(255, 0, 85, 0.3));';
                     }
 
                     const catItemSigned = (typeof CONTRACTS_CATALOG_DEF !== 'undefined' ? CONTRACTS_CATALOG_DEF : []).find(x => x && x.id === signedForTab.contractId);
@@ -5457,15 +5468,15 @@ Object.assign(ui, {
                             </div>
                             <div class="flex items-center gap-2">
                                 ${isSuccess ? `
-                                    <span style="background-color: #00ff66; color: #000000; font-weight: 900; --mars-glow-size: 15px; --mars-glow-color: rgba(0,255,102,0.6);" class="mars-contract-glow px-3.5 py-1.5 text-xs uppercase font-orbitron rounded">
+                                    <span style="background-color: var(--mars-inline-ok-solid-bg, #00ff66); color: var(--mars-inline-ok-solid-fg, #000000); font-weight: 900; --mars-glow-size: 15px; --mars-glow-color: rgba(0,255,102,0.6);" class="mars-contract-glow px-3.5 py-1.5 text-xs uppercase font-orbitron rounded">
                                         ✅ Cumplido (+${signedForTab.reward} €v Asignados)
                                     </span>
                                 ` : (isFailed ? `
-                                    <span style="background-color: #ff0055; color: #ffffff; font-weight: 900; --mars-glow-size: 15px; --mars-glow-color: rgba(255,0,85,0.6);" class="mars-contract-glow px-3.5 py-1.5 text-xs uppercase font-orbitron rounded">
+                                    <span style="background-color: var(--mars-inline-err-solid-bg, #ff0055); color: #ffffff; font-weight: 900; --mars-glow-size: 15px; --mars-glow-color: rgba(255,0,85,0.6);" class="mars-contract-glow px-3.5 py-1.5 text-xs uppercase font-orbitron rounded">
                                         ❌ No Cumplido (-${signedForTab.penalty} €v Penalizados)
                                     </span>
                                 ` : `
-                                    <span style="background-color: rgba(0, 240, 255, 0.2); border: 1px solid #00f0ff; color: #cffafe; font-weight: bold;" class="px-3 py-1 text-xs uppercase font-mono rounded">
+                                    <span style="background-color: var(--mars-inline-cyan-bg, rgba(0, 240, 255, 0.2)); border: 1px solid var(--mars-inline-cyan-bd, #00f0ff); color: var(--mars-inline-cyan-soft-fg, #cffafe); font-weight: bold;" class="px-3 py-1 text-xs uppercase font-mono rounded">
                                         ⏳ En Curso • ${liveProg?.mode === 'AUTO' ? 'Seguimiento Automático' : 'Revisión Docente'}
                                     </span>
                                 `)}
@@ -5484,14 +5495,14 @@ Object.assign(ui, {
                                 <span class="text-slate-400 font-bold uppercase block mb-0.5">Requisitos Operativos Exigidos:</span>
                                 <p class="text-white leading-relaxed font-sans">${this.escapeHTML(typeof gamification !== 'undefined' && gamification.getContractRequirementsText ? gamification.getContractRequirementsText(catItemSigned || signedForTab, catItemSigned?.requirements || signedForTab.requirements) : (catItemSigned?.requirements || signedForTab.requirements))}</p>
                                 <span class="text-slate-400 font-bold uppercase block mt-2 mb-0.5">Método de Verificación Docente:</span>
-                                <p style="${isSuccess ? 'color: #5eead4 !important;' : (isFailed ? 'color: #fca5a5 !important;' : 'color: #67e8f9 !important;')}" class="font-sans font-semibold">${this.escapeHTML(catItemSigned?.verification || signedForTab.verification)}</p>
+                                <p style="${isSuccess ? 'color: var(--mars-inline-ok-soft-fg, #5eead4) !important;' : (isFailed ? 'color: var(--mars-inline-err-soft-fg, #fca5a5) !important;' : 'color: var(--mars-inline-cyan-fg, #67e8f9) !important;')}" class="font-sans font-semibold">${this.escapeHTML(catItemSigned?.verification || signedForTab.verification)}</p>
                             </div>
                             <div style="${innerBoxStyle}" class="p-3 rounded flex flex-col justify-between">
                                 <div>
                                     <span class="text-slate-400 font-bold uppercase block text-[10px]">Impacto en Tesorería:</span>
                                     <div class="flex justify-between items-center mt-1 font-mono font-bold">
-                                        <span style="color: #00ff66 !important;">+${signedForTab.reward} €v (Éxito)</span>
-                                        <span style="color: #ff0055 !important;">-${signedForTab.penalty} €v (Fallo)</span>
+                                        <span style="color: var(--mars-inline-ok-fg, #00ff66) !important;">+${signedForTab.reward} €v (Éxito)</span>
+                                        <span style="color: var(--mars-inline-err-fg, #ff0055) !important;">-${signedForTab.penalty} €v (Fallo)</span>
                                     </div>
                                 </div>
                                 <div class="mt-3 pt-2 border-t border-slate-800 text-[10px] font-mono text-slate-400">

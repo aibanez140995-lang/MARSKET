@@ -29,6 +29,7 @@ test('Todos los archivos clave del proyecto están en UTF-8 estricto sin caracte
         '.htaccess',
         'manifest.json',
         ...collectFiles('js', ['.js']),
+        ...collectFiles('css', ['.css']),
         ...collectFiles('api', ['.php']),
         ...collectFiles('docs', ['.md', '.html']),
         ...collectFiles('tools', ['.mjs'])

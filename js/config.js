@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.88) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.89) ---
 
-const APP_VERSION = "2.1.88";
+const APP_VERSION = "2.1.89";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1986,6 +1986,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.89",
+      date: "2026-12-29",
+      title: "Nuevo Modo Día para aulas iluminadas y proyectores, e icono de flor en Modo Calma",
+      highlights: [
+        { type: "NUEVO MODO DÍA Y MODO NOCHE", text: "Ya puedes alternar entre el tema oscuro espacial (Modo Noche) y un nuevo tema claro de alto contraste (Modo Día) pensado para leer con total nitidez en proyectores y aulas soleadas. Tu elección queda guardada en ese ordenador o móvil aunque cierres sesión." },
+        { type: "CAMBIO RÁPIDO DESDE MENÚ Y ACCESO", text: "El alumnado y el profesorado pueden cambiar entre Noche y Día en cualquier momento desde el botón «Menú» de la esquina superior derecha, y también directamente con el botón del Sol o la Luna en la pantalla de acceso y en las vistas de invitados." },
+        { type: "NUEVA FLOR EN MODO CALMA Y RESPETO DEL PAPEL", text: "El Modo Calma estrena un icono de flor sencillo para diferenciarse de la luna del Modo Noche y puede usarse a la vez que el Modo Día, conservando intacto el aspecto de papel del periódico Órbita., las cartas coleccionables y las hojas imprimibles." }
+      ]
+    },
     {
       version: "2.1.88",
       date: "2026-12-29",

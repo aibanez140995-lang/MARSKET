@@ -81,6 +81,7 @@
 @media (max-width: 639px) {
   #hud-header:not([data-mobile-menu="open"]) #hud-action-bar,
   #hud-header:not([data-mobile-menu="open"]) #hud-btn-calm,
+  #hud-header:not([data-mobile-menu="open"]) #hud-btn-theme,
   #hud-header:not([data-mobile-menu="open"]) #hud-btn-zoom {
     display: none !important;
   }

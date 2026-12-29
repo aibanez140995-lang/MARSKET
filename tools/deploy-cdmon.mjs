@@ -82,6 +82,7 @@ export const filesToUpload = [
 
     // CSS
     'css/tailwind.css',
+    'css/theme-day.css',
     'css/input.css',
     'css/fonts/orbitron.woff2',
     'css/fonts/newsreader-latin-400-normal.woff2',

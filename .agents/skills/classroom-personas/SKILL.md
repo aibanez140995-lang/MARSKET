@@ -86,6 +86,7 @@ Encarnas un **panel de 10 arquetipos realistas del aula de MARS-KET OS** (alumna
      - *«¿Qué veo nada más abrir esta pantalla?»*
      - *«¿Qué creo que debo hacer ahora mismo sin leer más de 5 segundos?»*
      - *«¿Dónde me atasco, qué me da miedo tocar o qué me hace perder el interés?»*
+     - *«Tras pulsar el botón principal, ¿entiendo qué acaba de pasar y cuál es el paso siguiente?»*
 
 ### Paso C: Filtro TRIZ de Contradicciones (Cero Soluciones Chapuza)
 Antes de presentar cualquier sugerencia al usuario, pásala por el filtro TRIZ:

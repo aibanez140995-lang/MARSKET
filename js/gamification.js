@@ -606,15 +606,15 @@ const gamification = {
         const markerX = (sessionStartIdx > 0) ? toX(sessionStartIdx) : null;
         return `
         <svg viewBox="0 0 ${w} ${h}" class="w-full h-auto overflow-visible" role="img" aria-label="Evolución Índice Brent">
-            ${baseY !== null ? `<line x1="${padX}" y1="${baseY.toFixed(1)}" x2="${w - padX}" y2="${baseY.toFixed(1)}" stroke="#94a3b8" stroke-dasharray="4 3" stroke-width="1" />` : ''}
-            ${markerX !== null ? `<line x1="${markerX.toFixed(1)}" y1="${padY}" x2="${markerX.toFixed(1)}" y2="${h - padY}" stroke="#fbbf24" stroke-dasharray="2 2" stroke-width="1" opacity="0.6" />` : ''}
-            ${markerX !== null ? `<text x="${Math.min(w - 36, markerX + 3).toFixed(1)}" y="${padY + 8}" fill="#fbbf24" font-size="8" font-family="monospace">Inicio</text>` : ''}
-            ${preSegmentPts ? `<polyline fill="none" stroke="#64748b" stroke-dasharray="3 2" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" points="${preSegmentPts}" />` : ''}
-            ${sessSegmentPts ? `<polyline fill="none" stroke="#00f0ff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${sessSegmentPts}" />` : ''}
-            ${pts.map((p, i) => `<circle cx="${toX(i).toFixed(1)}" cy="${toY(Number(p.usd)).toFixed(1)}" r="${i === pts.length - 1 ? 4.5 : (p._pre ? 1.8 : 2.5)}" fill="${i === pts.length - 1 ? '#fbbf24' : (p._pre ? '#64748b' : '#00f0ff')}" />`).join('')}
-            <text x="${padX}" y="10" fill="#94a3b8" font-size="9" font-family="monospace">Máx ${maxV.toFixed(2)} $</text>
-            <text x="${padX}" y="${h - 2}" fill="#94a3b8" font-size="9" font-family="monospace">Mín ${minV.toFixed(2)} $</text>
-            <text x="${Math.min(w - 58, Math.max(padX, lastX - 18)).toFixed(1)}" y="${Math.max(12, lastY - 8).toFixed(1)}" fill="#fbbf24" font-size="10" font-weight="bold" font-family="monospace">${Number(lastPt.usd).toFixed(2)} $</text>
+            ${baseY !== null ? `<line x1="${padX}" y1="${baseY.toFixed(1)}" x2="${w - padX}" y2="${baseY.toFixed(1)}" stroke="var(--mars-chart-muted, #94a3b8)" stroke-dasharray="4 3" stroke-width="1" />` : ''}
+            ${markerX !== null ? `<line x1="${markerX.toFixed(1)}" y1="${padY}" x2="${markerX.toFixed(1)}" y2="${h - padY}" stroke="var(--mars-chart-amber, #fbbf24)" stroke-dasharray="2 2" stroke-width="1" opacity="0.6" />` : ''}
+            ${markerX !== null ? `<text x="${Math.min(w - 36, markerX + 3).toFixed(1)}" y="${padY + 8}" fill="var(--mars-chart-amber, #fbbf24)" font-size="8" font-family="monospace">Inicio</text>` : ''}
+            ${preSegmentPts ? `<polyline fill="none" stroke="var(--mars-chart-muted, #64748b)" stroke-dasharray="3 2" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" points="${preSegmentPts}" />` : ''}
+            ${sessSegmentPts ? `<polyline fill="none" stroke="var(--mars-chart-cyan, #00f0ff)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${sessSegmentPts}" />` : ''}
+            ${pts.map((p, i) => `<circle cx="${toX(i).toFixed(1)}" cy="${toY(Number(p.usd)).toFixed(1)}" r="${i === pts.length - 1 ? 4.5 : (p._pre ? 1.8 : 2.5)}" fill="${i === pts.length - 1 ? 'var(--mars-chart-amber, #fbbf24)' : (p._pre ? 'var(--mars-chart-muted, #64748b)' : 'var(--mars-chart-cyan, #00f0ff)')}" />`).join('')}
+            <text x="${padX}" y="10" fill="var(--mars-chart-muted, #94a3b8)" font-size="9" font-family="monospace">Máx ${maxV.toFixed(2)} $</text>
+            <text x="${padX}" y="${h - 2}" fill="var(--mars-chart-muted, #94a3b8)" font-size="9" font-family="monospace">Mín ${minV.toFixed(2)} $</text>
+            <text x="${Math.min(w - 58, Math.max(padX, lastX - 18)).toFixed(1)}" y="${Math.max(12, lastY - 8).toFixed(1)}" fill="var(--mars-chart-amber, #fbbf24)" font-size="10" font-weight="bold" font-family="monospace">${Number(lastPt.usd).toFixed(2)} $</text>
         </svg>`;
     },
 
