@@ -94,7 +94,8 @@ const DEFAULT_STATE = {
         featureFlags: { medals: 'off', cards: 'off', league: 'off', brent: 'off', duels: 'off', stockMarket: 'off' },
         stockMarket: (typeof STOCK_MARKET_CONFIG_DEFAULT !== 'undefined') ? { ...STOCK_MARKET_CONFIG_DEFAULT } : { engine: 'mixed', demandWeightPct: 15, demandCapPct: 2.0, selfInvestPolicy: 'forbid', diversificationCapPct: 40, supplyMode: 'unlimited', supplyTotalShares: 1000, duelScale: 'zerosum', feePct: 1.0, minBuysForRanking: 2, minInvestedUsdForRanking: 500 },
         duelWindows: typeof DUEL_WINDOWS_DEFAULT !== 'undefined' ? DUEL_WINDOWS_DEFAULT.map(w => ({ ...w })) : [],
-        leagueWeights: { tech: 25, econ: 20, academic: 20, brand: 15, culture: 20, sanctionCap: 15 },
+        leagueWeights: { tech: 25, econ: 20, academic: 20, brand: 15, culture: 20, sanctionCap: 15, techFloorH: 8000, techFloorE: 20, techFlightsTarget: 3 },
+        leagueWeightsUpdatedAt: 0,
         guidelines: { techReportDocUrl: "", techReportNotes: "Guía oficial redactada por FYQ." },
         teachers: {
             FYQ: { name: "Física y Química", canSponsor: false },
@@ -1424,14 +1425,25 @@ const state = {
             delete d.config.phaseSchedule;
         }
         const rawLw = (d.config.leagueWeights && typeof d.config.leagueWeights === 'object' && !Array.isArray(d.config.leagueWeights)) ? d.config.leagueWeights : {};
-        d.config.leagueWeights = {
-            tech: Number.isFinite(Number(rawLw.tech)) ? Number(rawLw.tech) : 25,
-            econ: Number.isFinite(Number(rawLw.econ)) ? Number(rawLw.econ) : 20,
-            academic: Number.isFinite(Number(rawLw.academic)) ? Number(rawLw.academic) : 20,
-            brand: Number.isFinite(Number(rawLw.brand)) ? Number(rawLw.brand) : 15,
-            culture: Number.isFinite(Number(rawLw.culture)) ? Number(rawLw.culture) : 20,
-            sanctionCap: Number.isFinite(Number(rawLw.sanctionCap)) ? Number(rawLw.sanctionCap) : 15
+        const clampLw = (val, def, min, max) => {
+            const okType = typeof val === 'number' || (typeof val === 'string' && val.trim() !== '');
+            if (!okType) return def;
+            const n = Number(val);
+            return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def;
         };
+        d.config.leagueWeights = {
+            tech: Math.round(clampLw(rawLw.tech, 25, 0, 100) * 100) / 100,
+            econ: Math.round(clampLw(rawLw.econ, 20, 0, 100) * 100) / 100,
+            academic: Math.round(clampLw(rawLw.academic, 20, 0, 100) * 100) / 100,
+            brand: Math.round(clampLw(rawLw.brand, 15, 0, 100) * 100) / 100,
+            culture: Math.round(clampLw(rawLw.culture, 20, 0, 100) * 100) / 100,
+            sanctionCap: Math.round(clampLw(rawLw.sanctionCap, 15, 0, 100) * 100) / 100,
+            techFloorH: Math.round(clampLw(rawLw.techFloorH, 8000, 1000, 50000) * 10) / 10,
+            techFloorE: Math.round(clampLw(rawLw.techFloorE, 20, 1, 200) * 100) / 100,
+            techFlightsTarget: Math.max(1, Math.min(10, Math.round(clampLw(rawLw.techFlightsTarget, 3, 1, 10))))
+        };
+        const rawLwUpd = Number(d.config.leagueWeightsUpdatedAt);
+        if (Number.isFinite(rawLwUpd) && rawLwUpd > 0) d.config.leagueWeightsUpdatedAt = rawLwUpd;
         if (d.config.phaseAnnouncement && typeof d.config.phaseAnnouncement === 'object' && !Array.isArray(d.config.phaseAnnouncement)) {
             const rawAnn = d.config.phaseAnnouncement;
             const validAnnModes = ['off', 'test', 'all'];
@@ -2827,10 +2839,19 @@ const state = {
                 merged.config.welcomeModalMode = serverData.config.welcomeModalMode;
                 if (serverWmTime > 0) merged.config.welcomeModalModeUpdatedAt = serverWmTime;
             }
-            if (isCoordMerge && localCfgTime > serverCfgTime && localData.config.leagueWeights) {
+            const localLwTime = Number(localData.config?.leagueWeightsUpdatedAt) || 0;
+            const serverLwTime = Number(serverData.config?.leagueWeightsUpdatedAt) || 0;
+            const useLocalLw = Boolean(
+                isCoordMerge &&
+                localData.config?.leagueWeights &&
+                ((localLwTime > 0 || serverLwTime > 0) ? (localLwTime > serverLwTime) : (localCfgTime > serverCfgTime))
+            );
+            if (useLocalLw) {
                 merged.config.leagueWeights = JSON.parse(JSON.stringify(localData.config.leagueWeights));
+                if (localLwTime > 0) merged.config.leagueWeightsUpdatedAt = localLwTime;
             } else if (serverData.config?.leagueWeights) {
                 merged.config.leagueWeights = JSON.parse(JSON.stringify(serverData.config.leagueWeights));
+                if (serverLwTime > 0) merged.config.leagueWeightsUpdatedAt = serverLwTime;
             }
             const localDwTime = Number(localData.config?.duelWindowsUpdatedAt) || 0;
             const serverDwTime = Number(serverData.config?.duelWindowsUpdatedAt) || 0;
@@ -7453,6 +7474,48 @@ const state = {
             return { ok: false, error: (json && (json.message || json.error)) || `HTTP ${res.status}` };
         } catch (err) {
             return { ok: false, error: err?.message || 'NETWORK_ERROR' };
+        } finally {
+            this.isSyncing = false;
+            try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+        }
+    },
+
+    async saveTechBenchmarks(payload) {
+        const token = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
+        if (!token) return { ok: false, error: 'NO_AUTH_TOKEN', message: 'Sesión no válida.' };
+        try {
+            this.isSyncing = true;
+            try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
+            const res = await fetch('/api/config/tech-benchmarks', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
+                body: JSON.stringify(payload || {})
+            });
+            const json = await res.json().catch(() => null);
+            if (res.ok && json && (json.ok || json.success)) {
+                this.isCloudOnline = true;
+                this.consecutiveNetworkFailures = 0;
+                if (json.leagueWeights && this.data && this.data.config) {
+                    this.data.config.leagueWeights = JSON.parse(JSON.stringify(json.leagueWeights));
+                    if (Number(json.leagueWeightsUpdatedAt) > 0) {
+                        this.data.config.leagueWeightsUpdatedAt = Number(json.leagueWeightsUpdatedAt);
+                    }
+                    if (Number(json.configUpdatedAt) > 0) {
+                        this.data.config.updatedAt = Number(json.configUpdatedAt);
+                    }
+                    if (typeof this.applyPartialServerVersion === 'function') {
+                        this.applyPartialServerVersion(json.version, json.sharedUpdatedAt);
+                    }
+                    this.saveLocalOnly();
+                }
+                await this.fetchFromCloud(true).catch(() => {});
+                return { ok: true, data: json };
+            }
+            const errMsg = (json && (json.message || json.error)) || `HTTP ${res.status}`;
+            return { ok: false, error: errMsg, message: errMsg };
+        } catch (err) {
+            const errMsg = err?.message || 'NETWORK_ERROR';
+            return { ok: false, error: errMsg, message: errMsg };
         } finally {
             this.isSyncing = false;
             try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}

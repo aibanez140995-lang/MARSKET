@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.89) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.90) ---
 
-const APP_VERSION = "2.1.89";
+const APP_VERSION = "2.1.90";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -168,7 +168,10 @@ const DEFAULT_LEAGUE_WEIGHTS = Object.freeze({
     academic: 20,
     brand: 15,
     culture: 20,
-    sanctionCap: 15
+    sanctionCap: 15,
+    techFloorH: 8000,
+    techFloorE: 20,
+    techFlightsTarget: 3
 });
 
 const ACHIEVEMENTS_DEF = Object.freeze([
@@ -1986,6 +1989,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.90",
+      date: "2026-12-30",
+      title: "Puntuación progresiva del puesto Técnico en la Liga, baremo editable desde Coordinación y liquidez gradual en Finanzas",
+      highlights: [
+        { type: "PROGRESIÓN JUSTA EN INGENIERÍA", text: "Los primeros vuelos de prueba ya no disparan al máximo la puntuación técnica de la Liga para caer después cuando despegan otras empresas: ahora el progreso sube paso a paso tomando un suelo mínimo de referencia y premiando también la constancia de vuelos verificados con vídeo." },
+        { type: "SUELO TÉCNICO AJUSTABLE EN COORDINACIÓN", text: "Coordinación dispone en la pestaña de Clasificación de la Liga de un panel desplegable para consultar o ajustar en cualquier momento la altura mínima de referencia, la eficiencia mínima y la meta de vuelos verificados, recalculando la clasificación al instante sin alterar los Duelos que ya estén abiertos." },
+        { type: "LIQUIDEZ MÁS GRADUAL EN FINANZAS", text: "La puntuación económica valora de forma más progresiva la actividad real de compras y el presupuesto invertido en materiales antes de conceder el máximo por saldo disponible, evitando saltos bruscos con pedidos mínimos." }
+      ]
+    },
     {
       version: "2.1.89",
       date: "2026-12-29",

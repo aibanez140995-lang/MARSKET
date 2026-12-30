@@ -1776,7 +1776,43 @@ function computeLinearPercentileServer(array $positiveValues, float $p = 0.90): 
     return (float)($vals[$lo] + ($frac * ($vals[$hi] - $vals[$lo])));
 }
 
-function computeTechBenchmarksFromSamplesServer(array $hPositiveVals, array $ePositiveVals, string $formulaVersion = 'v2_p90_hybrid'): array {
+function normalizeLeagueWeightsServer($rawLw, ?array $fallbackLw = null): array {
+    $src = is_array($rawLw) ? $rawLw : [];
+    $fb = is_array($fallbackLw) ? $fallbackLw : [];
+    $pickNum = function (string $key, float $def, float $min, float $max) use ($src, $fb): float {
+        if (array_key_exists($key, $src) && is_numeric($src[$key])) {
+            $v = (float)$src[$key];
+            if (is_finite($v)) return max($min, min($max, $v));
+        }
+        if (array_key_exists($key, $fb) && is_numeric($fb[$key])) {
+            $v = (float)$fb[$key];
+            if (is_finite($v)) return max($min, min($max, $v));
+        }
+        return $def;
+    };
+    return [
+        'tech' => round($pickNum('tech', 25.0, 0.0, 100.0), 2),
+        'econ' => round($pickNum('econ', 20.0, 0.0, 100.0), 2),
+        'academic' => round($pickNum('academic', 20.0, 0.0, 100.0), 2),
+        'brand' => round($pickNum('brand', 15.0, 0.0, 100.0), 2),
+        'culture' => round($pickNum('culture', 20.0, 0.0, 100.0), 2),
+        'sanctionCap' => round($pickNum('sanctionCap', 15.0, 0.0, 100.0), 2),
+        'techFloorH' => round($pickNum('techFloorH', 8000.0, 1000.0, 50000.0), 1),
+        'techFloorE' => round($pickNum('techFloorE', 20.0, 1.0, 200.0), 2),
+        'techFlightsTarget' => (int)max(1, min(10, (int)round($pickNum('techFlightsTarget', 3.0, 1.0, 10.0))))
+    ];
+}
+
+function getTechBenchmarksConfigServer(array $state): array {
+    $lw = normalizeLeagueWeightsServer($state['config']['leagueWeights'] ?? null);
+    return [
+        'floorH' => (float)$lw['techFloorH'],
+        'floorE' => (float)$lw['techFloorE'],
+        'flightsTarget' => (int)$lw['techFlightsTarget']
+    ];
+}
+
+function computeTechBenchmarksFromSamplesServer(array $hPositiveVals, array $ePositiveVals, string $formulaVersion = 'v2_p90_hybrid', array $techCfg = []): array {
     $hVals = [];
     foreach ($hPositiveVals as $hv) {
         $f = (float)$hv;
@@ -1787,7 +1823,7 @@ function computeTechBenchmarksFromSamplesServer(array $hPositiveVals, array $ePo
         $f = (float)$ev;
         if (is_finite($f) && $f > 0.0) $eVals[] = $f;
     }
-    $normFormula = ($formulaVersion === 'v1_max') ? 'v1_max' : 'v2_p90_hybrid';
+    $normFormula = in_array($formulaVersion, ['v1_max', 'v2_p90_hybrid', 'v3_floor_p90'], true) ? $formulaVersion : 'v2_p90_hybrid';
     $sampleSizeH = count($hVals);
     $sampleSizeE = count($eVals);
     $maxH = $sampleSizeH > 0 ? (float)max($hVals) : 0.0;
@@ -1802,7 +1838,7 @@ function computeTechBenchmarksFromSamplesServer(array $hPositiveVals, array $ePo
         ? 'v1_max'
         : (($sampleSizeE >= 5 && $p90E > 0.0) ? 'p90_hybrid' : 'max_fallback');
 
-    return [
+    $res = [
         'formulaVersion' => $normFormula,
         'maxH' => round($maxH, 4),
         'p90H' => round($p90H, 4),
@@ -1813,15 +1849,25 @@ function computeTechBenchmarksFromSamplesServer(array $hPositiveVals, array $ePo
         'sampleSizeE' => $sampleSizeE,
         'modeE' => $modeE
     ];
+    if ($normFormula === 'v3_floor_p90') {
+        $res['floorH'] = round(max(1000.0, min(50000.0, (float)($techCfg['floorH'] ?? 8000.0))), 1);
+        $res['floorE'] = round(max(1.0, min(200.0, (float)($techCfg['floorE'] ?? 20.0))), 2);
+        $res['flightsTarget'] = (int)max(1, min(10, (int)round((float)($techCfg['flightsTarget'] ?? 3))));
+    }
+    return $res;
 }
 
-function computeHybridP90MaxRatioServer(float $value, float $p90, float $max, int $sampleSize, string $formulaVersion = 'v2_p90_hybrid'): float {
+function computeHybridP90MaxRatioServer(float $value, float $p90, float $max, int $sampleSize, string $formulaVersion = 'v2_p90_hybrid', float $floor = 0.0): float {
     if (!is_finite($value) || $value <= 0.0) return 0.0;
+    $useFloor = ($formulaVersion === 'v3_floor_p90' && is_finite($floor) && $floor > 0.0) ? $floor : 0.0;
+    $cleanMax = (is_finite($max) && $max > 0.0) ? $max : 0.0;
+    $effMax = max($useFloor, $cleanMax);
     if ($formulaVersion === 'v1_max' || $sampleSize < 5 || !is_finite($p90) || $p90 <= 0.0) {
-        return (is_finite($max) && $max > 0.0) ? min(1.0, $value / $max) : 0.0;
+        return ($effMax > 0.0) ? min(1.0, $value / $effMax) : 0.0;
     }
-    $rP90 = min(1.0, $value / $p90);
-    $rMax = (is_finite($max) && $max > 0.0) ? min(1.0, $value / $max) : $rP90;
+    $effP90 = max($useFloor, $p90);
+    $rP90 = ($effP90 > 0.0) ? min(1.0, $value / $effP90) : 0.0;
+    $rMax = ($effMax > 0.0) ? min(1.0, $value / $effMax) : $rP90;
     return min(1.0, (0.90 * $rP90) + (0.10 * $rMax));
 }
 
@@ -1848,13 +1894,16 @@ function computeAllCardMetricsServer(?\PDO $pdo, array $state, ?array $fixedTech
         }
     }
 
-    // 2. Referencias globales de la promoción (excluyendo TEST): híbrido 90% P90 + 10% Máximo (o baremo congelado de Duelo)
-    $reqFormula = is_array($fixedTechBenchmarks)
-        ? ((($fixedTechBenchmarks['formulaVersion'] ?? '') === 'v1_max') ? 'v1_max' : 'v2_p90_hybrid')
-        : 'v2_p90_hybrid';
+    // 2. Referencias globales de la promoción (excluyendo TEST): v3 suelo mínimo + híbrido 90% P90 + 10% Máximo (o baremo congelado de Duelo)
+    $reqFormula = 'v3_floor_p90';
+    if (is_array($fixedTechBenchmarks)) {
+        $rawFixedFv = (string)($fixedTechBenchmarks['formulaVersion'] ?? 'v2_p90_hybrid');
+        $reqFormula = in_array($rawFixedFv, ['v1_max', 'v2_p90_hybrid', 'v3_floor_p90'], true) ? $rawFixedFv : 'v2_p90_hybrid';
+    }
     $flightPack = computePromoFlightStatsAndBenchmarksServer($state, $reqFormula);
     $flightStatsByCo = $flightPack['flightStatsByCo'];
     $liveBench = $flightPack['benchmarks'];
+    $techCfg = getTechBenchmarksConfigServer($state);
 
     $effFormula = $liveBench['formulaVersion'];
     $effMaxH = (float)$liveBench['maxH'];
@@ -1866,6 +1915,10 @@ function computeAllCardMetricsServer(?\PDO $pdo, array $state, ?array $fixedTech
     $effP90E = (float)$liveBench['p90E'];
     $effSampleE = (int)$liveBench['sampleSizeE'];
     $effModeE = (string)$liveBench['modeE'];
+
+    $effFloorH = ($effFormula === 'v3_floor_p90') ? (float)$techCfg['floorH'] : 0.0;
+    $effFloorE = ($effFormula === 'v3_floor_p90') ? (float)$techCfg['floorE'] : 0.0;
+    $effFlightsTarget = ($effFormula === 'v3_floor_p90') ? (int)$techCfg['flightsTarget'] : 3;
 
     if (is_array($fixedTechBenchmarks)) {
         $freezeZero = !empty($fixedTechBenchmarks['freezeZero']);
@@ -1886,6 +1939,17 @@ function computeAllCardMetricsServer(?\PDO $pdo, array $state, ?array $fixedTech
             $effModeE = ($effFormula === 'v1_max')
                 ? 'v1_max'
                 : (($effSampleE >= 5 && $effP90E > 0.0) ? 'p90_hybrid' : 'max_fallback');
+        }
+        if ($effFormula === 'v3_floor_p90') {
+            if (array_key_exists('floorH', $fixedTechBenchmarks) && is_numeric($fixedTechBenchmarks['floorH']) && is_finite((float)$fixedTechBenchmarks['floorH'])) {
+                $effFloorH = max(1000.0, min(50000.0, (float)$fixedTechBenchmarks['floorH']));
+            }
+            if (array_key_exists('floorE', $fixedTechBenchmarks) && is_numeric($fixedTechBenchmarks['floorE']) && is_finite((float)$fixedTechBenchmarks['floorE'])) {
+                $effFloorE = max(1.0, min(200.0, (float)$fixedTechBenchmarks['floorE']));
+            }
+            if (array_key_exists('flightsTarget', $fixedTechBenchmarks) && is_numeric($fixedTechBenchmarks['flightsTarget']) && is_finite((float)$fixedTechBenchmarks['flightsTarget'])) {
+                $effFlightsTarget = (int)max(1, min(10, (int)round((float)$fixedTechBenchmarks['flightsTarget'])));
+            }
         }
     }
 
@@ -1942,8 +2006,8 @@ function computeAllCardMetricsServer(?\PDO $pdo, array $state, ?array $fixedTech
 
         // --- Técnico ---
         $fs = $flightStatsByCo[$cidStr] ?? ['bestE' => 0.0, 'maxH' => 0.0, 'verifiedVideoCount' => 0, 'pendingVideoCount' => 0, 'bomFloor' => 0.0];
-        $eRatio = computeHybridP90MaxRatioServer((float)$fs['bestE'], $effP90E, $effMaxE, $effSampleE, $effFormula);
-        $hRatio = computeHybridP90MaxRatioServer((float)$fs['maxH'], $effP90H, $effMaxH, $effSampleH, $effFormula);
+        $eRatio = computeHybridP90MaxRatioServer((float)$fs['bestE'], $effP90E, $effMaxE, $effSampleE, $effFormula, $effFloorE);
+        $hRatio = computeHybridP90MaxRatioServer((float)$fs['maxH'], $effP90H, $effMaxH, $effSampleH, $effFormula, $effFloorH);
         $prelimDv = $co['deliverables']['preliminaryReport'] ?? null;
         $hasPrelim = is_array($prelimDv) && !empty($prelimDv['driveUrl']) && ($prelimDv['status'] ?? '') === 'DELIVERED_TO_TEACHER';
         $hojaDv = $co['deliverables']['hoja_taller_fyq'] ?? null;
@@ -1951,8 +2015,10 @@ function computeAllCardMetricsServer(?\PDO $pdo, array $state, ?array $fixedTech
         $hasHojaOrBom = ((float)($fs['bomFloor'] ?? 0.0) > 0.0) || ($hojaHistCount > 0) || (is_array($hojaDv) && !empty($hojaDv['driveUrl']) && ($hojaDv['status'] ?? '') === 'DELIVERED_TO_TEACHER');
         $hasAnyVideoFlight = (($fs['verifiedVideoCount'] ?? 0) + ($fs['pendingVideoCount'] ?? 0)) > 0;
         $tecEarlyRatio = min(1.0, ($hasPrelim ? 0.35 : 0.0) + ($hasHojaOrBom ? 0.35 : 0.0) + ($hasAnyVideoFlight ? 0.30 : 0.0));
-        $tecVideoRatio = min(1.0, (($fs['verifiedVideoCount'] ?? 0) + (0.35 * ($fs['pendingVideoCount'] ?? 0))) / 3.0);
-        $techRatio = min(1.0, (0.58 * $hRatio) + (0.32 * $eRatio) + (0.10 * $tecEarlyRatio));
+        $tecVideoRatio = min(1.0, (($fs['verifiedVideoCount'] ?? 0) + (0.35 * ($fs['pendingVideoCount'] ?? 0))) / (float)max(1, $effFlightsTarget));
+        $techRatio = ($effFormula === 'v3_floor_p90')
+            ? min(1.0, (0.48 * $hRatio) + (0.27 * $eRatio) + (0.15 * $tecVideoRatio) + (0.10 * $tecEarlyRatio))
+            : min(1.0, (0.58 * $hRatio) + (0.32 * $eRatio) + (0.10 * $tecEarlyRatio));
 
         // --- Económico ---
         $completedContracts = 0;
@@ -2015,7 +2081,9 @@ function computeAllCardMetricsServer(?\PDO $pdo, array $state, ?array $fixedTech
             }
         }
         $hasFirstPurchase = ($approvedPurchasesCount > 0);
-        $purchaseActivityFactor = min(1.0, max($approvedPurchasesCount / 3.0, $approvedSpendEurV / 300.0));
+        $purchaseActivityFactor = ($effFormula === 'v3_floor_p90')
+            ? min(1.0, (0.50 * min(1.0, $approvedPurchasesCount / 4.0)) + (0.50 * min(1.0, $approvedSpendEurV / 600.0)))
+            : min(1.0, max($approvedPurchasesCount / 3.0, $approvedSpendEurV / 300.0));
         // Neutralizar en el IGE Económico y barra FIN la póliza activa del Seguro de 2.º Lanzamiento Fase V (si el saldo real sigue > 0 €v)
         $contestInsPaidEcon = (isset($co['contestInsurance']) && is_array($co['contestInsurance']))
             ? max(0.0, (float)($co['contestInsurance']['paidEurV'] ?? 0.0))
@@ -2426,6 +2494,10 @@ function computeAllCardMetricsServer(?\PDO $pdo, array $state, ?array $fixedTech
                         'verifiedFlights' => (int)$fs['verifiedVideoCount'],
                         'pendingVideoFlights' => (int)($fs['pendingVideoCount'] ?? 0),
                         'tecEarlyRatio' => round($tecEarlyRatio, 4),
+                        'tecVideoRatio' => round($tecVideoRatio, 4),
+                        'techFloorH' => round($effFloorH, 1),
+                        'techFloorE' => round($effFloorE, 2),
+                        'techFlightsTarget' => (int)$effFlightsTarget,
                         'eRatio' => round($eRatio, 4),
                         'hRatio' => round($hRatio, 4),
                         'promoP90H' => round($effP90H, 1),
@@ -3671,7 +3743,7 @@ function reconcileDuelExclusiveMedalsServer(array &$state, bool $isTestScope, in
     ];
 }
 
-function computePromoFlightStatsAndBenchmarksServer(array $state, string $formulaVersion = 'v2_p90_hybrid'): array {
+function computePromoFlightStatsAndBenchmarksServer(array $state, string $formulaVersion = 'v3_floor_p90'): array {
     $companies = is_array($state['companies'] ?? null) ? $state['companies'] : [];
     $promoHValues = [];
     $promoEValues = [];
@@ -3714,14 +3786,15 @@ function computePromoFlightStatsAndBenchmarksServer(array $state, string $formul
         }
     }
 
-    $benchmarks = computeTechBenchmarksFromSamplesServer($promoHValues, $promoEValues, $formulaVersion);
+    $techCfg = getTechBenchmarksConfigServer($state);
+    $benchmarks = computeTechBenchmarksFromSamplesServer($promoHValues, $promoEValues, $formulaVersion, $techCfg);
     return [
         'flightStatsByCo' => $flightStatsByCo,
         'benchmarks' => $benchmarks
     ];
 }
 
-function computePromoTechBenchmarksServer(array $state, string $formulaVersion = 'v2_p90_hybrid'): array {
+function computePromoTechBenchmarksServer(array $state, string $formulaVersion = 'v3_floor_p90'): array {
     $res = computePromoFlightStatsAndBenchmarksServer($state, $formulaVersion);
     return $res['benchmarks'];
 }
@@ -3734,13 +3807,16 @@ function resolveDuelWindowCardMetricsServer(?\PDO $pdo, array $state, array $win
             $winFormula = (string)($benchSnap['formulaVersion'] ?? 'v2_p90_hybrid');
         }
         $fixed = $benchSnap;
-        $fixed['formulaVersion'] = ($winFormula === 'v1_max') ? 'v1_max' : 'v2_p90_hybrid';
+        $fixed['formulaVersion'] = in_array($winFormula, ['v1_max', 'v2_p90_hybrid', 'v3_floor_p90'], true) ? $winFormula : 'v2_p90_hybrid';
         $fixed['freezeZero'] = (strtolower(trim((string)($window['scope'] ?? ''))) === 'test');
         return computeAllCardMetricsServer($pdo, $state, $fixed);
     }
     // Ventanas heredadas anteriores al Bloque 2 (sin benchmarkSnap ni igeFormulaVersion): respetar v1_max para evitar saltos artificiales de ΔIGE
     if ($winFormula === '' || $winFormula === 'v1_max') {
         return computeAllCardMetricsServer($pdo, $state, ['formulaVersion' => 'v1_max']);
+    }
+    if ($winFormula === 'v2_p90_hybrid') {
+        return computeAllCardMetricsServer($pdo, $state, ['formulaVersion' => 'v2_p90_hybrid']);
     }
     return is_array($fallbackCardMetrics) ? $fallbackCardMetrics : computeAllCardMetricsServer($pdo, $state);
 }

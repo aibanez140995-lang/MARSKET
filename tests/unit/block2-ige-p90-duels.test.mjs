@@ -103,10 +103,10 @@ test('Bloque 2 (Contratos PHP): api/gamification.php y api/index.php implementan
         assert.ok(gPhp.includes(`'${key}'`), `Falta ${key} en coordBreakdown`);
     }
 
-    // OPEN_DUEL_WINDOW guarda benchmarkSnap e igeFormulaVersion
-    assert.match(iPhp, /\$benchmarkSnap = computePromoTechBenchmarksServer\(\$currentState, 'v2_p90_hybrid'\);/);
+    // OPEN_DUEL_WINDOW guarda benchmarkSnap e igeFormulaVersion (v3_floor_p90)
+    assert.match(iPhp, /\$benchmarkSnap = computePromoTechBenchmarksServer\(\$currentState, 'v3_floor_p90'\);/);
     assert.match(iPhp, /\$cardMetrics = computeAllCardMetricsServer\(\$pdo, \$currentState, \$benchmarkSnap\);/);
-    assert.match(iPhp, /'igeFormulaVersion'\s*=>\s*'v2_p90_hybrid'/);
+    assert.match(iPhp, /'igeFormulaVersion'\s*=>\s*'v3_floor_p90'/);
     assert.match(iPhp, /'benchmarkSnap'\s*=>\s*\$benchmarkSnap/);
 
     // settleDuelWindowServer y sanitizeDuelsForClientServer usan resolveDuelWindowCardMetricsServer
@@ -250,6 +250,7 @@ test('Bloque 2 (Ejecución PHP real en CI/Linux): P90/Max y congelación de benc
 
         // Y en la Liga Global viva (sin snapshot congelado), c19 (19.500 mm) no colapsa ante el outlier 10x de c20 (200.000 mm)
         $liveGlobal = computeAllCardMetricsServer(null, $state);
+        $c19TechDetail = $liveGlobal['c19']['coordBreakdown']['blocks'][0]['detail'];
         $c19TechRatio = $liveGlobal['c19']['coordBreakdown']['blocks'][0]['ratio'];
         $c20TechRatio = $liveGlobal['c20']['coordBreakdown']['blocks'][0]['ratio'];
 
@@ -258,6 +259,7 @@ test('Bloque 2 (Ejecución PHP real en CI/Linux): P90/Max y congelación de benc
             'c5Cause' => $live['results']['c5']['deltaIgeCause'],
             'c20Bonus' => $live['results']['c20']['bonusPts'],
             'c19TechRatio' => $c19TechRatio,
+            'c19HRatio' => $c19TechDetail['hRatio'],
             'c20TechRatio' => $c20TechRatio
         ]);
     `;
@@ -266,6 +268,7 @@ test('Bloque 2 (Ejecución PHP real en CI/Linux): P90/Max y congelación de benc
     assert.equal(parsed.c5Delta, 0, 'Equipo pasivo en duelo con benchmarkSnap congelado debe tener ΔIGE = 0.0 exacto');
     assert.equal(parsed.c5Cause, 'NEUTRAL');
     assert.ok(parsed.c20Bonus >= 3, 'El rival que mejora en Fase III suma bonus temático');
-    assert.ok(parsed.c19TechRatio > 0.80, `En Liga Global viva P90/Max protege a c19 frente a outlier 10x (obtenido: ${parsed.c19TechRatio})`);
+    assert.ok(parsed.c19HRatio > 0.90, `Con 1 vuelo en v3, hRatio de c19 se protege frente a outlier 10x (obtenido: ${parsed.c19HRatio})`);
+    assert.ok(parsed.c19TechRatio > 0.72, `En Liga Global viva v3_floor_p90 protege a c19 frente a outlier 10x (obtenido: ${parsed.c19TechRatio})`);
     assert.ok(parsed.c20TechRatio > parsed.c19TechRatio, 'El récord absoluto mantiene ventaja estricta en Liga Global');
 });

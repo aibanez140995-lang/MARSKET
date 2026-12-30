@@ -2005,6 +2005,51 @@ Object.assign(ui, {
             };
         }).sort((a, b) => (b.ige - a.ige) || (b.bestE - a.bestE) || a.name.localeCompare(b.name, 'es'));
 
+        const isCoordUser = Boolean(this._isCoordUser ? this._isCoordUser() : (state.user?.admin && (state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD'))));
+        const lwCfg = (state.data?.config?.leagueWeights && typeof state.data.config.leagueWeights === 'object') ? state.data.config.leagueWeights : {};
+        const curFloorH = Number.isFinite(Number(lwCfg.techFloorH)) && Number(lwCfg.techFloorH) > 0 ? Number(lwCfg.techFloorH) : 8000;
+        const curFloorHMeters = Math.round((curFloorH / 1000) * 100) / 100;
+        const curFloorE = Number.isFinite(Number(lwCfg.techFloorE)) && Number(lwCfg.techFloorE) > 0 ? Number(lwCfg.techFloorE) : 20;
+        const curFlightsTarget = Number.isFinite(Number(lwCfg.techFlightsTarget)) && Number(lwCfg.techFlightsTarget) >= 1 ? Math.round(Number(lwCfg.techFlightsTarget)) : 3;
+        const fmtNumEs = (n, maxDec = 2) => {
+            const p = Math.pow(10, maxDec);
+            return String(Math.round(Number(n) * p) / p).replace('.', ',');
+        };
+        const fmtMetersEs = (mm) => {
+            const m = Math.round((Number(mm) / 1000) * 100) / 100;
+            return (Number.isInteger(m) ? m.toFixed(1) : String(m)).replace('.', ',');
+        };
+        const ico = (k, c = 'w-4 h-4') => (typeof marsIcon === 'function' ? marsIcon(k, c) : '');
+
+        const techBenchmarksCardHtml = isCoordUser ? `
+            <details id="coord-tech-benchmarks-details" class="bg-slate-950/70 border border-slate-800 rounded">
+                <summary class="min-h-[44px] w-full px-3 py-2 cursor-pointer flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-slate-200 hover:text-mars-cyan select-none">
+                    <span class="inline-flex items-center gap-1.5 font-bold">${ico('sliders', 'w-4 h-4 text-mars-cyan')}<span>Baremo Técnico (Suelo Mínimo)</span></span>
+                    <span class="text-[11px] text-slate-400">Actual: ${this.escapeHTML(fmtMetersEs(curFloorH))} m · E ${this.escapeHTML(fmtNumEs(curFloorE))} · ${this.escapeHTML(String(curFlightsTarget))} vuelos ▾</span>
+                </summary>
+                <div class="p-3 pt-2 border-t border-slate-800 space-y-3">
+                    <p class="text-[11px] font-sans text-slate-300 leading-relaxed">Evita que el primer vuelo de la promoción dispare el IGE Técnico al 100 %. Mientras nadie supere el suelo, se evalúa contra esta referencia; al haber ≥ 5 startups con vuelo verificado en la promoción, se adapta suavemente con 90 % P90 + 10 % Máx (siempre con el suelo como mínimo). Los Duelos ya abiertos mantienen su baremo congelado.</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+                        <div>
+                            <label for="coord-tech-floor-h-m" class="block text-[11px] font-mono uppercase text-slate-300 mb-1">Altura suelo (m · 1–50)</label>
+                            <input id="coord-tech-floor-h-m" type="text" inputmode="decimal" value="${this.escapeAttr(fmtNumEs(curFloorHMeters))}" class="min-h-[44px] w-full bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white font-mono rounded outline-none focus:border-mars-cyan">
+                        </div>
+                        <div>
+                            <label for="coord-tech-floor-e" class="block text-[11px] font-mono uppercase text-slate-300 mb-1">Eficiencia E suelo (1–200)</label>
+                            <input id="coord-tech-floor-e" type="text" inputmode="decimal" value="${this.escapeAttr(fmtNumEs(curFloorE))}" class="min-h-[44px] w-full bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white font-mono rounded outline-none focus:border-mars-cyan">
+                        </div>
+                        <div>
+                            <label for="coord-tech-flights-target" class="block text-[11px] font-mono uppercase text-slate-300 mb-1">Meta vuelos verif. (1–10)</label>
+                            <input id="coord-tech-flights-target" type="number" inputmode="numeric" min="1" max="10" step="1" value="${this.escapeAttr(String(curFlightsTarget))}" class="min-h-[44px] w-full bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white font-mono rounded outline-none focus:border-mars-cyan">
+                        </div>
+                    </div>
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2">
+                        <button type="button" id="btn-reset-tech-benchmarks" onclick="ui.resetTechBenchmarksDefaults()" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-200 hover:text-white text-xs font-bold uppercase rounded transition-colors inline-flex items-center justify-center gap-1.5">${ico('refresh', 'w-4 h-4')}<span>Restaurar (8 m · E 20 · 3)</span></button>
+                        <button type="button" id="btn-save-tech-benchmarks" onclick="ui.saveTechBenchmarksFromUI()" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black hover:bg-white text-xs font-black uppercase rounded transition-colors inline-flex items-center justify-center gap-1.5">${ico('save', 'w-4 h-4')}<span>Guardar y recalcular IGE</span></button>
+                    </div>
+                </div>
+            </details>` : '';
+
         return `
         <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-emerald-400 space-y-4">
             <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 border-b border-mars-border pb-3">
@@ -2014,6 +2059,7 @@ Object.assign(ui, {
                 </div>
                 ${this._renderGamifClassFilterBar()}
             </div>
+            ${techBenchmarksCardHtml}
             ${rows.length === 0 ? `
                 <div class="p-6 text-center text-xs text-slate-400 bg-slate-950/60 border border-slate-800 rounded">
                     No hay startups en el filtro seleccionado.
@@ -2065,6 +2111,63 @@ Object.assign(ui, {
                 </table>
             </div>`}
         </div>`;
+    },
+
+    resetTechBenchmarksDefaults() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const elH = document.getElementById('coord-tech-floor-h-m');
+        const elE = document.getElementById('coord-tech-floor-e');
+        const elF = document.getElementById('coord-tech-flights-target');
+        if (elH) elH.value = '8';
+        if (elE) elE.value = '20';
+        if (elF) elF.value = '3';
+        this.notify('Valores por defecto cargados (8 m · E 20 · 3 vuelos). Pulsa «Guardar y recalcular IGE» para aplicarlos.', 'info');
+    },
+
+    async saveTechBenchmarksFromUI() {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+
+        const elH = document.getElementById('coord-tech-floor-h-m');
+        const elE = document.getElementById('coord-tech-floor-e');
+        const elF = document.getElementById('coord-tech-flights-target');
+        const rawH = String(elH ? elH.value : '').trim().replace(',', '.');
+        const rawE = String(elE ? elE.value : '').trim().replace(',', '.');
+        const rawF = String(elF ? elF.value : '').trim().replace(',', '.');
+
+        const hMeters = Number(rawH);
+        if (!rawH || !Number.isFinite(hMeters) || hMeters < 1 || hMeters > 50) {
+            return this.notify('La altura suelo debe estar entre 1 y 50 metros.', 'warning');
+        }
+        const floorE = Number(rawE);
+        if (!rawE || !Number.isFinite(floorE) || floorE < 1 || floorE > 200) {
+            return this.notify('La eficiencia E suelo debe estar entre 1 y 200 mm/€v.', 'warning');
+        }
+        const flightsTarget = Number(rawF);
+        if (!rawF || !Number.isFinite(flightsTarget) || !Number.isInteger(flightsTarget) || flightsTarget < 1 || flightsTarget > 10) {
+            return this.notify('La meta de vuelos verificados debe ser un número entero entre 1 y 10.', 'warning');
+        }
+
+        if (this.acquireActionLock && !this.acquireActionLock('save-tech-benchmarks', 1500)) return;
+
+        const techFloorH = Math.round(hMeters * 1000 * 10) / 10;
+        const techFloorE = Math.round(floorE * 100) / 100;
+        const hLabel = (Number.isInteger(Math.round((techFloorH / 1000) * 100) / 100)
+            ? (Math.round((techFloorH / 1000) * 100) / 100).toFixed(1)
+            : String(Math.round((techFloorH / 1000) * 100) / 100)).replace('.', ',');
+        const eLabel = String(techFloorE).replace('.', ',');
+        const btn = document.getElementById('btn-save-tech-benchmarks');
+        if (btn) btn.disabled = true;
+        try {
+            const res = await state.saveTechBenchmarks({ techFloorH, techFloorE, techFlightsTarget: flightsTarget });
+            if (res && res.ok) {
+                this.notify(`Baremo técnico actualizado (${hLabel} m · E ${eLabel} · ${flightsTarget} vuelos) e IGE recalculado.`, 'success');
+                if (typeof this.render === 'function') this.render();
+            } else {
+                this.notify(res?.message || 'No se pudo guardar el baremo técnico en el servidor.', 'error');
+            }
+        } finally {
+            if (btn) btn.disabled = false;
+        }
     },
 
     renderAdminGamifMedalsSubTab() {
@@ -2234,7 +2337,16 @@ Object.assign(ui, {
                     const fallbackHint = (d.techNormModeH === 'max_fallback' || d.techNormModeE === 'max_fallback') ? ' < 5' : '';
                     normSuffix = ` · Ref. Máx (nH=${Number(d.sampleSizeH || 0)}, nE=${Number(d.sampleSizeE || 0)}${fallbackHint})`;
                 }
-                return `Mejor E: ${Number(d.bestE || 0).toFixed(2)} · Altura máx: ${Number(d.maxHeightMm || 0)} mm · Vuelos verif.: ${Number(d.verifiedFlights || 0)}${Number(d.pendingVideoFlights || 0) > 0 ? ` (+${Number(d.pendingVideoFlights)} pend.)` : ''}${d.tecEarlyRatio !== undefined ? ` · Hitos ing.: ${Math.round(Number(d.tecEarlyRatio || 0) * 100)}%` : ''}${normSuffix}`;
+                const isV3Floor = !d.techFormulaVersion || d.techFormulaVersion === 'v3_floor_p90';
+                const flightsTargetSuffix = (isV3Floor && Number(d.techFlightsTarget || 0) > 0) ? `/${Number(d.techFlightsTarget)}` : '';
+                const floorHVal = Math.round((Number(d.techFloorH || 0) / 1000) * 100) / 100;
+                const floorHLabel = (Number.isInteger(floorHVal) ? floorHVal.toFixed(1) : String(floorHVal)).replace('.', ',');
+                const floorEVal = Math.round(Number(d.techFloorE || 0) * 100) / 100;
+                const floorELabel = String(floorEVal).replace('.', ',');
+                const floorSuffix = (isV3Floor && (Number(d.techFloorH || 0) > 0 || Number(d.techFloorE || 0) > 0))
+                    ? ` · Suelo: ${floorHLabel} m / E ${floorELabel}`
+                    : '';
+                return `Mejor E: ${Number(d.bestE || 0).toFixed(2)} · Altura máx: ${Number(d.maxHeightMm || 0)} mm · Vuelos verif.: ${Number(d.verifiedFlights || 0)}${flightsTargetSuffix}${Number(d.pendingVideoFlights || 0) > 0 ? ` (+${Number(d.pendingVideoFlights)} pend.)` : ''}${d.tecEarlyRatio !== undefined ? ` · Hitos ing.: ${Math.round(Number(d.tecEarlyRatio || 0) * 100)}%` : ''}${normSuffix}${floorSuffix}`;
             }
             if (b.key === 'econ') return `Saldo: ${Number(d.balance || 0).toFixed(0)} €v · Contratos: ${d.completedContracts || 0}/${d.contractsDenom || 4}${Number(d.signedContracts || 0) > 0 ? ` (+${Number(d.signedContracts)} en curso)` : ''} · Sponsor: ${d.sponsorTier || 'Ninguno'}${Number(d.activeMktCampaigns || 0) > 0 ? ` · Campañas MKT: ${Number(d.activeMktCampaigns)}` : ''}${d.hasFirstPurchase === false ? ' · Liquidez pendiente de 1.ª compra' : (d.purchaseActivityFactor !== undefined && Number(d.purchaseActivityFactor) < 1 ? ` · Actividad compras: ${Math.round(Number(d.purchaseActivityFactor) * 100)}%` : '')}`;
             if (b.key === 'acad') {

@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.89
+// Versión: v2.1.90
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -3066,6 +3066,16 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
             }
             unset($t);
         }
+        if (!$includeContestDraft) {
+            unset($state['config']['leagueWeightsUpdatedAt']);
+            if (isset($state['config']['leagueWeights']) && is_array($state['config']['leagueWeights'])) {
+                unset(
+                    $state['config']['leagueWeights']['techFloorH'],
+                    $state['config']['leagueWeights']['techFloorE'],
+                    $state['config']['leagueWeights']['techFlightsTarget']
+                );
+            }
+        }
         foreach (['teachers', 'deadlines', 'deliverableSchedule', 'contractWindows', 'structuredRubrics', 'subjectRubrics', 'subjectWeights', 'featureFlags', 'leagueWeights'] as $cfgDict) {
             if (!isset($state['config'][$cfgDict]) || !is_array($state['config'][$cfgDict]) || count($state['config'][$cfgDict]) === 0) {
                 $state['config'][$cfgDict] = new \stdClass();
@@ -4978,6 +4988,89 @@ try {
             'welcomeModalMode' => $nextWelcomeModalMode,
             'recalculatedCompanies' => $recalculatedCompanies,
             'unlockedTotal' => $unlockedTotal,
+            'version' => $currentState['version'],
+            'configUpdatedAt' => $nowMs,
+            'sharedUpdatedAt' => $nowMs
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // -------------------------------------------------------------------------
+    // A0c1b. ENDPOINT ATÓMICO: POST /api/config/tech-benchmarks (Solo Coordinación)
+    // -------------------------------------------------------------------------
+    if ($endpoint === 'config/tech-benchmarks') {
+        if ($method === 'OPTIONS') { http_response_code(200); exit; }
+        if ($method !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['error' => 'Method Not Allowed']);
+            exit;
+        }
+        $auth = verifySession($pdo);
+        if (empty($auth['authorized']) || empty($auth['isCoordinator'])) {
+            http_response_code(403);
+            echo json_encode(['error' => 'FORBIDDEN', 'message' => 'Solo Coordinación puede modificar el baremo técnico.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $body = decodeJsonArray($rawInput);
+        $rawFloorH = $body['techFloorH'] ?? null;
+        if (!is_numeric($rawFloorH) || !is_finite((float)$rawFloorH) || (float)$rawFloorH < 1000.0 || (float)$rawFloorH > 50000.0) {
+            http_response_code(400);
+            echo json_encode(['error' => 'INVALID_TECH_FLOOR_H', 'message' => 'El suelo de altura debe estar entre 1000 y 50000 mm (1–50 m).'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $rawFloorE = $body['techFloorE'] ?? null;
+        if (!is_numeric($rawFloorE) || !is_finite((float)$rawFloorE) || (float)$rawFloorE < 1.0 || (float)$rawFloorE > 200.0) {
+            http_response_code(400);
+            echo json_encode(['error' => 'INVALID_TECH_FLOOR_E', 'message' => 'El suelo de eficiencia E debe estar entre 1 y 200 mm/€v.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $rawFlightsTarget = $body['techFlightsTarget'] ?? null;
+        if (!is_numeric($rawFlightsTarget) || !is_finite((float)$rawFlightsTarget) || (float)$rawFlightsTarget < 1.0 || (float)$rawFlightsTarget > 10.0) {
+            http_response_code(400);
+            echo json_encode(['error' => 'INVALID_TECH_FLIGHTS_TARGET', 'message' => 'La meta de vuelos verificados debe estar entre 1 y 10.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        beginImmediateTx($pdo);
+        $stmt = $pdo->query("SELECT data FROM state WHERE id = 'current'");
+        $row = $stmt ? $stmt->fetch() : null;
+        if ($stmt) $stmt->closeCursor();
+        $currentState = $row ? decodeJsonArray($row['data']) : [];
+        if (!isset($currentState['config']) || !is_array($currentState['config'])) $currentState['config'] = [];
+        $prevLw = is_array($currentState['config']['leagueWeights'] ?? null) ? $currentState['config']['leagueWeights'] : null;
+        $nextLw = normalizeLeagueWeightsServer(array_merge(
+            $prevLw ?? [],
+            [
+                'techFloorH' => (float)$rawFloorH,
+                'techFloorE' => (float)$rawFloorE,
+                'techFlightsTarget' => (int)round((float)$rawFlightsTarget)
+            ]
+        ), $prevLw);
+        $nowMs = (int)round(microtime(true) * 1000);
+        $currentState['config']['leagueWeights'] = $nextLw;
+        $currentState['config']['leagueWeightsUpdatedAt'] = $nowMs;
+        $currentState['config']['updatedAt'] = $nowMs;
+        $currentState['sharedUpdatedAt'] = $nowMs;
+        $currentState['lastUpdated'] = $nowMs;
+        $currentState['version'] = ((int)($currentState['version'] ?? 0)) + 1;
+
+        $jsonString = json_encode($currentState, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $updStmt = $pdo->prepare("UPDATE state SET data = :data, updated_at = CURRENT_TIMESTAMP WHERE id = 'current'");
+        $updStmt->execute([':data' => $jsonString]);
+        if ($updStmt->rowCount() === 0) {
+            $pdo->prepare("INSERT OR REPLACE INTO state (id, data, updated_at) VALUES ('current', :data, CURRENT_TIMESTAMP)")
+                ->execute([':data' => $jsonString]);
+        }
+        syncStateMeta($pdo, $currentState);
+        commitTx($pdo);
+
+        header('Cache-Control: private, no-cache');
+        header('Vary: Origin, X-Marsket-Auth');
+        echo json_encode([
+            'success' => true,
+            'ok' => true,
+            'leagueWeights' => $nextLw,
+            'leagueWeightsUpdatedAt' => $nowMs,
             'version' => $currentState['version'],
             'configUpdatedAt' => $nowMs,
             'sharedUpdatedAt' => $nowMs
@@ -8916,7 +9009,10 @@ try {
                     else unset($incCfg['duelWindows']);
                     if (array_key_exists('duelWindowsUpdatedAt', $currCfg)) $incCfg['duelWindowsUpdatedAt'] = $currCfg['duelWindowsUpdatedAt'];
                     else unset($incCfg['duelWindowsUpdatedAt']);
-                    if (isset($currCfg['leagueWeights'])) $incCfg['leagueWeights'] = $currCfg['leagueWeights'];
+                    if (array_key_exists('leagueWeights', $currCfg)) $incCfg['leagueWeights'] = $currCfg['leagueWeights'];
+                    else unset($incCfg['leagueWeights']);
+                    if (array_key_exists('leagueWeightsUpdatedAt', $currCfg)) $incCfg['leagueWeightsUpdatedAt'] = $currCfg['leagueWeightsUpdatedAt'];
+                    else unset($incCfg['leagueWeightsUpdatedAt']);
                     if (array_key_exists('currentPhase', $currCfg)) $incCfg['currentPhase'] = $currCfg['currentPhase'];
                     else unset($incCfg['currentPhase']);
                     if (array_key_exists('currentPhaseUpdatedAt', $currCfg)) $incCfg['currentPhaseUpdatedAt'] = $currCfg['currentPhaseUpdatedAt'];
@@ -8961,8 +9057,18 @@ try {
                         $incCfg['featureFlags'] = normalizeFeatureFlagsServer($incCfg['featureFlags'] ?? null, is_array($currCfg['featureFlags'] ?? null) ? $currCfg['featureFlags'] : null);
                         if ($incFfUpd > 0) $incCfg['featureFlagsUpdatedAt'] = $incFfUpd;
                     }
-                    if (!is_array($incCfg['leagueWeights'] ?? null)) {
-                        $incCfg['leagueWeights'] = is_array($currCfg['leagueWeights'] ?? null) ? $currCfg['leagueWeights'] : ['tech' => 25, 'econ' => 20, 'academic' => 20, 'brand' => 15, 'culture' => 20, 'sanctionCap' => 15];
+                    $srvLwUpd = (int)($currCfg['leagueWeightsUpdatedAt'] ?? 0);
+                    $incLwUpd = (int)($incCfg['leagueWeightsUpdatedAt'] ?? 0);
+                    if ($srvLwUpd > 0 && $incLwUpd < $srvLwUpd && is_array($currCfg['leagueWeights'] ?? null)) {
+                        $incCfg['leagueWeights'] = normalizeLeagueWeightsServer($currCfg['leagueWeights']);
+                        $incCfg['leagueWeightsUpdatedAt'] = $srvLwUpd;
+                    } else {
+                        $incCfg['leagueWeights'] = normalizeLeagueWeightsServer(
+                            is_array($incCfg['leagueWeights'] ?? null) ? $incCfg['leagueWeights'] : null,
+                            is_array($currCfg['leagueWeights'] ?? null) ? $currCfg['leagueWeights'] : null
+                        );
+                        if ($incLwUpd > 0) $incCfg['leagueWeightsUpdatedAt'] = $incLwUpd;
+                        elseif ($srvLwUpd > 0) $incCfg['leagueWeightsUpdatedAt'] = $srvLwUpd;
                     }
                     $srvDwUpd = (int)($currCfg['duelWindowsUpdatedAt'] ?? 0);
                     $incDwUpd = (int)($incCfg['duelWindowsUpdatedAt'] ?? 0);
@@ -18118,7 +18224,7 @@ try {
                 }
             }
 
-            $benchmarkSnap = computePromoTechBenchmarksServer($currentState, 'v2_p90_hybrid');
+            $benchmarkSnap = computePromoTechBenchmarksServer($currentState, 'v3_floor_p90');
             $cardMetrics = computeAllCardMetricsServer($pdo, $currentState, $benchmarkSnap);
             $deletedIds = is_array($currentState['deletedCompanyIds'] ?? null) ? $currentState['deletedCompanyIds'] : [];
             $isTestScope = ($scope === 'test');
@@ -18159,7 +18265,7 @@ try {
                 'opensAt' => (string)$slotDef['opensAt'],
                 'endsAt' => (string)$slotDef['endsAt'],
                 'settledAt' => null,
-                'igeFormulaVersion' => 'v2_p90_hybrid',
+                'igeFormulaVersion' => 'v3_floor_p90',
                 'benchmarkSnap' => $benchmarkSnap,
                 'groups' => $groups,
                 'snapshots' => $snapshots,

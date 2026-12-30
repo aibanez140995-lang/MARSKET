@@ -459,7 +459,10 @@ function seedInitialState(PDO $pdo): void {
                 'academic' => 20,
                 'brand' => 15,
                 'culture' => 20,
-                'sanctionCap' => 15
+                'sanctionCap' => 15,
+                'techFloorH' => 8000,
+                'techFloorE' => 20,
+                'techFlightsTarget' => 3
             ],
             'deadlines' => [
                 'preliminaryReport' => '2026-12-15T23:59',

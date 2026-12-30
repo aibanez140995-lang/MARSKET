@@ -61,7 +61,7 @@ function evalMetricsMirror({
     const hasAnyVideoFlight = (verifiedVideoCount + pendingVideoCount) > 0;
     const tecEarlyRatio = Math.min(1, (hasPrelim ? 0.35 : 0) + (hasHojaOrBom ? 0.35 : 0) + (hasAnyVideoFlight ? 0.30 : 0));
     const tecVideoRatio = Math.min(1, (verifiedVideoCount + 0.35 * pendingVideoCount) / 3);
-    const techRatio = Math.min(1, 0.58 * hRatio + 0.32 * eRatio + 0.10 * tecEarlyRatio);
+    const techRatio = Math.min(1, 0.48 * hRatio + 0.27 * eRatio + 0.15 * tecVideoRatio + 0.10 * tecEarlyRatio);
 
     let completedContracts = 0;
     let signedContracts = 0;
@@ -115,7 +115,7 @@ function evalMetricsMirror({
     }
 
     const hasFirstPurchase = approvedPurchasesCount > 0;
-    const purchaseActivityFactor = Math.min(1, Math.max(approvedPurchasesCount / 3, approvedSpendEurV / 300));
+    const purchaseActivityFactor = Math.min(1, 0.50 * Math.min(1, approvedPurchasesCount / 4) + 0.50 * Math.min(1, approvedSpendEurV / 600));
     const effectiveCapital = balance > 0 ? balance + 0.60 * Math.min(600, approvedSpendEurV) : 0;
     const liquidityRatio = (hasFirstPurchase && balance > 0)
         ? Math.min(1, effectiveCapital / 1000) * purchaseActivityFactor
@@ -166,16 +166,20 @@ function evalMetricsMirror({
 test('v2.1.27 Servidor: api/gamification.php implementa escalones de los 5 roles con sumas de pesos = 1.00 y topes 99/100', () => {
     const fnSrc = extractComputeFn(read('api/gamification.php'));
 
-    // Técnico: pendingVideoCount, tecEarlyRatio y pesos 0.58 + 0.32 + 0.10 = 1.00
+    // Técnico: pendingVideoCount, tecEarlyRatio y Opción B (0.48 + 0.27 + 0.15 + 0.10 = 1.00) con fallback legacy v1/v2
     assert.match(fnSrc, /\$pendingVideoCount\s*=\s*0;/);
     assert.match(fnSrc, /\$tecEarlyRatio\s*=\s*min\(1\.0,/);
-    assert.match(fnSrc, /\$techRatio\s*=\s*min\(1\.0,\s*\(0\.58\s*\*\s*\$hRatio\)\s*\+\s*\(0\.32\s*\*\s*\$eRatio\)\s*\+\s*\(0\.10\s*\*\s*\$tecEarlyRatio\)\)/);
+    assert.match(fnSrc, /min\(1\.0,\s*\(0\.48\s*\*\s*\$hRatio\)\s*\+\s*\(0\.27\s*\*\s*\$eRatio\)\s*\+\s*\(0\.15\s*\*\s*\$tecVideoRatio\)\s*\+\s*\(0\.10\s*\*\s*\$tecEarlyRatio\)\)/);
+    assert.match(fnSrc, /min\(1\.0,\s*\(0\.58\s*\*\s*\$hRatio\)\s*\+\s*\(0\.32\s*\*\s*\$eRatio\)\s*\+\s*\(0\.10\s*\*\s*\$tecEarlyRatio\)\)/);
 
     // Económico: contratos EN_CURSO (0.35), campañas MKT ACTIVO como inversión productiva y liquidez con escudo balance > 0
     assert.match(fnSrc, /elseif\s*\(\$cSt\s*===\s*'EN_CURSO'\)\s*\$signedContracts\+\+;/);
     assert.match(fnSrc, /\$contractsRatio\s*=\s*min\(1\.0,\s*\(\$completedContracts\s*\+\s*\(0\.35\s*\*\s*\$signedContracts\)\)\s*\/\s*4\.0\)/);
     assert.match(fnSrc, /if\s*\(\$mcSt\s*===\s*'ACTIVO'\)/);
     assert.match(fnSrc, /\$effectiveCapital\s*=\s*\(\$bal\s*>\s*0\.0\)\s*\?\s*\(\$bal\s*\+\s*\(0\.60\s*\*\s*min\(600\.0,\s*\$approvedSpendEurV\)\)\)\s*:\s*0\.0;/);
+    assert.match(fnSrc, /\$purchaseActivityFactor\s*=\s*\(\$effFormula\s*===\s*'v3_floor_p90'\)/);
+    assert.match(fnSrc, /min\(1\.0,\s*\(0\.50\s*\*\s*min\(1\.0,\s*\$approvedPurchasesCount\s*\/\s*4\.0\)\)\s*\+\s*\(0\.50\s*\*\s*min\(1\.0,\s*\$approvedSpendEurV\s*\/\s*600\.0\)\)\)/);
+    assert.match(fnSrc, /min\(1\.0,\s*max\(\$approvedPurchasesCount\s*\/\s*3\.0,\s*\$approvedSpendEurV\s*\/\s*300\.0\)\)/);
     assert.match(fnSrc, /\$liquidityRatio\s*=\s*\(\$hasFirstPurchase\s*&&\s*\$bal\s*>\s*0\.0\)/);
 
     // Marca: 3 escalones (0.20 + 0.25 + 0.55 = 1.00) con cobertura /4.0 y reequilibrio Propuesta A (v2.1.54)
