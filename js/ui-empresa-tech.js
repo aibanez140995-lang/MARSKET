@@ -559,10 +559,11 @@ Object.assign(ui, {
         let bomTotal = 0;
         let bomHtml = '';
 
+        const tIco = (name, cls = 'w-4 h-4') => (typeof marsIcon === 'function' ? marsIcon(name, cls) : '');
         const transitBannerHtml = inTransitOrders.length > 0 ? `
         <div class="bg-cyan-950/30 border border-cyan-500/40 p-3 rounded mb-3 space-y-1.5 text-xs">
             <div class="flex justify-between items-center gap-2 flex-wrap">
-                <span class="font-bold text-mars-cyan uppercase">🚚 Órdenes en tránsito hacia Taller (${inTransitOrders.length})</span>
+                <span class="inline-flex items-center gap-1 font-bold text-mars-cyan uppercase">${tIco('truck', 'w-4 h-4')}<span>Órdenes en tránsito hacia Taller (${inTransitOrders.length})</span></span>
                 <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-cyan-500/50 text-cyan-300 hover:bg-cyan-900/50 font-mono text-xs uppercase rounded">Ver detalle ↗</button>
             </div>
             <div class="space-y-1 font-mono text-[11px]">
@@ -574,7 +575,7 @@ Object.assign(ui, {
                         : (o.status === 'PENDIENTE_DOCENTE'
                             ? '⏳ Aduana Docente'
                             : (doneCnt > 0 ? `📦 Parcial en Taller (${doneCnt}/${itemsArr.length} compradas)` : '📦 En Taller de Operaciones'));
-                    return `<div class="flex justify-between items-center gap-2 text-slate-200"><span class="truncate">Orden #${this.escapeHTML(o.id)} (${itemsArr.length} part.)</span><span class="text-amber-300 shrink-0">${stTxt}</span></div>`;
+                    return `<div class="flex justify-between items-center gap-2 text-slate-200"><span class="truncate">Orden #${this.escapeHTML(o.id)} (${itemsArr.length} ${itemsArr.length === 1 ? 'pieza' : 'piezas'})</span><span class="text-amber-300 shrink-0">${stTxt}</span></div>`;
                 }).join('')}
             </div>
             <details class="mt-2 pt-2 border-t border-cyan-500/20">
@@ -924,8 +925,8 @@ Object.assign(ui, {
                 <div class="flex items-center gap-3 min-w-0">
                     ${this.renderCompanyLogoHtml(co, 'w-12 h-12 sm:w-14 sm:h-14')}
                     <div class="min-w-0">
-                        <h2 class="font-orbitron text-mars-yellow text-base sm:text-lg uppercase tracking-tighter flex items-center gap-2 flex-wrap">
-                            <span>🔧 Taller del Cohete</span>
+                        <h2 class="font-orbitron font-bold text-mars-yellow text-base sm:text-lg uppercase tracking-tighter flex items-center gap-2 flex-wrap">
+                            <span class="inline-flex items-center gap-1">${tIco('wrench', 'w-5 h-5')}<span>Taller del Cohete</span></span>
                             <span class="text-xs font-mono text-mars-yellow bg-mars-yellow/10 px-2 py-0.5 border border-mars-yellow/40 rounded">${this.escapeHTML(co.name)}</span>
                         </h2>
                         <p class="text-xs text-slate-300">Marca las piezas de tu cohete arriba. La Hoja de Taller está justo debajo.</p>
@@ -937,17 +938,17 @@ Object.assign(ui, {
                 <div class="flex flex-wrap items-center justify-between gap-3 bg-black/80 border border-mars-border rounded-lg px-4 py-3">
                     <div>
                         <span class="text-xs text-slate-400 block">Tu cohete ahora mismo (base para E = H / C)</span>
-                        <span class="text-base sm:text-lg font-black text-mars-green font-mono tabular-nums">${bomCount} piezas · ${bomTotal.toFixed(2)} €v</span>
+                        <span class="text-base sm:text-lg font-black text-mars-green font-mono tabular-nums">${bomCount} ${bomCount === 1 ? 'pieza' : 'piezas'} · ${bomTotal.toFixed(2)} €v</span>
                     </div>
-                    <button type="button" onclick="ui.copyBomForSheets()" class="min-h-[44px] px-3.5 py-2 bg-emerald-950/50 border border-emerald-500/60 text-emerald-300 hover:bg-emerald-500 hover:text-black text-xs font-bold uppercase rounded transition-colors">📋 Copiar lista</button>
+                    <button type="button" onclick="ui.copyBomForSheets()" class="min-h-[44px] px-3.5 py-2 bg-emerald-950/50 border border-emerald-500/60 text-emerald-300 hover:bg-emerald-500 hover:text-black text-xs font-bold uppercase rounded transition-colors inline-flex items-center gap-1">${tIco('clipboard-list', 'w-4 h-4')}<span>Copiar lista</span></button>
                 </div>
 
                 ${executedItems.length > 0 ? `
                 <div class="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible gap-1.5 pb-1 sm:pb-0 text-xs font-bold">
                     <button type="button" onclick="ui.workshopFilter='all'; ui.render()" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 rounded border transition-colors ${wf === 'all' ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'}">Todas (${executedItems.length})</button>
-                    <button type="button" onclick="ui.workshopFilter='stock'; ui.render()" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 rounded border transition-colors ${wf === 'stock' ? 'bg-slate-200 text-black border-white' : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'}">📦 En caja (${stockCount})</button>
-                    <button type="button" onclick="ui.workshopFilter='bom'; ui.render()" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 rounded border transition-colors ${wf === 'bom' ? 'bg-mars-green text-black border-mars-green' : 'bg-mars-green/10 border-mars-green text-mars-green hover:bg-mars-green/20'}">🚀 En cohete (${bomCount})</button>
-                    <button type="button" onclick="ui.workshopFilter='b2b'; ui.render()" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 rounded border transition-colors ${wf === 'b2b' ? 'bg-mars-yellow text-black border-mars-yellow' : 'bg-mars-yellow/10 border-mars-yellow text-mars-yellow hover:bg-mars-yellow/20'}">🤝 En venta (${b2bCount})</button>
+                    <button type="button" onclick="ui.workshopFilter='stock'; ui.render()" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 rounded border transition-colors inline-flex items-center gap-1 ${wf === 'stock' ? 'bg-slate-200 text-black border-white' : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'}">${tIco('package', 'w-4 h-4')}<span>En caja (${stockCount})</span></button>
+                    <button type="button" onclick="ui.workshopFilter='bom'; ui.render()" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 rounded border transition-colors inline-flex items-center gap-1 ${wf === 'bom' ? 'bg-mars-green text-black border-mars-green' : 'bg-mars-green/10 border-mars-green text-mars-green hover:bg-mars-green/20'}">${tIco('rocket', 'w-4 h-4')}<span>En cohete (${bomCount})</span></button>
+                    <button type="button" onclick="ui.workshopFilter='b2b'; ui.render()" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 rounded border transition-colors inline-flex items-center gap-1 ${wf === 'b2b' ? 'bg-mars-yellow text-black border-mars-yellow' : 'bg-mars-yellow/10 border-mars-yellow text-mars-yellow hover:bg-mars-yellow/20'}">${tIco('handshake', 'w-4 h-4')}<span>En venta (${b2bCount})</span></button>
                 </div>` : ''}
 
                 <p class="text-xs text-slate-300 font-sans">Marca ✓ las piezas del cohete · Pulsa <strong>«⋯ Opciones»</strong> para separar o vender sobras.</p>

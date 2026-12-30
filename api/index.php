@@ -1,7 +1,7 @@
 <?php
 // api/index.php
 // Front-Controller Atómico de MARS-KET OS para Hosting CDMON (Apache + PHP 8.x + SQLite3)
-// Versión: v2.1.90
+// Versión: v2.1.91
 
 declare(strict_types=1);
 date_default_timezone_set('Europe/Madrid');
@@ -3082,6 +3082,14 @@ function sanitizeStateForClient(array $state, bool $includeContestDraft = false,
             }
         }
     }
+    if (!$includeContestDraft && isset($state['catalog']) && is_array($state['catalog'])) {
+        foreach ($state['catalog'] as &$catSan) {
+            if (is_array($catSan)) {
+                unset($catSan['linkedGroupId'], $catSan['linkedFromCatalogId']);
+            }
+        }
+        unset($catSan);
+    }
     if (isset($state['companies']) && is_array($state['companies'])) {
         $achCatalog = getAchievementCatalogServer();
         foreach ($state['companies'] as $cid => &$co) {
@@ -5025,9 +5033,10 @@ try {
             exit;
         }
         $rawFlightsTarget = $body['techFlightsTarget'] ?? null;
-        if (!is_numeric($rawFlightsTarget) || !is_finite((float)$rawFlightsTarget) || (float)$rawFlightsTarget < 1.0 || (float)$rawFlightsTarget > 10.0) {
+        $flightsTargetFloat = is_numeric($rawFlightsTarget) ? (float)$rawFlightsTarget : NAN;
+        if (!is_numeric($rawFlightsTarget) || !is_finite($flightsTargetFloat) || floor($flightsTargetFloat) !== $flightsTargetFloat || $flightsTargetFloat < 1.0 || $flightsTargetFloat > 10.0) {
             http_response_code(400);
-            echo json_encode(['error' => 'INVALID_TECH_FLIGHTS_TARGET', 'message' => 'La meta de vuelos verificados debe estar entre 1 y 10.'], JSON_UNESCAPED_UNICODE);
+            echo json_encode(['error' => 'INVALID_TECH_FLIGHTS_TARGET', 'message' => 'La meta de vuelos verificados debe ser un número entero entre 1 y 10.'], JSON_UNESCAPED_UNICODE);
             exit;
         }
 
@@ -9058,7 +9067,8 @@ try {
                         if ($incFfUpd > 0) $incCfg['featureFlagsUpdatedAt'] = $incFfUpd;
                     }
                     $srvLwUpd = (int)($currCfg['leagueWeightsUpdatedAt'] ?? 0);
-                    $incLwUpd = (int)($incCfg['leagueWeightsUpdatedAt'] ?? 0);
+                    $maxAllowedLwTs = (int)round(microtime(true) * 1000) + 300000;
+                    $incLwUpd = min((int)($incCfg['leagueWeightsUpdatedAt'] ?? 0), $maxAllowedLwTs);
                     if ($srvLwUpd > 0 && $incLwUpd < $srvLwUpd && is_array($currCfg['leagueWeights'] ?? null)) {
                         $incCfg['leagueWeights'] = normalizeLeagueWeightsServer($currCfg['leagueWeights']);
                         $incCfg['leagueWeightsUpdatedAt'] = $srvLwUpd;
@@ -17208,6 +17218,28 @@ try {
             $nowCat = round(microtime(true) * 1000);
             $changes['updatedAt'] = $nowCat;
             $catalog[$itemIndex] = array_merge($catalog[$itemIndex], $changes);
+            $propagatedIds = [];
+            $grpId = trim((string)($catalog[$itemIndex]['linkedGroupId'] ?? ''));
+            if (!empty($body['propagateLinked']) && $grpId !== '') {
+                $propagableKeys = ['price', 'imageUrl', 'unit', 'origin', 'category'];
+                $linkedPatch = [];
+                foreach ($propagableKeys as $pk) {
+                    if (array_key_exists($pk, $changes)) {
+                        $linkedPatch[$pk] = $changes[$pk];
+                    }
+                }
+                if (count($linkedPatch) > 0) {
+                    $linkedPatch['updatedAt'] = $nowCat;
+                    foreach ($catalog as $pIdx => &$peerIt) {
+                        if ($pIdx === $itemIndex || !is_array($peerIt)) continue;
+                        if (trim((string)($peerIt['linkedGroupId'] ?? '')) === $grpId) {
+                            $peerIt = array_merge($peerIt, $linkedPatch);
+                            if (!empty($peerIt['id'])) $propagatedIds[] = (string)$peerIt['id'];
+                        }
+                    }
+                    unset($peerIt);
+                }
+            }
             $currentState['version'] = $serverVersion + 1;
             $currentState['lastUpdated'] = $nowCat;
             $currentState['sharedUpdatedAt'] = $nowCat;
@@ -17220,7 +17252,9 @@ try {
             echo json_encode([
                 'success' => true,
                 'version' => $currentState['version'],
-                'item' => $catalog[$itemIndex]
+                'item' => $catalog[$itemIndex],
+                'propagatedIds' => $propagatedIds,
+                'propagatedCount' => count($propagatedIds)
             ], JSON_UNESCAPED_UNICODE);
             exit;
         }

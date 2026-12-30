@@ -5,6 +5,7 @@ Object.assign(ui, {
     pinsVisible: false,
     revealedPinCompanyIds: {},
     _pendingCustomDrafts: {},
+    _pendingLinkedCatalogImg: null,
 
     _getOfficialIdCategories() {
         return [
@@ -38,10 +39,88 @@ Object.assign(ui, {
                 category: 'Externo',
                 unit: 'Unidad',
                 origin: 'España',
-                imageUrl: ''
+                imageUrl: '',
+                linkedCatalogId: '',
+                linkedGroupId: ''
             }];
         }
         return this._pendingCustomDrafts[pidKey];
+    },
+
+    _getLinkableIdCatalogItems(excludeCoId = null) {
+        const excl = String(excludeCoId || '').trim();
+        const cat = Array.isArray(state.data?.catalog) ? state.data.catalog : [];
+        return cat.filter(it => {
+            if (!it || !it.id) return false;
+            const isIdItem = Boolean(it.isCustom || it.isSpecial || String(it.id).startsWith('CUST-'));
+            const owner = String(it.exclusiveFor || '').trim();
+            return isIdItem && owner !== '' && owner !== excl;
+        }).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'es'));
+    },
+
+    _getLinkedCatalogPeers(item) {
+        const grpId = String(item?.linkedGroupId || '').trim();
+        if (!grpId) return [];
+        const myId = String(item?.id || '');
+        const cat = Array.isArray(state.data?.catalog) ? state.data.catalog : [];
+        return cat.filter(it => it && String(it.id || '') !== myId && String(it.linkedGroupId || '').trim() === grpId);
+    },
+
+    filterPendingCustomLinkOptions(pid, idx, query) {
+        const pidKey = String(pid);
+        const sel = document.getElementById(`val-link-sel-${pidKey}-${idx}`);
+        if (!sel) return;
+        const req = (Array.isArray(state.data.pendingCustom) ? state.data.pendingCustom : []).find(p => p && String(p.id) === pidKey);
+        const rows = this._getPendingCustomDraftRows(req || { id: pidKey });
+        const curLinked = String(rows[idx]?.linkedCatalogId || '');
+        const reqCoId = req?.company || req?.coId || '';
+        const q = String(query || '').trim().toLowerCase();
+        const items = this._getLinkableIdCatalogItems(reqCoId).filter(it => {
+            if (!q) return true;
+            if (String(it.id) === curLinked) return true;
+            const coName = String(state.data.companies?.[it.exclusiveFor]?.name || it.exclusiveFor || '').toLowerCase();
+            return String(it.name || '').toLowerCase().includes(q)
+                || String(it.id || '').toLowerCase().includes(q)
+                || coName.includes(q);
+        });
+        const optsHtml = `<option value="">— Crear material I+D independiente —</option>` + items.map(it => {
+            const cleanN = String(it.name || '').replace(/^\[ESP\]\s*/i, '');
+            const coName = state.data.companies?.[it.exclusiveFor]?.name || it.exclusiveFor || '';
+            const priceStr = Number(it.price || 0).toFixed(2);
+            return `<option value="${this.escapeAttr(it.id)}" ${String(it.id) === curLinked ? 'selected' : ''}>${this.escapeHTML(cleanN)} · ${priceStr} €v/${this.escapeHTML(it.unit || 'Ud')} (${this.escapeHTML(coName)})</option>`;
+        }).join('');
+        sel.innerHTML = optsHtml;
+    },
+
+    linkPendingCustomRowToCatalog(pid, idx, sourceCatalogId) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const pidKey = String(pid);
+        const req = (Array.isArray(state.data.pendingCustom) ? state.data.pendingCustom : []).find(p => p && String(p.id) === pidKey);
+        const rows = this._syncPendingCustomDraftFromDom(pidKey);
+        if (!rows[idx]) return;
+        const srcId = String(sourceCatalogId || '').trim();
+        if (!srcId) {
+            rows[idx].linkedCatalogId = '';
+            rows[idx].linkedGroupId = '';
+            this._pendingCustomDrafts[pidKey] = rows;
+            this._refreshPendingCustomCard(pidKey);
+            return;
+        }
+        const reqCoId = String(req?.company || req?.coId || '').trim();
+        const src = this._getLinkableIdCatalogItems(reqCoId).find(it => String(it.id) === srcId);
+        if (!src) return;
+        if (!String(rows[idx].name || '').trim()) {
+            rows[idx].name = String(src.name || '').replace(/^\[ESP\]\s*/i, '').trim();
+        }
+        rows[idx].price = String(src.price ?? '');
+        rows[idx].unit = String(src.unit || 'Unidad');
+        rows[idx].category = String(src.category || 'Externo');
+        rows[idx].origin = String(src.origin || 'España');
+        rows[idx].imageUrl = String(src.imageUrl || '');
+        rows[idx].linkedCatalogId = String(src.id);
+        rows[idx].linkedGroupId = String(src.linkedGroupId || `LNK-${src.id}`);
+        this._pendingCustomDrafts[pidKey] = rows;
+        this._refreshPendingCustomCard(pidKey);
     },
 
     _syncPendingCustomDraftFromDom(pid) {
@@ -145,6 +224,8 @@ Object.assign(ui, {
         const safeDrive = p.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(p.driveUrl) : encodeURI(String(p.driveUrl)).replace(/"/g, '&quot;')) : '';
         const rows = this._getPendingCustomDraftRows(p);
         const categories = this._getOfficialIdCategories();
+        const reqCoId = String(p?.company || p?.coId || '').trim();
+        const linkableItems = this._getLinkableIdCatalogItems(reqCoId);
 
         const rowsHtml = rows.map((row, idx) => {
             const curCat = String(row.category || 'Externo');
@@ -153,6 +234,31 @@ Object.assign(ui, {
             ).join('');
             const rawImg = String(row.imageUrl || '').trim();
             const isDataImg = rawImg.startsWith('data:image/');
+            const curLinkedId = String(row.linkedCatalogId || '').trim();
+            const linkedSrc = curLinkedId ? linkableItems.find(it => String(it.id) === curLinkedId) : null;
+            const linkOptionsHtml = linkableItems.length > 0
+                ? (`<option value="">— Crear material I+D independiente —</option>` + linkableItems.map(it => {
+                    const cleanN = String(it.name || '').replace(/^\[ESP\]\s*/i, '');
+                    const coName = state.data.companies?.[it.exclusiveFor]?.name || it.exclusiveFor || '';
+                    const priceStr = Number(it.price || 0).toFixed(2);
+                    return `<option value="${this.escapeAttr(it.id)}" ${String(it.id) === curLinkedId ? 'selected' : ''}>${this.escapeHTML(cleanN)} · ${priceStr} €v/${this.escapeHTML(it.unit || 'Ud')} (${this.escapeHTML(coName)})</option>`;
+                }).join(''))
+                : '';
+            const linkBlockHtml = linkableItems.length > 0 ? `
+                <div class="bg-slate-950/80 border border-amber-500/30 rounded p-2 space-y-2">
+                    <div class="text-[10px] font-mono text-amber-300 uppercase">Vínculo privado opcional (el alumnado no ve la conexión entre empresas)</div>
+                    <div class="flex flex-col sm:flex-row gap-2 min-w-0">
+                        <input type="search" id="val-link-search-${safePidAttr}-${idx}" aria-label="Buscar I+D existente para vincular" oninput="ui.filterPendingCustomLinkOptions('${safePidJs}', ${idx}, this.value)" placeholder="Buscar I+D existente (ej. plastilina)..." class="min-h-[44px] w-full sm:w-52 bg-black border border-slate-700 px-2.5 py-1.5 text-white text-base sm:text-xs rounded outline-none focus:border-amber-400">
+                        <select id="val-link-sel-${safePidAttr}-${idx}" aria-label="Seleccionar material I+D para vincular" onchange="ui.linkPendingCustomRowToCatalog('${safePidJs}', ${idx}, this.value)" class="min-h-[44px] w-full min-w-0 flex-1 bg-black border border-slate-700 px-2 py-1.5 text-white text-base sm:text-xs rounded outline-none focus:border-amber-400">
+                            ${linkOptionsHtml}
+                        </select>
+                    </div>
+                    ${linkedSrc ? `
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-amber-300">
+                        <span>Vinculado a <strong>${this.escapeHTML(String(linkedSrc.name || '').replace(/^\[ESP\]\s*/i, ''))}</strong> · Nombre privado y editable (el alumnado no ve el vínculo)</span>
+                        <button type="button" onclick="ui.linkPendingCustomRowToCatalog('${safePidJs}', ${idx}, '')" class="min-h-[44px] px-2.5 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-amber-400 hover:text-amber-300 rounded font-bold uppercase text-[10px]">Desvincular</button>
+                    </div>` : ''}
+                </div>` : '';
             return `
             <div class="bg-black/40 border border-slate-800 p-2.5 rounded space-y-2">
                 ${rows.length > 1 ? `
@@ -160,6 +266,7 @@ Object.assign(ui, {
                     <span class="text-[11px] font-mono font-bold text-mars-cyan uppercase">Componente #${idx + 1}</span>
                     <button type="button" onclick="ui.removePendingCustomRow('${safePidJs}', ${idx})" aria-label="Quitar componente ${idx + 1}" class="min-h-[44px] min-w-[44px] px-2 text-red-300 border border-mars-magenta/60 hover:bg-mars-magenta hover:text-white font-bold text-xs rounded transition-colors" title="Quitar este componente">✕</button>
                 </div>` : ''}
+                ${linkBlockHtml}
                 <div class="flex flex-col sm:flex-row gap-2">
                     <input type="text" id="val-name-${safePidAttr}-${idx}" aria-label="Nombre oficial en catálogo del componente ${idx + 1}" oninput="ui.updatePendingCustomDraftField('${safePidJs}', ${idx}, 'name', this.value)" class="min-h-[44px] flex-1 bg-black border border-slate-700 p-2 text-white text-base sm:text-xs rounded outline-none focus:border-mars-cyan" placeholder="Nombre en Catálogo (sin [ESP])" value="${this.escapeAttr(row.name || '')}">
                     <input type="number" id="val-price-${safePidAttr}-${idx}" aria-label="Precio €v del componente ${idx + 1}" oninput="ui.updatePendingCustomDraftField('${safePidJs}', ${idx}, 'price', this.value)" class="min-h-[44px] w-full sm:w-24 bg-black border border-mars-border p-2 text-mars-green text-center font-bold text-base sm:text-xs rounded outline-none focus:border-mars-green" placeholder="Precio €v" min="0.01" step="0.5" value="${this.escapeAttr(row.price ?? '')}">
@@ -5930,10 +6037,13 @@ Object.assign(ui, {
                             </tr>
                         </thead>
                         <tbody id="admin-catalog-tbody">
-                            ${cat.map((item, idx) => `
+                            ${cat.map((item, idx) => {
+                                const linkedPeers = this._getLinkedCatalogPeers(item);
+                                const linkedNames = linkedPeers.map(lp => state.data.companies?.[lp.exclusiveFor]?.name || lp.exclusiveFor || lp.id).join(', ');
+                                return `
                             <tr class="border-b border-mars-border/30 hover:bg-slate-900/50">
                                 <td class="py-2 text-slate-300 font-mono pr-4 sticky left-0 bg-slate-950 z-10">${this.escapeHTML(item.id)}</td>
-                                <td class="py-2 font-bold text-white pr-4 uppercase break-words">${this.escapeHTML(item.name)}${item.exclusiveFor ? ` <span class="ml-1.5 inline-block px-1.5 py-0.5 text-[10px] font-mono bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 rounded normal-case">🔒 I+D · ${this.escapeHTML(state.data.companies?.[item.exclusiveFor]?.name || item.exclusiveFor)}</span>` : ''}</td>
+                                <td class="py-2 font-bold text-white pr-4 uppercase break-words">${this.escapeHTML(item.name)}${item.exclusiveFor ? ` <span class="ml-1.5 inline-block px-1.5 py-0.5 text-[10px] font-mono bg-cyan-950/60 border border-cyan-500/40 text-cyan-300 rounded normal-case">I+D · ${this.escapeHTML(state.data.companies?.[item.exclusiveFor]?.name || item.exclusiveFor)}</span>` : ''}${linkedPeers.length > 0 ? ` <span class="ml-1 inline-block px-1.5 py-0.5 text-[10px] font-mono bg-amber-950/60 border border-amber-500/40 text-amber-300 rounded normal-case" title="Vinculado con: ${this.escapeAttr(linkedNames)}">Vinculado (${linkedPeers.length + 1} emp.)</span>` : ''}</td>
                                 <td class="py-2 text-mars-cyan uppercase pr-4">${this.escapeHTML(item.category)}</td>
                                 <td class="py-2 text-slate-300 pr-4">${this.escapeHTML(item.unit || 'Ud')} (${this.escapeHTML(item.origin || '--')})</td>
                                 <td class="py-2 pr-4">
@@ -5941,34 +6051,53 @@ Object.assign(ui, {
                                 </td>
                                 <td class="py-2">
                                     <div class="flex items-center gap-2">
-                                        <button type="button" onclick="ui.modalCatalogItemImage('${this.escapeJsArg(item.id)}')" aria-label="Imagen de ${this.escapeHTML(item.name)}" class="min-h-[44px] px-2.5 py-1.5 text-xs font-bold border ${item.imageUrl ? 'bg-cyan-950/60 border-cyan-400 text-cyan-300' : 'bg-slate-900 border-slate-700 text-slate-300'} hover:bg-mars-cyan hover:text-black transition-colors" title="Subir o cambiar foto del componente">${item.imageUrl ? '🖼️✓' : '🖼️'}</button>
+                                        <button type="button" onclick="ui.modalCatalogItemImage('${this.escapeJsArg(item.id)}')" aria-label="Imagen de ${this.escapeHTML(item.name)}" class="min-h-[44px] min-w-[44px] px-2.5 py-1.5 text-xs font-bold border inline-flex items-center justify-center gap-1 ${item.imageUrl ? 'bg-cyan-950/60 border-cyan-400 text-cyan-300' : 'bg-slate-900 border-slate-700 text-slate-300'} hover:bg-mars-cyan hover:text-black transition-colors" title="Subir o cambiar foto del componente">${typeof marsIcon === 'function' ? marsIcon('image', 'w-4 h-4') : ''}${item.imageUrl ? '<span>✓</span>' : ''}</button>
                                         <button onclick="ui.saveCatalogPrice('${this.escapeJsArg(item.id)}', ${idx})" aria-label="Guardar precio de ${this.escapeHTML(item.name)}" class="min-h-[44px] bg-mars-yellow/20 text-mars-yellow border border-mars-yellow/50 px-3 py-1.5 font-bold hover:bg-mars-yellow hover:text-black transition-colors">Guardar</button>
                                         <button onclick="ui.deleteCatalogItem('${this.escapeJsArg(item.id)}')" aria-label="Eliminar ${this.escapeHTML(item.name)}" class="min-h-[44px] min-w-[44px] text-mars-magenta font-bold px-2.5 py-1.5 border border-mars-magenta hover:bg-mars-magenta hover:text-white transition-colors" title="Eliminar artículo del catálogo">✕</button>
                                     </div>
                                 </td>
-                            </tr>
-                            `).join('') || `<tr><td colspan="6" class="py-4 text-center text-slate-400 italic">No hay artículos en el catálogo.</td></tr>`}
+                            </tr>`;
+                            }).join('') || `<tr><td colspan="6" class="py-4 text-center text-slate-400 italic">No hay artículos en el catálogo.</td></tr>`}
                         </tbody>
                     </table>
                 </div>
             </div>`;
     },
 
-    async saveCatalogPrice(itemId, idx) {
+    async saveCatalogPrice(itemId, idx, propagateChoice = null, overridePrice = null) {
         if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
-        if (this.acquireActionLock && !this.acquireActionLock('save-cat-price-' + itemId, 1500)) return;
-        let p = NaN;
-        const el = document.getElementById(`price-${itemId}`) || (idx !== undefined ? document.querySelector(`input[data-cat-idx="${idx}"]`) : null);
-        if (el) {
-            p = parseFloat(el.value);
+        let p = overridePrice !== null && overridePrice !== undefined ? Number(overridePrice) : NaN;
+        if (!Number.isFinite(p)) {
+            const el = document.getElementById(`price-${itemId}`) || (idx !== undefined ? document.querySelector(`input[data-cat-idx="${idx}"]`) : null);
+            if (el) p = parseFloat(el.value);
         }
         if (isNaN(p) || p < 0) return this.notify("Precio inválido. Debe ser un número mayor o igual a 0.", "error");
 
         const normalizedPrice = Math.round((p + Number.EPSILON) * 100) / 100;
         const catItem = (state.data.catalog || []).find(i => i && String(i.id) === String(itemId));
         if (!catItem) return this.notify("Artículo de catálogo no localizado.", "error");
-        const prevPrice = catItem.price;
-        const prevUpdatedAt = catItem.updatedAt;
+
+        const linkedPeers = this._getLinkedCatalogPeers(catItem);
+        if (propagateChoice === null && linkedPeers.length > 0 && typeof this.showModal === 'function') {
+            const totalEmp = linkedPeers.length + 1;
+            const peerList = linkedPeers.map(lp => `<li><strong>${this.escapeHTML(state.data.companies?.[lp.exclusiveFor]?.name || lp.exclusiveFor || lp.id)}</strong>: ${this.escapeHTML(lp.name || lp.id)}</li>`).join('');
+            const safeIdJs = this.escapeJsArg(itemId);
+            const body = `
+                <div class="space-y-3 text-xs font-sans">
+                    <p class="text-slate-200">Este artículo I+D está vinculado con <strong>${linkedPeers.length}</strong> empresa(s) más. ¿Aplicar el nuevo precio de <strong class="text-mars-green">${normalizedPrice.toFixed(2)} €v</strong> también a las vinculadas?</p>
+                    <ul class="list-disc pl-5 text-slate-300 space-y-1">${peerList}</ul>
+                    <p class="text-[11px] text-amber-300">El nombre personalizado de cada empresa se mantiene 100% intacto.</p>
+                </div>`;
+            const actions = `
+                <button type="button" onclick="ui.closeModal(); ui.saveCatalogPrice('${safeIdJs}', undefined, false, ${normalizedPrice});" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 px-4 py-2 text-xs font-bold uppercase rounded hover:bg-slate-700">Solo esta empresa</button>
+                <button type="button" onclick="ui.closeModal(); ui.saveCatalogPrice('${safeIdJs}', undefined, true, ${normalizedPrice});" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-black uppercase rounded hover:bg-white">Aplicar a las ${totalEmp} empresas</button>`;
+            this.showModal('Actualizar precio en artículos vinculados', body, actions);
+            return;
+        }
+
+        if (this.acquireActionLock && !this.acquireActionLock('save-cat-price-' + itemId, 1500)) return;
+        const doPropagate = Boolean(propagateChoice && linkedPeers.length > 0);
+        const prevCatSnap = JSON.parse(JSON.stringify(state.data.catalog || []));
 
         // 1. Bloquear el ciclo de polling durante la operación para evitar rehidrataciones desactualizadas
         state.pausePolling = true;
@@ -5993,7 +6122,8 @@ Object.assign(ui, {
                         id: itemId,
                         version: Number(state.data.version) || 1,
                         changes: { price: normalizedPrice },
-                        price: normalizedPrice
+                        price: normalizedPrice,
+                        propagateLinked: doPropagate
                     })
                 });
                 if (res.status === 409) {
@@ -6009,6 +6139,7 @@ Object.assign(ui, {
                             version: freshVersion,
                             changes: { price: normalizedPrice },
                             price: normalizedPrice,
+                            propagateLinked: doPropagate,
                             force: true
                         })
                     });
@@ -6022,21 +6153,29 @@ Object.assign(ui, {
                 }
             } catch(e) {}
 
+            const nowP = Date.now();
             const freshItem = (state.data.catalog || []).find(i => i && String(i.id) === String(itemId));
+            const grpId = String(freshItem?.linkedGroupId || '').trim();
             if (freshItem) {
                 freshItem.price = normalizedPrice;
-                freshItem.updatedAt = Date.now();
+                freshItem.updatedAt = nowP;
+            }
+            let updatedCount = 1;
+            if (doPropagate && grpId) {
+                (state.data.catalog || []).forEach(peer => {
+                    if (peer && String(peer.id) !== String(itemId) && String(peer.linkedGroupId || '').trim() === grpId) {
+                        peer.price = normalizedPrice;
+                        peer.updatedAt = nowP;
+                        updatedCount++;
+                    }
+                });
             }
             state.saveLocalOnly();
 
             if (!serverOk) {
                 const pushed = await state.pushToCloud(false);
                 if (!pushed) {
-                    const rollbackItem = (state.data.catalog || []).find(i => i && String(i.id) === String(itemId));
-                    if (rollbackItem) {
-                        rollbackItem.price = prevPrice;
-                        rollbackItem.updatedAt = prevUpdatedAt;
-                    }
+                    state.data.catalog = prevCatSnap;
                     if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
                     state.saveLocalOnly();
                     this.notify("❌ No se pudo guardar el precio en el servidor. Cambio revertido.", "error");
@@ -6045,7 +6184,12 @@ Object.assign(ui, {
                 }
             }
 
-            this.notify(`Precio de "${itemId}" sincronizado y persistido en el servidor (${normalizedPrice} €v).`, "success");
+            this.notify(
+                updatedCount > 1
+                    ? `Precio actualizado en ${updatedCount} empresas vinculadas (${normalizedPrice} €v).`
+                    : `Precio de "${itemId}" sincronizado y persistido en el servidor (${normalizedPrice} €v).`,
+                "success"
+            );
             this.render();
         } finally {
             // 3. Reanudar ciclo de polling
@@ -6253,39 +6397,85 @@ Object.assign(ui, {
         this.showModal(`🖼️ Imagen de Componente // ${this.escapeHTML(item.name)}`, html, actions);
     },
 
-    async saveCatalogItemImage(itemId) {
+    async saveCatalogItemImage(itemId, propagateChoice = null, overrideImg = undefined) {
         if (!this.checkCoordinatorAccess()) return;
         const item = (state.data.catalog || []).find(i => i && String(i.id) === String(itemId));
         if (!item) return;
+
+        let nextImg;
+        if (overrideImg !== undefined) {
+            nextImg = overrideImg;
+        } else if (propagateChoice !== null && this._pendingLinkedCatalogImg && String(this._pendingLinkedCatalogImg.itemId) === String(itemId)) {
+            nextImg = this._pendingLinkedCatalogImg.nextImg;
+        } else {
+            const elData = document.getElementById('edit-cat-img-data');
+            const elUrl = document.getElementById('edit-cat-img-url');
+            if (elData && elData.dataset.uploading === '1') {
+                this.notify("⏳ Esperando a que termine la subida al servidor...", "info");
+                for (let i = 0; i < 50 && elData.dataset.uploading === '1'; i++) {
+                    await new Promise(r => setTimeout(r, 200));
+                }
+            }
+            nextImg = (elData && elData.value) ? elData.value : (elUrl ? elUrl.value.trim() : '');
+        }
+
+        const linkedPeers = this._getLinkedCatalogPeers(item);
+        if (propagateChoice === null && linkedPeers.length > 0 && typeof this.showModal === 'function') {
+            this._pendingLinkedCatalogImg = { itemId: String(itemId), nextImg };
+            const totalEmp = linkedPeers.length + 1;
+            const peerList = linkedPeers.map(lp => `<li><strong>${this.escapeHTML(state.data.companies?.[lp.exclusiveFor]?.name || lp.exclusiveFor || lp.id)}</strong>: ${this.escapeHTML(lp.name || lp.id)}</li>`).join('');
+            const safeIdJs = this.escapeJsArg(itemId);
+            const body = `
+                <div class="space-y-3 text-xs font-sans">
+                    <p class="text-slate-200">Este artículo I+D está vinculado con <strong>${linkedPeers.length}</strong> empresa(s) más. ¿Aplicar ${nextImg ? 'esta foto' : 'la retirada de foto'} también a las vinculadas?</p>
+                    <ul class="list-disc pl-5 text-slate-300 space-y-1">${peerList}</ul>
+                    <p class="text-[11px] text-amber-300">El nombre personalizado de cada empresa se mantiene 100% intacto.</p>
+                </div>`;
+            const actions = `
+                <button type="button" onclick="ui.saveCatalogItemImage('${safeIdJs}', false);" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 px-4 py-2 text-xs font-bold uppercase rounded hover:bg-slate-700">Solo esta empresa</button>
+                <button type="button" onclick="ui.saveCatalogItemImage('${safeIdJs}', true);" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-black uppercase rounded hover:bg-white">Aplicar a las ${totalEmp} empresas</button>`;
+            this.showModal('Actualizar imagen en artículos vinculados', body, actions);
+            return;
+        }
+
         if (this.acquireActionLock && !this.acquireActionLock('save-cat-img-' + itemId, 1500)) return;
-        const elData = document.getElementById('edit-cat-img-data');
-        const elUrl = document.getElementById('edit-cat-img-url');
-        if (elData && elData.dataset.uploading === '1') {
-            this.notify("⏳ Esperando a que termine la subida al servidor...", "info");
-            for (let i = 0; i < 50 && elData.dataset.uploading === '1'; i++) {
-                await new Promise(r => setTimeout(r, 200));
+        const doPropagate = Boolean(propagateChoice && linkedPeers.length > 0);
+        const prevCatSnap = JSON.parse(JSON.stringify(state.data.catalog || []));
+        try {
+            const nowImg = Date.now();
+            const grpId = String(item.linkedGroupId || '').trim();
+            item.imageUrl = nextImg || null;
+            item.updatedAt = nowImg;
+            let updatedCount = 1;
+            if (doPropagate && grpId) {
+                (state.data.catalog || []).forEach(peer => {
+                    if (peer && String(peer.id) !== String(itemId) && String(peer.linkedGroupId || '').trim() === grpId) {
+                        peer.imageUrl = nextImg || null;
+                        peer.updatedAt = nowImg;
+                        updatedCount++;
+                    }
+                });
             }
-        }
-        const prevImg = item.imageUrl;
-        const prevUpd = item.updatedAt;
-        const nextImg = (elData && elData.value) ? elData.value : (elUrl ? elUrl.value.trim() : '');
-        item.imageUrl = nextImg || null;
-        item.updatedAt = Date.now();
-        state.saveLocalOnly();
-        const pushed = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
-        if (pushed === false) {
-            const freshItem = (state.data.catalog || []).find(i => i && String(i.id) === String(itemId));
-            if (freshItem) {
-                freshItem.imageUrl = prevImg;
-                freshItem.updatedAt = prevUpd;
-            }
-            if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
             state.saveLocalOnly();
-            return this.notify("❌ No se pudo guardar la imagen en el servidor.", "error");
+            const pushed = (typeof state.pushToCloud === 'function') ? await state.pushToCloud(false) : true;
+            if (pushed === false) {
+                state.data.catalog = prevCatSnap;
+                if (typeof state._markUnsyncedDirty === 'function') state._markUnsyncedDirty(false);
+                state.saveLocalOnly();
+                this.closeModal();
+                return this.notify("❌ No se pudo guardar la imagen en el servidor.", "error");
+            }
+            this.closeModal();
+            this.render();
+            this.notify(
+                updatedCount > 1
+                    ? (nextImg ? `Imagen actualizada en ${updatedCount} empresas vinculadas.` : `Imagen retirada en ${updatedCount} empresas vinculadas.`)
+                    : (nextImg ? "✅ Imagen del componente guardada y sincronizada." : "🗑️ Imagen retirada del componente."),
+                "success"
+            );
+        } finally {
+            this._pendingLinkedCatalogImg = null;
         }
-        this.closeModal();
-        this.render();
-        this.notify(nextImg ? "✅ Imagen del componente guardada y sincronizada." : "🗑️ Imagen retirada del componente.", "success");
     },
 
     modalDenySpecialItem(pid) {
@@ -6461,7 +6651,9 @@ Object.assign(ui, {
                     category: cleanCategory,
                     unit: cleanUnit,
                     origin: cleanOrigin,
-                    imageUrl: cleanImgUrl
+                    imageUrl: cleanImgUrl,
+                    linkedCatalogId: String(r.linkedCatalogId || '').trim(),
+                    linkedGroupId: String(r.linkedGroupId || '').trim()
                 });
             }
         }
@@ -6503,6 +6695,22 @@ Object.assign(ui, {
             } else if (Array.isArray(state.data.deletedCatalogIds)) {
                 state.data.deletedCatalogIds = state.data.deletedCatalogIds.filter(x => String(x) !== custId);
             }
+            let linkMeta = {};
+            const reqLinkedId = String(vr.linkedCatalogId || '').trim();
+            if (reqLinkedId) {
+                const srcItem = state.data.catalog.find(it => it && String(it.id) === reqLinkedId && (it.isCustom || it.isSpecial || String(it.id).startsWith('CUST-')) && it.exclusiveFor && String(it.exclusiveFor) !== String(coId));
+                if (srcItem) {
+                    const grpId = String(srcItem.linkedGroupId || `LNK-${srcItem.id}`);
+                    if (!srcItem.linkedGroupId) {
+                        srcItem.linkedGroupId = grpId;
+                        srcItem.updatedAt = nowVal;
+                    }
+                    linkMeta = {
+                        linkedGroupId: grpId,
+                        linkedFromCatalogId: String(srcItem.id)
+                    };
+                }
+            }
             return {
                 id: custId,
                 name: vr.catalogName,
@@ -6516,6 +6724,7 @@ Object.assign(ui, {
                 sourceRequestId: String(req.id),
                 driveUrl: req.driveUrl || '',
                 ...(vr.imageUrl ? { imageUrl: vr.imageUrl } : {}),
+                ...linkMeta,
                 recreatedAt: nowVal,
                 updatedAt: nowVal
             };

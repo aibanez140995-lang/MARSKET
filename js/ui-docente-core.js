@@ -203,15 +203,16 @@ Object.assign(ui, {
             if (isLye) return Number(s.pendingMkt || 0);
             return 0;
         };
+        const rIco = (name, cls = 'w-4 h-4') => (typeof marsIcon === 'function' ? marsIcon(name, cls) : '');
         const classes = [
-            { key: 'ALL', label: 'TODAS', icon: '🌐' },
+            { key: 'ALL', label: 'TODAS', iconName: 'globe' },
             { key: 'A', label: 'A', badgeLetter: 'A' },
             { key: 'B', label: 'B', badgeLetter: 'B' },
             { key: 'C', label: 'C', badgeLetter: 'C' },
             { key: 'D', label: 'D', badgeLetter: 'D' },
             { key: 'E', label: 'E', badgeLetter: 'E' },
             { key: 'F', label: 'F', badgeLetter: 'F' },
-            { key: 'TEST', label: 'PRUEBAS', icon: '🧪' }
+            { key: 'TEST', label: 'PRUEBAS', iconName: 'flask' }
         ];
         const visibleClasses = isCoord ? classes : classes.filter(c => c.key !== 'TEST');
 
@@ -245,17 +246,17 @@ Object.assign(ui, {
 
             const badgeHtml = c.badgeLetter
                 ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-sm text-xs font-mono font-black border shrink-0 ${isSelected ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-cyan-950/70 text-mars-cyan border-cyan-500/50'}">${c.badgeLetter}</span>`
-                : `<span class="text-xs shrink-0">${c.icon}</span>`;
+                : `<span class="inline-flex items-center justify-center shrink-0">${rIco(c.iconName, 'w-4 h-4')}</span>`;
 
             return `
             <button type="button" onclick="ui.setClassFilter('${c.key}')" class="shrink-0 whitespace-nowrap min-h-[44px] lg:min-h-[38px] px-2.5 py-1.5 border rounded transition-all text-left inline-flex items-center justify-between gap-2 ${borderBg}">
-                <span class="font-orbitron font-bold text-xs uppercase tracking-tight inline-flex items-center gap-1.5 shrink-0">
+                <span class="font-orbitron font-bold text-xs uppercase tracking-tight inline-flex items-center gap-1 shrink-0">
                     ${badgeHtml}
                     ${c.badgeLetter ? '' : `<span>${c.label}</span>`}
                 </span>
                 <span class="inline-flex items-center gap-1 shrink-0 font-mono text-[10px]">
-                    ${scopedPend > 0 ? `<span class="bg-amber-500 text-black px-1 py-0.5 rounded font-black" title="${scopedPend} trámite(s) pendiente(s)">⚠️${scopedPend}</span>` : ''}
-                    ${isBio ? '' : `<span class="text-cyan-300 font-bold" title="${docCountTitle}">📄${docCountDisplay}</span>`}
+                    ${scopedPend > 0 ? `<span class="bg-amber-500 text-black px-1 py-0.5 rounded font-black inline-flex items-center gap-1" title="${scopedPend} trámite(s) pendiente(s)">${rIco('alert-triangle', 'w-4 h-4')}<span>${scopedPend}</span></span>` : ''}
+                    ${isBio ? '' : `<span class="text-cyan-300 font-bold inline-flex items-center gap-1" title="${docCountTitle}">${rIco('file-text', 'w-4 h-4')}<span>${docCountDisplay}</span></span>`}
                 </span>
             </button>`;
         }).join('');

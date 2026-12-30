@@ -22,11 +22,32 @@
 
 ## Próxima Actualización — Mejoras Pendientes 📝
 
+### 🔍 Hallazgos Goldfish diferidos (`MEDIO` / `BAJO`)
+- [ ] `[GF-2191-01]` `[MEDIO]` `js/ui-docente-eval.js` — Unificar a futuro `modalCoordDeliverableBatch` con `exportClassDeliverableSnapshotPDF`/`downloadClassDeliverableDocsPDF` (incluyendo soporte de notas de prensa y `d.url`/`d.dataUrl`).
+- [ ] `[GF-2191-02]` `[BAJO]` `api/index.php:17220` — Restringir `$changes` con allowlist explícita también en el ítem objetivo de `PATCH /api/catalog/:id`.
+- [ ] `[GF-2191-03]` `[BAJO]` `js/ui-docente-management.js:7030-7039` — Limpiar `linkedGroupId`/`linkedFromCatalogId` huérfanos cuando solo sobreviva 1 artículo en un grupo tras borrar una empresa.
+- [ ] `[GF-2191-04]` `[BAJO]` `tests/unit/tech-benchmarks-and-fin-progressive.test.mjs:427-462` — Endurecer aserciones (`resetTechBenchmarksDefaults` sin `if`, resetear `lastNotice = null` antes de `E > 200` y acotar regex de `saveTechBenchmarks`).
+
 ### 🎨 UI/UX
-- [x] `[NEXT-UX-01]` **Modal de Carta Oficial más grande, contenido interior más legible y 4 botones en 1 sola fila (`js/ui-core.js`):**
-  - Ampliar el modal de `openCompanyCardModal` de `max-w-xl` (`576px`) a `max-w-2xl` (`672px`), subir el tope de ancho de la carta de `360px` a `460px` y recalibrar `chromeReserve` al eliminar la segunda fila de botones.
-  - Aumentar proporcionalmente los tamaños (`cqw` y techos `clamp(...)`) del anverso (nombre, IGE, eslogan, `Eficiencia E`, `Altura Récord`, barras `CEO–MKT` y pie) y del reverso (*Vitrina*) en `_buildCompanyCardFaceHtml`, verificando también la vista PDF (`exportCompanyCardPDF`).
-  - Integrar los 4 botones (`🔄 Girar Carta`, `🔍 Desglose IGE` / `📊 Mi IGE`, `📄 Descargar PDF`, `Cerrar`) en una sola fila equilibrada en escritorio/tablet (`sm+`, usando clases compiladas en `css/tailwind.css` como `flex-wrap sm:flex-nowrap`, sin `sm:grid-cols-4`) y en 2×2 limpia en móvil `360px`, manteniendo `min-h-[44px]` y sin duplicar el botón `Cerrar`.
+- [x] `[NEXT-UX-01]` **Modal de Carta Oficial más grande, contenido interior más legible y 4 botones en 1 sola fila (`js/ui-core.js`).**
+- [ ] `[NEXT-UX-04-B]` *(Remanente `v2.1.91` · Fase C)* **Migrar el resto de botones repetitivos (`🔒`, `🔄`, `💾`, `✏️`, `📊`, `📄`, `🤝`, `📋`, `📤`, `🚀`, `🖨️`, `🗑️`, `🖼️`, `👁️`) y las 49 cabeceras `<h1>`–`<h3>` a SVG** (los 4 iconos `printer`, `trash`, `image`, `eye` ya están en `js/icons.js`).
+
+---
+
+## Tanda 17 — Completada ✅ (`v2.1.91` · 2026-12-30)
+
+### 🐛 Bugs y Hallazgos Goldfish resueltos
+- [x] `[NEXT-BUG-01]` *(v2.1.91)* **Toasts en móvil con `env(safe-area-inset-bottom)` (`index.html`, `js/ui-core.js`):** `#hud-toast-container` movido abajo respetando el área segura inferior también en horizontal (`>= 640px`).
+- [x] `[NEXT-BUG-02]` *(v2.1.91)* **Textos claros con opacidad (`/80`, `/90`, `/95`, `/40`) en Modo Día (`css/theme-day.css`):** cubiertos mediante selectores por prefijo (`[class*="text-amber-200/"]`, `[class*="text-amber-500/"]`, `[class*="text-mars-yellow/"]`, etc.) respetando `data-preserve-theme="true"`.
+- [x] `[GF-2190-01..05]` + `[GF-2184-01]` *(v2.1.91)* **Higiene Backend y paridad `F4-C02` (`api/index.php`, `api/gamification.php`, `api/contracts.php`, `js/state.js`, `js/gamification.js`):** entero estricto en `techFlightsTarget` (`400`), guardas `is_finite()`, `$maxAllowedLwTs`, `saveTechBenchmarks()` alineado con `saveConfigPatch()`, paridad *«Análisis y reflexión económica»* en `F4-C02` y tests unitarios ampliados.
+
+### 🎨 UI/UX y Nuevas Funcionalidades
+- [x] `[NEXT-UX-02]` *(v2.1.91)* **Barra de filtro por clases docente a SVG (`js/ui-docente-core.js`, `js/icons.js`):** añadidos `globe` y `truck` en `MARSKET_ICONS`; sustituidos `🌐`, `🧪`, `⚠️` y `📄` por SVG monocromo.
+- [x] `[NEXT-UX-03]` *(v2.1.91)* **Inicio alumno, Brújula y Modo Día (`js/ui-empresa-core.js`, `js/ui-core.js`, `css/theme-day.css`):** ocultado banner duplicado de Coevaluación cuando ya es tarea principal, `🤝`/`💡`/`⚡`/`🃏` a SVG (`cardBadge` 16×16 px), unidad SI `25 s`, `.terminal-border::before/::after` ocultos en Modo Día y unificación `TÉCNICO`/`OPERACIONES E IA` en HUD.
+- [x] `[NEXT-UX-04]` *(v2.1.91 · parte 1 + 4 iconos nuevos + Evaluación)* **Taller del Cohete y Evaluación a SVG (`js/ui-empresa-tech.js`, `js/icons.js`, `js/ui-docente-eval.js`):** añadidos `printer`, `trash`, `image`, `eye`; migrados iconos del Taller y botones/menús de Evaluación; `font-bold` en `TALLER DEL COHETE` y singular/plural `pieza`/`piezas`.
+- [x] `[NEXT-MEJ-01]` *(v2.1.91 · Opción A)* **Exportar / copiar definición de rúbricas a Google Sheets y CSV (`js/ui-docente-eval.js`):** TSV/CSV UTF-8 anti-fórmulas por criterio o asignatura completa + soporte *round-trip* de `Bonus +X pt` en `parseRubricTsvText`.
+- [x] `[NEXT-MEJ-02]` *(v2.1.91 · Opción A)* **Lote de Entregables en Coordinación (`js/ui-docente-eval.js`):** modal con selector por entregable y clase, **PDF Índice (A4)** con `win.opener = null` y descarga secuencial usando la sesión Google abierta.
+- [x] `[NEXT-MEJ-03]` *(v2.1.91 · `/grill-me`)* **Vinculación sigilosa de solicitudes I+D (`api/index.php`, `js/ui-docente-management.js`, `js/auth.js`):** buscador rápido solo de `CUST-*` ajenos, nombre privado editable, sigilo Zero-Leak en `sanitizeStateForClient()`, propagación atómica en `PATCH /api/catalog/:id` (solo `price`/`imageUrl`/`unit`/`origin`/`category`) y modales de confirmación en Catálogo con rollback completo.
 
 ---
 

@@ -6124,13 +6124,13 @@ Object.assign(ui, {
                 const rawPeerPh = String(state.data?.config?.peerEvalPhase || 'OFF').trim().toUpperCase();
                 const validPeerPh = ['I', 'II', 'III', 'IV'].includes(rawPeerPh) ? rawPeerPh : 'OFF';
                 const submittedPeerPhases = Array.isArray(co.myPeerEvalSubmittedPhases) ? co.myPeerEvalSubmittedPhases : [];
-                const canShowPeerBanner = Boolean(validPeerPh !== 'OFF' && !state.user?.admin && !state.user?.isVip && state.user?.role && !submittedPeerPhases.includes(validPeerPh));
+                const canShowPeerBanner = Boolean(validPeerPh !== 'OFF' && !state.user?.admin && !state.user?.isVip && state.user?.role && !submittedPeerPhases.includes(validPeerPh) && step.anchorId !== 'peer-eval-card');
                 if (!canShowPeerBanner) return '';
                 return `
                 <section aria-label="Coevaluación de equipo abierta" class="bg-cyan-950/35 border border-mars-cyan/60 rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="min-w-0 space-y-0.5">
-                        <div class="inline-flex items-center gap-1.5 text-xs font-orbitron font-bold text-mars-cyan uppercase tracking-wide">${hIco('traffic-light', 'w-4 h-4')}<span>Coevaluación de Fase ${this.escapeHTML(validPeerPh)} abierta (25 s · confidencial)</span></div>
-                        <p class="text-xs text-slate-200 font-sans">Valora con semáforo el trabajo de tu equipo y el tuyo propio. Solo el profesorado ve las respuestas.</p>
+                        <div class="inline-flex items-center gap-1 text-xs font-orbitron font-bold text-mars-cyan uppercase tracking-wide">${hIco('traffic-light', 'w-4 h-4')}<span>Coevaluación de Fase ${this.escapeHTML(validPeerPh)} abierta · confidencial</span></div>
+                        <p class="text-xs text-slate-200 font-sans">Valora en 25 s con semáforo el trabajo de tu equipo y el tuyo propio. Solo el profesorado ve las respuestas.</p>
                     </div>
                     <button type="button" onclick="ui.navigate('resolutions', { subTab: 'normas', anchorId: 'peer-eval-card' })" class="min-h-[44px] shrink-0 px-4 py-2 rounded-lg bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase tracking-wide transition-colors whitespace-nowrap">
                         Completar ahora ➔

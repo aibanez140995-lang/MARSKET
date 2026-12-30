@@ -397,8 +397,8 @@ function evaluateCompanyContractServer(array $co, string $cid, string $phase, ar
             return [
                 'mode' => 'AUTO',
                 'met' => $met,
-                'progressText' => $has ? ('Cierre Fiscal ECO: ' . number_format($val, 2, ',', '') . ' (> 8,5)') : 'Pendiente nota Cierre ECO',
-                'reasonNote' => 'Auto-validado: Nota de ' . number_format($val, 2, ',', '') . '/10 en Estudio Final de Economía (> 8,5).'
+                'progressText' => $has ? ('Análisis y reflexión económica: ' . number_format($val, 2, ',', '') . ' (> 8,5)') : 'Pendiente nota Análisis y reflexión económica',
+                'reasonNote' => 'Auto-validado: Nota de ' . number_format($val, 2, ',', '') . '/10 en Análisis y reflexión económica (> 8,5).'
             ];
         }
 

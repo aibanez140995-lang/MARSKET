@@ -915,7 +915,7 @@ const ui = {
         if (!container) {
             container = document.createElement('div');
             container.id = 'hud-toast-container';
-            container.className = 'fixed top-3 right-3 left-3 sm:top-auto sm:bottom-4 sm:right-4 sm:left-auto sm:w-96 z-[70] flex flex-col gap-2 pointer-events-none';
+            container.className = 'fixed right-3 left-3 sm:right-4 sm:left-auto sm:w-96 z-[70] flex flex-col gap-2 pointer-events-none';
             container.setAttribute('role', 'status');
             container.setAttribute('aria-live', 'polite');
             document.body.appendChild(container);
@@ -4967,15 +4967,16 @@ const ui = {
         let isWaitingTurn = false;
 
         const applyPeerEvalTask = () => {
+            const sIco = (name, cls = 'w-4 h-4') => (typeof marsIcon === 'function' ? marsIcon(name, cls) : '');
             dlBadge = null;
-            missionLabel = 'Coevaluación de equipo (25 s)';
-            missionValue = `🤝 Evalúa el trabajo de tus socios (Fase ${this.escapeHTML(activePeerPh)})`;
+            missionLabel = 'Coevaluación de equipo';
+            missionValue = `<span class="inline-flex items-center gap-1">${sIco('handshake', 'w-4 h-4')}<span>Evalúa el trabajo de tus socios (Fase ${this.escapeHTML(activePeerPh)})</span></span>`;
             directActionView = 'resolutions';
             directSubTab = 'normas';
             directLeagueSubTab = null;
             directAnchorId = 'peer-eval-card';
-            directActionLabel = '⚡ Hacer Coevaluación ➔';
-            tip = 'Es rápida y confidencial: semáforo de participación para cada socio.';
+            directActionLabel = `<span class="inline-flex items-center justify-center gap-1">${sIco('zap', 'w-4 h-4')}<span>Hacer Coevaluación ➔</span></span>`;
+            tip = 'Rápida (25 s) y confidencial: semáforo de participación para cada socio.';
         };
         const applyMotionVoteTask = () => {
             dlBadge = null;
@@ -5732,7 +5733,7 @@ const ui = {
         if (step.anchorId) navOptsParts.push(`anchorId: '${this.escapeJsArg(step.anchorId)}'`);
         const navOptsArg = navOptsParts.length > 0 ? `, { ${navOptsParts.join(', ')} }` : '';
         const cIco = (k, c = 'w-4 h-4') => (typeof marsIcon === 'function' ? marsIcon(k, c) : '');
-        const plainMissionTitle = String(step.missionLabel + ': ' + step.missionValue).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+        const plainMissionTitle = String(step.missionLabel + ': ' + step.missionValue).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
         if (alreadyThere) {
             return `
         <div id="student-next-step-compass" class="bg-slate-950/95 border ${step.isWaitingTurn ? 'border-slate-700' : 'border-mars-cyan/35'} px-2.5 py-1.5 mb-2.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 rounded-sm">
@@ -6439,8 +6440,13 @@ const ui = {
                         const cardBadge = document.createElement('span');
                         cardBadge.setAttribute('data-card-badge', '1');
                         cardBadge.setAttribute('aria-hidden', 'true');
-                        cardBadge.className = 'absolute -bottom-0.5 -right-0.5 text-[10px] leading-none bg-black/90 border border-mars-cyan/60 rounded-sm px-0.5 pointer-events-none';
-                        cardBadge.textContent = '🃏';
+                        cardBadge.className = 'absolute -bottom-0.5 -right-0.5 inline-flex items-center justify-center bg-black/90 border border-mars-cyan/60 rounded-sm pointer-events-none';
+                        if (cardBadge.style) {
+                            cardBadge.style.width = '16px';
+                            cardBadge.style.height = '16px';
+                            cardBadge.style.padding = '1px';
+                        }
+                        cardBadge.innerHTML = typeof marsIcon === 'function' ? marsIcon('award', 'w-full h-full text-mars-cyan') : '';
                         miniLogo.appendChild(cardBadge);
                     }
                     miniLogo.setAttribute('role', 'button');
@@ -6477,11 +6483,17 @@ const ui = {
             }
             if (studentChipEl && co) {
                 const effRoleChip = this.getEffectiveRole(co);
+                const formatRoleChipName = (r) => {
+                    const key = String(r || '').toUpperCase().trim();
+                    if (key === 'TECNICO') return 'TÉCNICO';
+                    if (key === 'OPERACIONES_IA') return 'OPERACIONES E IA';
+                    return key.replace('_', ' ');
+                };
                 const roleChipLabel = (state.user.role === 'AUXILIAR' && co.auxRoleDept)
-                    ? `AUX (${effRoleChip.replace('_', ' ')})`
+                    ? `AUX (${formatRoleChipName(effRoleChip)})`
                     : (state.user.role === 'AUXILIAR'
                         ? (co.auxRoleRequest?.status === 'PENDIENTE' ? 'AUX · EN ESPERA' : 'AUXILIAR')
-                        : state.user.role.replace('_', ' '));
+                        : formatRoleChipName(state.user.role));
                 const hasApprovedLogo = Boolean(typeof co.logo === 'string' && co.logo.trim());
                 const chipLogoSrc = hasApprovedLogo ? this.escapeAttr(this.getDirectDriveImageUrl ? this.getDirectDriveImageUrl(co.logo) : co.logo) : 'logo.png';
                 const canOpenCardChip = typeof gamification !== 'undefined' && (
@@ -6499,7 +6511,7 @@ const ui = {
                             <span class="block text-xs font-orbitron font-black text-white uppercase truncate max-w-[82px] sm:max-w-[200px]">${this.escapeHTML(co.name || co.id)}</span>
                             <span class="text-[10px] font-mono text-mars-cyan truncate flex items-center gap-1">${typeof marsRoleIcon === 'function' ? marsRoleIcon(effRoleChip, 'w-4 h-4 hidden sm:inline-block') : ''}<span class="truncate">${this.escapeHTML(roleChipLabel)} · FASE ${this.escapeHTML(phMetaChip.phaseInfo.key)}</span></span>
                         </span>
-                        ${canOpenCardChip ? `<span aria-hidden="true" class="text-[11px] shrink-0">🃏</span>` : ''}
+                        ${canOpenCardChip && typeof marsIcon === 'function' ? marsIcon('award', 'w-4 h-4 text-mars-cyan') : ''}
                     </button>
                     ${testPill}`;
             }

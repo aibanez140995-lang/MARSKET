@@ -693,21 +693,25 @@ Object.assign(ui, {
                 <div class="relative sm:ml-auto" data-coord-acta-tools-menu="1">
                     <button type="button" aria-haspopup="menu" aria-expanded="${actaToolsOpen ? 'true' : 'false'}"
                         onclick="ui.coordActaToolsMenuOpen = !ui.coordActaToolsMenuOpen; ui.teacherMoreMenuOpen = false; ui.teacherEvalMoreMenuOpen = false; ui.render();"
-                        class="min-h-[44px] lg:min-h-[36px] px-3.5 py-1.5 text-xs font-black uppercase border border-mars-cyan/60 bg-slate-950 text-mars-cyan hover:bg-mars-cyan hover:text-black transition-colors flex items-center gap-1.5 rounded">
-                        <span>🛠️ Herramientas y PDFs</span>
+                        class="min-h-[44px] lg:min-h-[36px] px-3.5 py-1.5 text-xs font-black uppercase border border-mars-cyan/60 bg-slate-950 text-mars-cyan hover:bg-mars-cyan hover:text-black transition-colors inline-flex items-center gap-1 rounded">
+                        ${typeof marsIcon === 'function' ? marsIcon('wrench', 'w-4 h-4') : ''}<span>Herramientas y PDFs</span>
                         <span aria-hidden="true" class="text-[10px]">${actaToolsOpen ? '▴' : '▾'}</span>
                     </button>
                     ${actaToolsOpen ? `
                     <div role="menu" aria-label="Herramientas del Acta General" class="teacher-more-popover absolute mt-1.5 w-64 bg-slate-950 border border-mars-cyan/60 shadow-2xl z-40 p-1.5 space-y-1">
-                        <button type="button" role="menuitem" onclick="ui.coordActaToolsMenuOpen=false; ui.render(); ui.exportActaCSV();" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-mars-green hover:bg-slate-800 rounded flex items-center gap-2">📊 Exportar Acta CSV</button>
-                        <button type="button" role="menuitem" onclick="ui.coordActaToolsMenuOpen=false; ui.render(); ui.modalEditGlobalWeights();" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-amber-200 hover:bg-slate-800 rounded flex items-center gap-2">⚖️ Ponderaciones (%)</button>
-                        <button type="button" role="menuitem" onclick="ui.coordActaToolsMenuOpen=false; ui.render(); ui.printTeacherCheatSheetPDF('ALL');" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-cyan-200 hover:bg-slate-800 rounded flex items-center gap-2">📄 Chuletas Claustro (6 A4)</button>
-                        <button type="button" role="menuitem" onclick="ui.coordActaToolsMenuOpen=false; ui.render(); ui.printStudentRoleCheatSheetPDF('ALL');" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-mars-pink-soft hover:bg-slate-800 rounded flex items-center gap-2">📄 Chuletas Alumnos (5 A4)</button>
+                        <button type="button" role="menuitem" onclick="ui.coordActaToolsMenuOpen=false; ui.render(); ui.exportActaCSV();" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-mars-green hover:bg-slate-800 rounded flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4') : ''}<span>Exportar Acta CSV</span></button>
+                        <button type="button" role="menuitem" onclick="ui.coordActaToolsMenuOpen=false; ui.render(); ui.modalEditGlobalWeights();" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-amber-200 hover:bg-slate-800 rounded flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('scale', 'w-4 h-4') : ''}<span>Ponderaciones (%)</span></button>
+                        <button type="button" role="menuitem" onclick="ui.coordActaToolsMenuOpen=false; ui.render(); ui.modalCoordDeliverableBatch();" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-mars-cyan hover:bg-slate-800 rounded flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('printer', 'w-4 h-4') : ''}<span>Lote de Entregables (PDFs)</span></button>
+                        <button type="button" role="menuitem" onclick="ui.coordActaToolsMenuOpen=false; ui.render(); ui.printTeacherCheatSheetPDF('ALL');" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-cyan-200 hover:bg-slate-800 rounded flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Chuletas Claustro (6 A4)</span></button>
+                        <button type="button" role="menuitem" onclick="ui.coordActaToolsMenuOpen=false; ui.render(); ui.printStudentRoleCheatSheetPDF('ALL');" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-mars-pink-soft hover:bg-slate-800 rounded flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Chuletas Alumnos (5 A4)</span></button>
                     </div>` : ''}
                 </div>` : ''}
-                ${activeSubject ? `<button type="button" onclick="ui.exportSubjectGradesCSV('${this.escapeJsArg(activeSubject)}')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">📊 CSV ${this.escapeHTML(activeSubject)}</button>` : ''}
-                ${activeSubject ? `<button type="button" onclick="ui.printTeacherCheatSheetPDF('${this.escapeJsArg(activeSubject)}')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-cyan-950/70 border border-cyan-500/60 text-cyan-200 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-mars-cyan hover:text-black transition-colors">📄 Chuleta ${this.escapeHTML(activeSubject)}</button>` : ''}
-                <button type="button" onclick="ui.modalCoordAuditDrivePermissions()" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black px-3.5 py-1.5 text-xs font-black uppercase rounded transition-colors" title="Auditar permisos Drive de los entregables pendientes sin nota">🛡️ Auditar permisos</button>
+                ${activeSubject ? `<button type="button" onclick="ui.exportSubjectGradesCSV('${this.escapeJsArg(activeSubject)}')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4') : ''}<span>CSV ${this.escapeHTML(activeSubject)}</span></button>` : ''}
+                ${activeSubject ? `<button type="button" onclick="ui.copyRubricDefinitionToSheets('${this.escapeJsArg(activeSubject)}')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-slate-950 border border-emerald-500/60 text-emerald-200 px-3 py-1.5 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors inline-flex items-center justify-center gap-1" title="Copiar definición de rúbrica para pegar en Google Sheets">${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4') : ''}<span>Rúbrica Sheets</span></button>` : ''}
+                ${activeSubject ? `<button type="button" onclick="ui.exportRubricDefinitionCSV('${this.escapeJsArg(activeSubject)}')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-slate-950 border border-cyan-500/60 text-cyan-200 px-3 py-1.5 text-xs font-black uppercase hover:bg-mars-cyan hover:text-black transition-colors inline-flex items-center justify-center gap-1" title="Descargar definición de rúbrica en CSV UTF-8">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Rúbrica CSV</span></button>` : ''}
+                ${activeSubject ? `<button type="button" onclick="ui.printTeacherCheatSheetPDF('${this.escapeJsArg(activeSubject)}')" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-cyan-950/70 border border-cyan-500/60 text-cyan-200 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-mars-cyan hover:text-black transition-colors inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Chuleta ${this.escapeHTML(activeSubject)}</span></button>` : ''}
+                <button type="button" onclick="ui.modalCoordDeliverableBatch()" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black px-3.5 py-1.5 text-xs font-black uppercase rounded transition-colors inline-flex items-center justify-center gap-1" title="Generar PDF índice o descargar lote de entregables de una clase">${typeof marsIcon === 'function' ? marsIcon('printer', 'w-4 h-4') : ''}<span>Lote PDFs</span></button>
+                <button type="button" onclick="ui.modalCoordAuditDrivePermissions()" class="min-h-[44px] lg:min-h-[36px] w-full sm:w-auto bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black px-3.5 py-1.5 text-xs font-black uppercase rounded transition-colors inline-flex items-center justify-center gap-1" title="Auditar permisos Drive de los entregables pendientes sin nota">${typeof marsIcon === 'function' ? marsIcon('shield-check', 'w-4 h-4') : ''}<span>Auditar permisos</span></button>
             </div>`;
         } else {
             const wPct = Math.round((weights[activeSubject] || 0) * 100);
@@ -746,33 +750,40 @@ Object.assign(ui, {
                 ` : `
                 ${nextPendingTeacherCount > 0 ? `<button type="button" onclick="ui.navigateEvalCompany(1, '${this.escapeJsArg(activeSubject)}', true)" class="min-h-[44px] px-3.5 py-1.5 bg-mars-green text-black hover:bg-white text-xs font-black uppercase rounded transition-colors">👉 Corregir siguiente (${nextPendingTeacherCount})</button>` : ''}
                 <div class="flex border border-slate-700 bg-black p-0.5 rounded">
-                    <button type="button" onclick="ui.teacherEvalSubView='CARDS'; ui.teacherEvalMoreMenuOpen=false; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase ${subView === 'CARDS' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📝 Calificar</button>
-                    <button type="button" onclick="ui.teacherEvalSubView='TABLE'; ui.teacherEvalMoreMenuOpen=false; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase ${subView === 'TABLE' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">📁 Tabla de Entregas</button>
+                    <button type="button" onclick="ui.teacherEvalSubView='CARDS'; ui.teacherEvalMoreMenuOpen=false; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase inline-flex items-center gap-1 ${subView === 'CARDS' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">${typeof marsIcon === 'function' ? marsIcon('file-edit', 'w-4 h-4') : ''}<span>Calificar</span></button>
+                    <button type="button" onclick="ui.teacherEvalSubView='TABLE'; ui.teacherEvalMoreMenuOpen=false; ui.render();" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase inline-flex items-center gap-1 ${subView === 'TABLE' ? 'bg-mars-cyan text-black' : 'text-slate-300 hover:text-white'}">${typeof marsIcon === 'function' ? marsIcon('folder', 'w-4 h-4') : ''}<span>Tabla de Entregas</span></button>
                 </div>
                 <div class="relative ml-auto" data-teacher-eval-more-menu="1">
                     <button type="button" aria-haspopup="menu" aria-expanded="${evalMoreOpen ? 'true' : 'false'}"
                         onclick="ui.teacherEvalMoreMenuOpen = !ui.teacherEvalMoreMenuOpen; ui.teacherMoreMenuOpen = false; ui.render();"
-                        class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase border rounded transition-colors flex items-center gap-1.5 ${subView === 'ACTA' ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-950 border-slate-700 text-slate-200 hover:text-white hover:border-mars-cyan/60'}">
+                        class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase border rounded transition-colors flex items-center gap-1 ${subView === 'ACTA' ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-950 border-slate-700 text-slate-200 hover:text-white hover:border-mars-cyan/60'}">
                         <span>⋯ Actas, Rúbrica y PDFs${subView === 'ACTA' ? ' · Acta' : ''}</span>
                         <span aria-hidden="true" class="text-[10px] opacity-80">${evalMoreOpen ? '▴' : '▾'}</span>
                     </button>
                     ${evalMoreOpen ? `
                     <div role="menu" aria-label="Actas, rúbrica y exportación" class="absolute right-0 mt-1.5 w-64 bg-slate-950 border border-mars-cyan/60 shadow-2xl z-40 p-1.5 space-y-1">
                         <button type="button" role="menuitem" onclick="ui.teacherEvalSubView='ACTA'; ui.teacherEvalMoreMenuOpen=false; ui.render();" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold flex items-center gap-2 transition-colors ${subView === 'ACTA' ? 'bg-mars-cyan text-black' : 'text-slate-200 hover:bg-slate-800'}">
-                            <span>📊 Acta General (100%)</span>
+                            ${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4') : ''}<span>Acta General (100%)</span>
                         </button>
                         <button type="button" role="menuitem" onclick="ui.teacherEvalMoreMenuOpen=false; ui.render(); ui.exportSubjectGradesCSV('${this.escapeJsArg(activeSubject)}');" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-emerald-300 hover:bg-emerald-950/60 flex items-center gap-2 transition-colors">
-                            <span>📊 Exportar CSV (${this.escapeHTML(activeSubject)})</span>
+                            ${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4') : ''}<span>Exportar CSV (${this.escapeHTML(activeSubject)})</span>
+                        </button>
+                        <div class="border-t border-slate-800 my-1"></div>
+                        <button type="button" role="menuitem" onclick="ui.teacherEvalMoreMenuOpen=false; ui.render(); ui.copyRubricDefinitionToSheets('${this.escapeJsArg(activeSubject)}');" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-emerald-200 hover:bg-emerald-950/60 flex items-center gap-2 transition-colors">
+                            ${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4') : ''}<span>Copiar Rúbrica a Sheets (${this.escapeHTML(activeSubject)})</span>
+                        </button>
+                        <button type="button" role="menuitem" onclick="ui.teacherEvalMoreMenuOpen=false; ui.render(); ui.exportRubricDefinitionCSV('${this.escapeJsArg(activeSubject)}');" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-cyan-200 hover:bg-slate-800 flex items-center gap-2 transition-colors">
+                            ${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Descargar Rúbrica CSV (${this.escapeHTML(activeSubject)})</span>
                         </button>
                         <div class="border-t border-slate-800 my-1"></div>
                         <button type="button" role="menuitem" onclick="ui.teacherEvalMoreMenuOpen=false; ui.teacherEvalSubView='CARDS'; ui.toggleTeacherPhaseGuide();" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-mars-yellow hover:bg-slate-800 flex items-center gap-2 transition-colors">
-                            <span>📅 ${this.teacherPhaseGuideExpanded ? 'Ocultar Guía de Fases' : 'Guía de Fases'}</span>
+                            ${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4') : ''}<span>${this.teacherPhaseGuideExpanded ? 'Ocultar Guía de Fases' : 'Guía de Fases'}</span>
                         </button>
                         <button type="button" role="menuitem" onclick="ui.teacherEvalMoreMenuOpen=false; ui.teacherEvalSubView='CARDS'; ui.teacherRubricBoxOpen = !ui.teacherRubricBoxOpen; ui.render();" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-mars-cyan hover:bg-slate-800 flex items-center gap-2 transition-colors">
-                            <span>📋 ${this.teacherRubricBoxOpen ? 'Ocultar Rúbrica Drive' : 'Rúbrica General Drive'}</span>
+                            ${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4') : ''}<span>${this.teacherRubricBoxOpen ? 'Ocultar Rúbrica Drive' : 'Rúbrica General Drive'}</span>
                         </button>
                         <button type="button" role="menuitem" onclick="ui.teacherEvalMoreMenuOpen=false; ui.render(); ui.printTeacherCheatSheetPDF('${this.escapeJsArg(activeSubject)}');" class="w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-cyan-200 hover:bg-slate-800 flex items-center gap-2 transition-colors">
-                            <span>📄 Chuleta ${this.escapeHTML(activeSubject)} (PDF A4)</span>
+                            ${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Chuleta ${this.escapeHTML(activeSubject)} (PDF A4)</span>
                         </button>
                     </div>` : ''}
                 </div>`}
@@ -6653,9 +6664,9 @@ Object.assign(ui, {
                 <div class="p-3 pt-2 border-t border-slate-800 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <p class="text-[11px] text-slate-300">Columnas: <code class="text-mars-cyan">Criterio | % (o +1 para bonus) | 0-5 | 5-7 | 7-9 | 9-10</code></p>
-                        <div class="flex flex-wrap items-center gap-1.5">
-                            <button type="button" onclick="ui.downloadRubricCsvTemplate()" class="min-h-[44px] px-3 py-1.5 bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-[11px] font-mono font-bold uppercase rounded">📥 Descargar plantilla CSV</button>
-                            <button type="button" onclick="document.getElementById('rubric-csv-file-input')?.click()" class="min-h-[44px] px-3 py-1.5 bg-mars-pink/15 border border-mars-pink/70 text-mars-pink-soft hover:bg-mars-pink hover:text-white text-[11px] font-mono font-bold uppercase rounded">📂 Subir archivo CSV</button>
+                        <div class="flex flex-wrap items-center gap-1">
+                            <button type="button" onclick="ui.downloadRubricCsvTemplate()" class="min-h-[44px] px-3 py-1.5 bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black text-[11px] font-mono font-bold uppercase rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Descargar plantilla CSV</span></button>
+                            <button type="button" onclick="document.getElementById('rubric-csv-file-input')?.click()" class="min-h-[44px] px-3 py-1.5 bg-mars-pink/15 border border-mars-pink/70 text-mars-pink-soft hover:bg-mars-pink hover:text-white text-[11px] font-mono font-bold uppercase rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('folder', 'w-4 h-4') : ''}<span>Subir archivo CSV</span></button>
                             <input type="file" id="rubric-csv-file-input" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" class="hidden" onchange="ui.importRubricFromCsvFile(this)">
                         </div>
                     </div>
@@ -6674,8 +6685,10 @@ Object.assign(ui, {
         </div>`;
 
         const actions = `
-            ${hasPreset ? `<button type="button" onclick="ui.restoreRubricPresetInEditor()" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 px-3 py-2 text-xs font-bold uppercase rounded hover:bg-slate-700">↺ Restaurar Preset</button>` : ''}
-            <button type="button" onclick="ui.saveRubricFromEditor()" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2 text-xs font-black uppercase rounded hover:bg-white">💾 Guardar Rúbrica</button>`;
+            <button type="button" onclick="ui.copyRubricDefinitionToSheets('${this.escapeJsArg(ed.subject)}', '${this.escapeJsArg(ed.critId)}')" class="min-h-[44px] bg-slate-900 border border-emerald-500/60 text-emerald-200 px-3 py-2 text-xs font-bold uppercase rounded hover:bg-emerald-500 hover:text-black inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4') : ''}<span>Copiar a Sheets</span></button>
+            <button type="button" onclick="ui.exportRubricDefinitionCSV('${this.escapeJsArg(ed.subject)}', '${this.escapeJsArg(ed.critId)}')" class="min-h-[44px] bg-slate-900 border border-cyan-500/60 text-cyan-200 px-3 py-2 text-xs font-bold uppercase rounded hover:bg-mars-cyan hover:text-black inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Descargar CSV</span></button>
+            ${hasPreset ? `<button type="button" onclick="ui.restoreRubricPresetInEditor()" class="min-h-[44px] bg-slate-800 border border-slate-600 text-slate-200 px-3 py-2 text-xs font-bold uppercase rounded hover:bg-slate-700 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4') : ''}<span>Restaurar Preset</span></button>` : ''}
+            <button type="button" onclick="ui.saveRubricFromEditor()" class="min-h-[44px] bg-mars-cyan text-black px-5 py-2 text-xs font-black uppercase rounded hover:bg-white inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('save', 'w-4 h-4') : ''}<span>Guardar Rúbrica</span></button>`;
 
         this.showModal(`✏️ Editor de Rúbrica · ${this.escapeHTML(ed.title)}`, body, actions, 'max-w-5xl');
     },
@@ -6756,10 +6769,11 @@ Object.assign(ui, {
             if (cols.length < 2) return;
             const title = cols[0].trim();
             if (!title) return;
-            const rawWeight = cols[1].trim().replace(',', '.').replace('%', '');
+            const rawWeight = cols[1].trim().replace(/^'/, '').replace(',', '.').replace('%', '');
             if (idx === 0 && /peso|criterio|bloque/i.test(title) && Number.isNaN(parseFloat(rawWeight))) return;
-            const isBonus = rawWeight.startsWith('+');
-            const numW = parseFloat(rawWeight.replace('+', ''));
+            const bonusMatch = rawWeight.match(/^(?:bonus\s*)?\+\s*([0-9]+(?:\.[0-9]+)?)(?:\s*pts?)?$/i);
+            const isBonus = Boolean(bonusMatch) || /^bonus/i.test(rawWeight);
+            const numW = bonusMatch ? parseFloat(bonusMatch[1]) : parseFloat(rawWeight.replace(/[^0-9.]/g, ''));
             parsed.push({
                 id: `${isBonus ? 'bonus' : 'it'}_${idx + 1}`,
                 title: title.slice(0, 120),
@@ -6796,6 +6810,339 @@ Object.assign(ui, {
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
         this.notify('📥 Plantilla CSV descargada (plantilla_rubrica_marsket.csv).', 'success');
+    },
+
+    _sanitizeSpreadsheetCell(val) {
+        const s = String(val ?? '').replace(/\r\n|\r|\n/g, ' ').replace(/\t/g, ' ').trim();
+        if (!s) return '';
+        return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+    },
+
+    _buildRubricDefinitionRows(subject, critId = null) {
+        const subj = String(subject || '').toUpperCase().trim();
+        if (!subj) return [];
+        if (critId) {
+            const cId = String(critId).trim();
+            const ed = this._rubricEditorState;
+            let items = [];
+            if (ed && String(ed.subject || '').toUpperCase() === subj && String(ed.critId || '') === cId && Array.isArray(ed.items)) {
+                items = ed.items;
+            } else if (typeof this.getStructuredRubric === 'function') {
+                const rub = this.getStructuredRubric(subj, cId);
+                items = Array.isArray(rub?.items) ? rub.items : [];
+            }
+            const rows = [['Criterio', 'Peso (% o +pt)', 'Nivel 0-5', 'Nivel 5-7', 'Nivel 7-9', 'Nivel 9-10']];
+            items.forEach(it => {
+                if (!it) return;
+                const wLabel = it.isBonus
+                    ? `Bonus +${Number(it.bonusMaxPts || 1)} pt`
+                    : String(it.weightPct ?? 0);
+                const lv = it.levels || {};
+                rows.push([it.title || '', wLabel, lv.l1 || '', lv.l2 || '', lv.l3 || '', lv.l4 || '']);
+            });
+            return rows;
+        }
+        const cfg = (typeof RUBRIC_CONFIG !== 'undefined' && RUBRIC_CONFIG[subj]) ? RUBRIC_CONFIG[subj] : null;
+        if (!cfg || !Array.isArray(cfg.criteria)) return [];
+        const rows = [['Entregable / Bloque', 'Peso Entregable (%)', 'Criterio', 'Peso Criterio (% o +pt)', 'Nivel 0-5', 'Nivel 5-7', 'Nivel 7-9', 'Nivel 9-10']];
+        cfg.criteria.forEach(crit => {
+            if (!crit) return;
+            const critWeight = crit.weight !== undefined ? String(Math.round(Number(crit.weight) * 1000) / 10) : '';
+            const rub = typeof this.getStructuredRubric === 'function' ? this.getStructuredRubric(subj, crit.id) : null;
+            const items = Array.isArray(rub?.items) ? rub.items : [];
+            if (items.length === 0) {
+                rows.push([crit.name || crit.id, critWeight, crit.name || crit.id, '100', '', '', '', '']);
+                return;
+            }
+            items.forEach(it => {
+                if (!it) return;
+                const wLabel = it.isBonus
+                    ? `Bonus +${Number(it.bonusMaxPts || 1)} pt`
+                    : String(it.weightPct ?? 0);
+                const lv = it.levels || {};
+                rows.push([crit.name || crit.id, critWeight, it.title || '', wLabel, lv.l1 || '', lv.l2 || '', lv.l3 || '', lv.l4 || '']);
+            });
+        });
+        return rows;
+    },
+
+    _canExportRubricDefinition(subject) {
+        if (!state.user?.admin) {
+            this.notify('Solo el profesorado puede exportar rúbricas.', 'error');
+            return false;
+        }
+        const role = String(state.user?.role || '');
+        const isCoord = role.startsWith('COORD');
+        if (!isCoord && role === 'BIO' && String(subject || '').toUpperCase().trim() !== 'BIO') {
+            this.notify('Tu perfil de consulta no tiene permisos para exportar esta rúbrica.', 'error');
+            return false;
+        }
+        return true;
+    },
+
+    async copyRubricDefinitionToSheets(subject, critId = null) {
+        if (!this._canExportRubricDefinition(subject)) return false;
+        const rows = this._buildRubricDefinitionRows(subject, critId);
+        if (rows.length <= 1) {
+            this.notify('No hay criterios definidos para copiar en esta rúbrica.', 'warning');
+            return false;
+        }
+        const tsv = rows.map(r => r.map(v => this._sanitizeSpreadsheetCell(v)).join('\t')).join('\r\n');
+        let copied = false;
+        try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(tsv);
+                copied = true;
+            }
+        } catch (_err) {}
+        if (!copied && typeof document !== 'undefined' && document.createElement) {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = tsv;
+                ta.setAttribute('readonly', 'true');
+                if (ta.style) { ta.style.position = 'fixed'; ta.style.opacity = '0'; }
+                document.body.appendChild(ta);
+                if (typeof ta.select === 'function') ta.select();
+                if (typeof document.execCommand === 'function') copied = Boolean(document.execCommand('copy'));
+                document.body.removeChild(ta);
+            } catch (_err2) {}
+        }
+        if (copied) {
+            this.notify('Rúbrica copiada para Google Sheets (pega con Ctrl+V).', 'success');
+        } else {
+            this.notify('No se pudo copiar automáticamente al portapapeles. Usa Descargar CSV.', 'warning');
+        }
+        return copied;
+    },
+
+    exportRubricDefinitionCSV(subject, critId = null) {
+        if (!this._canExportRubricDefinition(subject)) return false;
+        const rows = this._buildRubricDefinitionRows(subject, critId);
+        if (rows.length <= 1) {
+            this.notify('No hay criterios definidos para exportar en esta rúbrica.', 'warning');
+            return false;
+        }
+        const csv = '\uFEFF' + rows.map(r => r.map(v => '"' + this._sanitizeSpreadsheetCell(v).replace(/"/g, '""') + '"').join(';')).join('\r\n');
+        const safeSubj = String(subject || 'rubrica').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        const safeCrit = critId ? '_' + String(critId).toLowerCase().replace(/[^a-z0-9_-]/g, '') : '_completa';
+        const fileName = `rubrica_${safeSubj}${safeCrit}.csv`;
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        this.notify(`Rúbrica descargada (${fileName}).`, 'success');
+        return true;
+    },
+
+    _getDriveDirectPdfOrDownloadUrl(rawUrl) {
+        const safe = typeof this.sanitizeDriveUrl === 'function' ? this.sanitizeDriveUrl(rawUrl) : '';
+        if (!safe) return '';
+        const pdfUrl = typeof this.getGooglePdfExportUrl === 'function' ? this.getGooglePdfExportUrl(safe) : '';
+        if (pdfUrl) return pdfUrl;
+        const fileMatch = safe.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i)
+            || safe.match(/drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([a-zA-Z0-9_-]+)/i);
+        if (fileMatch && fileMatch[1]) {
+            return `https://drive.google.com/uc?export=download&id=${fileMatch[1]}`;
+        }
+        return safe;
+    },
+
+    _collectDeliverableBatchRows(docKey, classFilter = 'ALL') {
+        const defs = (typeof DELIVERABLES_DEF !== 'undefined' && Array.isArray(DELIVERABLES_DEF)) ? DELIVERABLES_DEF : [];
+        const docDef = defs.find(d => d && d.key === docKey) || null;
+        const cls = String(classFilter || 'ALL').toUpperCase().trim() || 'ALL';
+        const companies = Object.values(state.data?.companies || {}).filter(co => {
+            if (!co) return false;
+            const isT = Boolean(co.isTestCompany || co.classGroup === 'TEST');
+            if (cls === 'ALL') return !isT;
+            if (cls === 'TEST') return isT;
+            return String(co.classGroup || 'A').toUpperCase() === cls;
+        });
+        companies.sort((a, b) => {
+            const ca = String(a.classGroup || 'A');
+            const cb = String(b.classGroup || 'A');
+            if (ca !== cb) return ca.localeCompare(cb, 'es');
+            return String(a.name || a.id || '').localeCompare(String(b.name || b.id || ''), 'es');
+        });
+        const rows = companies.map(co => {
+            const d = co.deliverables?.[docKey] || null;
+            const rawUrl = (d && typeof d.driveUrl === 'string') ? d.driveUrl.trim() : '';
+            const safeUrl = (rawUrl && typeof this.sanitizeDriveUrl === 'function') ? this.sanitizeDriveUrl(rawUrl) : '';
+            const pdfUrl = safeUrl ? this._getDriveDirectPdfOrDownloadUrl(safeUrl) : '';
+            const status = d?.status || 'PENDIENTE';
+            const deliveredAt = d?.deliveredAt || d?.firstDeliveredAt || '';
+            return {
+                coId: co.id,
+                name: co.name || co.id,
+                classGroup: co.classGroup || 'A',
+                status,
+                deliveredAt,
+                safeUrl,
+                pdfUrl,
+                hasFile: Boolean(safeUrl)
+            };
+        });
+        const withFileCount = rows.filter(r => r.hasFile).length;
+        return { docDef, docKey, classFilter: cls, rows, withFileCount, totalCount: rows.length };
+    },
+
+    _refreshCoordDeliverableBatchPreview() {
+        const docSel = document.getElementById('coord-batch-doc-select');
+        const clsSel = document.getElementById('coord-batch-class-select');
+        const box = document.getElementById('coord-batch-preview');
+        if (!docSel || !clsSel || !box) return;
+        const info = this._collectDeliverableBatchRows(docSel.value, clsSel.value);
+        const rowsHtml = info.rows.map(r => {
+            const stBadge = r.hasFile
+                ? `<span class="px-1.5 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold">${this.escapeHTML(String(r.status).replace(/_/g, ' '))}</span>`
+                : `<span class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-400 text-[10px]">Sin enlace</span>`;
+            const linksHtml = r.hasFile
+                ? `<div class="inline-flex items-center gap-1">
+                    <a href="${this.escapeAttr(r.safeUrl)}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 rounded bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-mars-cyan hover:text-black text-[11px] font-bold">Abrir ↗</a>
+                    <a href="${this.escapeAttr(r.pdfUrl)}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center px-2.5 py-1 rounded bg-emerald-950/60 border border-emerald-500/50 text-emerald-200 hover:bg-emerald-500 hover:text-black text-[11px] font-bold">PDF</a>
+                   </div>`
+                : '<span class="text-[11px] text-slate-500">—</span>';
+            return `
+            <tr class="border-t border-slate-800/80">
+                <td class="py-1.5 px-2 font-bold text-slate-200">${this.escapeHTML(r.classGroup)}</td>
+                <td class="py-1.5 px-2 text-white font-semibold">${this.escapeHTML(r.name)}</td>
+                <td class="py-1.5 px-2">${stBadge}</td>
+                <td class="py-1.5 px-2 text-right whitespace-nowrap">${linksHtml}</td>
+            </tr>`;
+        }).join('');
+        box.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
+                <span class="text-slate-300">Entregables con enlace: <strong class="text-mars-green">${info.withFileCount}</strong> / ${info.totalCount} startups</span>
+                <span class="text-[11px] text-slate-400">Usa tu sesión de Google abierta (permiso Lector escolar).</span>
+            </div>
+            <div class="max-h-[42vh] overflow-y-auto overflow-x-auto border border-slate-800 rounded">
+                <table class="w-full text-xs text-left border-separate">
+                    <thead class="sticky top-0 bg-slate-950 text-slate-400 uppercase text-[10px]">
+                        <tr>
+                            <th class="py-2 px-2">Clase</th>
+                            <th class="py-2 px-2">Startup</th>
+                            <th class="py-2 px-2">Estado</th>
+                            <th class="py-2 px-2 text-right">Enlaces</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsHtml || '<tr><td colspan="4" class="py-4 text-center text-slate-400">Sin empresas en este filtro.</td></tr>'}</tbody>
+                </table>
+            </div>`;
+    },
+
+    modalCoordDeliverableBatch(defaultDocKey = '', defaultClass = null) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return;
+        const defs = (typeof DELIVERABLES_DEF !== 'undefined' && Array.isArray(DELIVERABLES_DEF)) ? DELIVERABLES_DEF.slice() : [];
+        const phaseRank = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
+        defs.sort((a, b) => (phaseRank[a.phase] || 9) - (phaseRank[b.phase] || 9));
+        const activeDocKey = (defaultDocKey && defs.some(d => d.key === defaultDocKey))
+            ? defaultDocKey
+            : (defs[0]?.key || '');
+        const activeCls = String(defaultClass || this.currentClassFilter || 'ALL').toUpperCase();
+        const docOptions = defs.map(d => `<option value="${this.escapeAttr(d.key)}" ${d.key === activeDocKey ? 'selected' : ''}>Fase ${this.escapeHTML(d.phase || '?')} · ${this.escapeHTML(d.subject || '')} — ${this.escapeHTML(d.shortName || d.name || d.key)}</option>`).join('');
+        const clsOptions = [
+            { k: 'ALL', l: 'Todas las clases (A–F)' },
+            { k: 'A', l: 'Clase A' }, { k: 'B', l: 'Clase B' }, { k: 'C', l: 'Clase C' },
+            { k: 'D', l: 'Clase D' }, { k: 'E', l: 'Clase E' }, { k: 'F', l: 'Clase F' },
+            { k: 'TEST', l: 'Pruebas (TEST)' }
+        ].map(c => `<option value="${c.k}" ${c.k === activeCls ? 'selected' : ''}>${c.l}</option>`).join('');
+        const body = `
+            <div class="space-y-3 font-sans">
+                <p class="text-xs text-slate-300 leading-relaxed">Por seguridad de Google Drive, los documentos restringidos al colegio no se pueden fusionar en un único archivo desde el servidor. Desde aquí puedes generar un <strong>PDF índice recopilatorio (A4)</strong> con los enlaces directos o lanzar la <strong>descarga secuencial del lote</strong> usando tu sesión de Google.</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <label class="block text-xs text-slate-300">
+                        <span class="font-bold uppercase text-[10px] text-mars-cyan block mb-1">Entregable</span>
+                        <select id="coord-batch-doc-select" onchange="ui._refreshCoordDeliverableBatchPreview()" class="min-h-[44px] w-full bg-black border border-slate-700 text-white text-xs p-2 rounded outline-none focus:border-mars-cyan">${docOptions}</select>
+                    </label>
+                    <label class="block text-xs text-slate-300">
+                        <span class="font-bold uppercase text-[10px] text-mars-cyan block mb-1">Clase</span>
+                        <select id="coord-batch-class-select" onchange="ui._refreshCoordDeliverableBatchPreview()" class="min-h-[44px] w-full bg-black border border-slate-700 text-white text-xs p-2 rounded outline-none focus:border-mars-cyan">${clsOptions}</select>
+                    </label>
+                </div>
+                <div id="coord-batch-preview"></div>
+            </div>`;
+        const actions = `
+            <button type="button" onclick="ui.exportDeliverableBatchIndexPDF()" class="min-h-[44px] bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black px-4 py-2 text-xs font-black uppercase rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('printer', 'w-4 h-4') : ''}<span>PDF Índice (A4)</span></button>
+            <button type="button" onclick="ui.downloadDeliverableBatchPdfs()" class="min-h-[44px] bg-mars-green text-black hover:bg-white px-4 py-2 text-xs font-black uppercase rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Descargar lote (PDFs)</span></button>`;
+        this.showModal('Lote de Entregables · Coordinación', body, actions, 'max-w-3xl');
+        this._refreshCoordDeliverableBatchPreview();
+    },
+
+    exportDeliverableBatchIndexPDF(docKeyArg = null, classFilterArg = null) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return false;
+        const docKey = docKeyArg || document.getElementById('coord-batch-doc-select')?.value || '';
+        const cls = classFilterArg || document.getElementById('coord-batch-class-select')?.value || this.currentClassFilter || 'ALL';
+        const info = this._collectDeliverableBatchRows(docKey, cls);
+        const docTitle = info.docDef ? `${info.docDef.name || info.docDef.shortName || info.docKey}` : info.docKey;
+        const clsLabel = info.classFilter === 'ALL' ? 'Todas las clases (A–F)' : (info.classFilter === 'TEST' ? 'Pruebas (TEST)' : `Clase ${info.classFilter}`);
+        const nowStr = new Date().toLocaleString('es-ES', { timeZone: 'Europe/Madrid' });
+        const trs = info.rows.map(r => `
+            <tr>
+                <td>${this.escapeHTML(r.classGroup)}</td>
+                <td><strong>${this.escapeHTML(r.name)}</strong></td>
+                <td>${this.escapeHTML(r.hasFile ? String(r.status).replace(/_/g, ' ') : 'Sin entregar')}</td>
+                <td>${r.hasFile ? `<a href="${this.escapeAttr(r.safeUrl)}" target="_blank" rel="noopener noreferrer">Abrir Drive</a> · <a href="${this.escapeAttr(r.pdfUrl)}" target="_blank" rel="noopener noreferrer">Descargar PDF</a>` : '—'}</td>
+            </tr>`).join('');
+        const htmlDoc = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Índice Lote · ${this.escapeHTML(docTitle)}</title>
+            <style>
+                body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#0f172a;background:#fff;margin:20px;font-size:12px;}
+                h1{font-size:18px;margin:0 0 4px;} .meta{color:#475569;margin-bottom:14px;}
+                table{width:100%;border-collapse:collapse;} th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;}
+                th{background:#f1f5f9;text-transform:uppercase;font-size:10px;} a{color:#0369a1;text-decoration:none;font-weight:600;}
+                .no-print{margin-bottom:12px;} @media print{.no-print{display:none;}}
+            </style></head><body>
+            <div class="no-print"><button onclick="window.print()" style="padding:8px 14px;font-weight:700;cursor:pointer;">Imprimir / Guardar PDF</button></div>
+            <h1>Índice de Entregables: ${this.escapeHTML(docTitle)}</h1>
+            <div class="meta">${this.escapeHTML(clsLabel)} · ${info.withFileCount}/${info.totalCount} entregables con enlace · Generado: ${this.escapeHTML(nowStr)} (Europe/Madrid)</div>
+            <table><thead><tr><th>Clase</th><th>Startup</th><th>Estado</th><th>Enlaces directos</th></tr></thead><tbody>${trs}</tbody></table>
+            </body></html>`;
+        const win = typeof window !== 'undefined' && typeof window.open === 'function' ? window.open('', '_blank') : null;
+        if (!win) {
+            this.notify('El navegador bloqueó la ventana emergente. Permite popups para abrir el PDF índice.', 'warning');
+            return false;
+        }
+        win.document.open();
+        win.document.write(htmlDoc);
+        win.document.close();
+        try { win.opener = null; } catch (_e) {}
+        return true;
+    },
+
+    downloadDeliverableBatchPdfs(docKeyArg = null, classFilterArg = null, confirmed = false) {
+        if (!this.checkCoordinatorAccess || !this.checkCoordinatorAccess()) return false;
+        const docKey = docKeyArg || document.getElementById('coord-batch-doc-select')?.value || '';
+        const cls = classFilterArg || document.getElementById('coord-batch-class-select')?.value || this.currentClassFilter || 'ALL';
+        const info = this._collectDeliverableBatchRows(docKey, cls);
+        const urls = info.rows.map(r => r.pdfUrl).filter(Boolean);
+        if (urls.length === 0) {
+            this.notify('No hay entregables con enlace Drive en este filtro.', 'warning');
+            return false;
+        }
+        if (!confirmed && urls.length > 1) {
+            const docLabel = info.docDef?.shortName || info.docDef?.name || info.docKey;
+            return this.confirmAction(
+                `Descargar lote (${urls.length} PDFs)`,
+                `Se abrirán ${urls.length} descargas directas de "${docLabel}" usando tu sesión de Google.\n\nSi el navegador bloquea ventanas emergentes, permite los popups para este sitio y vuelve a pulsar.`,
+                () => this.downloadDeliverableBatchPdfs(docKey, cls, true),
+                'Sí, descargar lote',
+                false
+            );
+        }
+        if (typeof window !== 'undefined' && typeof window.open === 'function') {
+            window.open(urls[0], '_blank', 'noopener,noreferrer');
+            urls.slice(1).forEach((u, idx) => {
+                setTimeout(() => {
+                    try { window.open(u, '_blank', 'noopener,noreferrer'); } catch (_e) {}
+                }, (idx + 1) * 450);
+            });
+        }
+        this.notify(`Lanzada la descarga de ${urls.length} entregable(s).`, 'success');
+        return true;
     },
 
     importRubricFromCsvFile(inputEl) {

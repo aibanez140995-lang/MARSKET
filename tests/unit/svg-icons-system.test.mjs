@@ -354,3 +354,71 @@ test('v2.1.89: Iconos sun y flower en MARSKET_ICONS y Modo Calma usa flower (no 
     assert.ok(loginCalmBtn.innerHTML.includes(ctx.MARSKET_ICONS.flower), 'login-btn-calm debe renderizar flower');
     ctx.document.getElementById = origGet;
 });
+
+test('v2.1.91 Sub-bloque A: globe/truck, renderClassRadarBar SVG, Coevaluación sin duplicar y chip HUD', () => {
+    const ctx = createMarsketContext();
+    assert.ok(Object.prototype.hasOwnProperty.call(ctx.MARSKET_ICONS, 'globe'), 'Falta icono globe en MARSKET_ICONS');
+    assert.ok(Object.prototype.hasOwnProperty.call(ctx.MARSKET_ICONS, 'truck'), 'Falta icono truck en MARSKET_ICONS');
+
+    // Barra de filtro por clases docente
+    ctx.state.user = { admin: true, role: 'COORD_FYQ', isVip: false, isStockGuest: false };
+    ctx.state.data = {
+        config: { phaseSchedule: { I: { state: 'OPEN', end: '2027-01-31T23:59' } }, peerEvalPhase: 'I' },
+        companies: {
+            a1: { id: 'a1', name: 'Alpha', classGroup: 'A', deliverables: {}, orders: [], b2bMarket: [], flights: [] },
+            t1: { id: 't1', name: 'Test 1', classGroup: 'TEST', isTestCompany: true, deliverables: {}, orders: [], b2bMarket: [], flights: [] }
+        }
+    };
+    ctx.ui.currentClassFilter = 'ALL';
+    const mockStats = {
+        ALL: { companyCount: 1, totalPending: 3, deliveredDeliverables: 12, criticalBalanceCount: 0 },
+        A: { companyCount: 1, totalPending: 2, deliveredDeliverables: 8, criticalBalanceCount: 0 },
+        TEST: { companyCount: 1, totalPending: 1, deliveredDeliverables: 4, criticalBalanceCount: 0 }
+    };
+    const barHtml = ctx.ui.renderClassRadarBar(mockStats);
+    assert.ok(barHtml.includes('<svg '), 'renderClassRadarBar debe renderizar iconos SVG');
+    assert.ok(barHtml.includes(ctx.MARSKET_ICONS.globe), 'renderClassRadarBar debe usar SVG globe en TODAS');
+    assert.ok(barHtml.includes(ctx.MARSKET_ICONS.flask), 'renderClassRadarBar debe usar SVG flask en PRUEBAS');
+    assert.ok(barHtml.includes(ctx.MARSKET_ICONS['alert-triangle']), 'renderClassRadarBar debe usar SVG alert-triangle en trámites pendientes');
+    assert.ok(barHtml.includes(ctx.MARSKET_ICONS['file-text']), 'renderClassRadarBar debe usar SVG file-text en entregables');
+    for (const em of ['🌐', '🧪', '⚠️', '📄']) {
+        assert.equal(barHtml.includes(em), false, `renderClassRadarBar no debe contener el emoji ${em}`);
+    }
+
+    // Docente no-COORD no ve TEST
+    ctx.state.user = { admin: true, role: 'FYQ', isVip: false, isStockGuest: false };
+    const barNoCoord = ctx.ui.renderClassRadarBar(mockStats);
+    assert.equal(barNoCoord.includes('PRUEBAS'), false, 'Docente no-COORD no debe ver PRUEBAS');
+
+    // Coevaluación en Inicio alumno: sin banner duplicado y sin "(25 S)"
+    ctx.state.user = { admin: false, coId: 'a1', role: 'OPERACIONES_IA', isVip: false, isStockGuest: false };
+    const homeContainer = {
+        innerHTML: '',
+        _children: [],
+        appendChild(el) { this._children.push(el); this.innerHTML += el.innerHTML || ''; }
+    };
+    const origCreate = ctx.document.createElement;
+    ctx.document.createElement = () => ({ innerHTML: '', className: '', setAttribute() {} });
+    ctx.ui.getStudentNextStep = () => ({
+        missionLabel: 'Coevaluación de equipo',
+        missionValue: `<span>${ctx.marsIcon('handshake', 'w-4 h-4')}Evalúa el trabajo de tus socios (Fase I)</span>`,
+        directActionView: 'resolutions',
+        directSubTab: 'normas',
+        directAnchorId: 'peer-eval-card',
+        anchorId: 'peer-eval-card',
+        directActionLabel: '<span>Hacer Coevaluación ➔</span>',
+        tip: 'Rápida (25 s) y confidencial.'
+    });
+    assert.equal(typeof ctx.ui.viewStudentHome, 'function', 'ui.viewStudentHome debe existir');
+    ctx.ui.viewStudentHome(homeContainer);
+    assert.ok(homeContainer.innerHTML.length > 0, 'viewStudentHome debe renderizar contenido real');
+    assert.equal(homeContainer.innerHTML.includes('aria-label="Coevaluación de equipo abierta"'), false, 'No debe duplicar el banner de coevaluación cuando ya está en Tu Turno Hoy');
+    assert.equal(homeContainer.innerHTML.includes('(25 S)'), false, 'No debe aparecer (25 S) con S mayúscula');
+    ctx.document.createElement = origCreate;
+
+    // Formato de rol en chip HUD
+    const uiCore = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-core.js'), 'utf8');
+    assert.ok(uiCore.includes("if (key === 'TECNICO') return 'TÉCNICO';"), 'HUD debe mostrar TÉCNICO con tilde');
+    assert.ok(uiCore.includes("if (key === 'OPERACIONES_IA') return 'OPERACIONES E IA';"), 'HUD debe mostrar OPERACIONES E IA');
+    assert.equal(uiCore.includes("cardBadge.textContent = '🃏'"), false, 'miniLogo no debe usar emoji 🃏');
+});

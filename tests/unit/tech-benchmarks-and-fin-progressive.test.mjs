@@ -411,5 +411,57 @@ test('Sub-bloque B (UI Coordinación): tarjeta editable Baremo Técnico, validac
     await ui.saveTechBenchmarksFromUI();
     assert.equal(sentPayload, null);
 
+    // Restaurar COORD para pruebas de coma decimal española, límites superiores y reset defaults (GF-2190-05)
+    state.user = { admin: true, isCoordinator: true, role: 'COORD_FYQ' };
+    ui.checkCoordinatorAccess = () => true;
+    mockOk = true;
+    sentPayload = null;
+    els['coord-tech-floor-h-m'].value = '12,5';
+    els['coord-tech-floor-e'].value = '22,5';
+    els['coord-tech-flights-target'].value = '3';
+    await ui.saveTechBenchmarksFromUI();
+    assert.deepEqual({ ...sentPayload }, { techFloorH: 12500, techFloorE: 22.5, techFlightsTarget: 3 });
+
+    // Límite superior altura (> 50 m)
+    sentPayload = null;
+    els['coord-tech-floor-h-m'].value = '51';
+    await ui.saveTechBenchmarksFromUI();
+    assert.equal(sentPayload, null, 'No debe enviar si altura > 50 m');
+    assert.equal(lastNotice.type, 'warning');
+
+    // Límite superior E (> 200)
+    sentPayload = null;
+    els['coord-tech-floor-h-m'].value = '10';
+    els['coord-tech-floor-e'].value = '201';
+    await ui.saveTechBenchmarksFromUI();
+    assert.equal(sentPayload, null, 'No debe enviar si E > 200');
+    assert.equal(lastNotice.type, 'warning');
+
+    // resetTechBenchmarksDefaults
+    if (typeof ui.resetTechBenchmarksDefaults === 'function') {
+        ui.resetTechBenchmarksDefaults();
+        assert.equal(els['coord-tech-floor-h-m'].value, '8');
+        assert.equal(els['coord-tech-floor-e'].value, '20');
+        assert.equal(els['coord-tech-flights-target'].value, '3');
+    }
+
     ctx.document.getElementById = origGet;
+});
+
+test('v2.1.91 Sub-bloque C: contratos GF-2190-01..04 y GF-2184-01 (PHP + JS)', () => {
+    const read = (rel) => fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8');
+    const apiPhp = read('api/index.php');
+    const gamPhp = read('api/gamification.php');
+    const stateJs = read('js/state.js');
+    const gamJs = read('js/gamification.js');
+    const contractsPhp = read('api/contracts.php');
+
+    assert.ok(apiPhp.includes('floor($flightsTargetFloat) !== $flightsTargetFloat'), 'GF-2190-01: techFlightsTarget debe exigir entero estricto');
+    assert.ok(gamPhp.includes('is_finite($rawFH)') && gamPhp.includes('is_finite($rawFE)') && gamPhp.includes('is_finite($rawFT)'), 'GF-2190-02: computeTechBenchmarksFromSamplesServer debe usar is_finite()');
+    assert.ok(apiPhp.includes('$maxAllowedLwTs = (int)round(microtime(true) * 1000) + 300000;'), 'GF-2190-03: leagueWeightsUpdatedAt debe acotarse contra reloj adelantado');
+    assert.ok(stateJs.includes('async saveTechBenchmarks(payload)') && stateJs.includes('clearTimeout(this.syncTimer)'), 'GF-2190-04: saveTechBenchmarks debe cancelar syncTimer');
+    assert.ok(gamJs.includes('Análisis y reflexión económica'), 'GF-2184-01: JS F4-C02 actualizado');
+    assert.ok(contractsPhp.includes('Análisis y reflexión económica'), 'GF-2184-01: PHP F4-C02 actualizado');
+    assert.equal(gamJs.includes('Cierre Fiscal ECO'), false, 'GF-2184-01: JS sin texto antiguo Cierre Fiscal ECO');
+    assert.equal(contractsPhp.includes('Cierre Fiscal ECO'), false, 'GF-2184-01: PHP sin texto antiguo Cierre Fiscal ECO');
 });

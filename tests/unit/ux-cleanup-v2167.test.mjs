@@ -41,7 +41,7 @@ test('UX-2167-03: Profesorado barra única + Evaluación compacta (desplegable +
     assert.match(docEval, /⋯ Actas, Rúbrica y PDFs/);
     assert.match(docEval, /TO_GRADE/);
     assert.match(docEval, /Histórico resuelto \(\$\{resolvedRows\.length\}\)/);
-    assert.match(docEval, /🛠️ Herramientas y PDFs/);
+    assert.match(docEval, /Herramientas y PDFs/);
     assert.match(docEval, /Filtrar por estado de firma de contrato/);
 });
 

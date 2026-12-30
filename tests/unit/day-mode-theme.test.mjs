@@ -177,4 +177,14 @@ test('Preservación de marsket_theme en logout/epoch, zonas inmunes y variables 
     for (const token of ['.text-amber-100', '.text-cyan-100', '.text-red-100', '.mars-checkbox-label', 'bg-\\[#07090E\\]']) {
         assert.ok(themeCss.includes(token.replace(/\\/g, '')), `theme-day.css debe cubrir ${token}`);
     }
+
+    // Regresiones Sub-bloque A v2.1.91: toasts safe-area, opacidad /xx y corner brackets
+    const html = read('index.html');
+    assert.ok(html.includes('#hud-toast-container') && html.includes('env(safe-area-inset-bottom'), 'index.html debe posicionar #hud-toast-container respetando env(safe-area-inset-bottom)');
+    assert.equal(html.includes('id="hud-toast-container" role="status" aria-live="polite" class="fixed top-3'), false, '#hud-toast-container no debe llevar top-3 fijo en móvil');
+    for (const prefix of ['[class*="text-amber-200/"]', '[class*="text-mars-yellow/"]', '[class*="text-mars-cyan/"]', '[class*="text-red-300/"]', '[class*="text-emerald-400/"]']) {
+        assert.ok(themeCss.includes(prefix), `theme-day.css debe cubrir prefijo de opacidad ${prefix}`);
+    }
+    assert.ok(themeCss.includes('::before {\n        display: none !important;') || themeCss.includes('::before {\r\n        display: none !important;'), 'theme-day.css debe ocultar esquinas decorativas ::before de .terminal-border');
+    assert.ok(themeCss.includes('::after {\n        display: none !important;') || themeCss.includes('::after {\r\n        display: none !important;'), 'theme-day.css debe ocultar esquinas decorativas ::after de .terminal-border');
 });

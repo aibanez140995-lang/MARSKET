@@ -7481,14 +7481,26 @@ const state = {
     },
 
     async saveTechBenchmarks(payload) {
+        if (this.syncTimer) {
+            clearTimeout(this.syncTimer);
+            this.syncTimer = null;
+        }
+        if (this._activePushPromise) {
+            try { await this._activePushPromise; } catch (e) {}
+        }
         const token = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
         if (!token) return { ok: false, error: 'NO_AUTH_TOKEN', message: 'Sesión no válida.' };
+        const headers = { 'Content-Type': 'application/json', 'X-Marsket-Auth': token };
+        if (typeof auth !== 'undefined' && typeof auth.getSessionToken === 'function') {
+            const bTok = auth.getSessionToken();
+            if (bTok) headers['Authorization'] = `Bearer ${bTok}`;
+        }
         try {
             this.isSyncing = true;
             try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
             const res = await fetch('/api/config/tech-benchmarks', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
+                headers,
                 body: JSON.stringify(payload || {})
             });
             const json = await res.json().catch(() => null);

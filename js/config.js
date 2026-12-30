@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.90) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.91) ---
 
-const APP_VERSION = "2.1.90";
+const APP_VERSION = "2.1.91";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1989,6 +1989,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.91",
+      date: "2026-12-30",
+      title: "Mejoras en Modo Día y móvil, nuevos iconos vectoriales, exportación de rúbricas, lote de entregables y vinculación privada de I+D",
+      highlights: [
+        { type: "MODO DÍA, MÓVIL Y PANTALLA DE INICIO", text: "Los avisos en pantalla ya no quedan tapados arriba en móviles con notch, se mejora el contraste de los mensajes claros en Modo Día, se elimina el aviso repetido de coevaluación en Inicio, se corrige la unidad de segundos (25 s) y se renuevan a iconos vectoriales la barra de clases, el Taller del Cohete y los controles de Evaluación." },
+        { type: "RÚBRICAS A GOOGLE SHEETS Y LOTE DE ENTREGABLES", text: "El profesorado y Coordinación ya pueden copiar la plantilla de cualquier rúbrica con un clic para pegarla en Google Sheets o descargarla en CSV. Además, Coordinación estrena el panel «Lote PDFs» para generar un dossier índice A4 o descargar en lote los entregables de una clase." },
+        { type: "VINCULACIÓN PRIVADA DE MATERIALES I+D", text: "Cuando una segunda empresa solicita un material especial ya aprobado a otra startup, Coordinación puede vincularlo en dos segundos manteniendo un nombre privado y distinto para cada equipo (sin que el alumnado vea relación alguna) y eligiendo si propagar futuros cambios de precio o foto." }
+      ]
+    },
     {
       version: "2.1.90",
       date: "2026-12-30",

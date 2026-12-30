@@ -1178,8 +1178,8 @@ const gamification = {
                 return {
                     mode: 'AUTO',
                     met: has && val > 8.5,
-                    progressText: has ? `Cierre Fiscal ECO: ${fmt(val)} (> 8,5)` : 'Pendiente nota Cierre ECO',
-                    reasonNote: `Auto-validado: Nota de ${fmt(val)}/10 en Estudio Final de Economía (> 8,5).`
+                    progressText: has ? `Análisis y reflexión económica: ${fmt(val)} (> 8,5)` : 'Pendiente nota Análisis y reflexión económica',
+                    reasonNote: `Auto-validado: Nota de ${fmt(val)}/10 en Análisis y reflexión económica (> 8,5).`
                 };
             }
             case 'F4-C03': {

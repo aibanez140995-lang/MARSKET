@@ -1850,9 +1850,12 @@ function computeTechBenchmarksFromSamplesServer(array $hPositiveVals, array $ePo
         'modeE' => $modeE
     ];
     if ($normFormula === 'v3_floor_p90') {
-        $res['floorH'] = round(max(1000.0, min(50000.0, (float)($techCfg['floorH'] ?? 8000.0))), 1);
-        $res['floorE'] = round(max(1.0, min(200.0, (float)($techCfg['floorE'] ?? 20.0))), 2);
-        $res['flightsTarget'] = (int)max(1, min(10, (int)round((float)($techCfg['flightsTarget'] ?? 3))));
+        $rawFH = (float)($techCfg['floorH'] ?? 8000.0);
+        $rawFE = (float)($techCfg['floorE'] ?? 20.0);
+        $rawFT = (float)($techCfg['flightsTarget'] ?? 3);
+        $res['floorH'] = round(max(1000.0, min(50000.0, is_finite($rawFH) ? $rawFH : 8000.0)), 1);
+        $res['floorE'] = round(max(1.0, min(200.0, is_finite($rawFE) ? $rawFE : 20.0)), 2);
+        $res['flightsTarget'] = (int)max(1, min(10, (int)round(is_finite($rawFT) ? $rawFT : 3.0)));
     }
     return $res;
 }
