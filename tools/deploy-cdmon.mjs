@@ -70,6 +70,7 @@ export const filesToUpload = [
     'assets/medals/TEC_02.svg',
     'assets/medals/TEC_03.svg',
     'assets/medals/TEC_04.svg',
+    'assets/logo-marsket-3.jpg',
 
     // API & Data
     'api/db.php',
@@ -83,6 +84,7 @@ export const filesToUpload = [
     // CSS
     'css/tailwind.css',
     'css/theme-day.css',
+    'css/v3-hyperion.css',
     'css/input.css',
     'css/fonts/orbitron.woff2',
     'css/fonts/newsreader-latin-400-normal.woff2',
@@ -158,7 +160,7 @@ export function buildCurlDeployInvocation({ relPath, ftpHost, ftpUser, ftpPass, 
     }
     const safeRelPath = validateSafeRelPath(relPath);
     const cleanBase = String(baseRemote ?? '').replace(/\/+$/, '');
-    if (!cleanBase.startsWith('/') || /[\x00-\x1f\x7f?#{}[\]\s]/.test(cleanBase)) {
+    if (!cleanBase.startsWith('/') || /(?:^|\/)\.\.(?:\/|$)/.test(cleanBase) || /[\x00-\x1f\x7f?#{}[\]\s]/.test(cleanBase)) {
         throw new Error('baseRemote inválido.');
     }
     const remoteTarget = `${cleanBase}/${safeRelPath}`;

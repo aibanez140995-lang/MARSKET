@@ -4,11 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="referrer" content="no-referrer">
-    <title>MARS-KET 2.0 | Advanced Aerospace Learning Management System</title>
+    <title>MARS-KET 3.0 | Advanced Aerospace Learning Management System</title>
     <meta name="theme-color" content="#05070f">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="MARS-KET 2.0">
+    <meta name="apple-mobile-web-app-title" content="MARS-KET 3.0">
     <link rel="manifest" href="manifest.json?v=2.1.91">
     <link rel="icon" type="image/jpeg" href="logo.jpg?v=2.1.91">
     <link rel="shortcut icon" href="logo.jpg?v=2.1.91">
@@ -30,6 +30,10 @@
                     document.documentElement.setAttribute('data-theme', 'day');
                     var mt = document.querySelector('meta[name="theme-color"]');
                     if (mt) mt.setAttribute('content', '#f1f5f9');
+                } else if (localStorage.getItem('marsket_theme') === 'solar') {
+                    document.documentElement.setAttribute('data-theme', 'solar');
+                    var mt2 = document.querySelector('meta[name="theme-color"]');
+                    if (mt2) mt2.setAttribute('content', '#ffffff');
                 }
             } catch(e){}
         })();
@@ -666,6 +670,7 @@
         }
     </style>
     <link rel="stylesheet" href="css/theme-day.css?v=2.1.91">
+    <link rel="stylesheet" href="css/v3-hyperion.css?v=2.1.91">
 </head>
 <body class="min-h-screen flex flex-col justify-between overflow-x-clip selection:bg-mars-cyan selection:text-black">
 

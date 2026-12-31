@@ -30,66 +30,159 @@ Object.assign(ui, {
         return String(nextNum).padStart(3, '0');
     },
 
+    openPortadaOrbitaGuest() {
+        const input = typeof document !== 'undefined' ? document.getElementById('login-company-code') : null;
+        if (input) {
+            input.value = 'VIP-0000';
+        }
+        if (typeof auth !== 'undefined' && typeof auth.validateCompanyCode === 'function') {
+            auth.validateCompanyCode();
+        }
+    },
+
+    focusPortadaStockGuest() {
+        const input = typeof document !== 'undefined' ? document.getElementById('login-company-code') : null;
+        if (input) {
+            if (!String(input.value || '').trim()) {
+                input.value = 'PROF-';
+            }
+            if (typeof input.focus === 'function') input.focus();
+            if (typeof input.setSelectionRange === 'function') {
+                const len = input.value.length;
+                input.setSelectionRange(len, len);
+            }
+        }
+        if (typeof this.notify === 'function') {
+            this.notify('Introduce tu código PROF-XXXX y pulsa Validar código.', 'info');
+        }
+    },
+
     viewLogin(el) {
         if (!el) return;
+        if (el.classList && typeof el.classList.add === 'function') {
+            el.classList.add('v3-portada-host');
+        }
         const verifiedCoId = typeof auth !== 'undefined' ? auth.verifiedCoId : null;
         const isOffline = typeof state !== 'undefined' && state.isCloudOnline === false;
-        const scanlineHtml = `
-            <div class="login-scanline-layer" aria-hidden="true">
-                <div class="login-laser-beam"></div>
-            </div>
-        `;
+        const currentTone = typeof this.getThemeMode === 'function' ? this.getThemeMode() : (this.isDayMode() ? 'day' : 'night');
+        const icon = (name, cls) => (typeof marsIcon === 'function' ? marsIcon(name, cls || 'w-4 h-4') : '');
+        const arrowRightSvg = `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>`;
+        const arrowLeftSvg = `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>`;
+        const backspaceSvg = `<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" x2="12" y1="9" y2="15"/><line x1="12" x2="18" y1="9" y2="15"/></svg>`;
+        const newsSvg = `<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>`;
+        const marketSvg = `<svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>`;
+
         const offlineHtml = `
-            <div id="login-offline-notice" role="status" aria-live="polite" class="${isOffline ? 'mt-3 pt-2 border-t border-mars-yellow/30 text-center' : 'hidden'}">
-                <p class="text-xs text-mars-yellow font-mono tracking-wider inline-flex items-center justify-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4') : ''}<span>MODO LOCAL // SIN CONEXIÓN CON NUBE CDMON</span></p>
+            <div id="login-offline-notice" role="status" aria-live="polite" class="${isOffline ? 'w-full max-w-md mx-auto mt-4 rounded-xl px-4 py-3 text-center' : 'hidden'}" style="background: var(--v3-gold-soft); border: 1px solid var(--v3-gold); color: var(--v3-gold);">
+                <p class="text-xs font-semibold inline-flex items-center justify-center gap-1.5">${icon('alert-triangle', 'w-4 h-4')}<span>Modo local · Sin conexión con la nube CDMON</span></p>
             </div>
         `;
 
         const rgpdClauseHtml = `
-            <div id="login-rgpd-footer" class="mt-4 text-center">
-                <button type="button" id="btn-open-rgpd-modal" onclick="ui.openRgpdModal()" class="min-h-[44px] min-w-[44px] px-3 py-2 text-xs text-slate-300 hover:text-mars-cyan font-mono tracking-wider transition-colors inline-flex items-center justify-center gap-1.5">
-                    <span>[</span>${typeof marsIcon === 'function' ? marsIcon('shield-check', 'w-4 h-4') : ''}<span>PRIVACIDAD DEL CENTRO ]</span>
+            <footer id="login-rgpd-footer" class="mt-7 pt-4 border-t text-center" style="border-color: var(--v3-border);">
+                <button type="button" id="btn-open-rgpd-modal" onclick="ui.openRgpdModal()" class="min-h-[44px] min-w-[44px] px-4 py-2 rounded-full text-xs font-semibold transition-colors inline-flex items-center justify-center gap-2" style="color: var(--v3-ink-muted); background: var(--v3-surface-soft); border: 1px solid var(--v3-border);">
+                    ${typeof marsIcon === 'function' ? marsIcon('shield-check', 'w-4 h-4') : ''}
+                    <span class="v3-calm-case">PRIVACIDAD DEL CENTRO</span>
                 </button>
-                <p id="login-rgpd-clause-text" class="text-[10px] text-slate-400 text-center mt-2 tracking-wider font-mono leading-relaxed">Tratamiento de datos con fines exclusivamente educativos. Responsable del Tratamiento: Colegio Miravalles-El Redín. No se ceden datos a terceros.</p>
-            </div>
+                <p id="login-rgpd-clause-text" class="text-xs text-center mt-2.5 leading-relaxed max-w-xl mx-auto" style="color: var(--v3-ink-soft);">Tratamiento de datos con fines exclusivamente educativos. Responsable del Tratamiento: Colegio Miravalles-El Redín. No se ceden datos a terceros.</p>
+            </footer>
         `;
 
         const loginAccessBarHtml = `
-            <div class="flex flex-wrap justify-end items-center gap-1 sm:gap-1.5 mb-2">
-                <button type="button" id="login-btn-calm" onclick="ui.toggleFocusMode()" class="min-h-[44px] px-2 sm:px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('flower', 'w-4 h-4') : ''}<span>Calma</span></button>
-                <button type="button" id="login-btn-theme" onclick="ui.toggleThemeMode()" title="Cambiar a Modo Día (fondo claro de alta legibilidad)" aria-label="Cambiar a Modo Día" class="min-h-[44px] px-2 sm:px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('sun', 'w-4 h-4') : ''}<span>Día</span></button>
-                <button type="button" id="login-btn-zoom" onclick="ui.toggleTextZoom()" class="min-h-[44px] px-2 sm:px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('type', 'w-4 h-4') : ''}<span>100%</span></button>
+            <div class="w-full max-w-5xl mx-auto flex flex-wrap justify-between items-center gap-2.5 mb-5 sm:mb-6">
+                <span class="inline-flex items-center gap-2 rounded-full px-3 py-1.5 border text-xs font-semibold tabular-nums" style="background: var(--v3-surface); border-color: var(--v3-border); color: var(--v3-ink);">
+                    <span class="w-2 h-2 rounded-full shrink-0" style="background: var(--v3-ok);" aria-hidden="true"></span>
+                    <span>MARS-KET OS · 3.0</span>
+                    <span style="opacity: 0.45;">|</span>
+                    <span style="color: var(--v3-ink-muted);">Curso 2026–2027</span>
+                </span>
+                <div class="flex flex-wrap justify-center items-center gap-2">
+                    <div class="v3-seg" role="group" aria-label="Modo de luz">
+                        <button type="button" data-v3-tone="night" onclick="ui.setThemeMode('night')" aria-pressed="${currentTone === 'night' ? 'true' : 'false'}" title="Zafiro & Titanio (Modo Noche)">
+                            ${icon('moon', 'w-3.5 h-3.5')}<span>Noche</span>
+                        </button>
+                        <button type="button" id="login-btn-theme" data-v3-tone="day" onclick="ui.setThemeMode('day')" aria-pressed="${currentTone === 'day' ? 'true' : 'false'}" title="Marfil Cupertino (Modo Día)">
+                            ${icon('sun', 'w-3.5 h-3.5')}<span>Día</span>
+                        </button>
+                        <button type="button" data-v3-tone="solar" onclick="ui.setThemeMode('solar')" aria-pressed="${currentTone === 'solar' ? 'true' : 'false'}" title="Patio Solar (alto contraste bajo el sol)">
+                            ${icon('sun', 'w-3.5 h-3.5')}<span>Solar</span>
+                        </button>
+                    </div>
+                    <button type="button" id="login-btn-calm" onclick="ui.toggleFocusMode()" class="v3-pill-btn min-h-[44px] px-3 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5">${icon('flower', 'w-4 h-4')}<span>Calma</span></button>
+                    <button type="button" id="login-btn-zoom" onclick="ui.toggleTextZoom()" class="v3-pill-btn min-h-[44px] px-3 rounded-full text-xs font-semibold tabular-nums inline-flex items-center justify-center gap-1.5">${icon('type', 'w-4 h-4')}<span>100%</span></button>
+                </div>
             </div>
         `;
 
-        // PASO 1: Solicitud de Código Privado de Empresa (Pasarela Docente oculta tras doble clic/tap en #marsket-logo)
+        // PASO 1: Solicitud de Código Privado de Empresa (Pasarela Docente 100 % oculta tras doble clic/tap en #marsket-logo)
         if (!verifiedCoId) {
             el.innerHTML = `
-            ${scanlineHtml}
-            <div id="login-box" class="w-full max-w-md terminal-border bg-mars-card p-4 sm:p-6 glow-cyan animate-in fade-in zoom-in duration-300 transition-all mx-auto my-auto" style="max-width: 28rem;">
-                ${loginAccessBarHtml}
-                <img id="marsket-logo" src="logo.png" alt="Logo oficial MARS-KET 2.0" width="96" height="96" 
-                    onclick="auth.handleLogoTrigger(event)" 
-                    style="touch-action: manipulation; width: clamp(72px, 12vh, 96px); height: clamp(72px, 12vh, 96px); aspect-ratio: 1/1;" 
-                    class="mx-auto mb-2.5 sm:mb-4 drop-shadow-[0_0_16px_rgba(0,240,255,0.75)] hover:drop-shadow-[0_0_24px_rgba(0,240,255,0.95)] transition-all duration-300 cursor-pointer select-none object-contain" 
-                    onerror="this.onerror=null;this.src='logo.png';">
-                <h2 id="login-title" class="font-orbitron text-center text-mars-cyan text-sm sm:text-base tracking-wider uppercase font-black mb-1" style="font-size: clamp(0.95rem, 2.2vh, 1.2rem);">ACCESO DE STARTUP</h2>
-                <p class="text-xs text-slate-300 text-center uppercase tracking-normal sm:tracking-wider mb-3 sm:mb-4">Paso 1 de 2 · Código de tu equipo</p>
-                
-                <div class="bg-black/60 border border-mars-border p-3 sm:p-4">
-                    <label for="login-company-code" class="text-xs text-mars-cyan uppercase font-bold block mb-1 tracking-wider">Código Privado de Empresa</label>
-                    <p class="text-[11px] text-slate-400 font-sans mb-2">Está en tu tarjeta de clase (3 letras de empresa, guion y 4 números, ej: AST-1010).</p>
-                    <input type="text" id="login-company-code" autocomplete="off" placeholder="EJ: AST-1010" style="touch-action: manipulation; font-size: 16px;" onkeydown="if(event.key==='Enter') auth.validateCompanyCode()" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="w-full bg-slate-900 border border-mars-cyan/60 p-2.5 sm:p-3 text-center font-orbitron font-black uppercase tracking-widest text-mars-yellow outline-none focus:border-mars-cyan mb-3 min-h-[48px]">
-                    <button type="button" onclick="auth.validateCompanyCode()" style="touch-action: manipulation;" class="w-full min-h-[48px] bg-mars-cyan text-black font-black py-3 px-3 text-xs uppercase tracking-normal sm:tracking-wider hover:bg-white transition-all shadow-[0_0_12px_rgba(0,240,255,0.3)] whitespace-nowrap">[ VALIDAR CÓDIGO ➔ ]</button>
+            <div class="v3-portada flex flex-col px-4 sm:px-8 py-4 sm:py-8">
+                <div class="v3-dot-backdrop" aria-hidden="true"></div>
+                <div class="relative z-10 flex flex-col flex-1">
+                    ${loginAccessBarHtml}
+                    <div class="flex-1 flex flex-col items-center justify-center w-full max-w-2xl mx-auto">
+                        <div class="text-center mb-5 sm:mb-6">
+                            <button type="button" onclick="auth.handleLogoTrigger(event)" aria-label="MARS-KET 3.0" class="v3-logo-trigger cursor-pointer select-none focus:outline-none" style="touch-action: manipulation;">
+                                <span class="relative inline-flex items-center justify-center">
+                                    <span class="v3-logo-halo" aria-hidden="true"></span>
+                                    <span class="v3-logo-frame relative z-10" style="width: clamp(104px, 15vh, 132px); height: clamp(104px, 15vh, 132px);">
+                                        <img id="marsket-logo" src="assets/logo-marsket-3.jpg" alt="MARS-KET 3.0" width="132" height="132"
+                                            class="w-full h-full object-contain select-none"
+                                            onerror="this.onerror=null;this.src='logo.png';">
+                                    </span>
+                                </span>
+                            </button>
+                            <p class="text-sm mt-3" style="color: var(--v3-ink-muted);">Simulación empresarial aeroespacial · 4º ESO</p>
+                        </div>
+
+                        <section id="login-box" class="v3-magnetic-card is-hero w-full max-w-md rounded-xl p-5 sm:p-6" style="max-width: 28.5rem; border-radius: 1.25rem;">
+                            <div class="flex items-center justify-between gap-2 mb-4">
+                                <div>
+                                    <h2 id="login-title" class="text-base sm:text-lg font-bold leading-tight v3-calm-case" style="color: var(--v3-ink);">Acceso de Startup</h2>
+                                    <p class="text-xs mt-0.5" style="color: var(--v3-ink-muted);">Paso 1 de 2 · Código de tu equipo</p>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold tabular-nums shrink-0" style="background: var(--v3-accent-soft); color: var(--v3-accent);">1 / 2</span>
+                            </div>
+
+                            <label for="login-company-code" class="text-xs font-semibold block mb-1" style="color: var(--v3-ink);">Código privado de empresa</label>
+                            <p class="text-xs mb-3 leading-snug" style="color: var(--v3-ink-muted);">Está en tu tarjeta de clase (3 letras, guion y 4 números, ej: AST-1010).</p>
+                            <input type="text" id="login-company-code" autocomplete="off" placeholder="EJ: AST-1010" style="touch-action: manipulation; font-size: 16px;" onkeydown="if(event.key==='Enter') auth.validateCompanyCode()" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="v3-input w-full rounded-xl p-3 text-center font-mono font-bold uppercase tracking-widest mb-3 min-h-[48px]">
+                            <button type="button" onclick="auth.validateCompanyCode()" style="touch-action: manipulation;" class="v3-primary-btn w-full min-h-[48px] rounded-xl py-3 px-4 text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer">
+                                <span>Validar código</span>${arrowRightSvg}
+                            </button>
+                        </section>
+
+                        <div class="v3-access-grid w-full max-w-md mt-4" style="max-width: 28.5rem;">
+                            <button type="button" id="login-tile-orbita" onclick="ui.openPortadaOrbitaGuest()" class="v3-magnetic-card v3-magnetic-tile rounded-xl p-3.5 min-h-[44px] flex items-start gap-3 cursor-pointer" style="touch-action: manipulation; border-radius: 1rem;">
+                                <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background: var(--v3-accent-soft); color: var(--v3-accent);">${newsSvg}</span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block text-sm font-semibold leading-snug font-orbita-serif italic" style="color: var(--v3-ink);">Órbita.</span>
+                                    <span class="block text-xs mt-0.5 leading-snug" style="color: var(--v3-ink-muted);">Prensa y clasificación</span>
+                                </span>
+                            </button>
+                            <button type="button" id="login-tile-bolsa" onclick="ui.focusPortadaStockGuest()" class="v3-magnetic-card v3-magnetic-tile rounded-xl p-3.5 min-h-[44px] flex items-start gap-3 cursor-pointer" style="touch-action: manipulation; border-radius: 1rem;">
+                                <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background: var(--v3-coral-soft); color: var(--v3-coral);">${marketSvg}</span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="block text-sm font-semibold leading-snug" style="color: var(--v3-ink);">Invitados Bolsa</span>
+                                    <span class="block text-xs mt-0.5 leading-snug" style="color: var(--v3-ink-muted);">Código PROF-XXXX</span>
+                                </span>
+                            </button>
+                        </div>
+
+                        ${offlineHtml}
+                    </div>
+                    ${rgpdClauseHtml}
                 </div>
-                ${rgpdClauseHtml}
-                ${offlineHtml}
             </div>`;
             setTimeout(() => {
                 document.getElementById('login-company-code')?.focus();
+                this.initMagneticSpotlight(el);
                 this.updateCalmButtonUI(this.isFocusCalmMode() ? 'calm' : 'standard');
-                this.updateThemeButtonUI(this.isDayMode() ? 'day' : 'night');
-                this.updateZoomButtonUI(localStorage.getItem('marsket_text_zoom') || 'normal');
+                this.updateThemeButtonUI(typeof this.getThemeMode === 'function' ? this.getThemeMode() : (this.isDayMode() ? 'day' : 'night'));
+                let savedZoom = 'normal';
+                try { savedZoom = localStorage.getItem('marsket_text_zoom') || 'normal'; } catch (e) {}
+                this.updateZoomButtonUI(savedZoom);
             }, 50);
             return;
         }
@@ -99,61 +192,70 @@ Object.assign(ui, {
         const isVipStep = verifiedCoId === 'vip_reader';
         const isStockGuestStep = String(verifiedCoId || '').startsWith('stock_guest:');
         const srvMeta = (typeof auth !== 'undefined' && typeof auth.getServerCompanyMeta === 'function') ? auth.getServerCompanyMeta() : null;
-        const entityLabel = isTeacher 
-            ? 'CLAUSTRO DOCENTE' 
+        const entityLabel = isTeacher
+            ? 'CLAUSTRO DOCENTE'
             : (isVipStep ? 'LECTOR INVITADO · Órbita.' : (srvMeta?.name || state.data.companies[verifiedCoId]?.name || 'STARTUP'));
 
         el.innerHTML = `
-        ${scanlineHtml}
-        <div id="login-box" class="w-full max-w-md terminal-border bg-mars-card p-4 sm:p-6 glow-cyan animate-in fade-in zoom-in duration-300 transition-all mx-auto my-auto" style="max-width: 28rem;">
-            ${loginAccessBarHtml}
-            <!-- Sub-barra superior de navegación compacta -->
-            <div class="flex flex-wrap justify-between items-center gap-2 border-b border-mars-border/60 pb-2 mb-2.5">
-                <span class="text-[11px] font-mono text-mars-cyan uppercase tracking-wider flex items-center gap-1.5 min-w-0">
-                    <span class="w-2 h-2 rounded-full bg-mars-cyan shrink-0" aria-hidden="true"></span>
-                    Paso 2 de 2 · Puesto y PIN
-                </span>
-                <button type="button" onclick="auth.resetCompanyStep()" class="min-h-[44px] text-xs text-mars-magenta hover:text-white uppercase font-bold tracking-normal border border-mars-magenta/50 px-2.5 py-1 hover:bg-mars-magenta/20 transition-all whitespace-nowrap shrink-0">
-                    [⬅ Cambiar]
-                </button>
-            </div>
+        <div class="v3-portada flex flex-col px-4 sm:px-8 py-4 sm:py-8">
+            <div class="v3-dot-backdrop" aria-hidden="true"></div>
+            <div class="relative z-10 flex flex-col flex-1">
+                ${loginAccessBarHtml}
+                <div class="flex-1 flex flex-col items-center justify-center w-full max-w-2xl mx-auto">
+                    <section id="login-box" class="v3-magnetic-card is-hero w-full max-w-md rounded-xl p-5 sm:p-6" style="max-width: 28.5rem; border-radius: 1.25rem;">
+                        <div class="flex flex-wrap justify-between items-center gap-2 border-b pb-3 mb-4" style="border-color: var(--v3-border);">
+                            <span class="text-xs font-semibold flex items-center gap-2 min-w-0" style="color: ${isTeacher ? 'var(--v3-gold)' : 'var(--v3-accent)'};">
+                                <span class="w-2 h-2 rounded-full shrink-0" style="background: ${isTeacher ? 'var(--v3-gold)' : 'var(--v3-accent)'};" aria-hidden="true"></span>
+                                Paso 2 de 2 · Puesto y PIN
+                            </span>
+                            <button type="button" onclick="auth.resetCompanyStep()" class="min-h-[44px] text-xs font-semibold px-3 py-1.5 rounded-full border inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer" style="background: var(--v3-surface-soft); border-color: var(--v3-border-strong); color: var(--v3-ink);">
+                                ${arrowLeftSvg}<span>Cambiar</span>
+                            </button>
+                        </div>
 
-            <!-- Logo centrado de alta visibilidad + Tarjeta de Entidad Verificada -->
-            <div class="text-center mb-2.5">
-                <img id="marsket-logo-step2" src="logo.png" alt="Logo oficial MARS-KET 2.0" width="60" height="60"
-                    onclick="auth.handleLogoTrigger(event)"
-                    style="touch-action: manipulation; width: clamp(48px, 7vh, 60px); height: clamp(48px, 7vh, 60px); aspect-ratio: 1/1;"
-                    class="mx-auto mb-1.5 drop-shadow-[0_0_12px_rgba(0,240,255,0.75)] hover:drop-shadow-[0_0_20px_rgba(0,240,255,0.95)] transition-all duration-300 cursor-pointer select-none object-contain"
-                    onerror="this.onerror=null;this.src='logo.png';">
-                <div class="bg-slate-900/90 border ${isTeacher ? 'border-mars-yellow' : 'border-mars-cyan'} py-1.5 px-3">
-                    <p class="text-[10px] text-slate-400 uppercase tracking-widest font-mono">Entidad Verificada</p>
-                    <h2 id="login-title" class="font-orbitron ${isTeacher ? 'text-mars-yellow' : 'text-mars-cyan'} text-sm sm:text-base tracking-wider uppercase font-black truncate">${this.escapeHTML(entityLabel)}</h2>
+                        <div class="flex items-center gap-3 rounded-xl px-3.5 py-2.5 mb-4 border" style="background: var(--v3-surface-soft); border-color: ${isTeacher ? 'var(--v3-gold)' : 'var(--v3-accent)'};">
+                            <button type="button" onclick="auth.handleLogoTrigger(event)" aria-label="MARS-KET 3.0" class="v3-logo-trigger shrink-0 cursor-pointer select-none focus:outline-none" style="touch-action: manipulation;">
+                                <span class="v3-logo-frame" style="width: 52px; height: 52px; border-radius: 14px;">
+                                    <img id="marsket-logo-step2" src="assets/logo-marsket-3.jpg" alt="MARS-KET 3.0" width="52" height="52"
+                                        class="w-full h-full object-contain select-none"
+                                        onerror="this.onerror=null;this.src='logo.png';">
+                                </span>
+                            </button>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-medium" style="color: var(--v3-ink-soft);">Entidad verificada</p>
+                                <h2 id="login-title" class="text-sm sm:text-base font-bold truncate v3-calm-case" style="color: ${isTeacher ? 'var(--v3-gold)' : 'var(--v3-ink)'};">${this.escapeHTML(entityLabel)}</h2>
+                            </div>
+                        </div>
+
+                        <label for="login-role" class="text-xs font-semibold block mb-1.5" style="color: var(--v3-ink);">${isTeacher ? '1. Elige tu Perfil Docente' : (isVipStep ? '1. Acceso de Lectura' : (isStockGuestStep ? '1. Perfil Invitado de Bolsa' : '1. Elige tu Puesto en el Equipo'))}</label>
+                        <select id="login-role" onchange="auth.onRoleChange()" style="touch-action: manipulation; font-size: 16px;" class="v3-input w-full min-h-[48px] rounded-xl px-3 text-sm mb-4 font-bold"></select>
+
+                        <p class="text-xs text-center mb-2" style="color: var(--v3-ink-muted);">2. Introduce tu PIN de 4 cifras (entra solo al 4.º número)</p>
+                        <div class="flex justify-center gap-3.5 mb-4" role="status" aria-label="Indicador de dígitos de PIN introducidos">
+                            ${[1,2,3,4].map(() => `<div class="pin-dot w-3.5 h-3.5 rounded-full border-2 transition-all"></div>`).join('')}
+                        </div>
+                        <div id="login-keypad" role="group" style="touch-action: manipulation;" aria-label="Teclado numérico de PIN (también admite teclado físico 0-9, Retroceso y Enter)" class="grid grid-cols-3 gap-2 max-w-[240px] mx-auto transition-all">
+                            ${[1,2,3,4,5,6,7,8,9].map(n => `<button type="button" aria-label="Dígito ${n}" onclick="auth.press('${n}')" style="touch-action: manipulation;" class="v3-key min-h-[48px] rounded-xl p-2.5 text-base font-bold tabular-nums cursor-pointer">${n}</button>`).join('')}
+                            <button type="button" aria-label="Borrar último dígito" title="Borrar último dígito" onclick="auth.backspace()" style="touch-action: manipulation; color: var(--v3-coral);" class="v3-key min-h-[48px] rounded-xl p-2 flex items-center justify-center cursor-pointer">${backspaceSvg}</button>
+                            <button type="button" aria-label="Dígito 0" onclick="auth.press('0')" style="touch-action: manipulation;" class="v3-key min-h-[48px] rounded-xl p-2.5 text-base font-bold tabular-nums cursor-pointer">0</button>
+                            <button type="button" aria-label="Entrar" onclick="auth.verify()" style="touch-action: manipulation; background: var(--v3-ok-soft); border: 1px solid var(--v3-ok); color: var(--v3-ok);" class="min-h-[48px] rounded-xl p-2 text-xs font-bold cursor-pointer">Entrar</button>
+                        </div>
+                        <p class="text-xs text-center mt-3" style="color: var(--v3-ink-soft);">También funciona con teclado físico (0–9, Retroceso y Enter).</p>
+                        ${!isVipStep ? `<p class="text-xs text-center mt-1" style="color: var(--v3-ink-muted);">${isStockGuestStep ? '¿Olvidaste tu PIN? Solicítalo a Coordinación.' : '¿Olvidaste tu PIN? Pídelo a tu profesor.'}</p>` : ''}
+                    </section>
+                    ${offlineHtml}
                 </div>
+                ${rgpdClauseHtml}
             </div>
-
-            <label for="login-role" class="text-xs text-slate-300 uppercase font-bold block mb-1">${isTeacher ? '1. Elige tu Perfil Docente' : (isVipStep ? '1. Acceso de Lectura' : (isStockGuestStep ? '1. Perfil Invitado de Bolsa' : '1. Elige tu Puesto en el Equipo'))}</label>
-            <select id="login-role" onchange="auth.onRoleChange()" style="touch-action: manipulation; font-size: 16px;" class="w-full min-h-[44px] bg-slate-900 border border-mars-border p-2.5 text-xs sm:text-sm mb-3 outline-none focus:border-mars-cyan uppercase text-white font-bold transition-all"></select>
-            
-            <p class="text-[11px] text-slate-400 font-sans text-center mb-1.5">2. Introduce tu PIN de 4 cifras (entra solo al 4.º número)</p>
-            <div class="flex justify-center gap-3 mb-3" role="status" aria-label="Indicador de dígitos de PIN introducidos">
-                ${[1,2,3,4].map(() => `<div class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-mars-cyan transition-all"></div>`).join('')}
-            </div>
-            <div id="login-keypad" role="group" style="touch-action: manipulation;" aria-label="Teclado numérico de PIN (también admite teclado físico 0-9, Retroceso y Enter)" class="grid grid-cols-3 gap-2 max-w-[240px] mx-auto transition-all">
-                ${[1,2,3,4,5,6,7,8,9].map(n => `<button type="button" aria-label="Dígito ${n}" onclick="auth.press('${n}')" style="touch-action: manipulation;" class="min-h-[44px] bg-slate-800 border border-slate-700 p-2.5 text-base font-bold text-white hover:bg-mars-cyan hover:text-mars-bg transition-all active:scale-95">${n}</button>`).join('')}
-                <button type="button" aria-label="Borrar último dígito" title="Borrar último dígito" onclick="auth.backspace()" style="touch-action: manipulation;" class="min-h-[44px] bg-slate-800 border border-mars-magenta/50 p-2 text-mars-magenta text-base font-black hover:bg-mars-magenta hover:text-white transition-all active:scale-95">⌫</button>
-                <button type="button" aria-label="Dígito 0" onclick="auth.press('0')" style="touch-action: manipulation;" class="min-h-[44px] bg-slate-800 border border-slate-700 p-2.5 text-base font-bold text-white hover:bg-mars-cyan hover:text-mars-bg transition-all active:scale-95">0</button>
-                <button type="button" aria-label="Entrar" onclick="auth.verify()" style="touch-action: manipulation;" class="min-h-[44px] bg-mars-green/20 border border-mars-green text-mars-green p-2 text-xs font-black hover:bg-mars-green hover:text-mars-bg transition-all active:scale-95">ENTRAR</button>
-            </div>
-            <p class="text-[11px] text-slate-400 text-center font-sans mt-2.5">También funciona con teclado físico (0-9, Retroceso borra 1 dígito, Enter).</p>
-            ${!isVipStep ? `<p class="text-[11px] text-slate-300 text-center font-sans mt-1">${isStockGuestStep ? '¿Olvidaste tu PIN? Solicítalo a Coordinación.' : '¿Olvidaste tu PIN? Pídelo a tu profesor.'}</p>` : ''}
-            ${rgpdClauseHtml}
-            ${offlineHtml}
         </div>`;
         setTimeout(() => {
             auth.updateRoleOptions();
+            this.initMagneticSpotlight(el);
             this.updateCalmButtonUI(this.isFocusCalmMode() ? 'calm' : 'standard');
-            this.updateThemeButtonUI(this.isDayMode() ? 'day' : 'night');
-            this.updateZoomButtonUI(localStorage.getItem('marsket_text_zoom') || 'normal');
+            this.updateThemeButtonUI(typeof this.getThemeMode === 'function' ? this.getThemeMode() : (this.isDayMode() ? 'day' : 'night'));
+            let savedZoom = 'normal';
+            try { savedZoom = localStorage.getItem('marsket_text_zoom') || 'normal'; } catch (e) {}
+            this.updateZoomButtonUI(savedZoom);
         }, 30);
     },
 

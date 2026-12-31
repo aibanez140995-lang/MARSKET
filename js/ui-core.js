@@ -2513,18 +2513,45 @@ const ui = {
     },
 
     initThemeMode() {
-        if (typeof window === 'undefined' || !window.localStorage) return;
-        const mode = localStorage.getItem('marsket_theme') || 'night';
+        if (typeof window === 'undefined') return;
+        let mode = 'night';
+        try {
+            if (window.localStorage) {
+                mode = localStorage.getItem('marsket_theme') || 'night';
+            }
+        } catch (e) {}
         this.applyThemeMode(mode);
     },
 
-    isDayMode() {
-        if (typeof document !== 'undefined' && document.documentElement && typeof document.documentElement.getAttribute === 'function' && document.documentElement.getAttribute('data-theme') === 'day') {
-            return true;
+    getThemeMode() {
+        if (typeof document !== 'undefined' && document.documentElement && typeof document.documentElement.getAttribute === 'function') {
+            const attr = document.documentElement.getAttribute('data-theme');
+            if (attr === 'day' || attr === 'solar') return attr;
         }
         try {
-            return typeof localStorage !== 'undefined' && localStorage.getItem('marsket_theme') === 'day';
-        } catch (e) { return false; }
+            if (typeof localStorage !== 'undefined') {
+                const stored = localStorage.getItem('marsket_theme');
+                if (stored === 'day' || stored === 'solar') return stored;
+            }
+        } catch (e) {}
+        return 'night';
+    },
+
+    isDayMode() {
+        return this.getThemeMode() === 'day';
+    },
+
+    setThemeMode(mode) {
+        const clean = mode === 'day' ? 'day' : (mode === 'solar' ? 'solar' : 'night');
+        this.applyThemeMode(clean);
+        if (typeof this.notify === 'function') {
+            const msgs = {
+                night: 'Modo Noche activado: Zafiro & Titanio.',
+                day: 'Modo Día activado: Marfil Cupertino.',
+                solar: 'Modo Patio Solar activado: máximo contraste bajo el sol.'
+            };
+            this.notify(msgs[clean], 'info');
+        }
     },
 
     toggleThemeMode() {
@@ -2540,17 +2567,17 @@ const ui = {
 
     applyThemeMode(mode) {
         if (typeof document === 'undefined') return;
-        const target = mode === 'day' ? 'day' : 'night';
+        const target = mode === 'day' ? 'day' : (mode === 'solar' ? 'solar' : 'night');
         if (document.documentElement) {
-            if (target === 'day' && typeof document.documentElement.setAttribute === 'function') {
-                document.documentElement.setAttribute('data-theme', 'day');
-            } else if (target !== 'day' && typeof document.documentElement.removeAttribute === 'function') {
+            if ((target === 'day' || target === 'solar') && typeof document.documentElement.setAttribute === 'function') {
+                document.documentElement.setAttribute('data-theme', target);
+            } else if (target === 'night' && typeof document.documentElement.removeAttribute === 'function') {
                 document.documentElement.removeAttribute('data-theme');
             }
         }
         const metaTheme = typeof document.querySelector === 'function' ? document.querySelector('meta[name="theme-color"]') : null;
         if (metaTheme && typeof metaTheme.setAttribute === 'function') {
-            metaTheme.setAttribute('content', target === 'day' ? '#f1f5f9' : '#05070f');
+            metaTheme.setAttribute('content', target === 'day' ? '#f1f5f9' : (target === 'solar' ? '#ffffff' : '#05070f'));
         }
         try {
             if (typeof localStorage !== 'undefined') {
@@ -2560,8 +2587,35 @@ const ui = {
         this.updateThemeButtonUI(target);
     },
 
+    initMagneticSpotlight(rootEl) {
+        const scope = rootEl || (typeof document !== 'undefined' ? document : null);
+        if (!scope || typeof scope.querySelectorAll !== 'function') return;
+        const cards = scope.querySelectorAll('.v3-magnetic-card');
+        if (!cards || !cards.length) return;
+        cards.forEach((card) => {
+            if (!card || !card.dataset || card.dataset.magneticBound === '1') return;
+            card.dataset.magneticBound = '1';
+            card.addEventListener('pointermove', (e) => {
+                const isCalm = typeof this.isFocusCalmMode === 'function' && this.isFocusCalmMode();
+                const isSolar = typeof this.getThemeMode === 'function' && this.getThemeMode() === 'solar';
+                if (isCalm || isSolar) {
+                    card.style.setProperty('--spot-o', '0');
+                    return;
+                }
+                const rect = card.getBoundingClientRect();
+                card.style.setProperty('--mx', (e.clientX - rect.left) + 'px');
+                card.style.setProperty('--my', (e.clientY - rect.top) + 'px');
+                card.style.setProperty('--spot-o', '1');
+            });
+            card.addEventListener('pointerleave', () => {
+                card.style.setProperty('--spot-o', '0');
+            });
+        });
+    },
+
     updateThemeButtonUI(mode) {
-        const isDay = mode === 'day';
+        const normMode = mode === 'day' ? 'day' : (mode === 'solar' ? 'solar' : 'night');
+        const isDay = normMode === 'day';
         const btn = typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('hud-btn-theme') : null;
         const hideInCompactHud = Boolean(state.user && !state.user.isVip && !state.user.isStockGuest);
         const themeDisplayCls = hideInCompactHud ? 'hidden' : 'flex';
@@ -2579,8 +2633,18 @@ const ui = {
                 ? `min-h-[44px] min-w-[44px] px-2 py-1 bg-mars-cyan/15 border-2 border-mars-cyan text-mars-cyan font-mono font-bold text-xs uppercase ${themeDisplayCls} items-center justify-center gap-1 transition-all rounded-sm active:scale-95`
                 : `min-h-[44px] min-w-[44px] px-2 py-1 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase ${themeDisplayCls} items-center justify-center gap-1 transition-all rounded-sm shadow-sm active:scale-95`;
         }
+        if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+            const segBtns = document.querySelectorAll('[data-v3-tone]');
+            if (segBtns && segBtns.length) {
+                segBtns.forEach((b) => {
+                    if (typeof b.setAttribute === 'function') {
+                        b.setAttribute('aria-pressed', b.getAttribute('data-v3-tone') === normMode ? 'true' : 'false');
+                    }
+                });
+            }
+        }
         const loginBtn = typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('login-btn-theme') : null;
-        if (loginBtn) {
+        if (loginBtn && !(typeof loginBtn.hasAttribute === 'function' && loginBtn.hasAttribute('data-v3-tone'))) {
             loginBtn.innerHTML = `${iconSvg}<span>${actionTxt}</span>`;
             loginBtn.title = titleTxt;
             if (typeof loginBtn.setAttribute === 'function') loginBtn.setAttribute('aria-label', ariaTxt);

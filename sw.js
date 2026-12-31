@@ -5,9 +5,11 @@ const STATIC_ASSETS = [
   './index.html',
   './logo.png',
   './logo.jpg?v=2.1.91',
+  './assets/logo-marsket-3.jpg',
   './manifest.json?v=2.1.91',
   './css/tailwind.css?v=2.1.91',
   './css/theme-day.css?v=2.1.91',
+  './css/v3-hyperion.css?v=2.1.91',
   './css/fonts/newsreader-latin-400-normal.woff2',
   './css/fonts/newsreader-latin-700-normal.woff2',
   './css/fonts/newsreader-latin-400-italic.woff2',
@@ -81,6 +83,7 @@ self.addEventListener('fetch', (event) => {
     url.searchParams.has('v') ||
     url.pathname.endsWith('.woff2') ||
     url.pathname.endsWith('/logo.png') ||
+    url.pathname.endsWith('/logo-marsket-3.jpg') ||
     url.pathname.includes('/assets/cards/') ||
     url.pathname.includes('/assets/medals/')
   );
