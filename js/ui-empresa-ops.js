@@ -88,7 +88,7 @@ Object.assign(ui, {
                         </summary>
                         <div class="p-2.5 pt-1 space-y-2 border-t border-slate-800/80">
                             ${(itemsArr.length > 0 && typeof this.renderShoppingExportBar === 'function') ? this.renderShoppingExportBar(order.id, true) : ''}
-                            ${(!isB2B && isOperario && pendingItemsCount > 0) ? `<button type="button" onclick="ui.copyOpsErrandsList('${this.escapeJsArg(order.id)}')" class="min-h-[44px] w-full sm:w-auto px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded transition-colors">📋 Copiar Lista de Recados (sin €v)</button>` : ''}
+                            ${(!isB2B && isOperario && pendingItemsCount > 0) ? `<button type="button" onclick="ui.copyOpsErrandsList('${this.escapeJsArg(order.id)}')" class="min-h-[44px] inline-flex items-center justify-center gap-1 w-full sm:w-auto px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4 shrink-0') : ''} Copiar Lista de Recados (sin €v)</button>` : ''}
                         </div>
                     </details>` : ''}
                     <p class="text-xs text-slate-300 mb-3">${isB2B ? 'Pieza de segunda mano (coste en € = 0.00): registra la recepción física en taller.' : 'Si es de casa o reciclado, pon un precio aproximado de tienda (> 0 €). No resta €v extra.'}</p>
@@ -128,7 +128,7 @@ Object.assign(ui, {
                                         ]).map(shop => `<option value="${this.escapeHTML(shop.name)}" ${shop.name === masterDraftShop ? 'selected' : ''}>${this.escapeHTML(shop.name)}</option>`).join('');
                                     })()}
                                 </select>
-                                <button type="button" onclick="ui.applyShopToOrder('${this.escapeJsArg(order.id)}', 'Material de casa / Reciclado')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-green/50 text-mars-green hover:bg-mars-green hover:text-black text-xs font-bold rounded transition-colors whitespace-nowrap">🏠 Todo de casa / reciclado</button>
+                                <button type="button" onclick="ui.applyShopToOrder('${this.escapeJsArg(order.id)}', 'Material de casa / Reciclado')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-slate-900 border border-mars-green/50 text-mars-green hover:bg-mars-green hover:text-black text-xs font-bold rounded transition-colors whitespace-nowrap">${typeof marsIcon === 'function' ? marsIcon('home', 'w-4 h-4 shrink-0') : ''} Todo de casa / reciclado</button>
                             </div>` : `<span class="text-[11px] font-mono text-slate-300 uppercase">Selección (${pendingItemsCount} pendientes):</span>`}
                             <div class="flex items-center gap-1.5 shrink-0">
                                 <button type="button" onclick="ui.toggleAllOrderReceiptItems('${this.escapeJsArg(order.id)}', true)" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded">✓ Todas</button>
@@ -189,7 +189,7 @@ Object.assign(ui, {
                     </div>
                     ${isOperario
                         ? ((!isB2B && this.isCompanyBankrupt && this.isCompanyBankrupt(co))
-                            ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[48px] bg-slate-900 border border-mars-magenta/60 text-red-300 font-black py-3 px-4 text-xs uppercase tracking-wider cursor-not-allowed">🔒 Compra Física (Catálogo oficial) Bloqueada (Saldo ≤ 0 €v)</button>`
+                            ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[48px] inline-flex items-center justify-center gap-1 bg-slate-900 border border-mars-magenta/60 text-red-300 font-black py-3 px-4 text-xs uppercase tracking-wider cursor-not-allowed">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Compra Física (Catálogo oficial) Bloqueada (Saldo ≤ 0 €v)</button>`
                             : `<button type="button" id="ops-confirm-order-${this.escapeHTML(order.id)}" onclick="ui.executePhysicalOrder('${this.escapeJsArg(order.id)}')" class="w-full min-h-[48px] bg-mars-cyan text-black font-black py-3 px-4 text-xs uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_15px_rgba(0,240,255,0.3)]">Confirmar ${selCount} de ${pendingItemsCount} piezas · ${selEurV.toFixed(2)} €v</button>`)
                         : `<div class="p-3 bg-slate-950 border border-slate-800 text-center text-xs text-slate-400 font-sans">🔒 Vista de solo lectura: registro de compra física reservado al Operario de Taller (o su Auxiliar vinculado).</div>`
                     }`;
@@ -210,10 +210,10 @@ Object.assign(ui, {
                     <span>📡 Consultar Estado en "Seguimiento de Órdenes" ↗</span>
                 </button>
                 <details class="max-w-lg mx-auto text-left bg-black/60 border border-slate-800 p-2.5 rounded text-xs">
-                    <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Compañero ausente o atascado?</summary>
+                    <summary class="min-h-[44px] flex items-center gap-2 cursor-pointer text-amber-300 font-mono font-bold select-none">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''} ¿Compañero ausente o atascado?</summary>
                     <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2 font-sans">
                         <p>• Mientras llegan pedidos aprobados, puedes revisar la <strong>Bitácora IA</strong> o tus entregas pendientes.</p>
-                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🚨 Avisar al profesor</button>
+                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">${typeof marsIcon === 'function' ? marsIcon('shield-alert', 'w-4 h-4 shrink-0') : ''} Avisar al profesor</button>
                     </div>
                 </details>
             </div>`;
@@ -285,10 +285,10 @@ Object.assign(ui, {
                 ${ui.renderWorkflowTracker(['I+D (BOM)', 'Taller (Montaje)', 'CEO (Aval · Fase III)', 'Docente FyQ'], 0)}
                 <p class="text-xs text-slate-300 font-sans">El departamento Técnico (I+D) está configurando la lista de piezas (BOM) y la especificación en Google Docs. En cuanto envíe una iteración a Taller, podrás verificar el montaje o registrar incidencias en el histórico.</p>
                 <details class="mt-3 bg-black/60 border border-slate-800 p-2.5 rounded text-xs">
-                    <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Bloqueado esperando a Técnico o Finanzas? Qué adelantar hoy</summary>
+                    <summary class="min-h-[44px] flex items-center gap-2 cursor-pointer text-amber-300 font-mono font-bold select-none">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''} ¿Bloqueado esperando a Técnico o Finanzas? Qué adelantar hoy</summary>
                     <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2">
                         <p>• Audita prompts en <strong>🤖 Bitácora IA</strong> o avanza tus <strong>entregables de Matemáticas (Fase II) / Bitácora 4A-4B</strong>.</p>
-                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🔒 Si el bloqueo persiste: Avisar al profesorado (Buzón confidencial) ➔</button>
+                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Si el bloqueo persiste: Avisar al profesorado (Buzón confidencial) ➔</button>
                     </div>
                 </details>
                 ${historyTimelineHtml}
@@ -315,10 +315,10 @@ Object.assign(ui, {
                 </div>` : ''}
                 <p class="text-xs text-slate-300 font-sans">Esperando que Técnico subsane el diseño en Google Docs y envíe la siguiente iteración a Taller.</p>
                 <details class="mt-3 bg-black/60 border border-slate-800 p-2.5 rounded text-xs">
-                    <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Compañero ausente o atascado?</summary>
+                    <summary class="min-h-[44px] flex items-center gap-2 cursor-pointer text-amber-300 font-mono font-bold select-none">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''} ¿Compañero ausente o atascado?</summary>
                     <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2 font-sans">
                         <p>• Mientras Técnico subsana la Hoja de Taller, puedes revisar la <strong>Bitácora IA</strong> o tus entregables.</p>
-                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🚨 Avisar al profesor</button>
+                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">${typeof marsIcon === 'function' ? marsIcon('shield-alert', 'w-4 h-4 shrink-0') : ''} Avisar al profesor</button>
                     </div>
                 </details>
                 ${historyTimelineHtml}
@@ -392,10 +392,10 @@ Object.assign(ui, {
                 <p class="text-xs text-slate-300 font-sans mb-2">Has validado el ensamble físico en taller. El entregable está pendiente de visado formal por el CEO hacia el profesor de FyQ.</p>
                 <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(hojaUrl) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-mars-pink/15 text-mars-pink-soft border border-mars-pink/60 rounded font-mono"><span>Ver Documento Drive ↗</span></a>
                 <details class="mt-3 bg-black/60 border border-slate-800 p-2.5 rounded text-xs">
-                    <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Compañero ausente o atascado?</summary>
+                    <summary class="min-h-[44px] flex items-center gap-2 cursor-pointer text-amber-300 font-mono font-bold select-none">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''} ¿Compañero ausente o atascado?</summary>
                     <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2 font-sans">
                         <p>• Mientras el CEO visa la Hoja de Taller, puedes avanzar la <strong>Bitácora IA</strong> o tus entregas pendientes.</p>
-                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🚨 Avisar al profesor</button>
+                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">${typeof marsIcon === 'function' ? marsIcon('shield-alert', 'w-4 h-4 shrink-0') : ''} Avisar al profesor</button>
                     </div>
                 </details>
                 ${historyTimelineHtml}
@@ -407,7 +407,7 @@ Object.assign(ui, {
                 ? 'El profesorado de FyQ ha devuelto la Hoja de Taller para subsanar. Revisa el montaje/documento y vuelve a validar cuando esté corregido.'
                 : 'El CEO ha devuelto la Hoja de Taller. Revisa las piezas en taller y vuelve a validar cuando esté subsanado.';
             const retDriveBtn = (currentHoja?.returnDriveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(currentHoja.returnDriveUrl)))
-                ? `<div class="my-2"><a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(currentHoja.returnDriveUrl) : encodeURI(currentHoja.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/60 border border-red-400/60 text-red-200 hover:bg-red-900/60 rounded font-mono font-bold"><span>📄 Ver Correcciones en Google Drive ↗</span></a></div>`
+                ? `<div class="my-2"><a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(currentHoja.returnDriveUrl) : encodeURI(currentHoja.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 text-xs bg-red-950/60 border border-red-400/60 text-red-200 hover:bg-red-900/60 rounded font-mono font-bold">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Ver Correcciones en Google Drive ↗</span></a></div>`
                 : '';
             hojaWorkshopHtml = `
             <div id="ops-hoja-taller-panel" class="terminal-border bg-mars-card p-4 sm:p-6 border-l-4 border-l-mars-magenta mb-6 w-full">
@@ -462,7 +462,7 @@ Object.assign(ui, {
             </summary>
             <div class="p-2 pt-0">
                 <details class="mb-3 px-1 pt-2">
-                    <summary class="min-h-[44px] flex items-center cursor-pointer text-xs font-mono text-mars-cyan hover:text-white select-none">📄 Ver plantilla oficial de Hoja de Taller ▾</summary>
+                    <summary class="min-h-[44px] flex items-center gap-2 cursor-pointer text-xs font-mono text-mars-cyan hover:text-white select-none">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} Ver plantilla oficial de Hoja de Taller ▾</summary>
                     <div class="pt-1">${this.renderDocTemplateBtn('DOC_10_HOJA_TALLER')}</div>
                 </details>
                 ${hojaWorkshopHtml}
@@ -692,7 +692,7 @@ Object.assign(ui, {
             <div class="bg-red-950/40 border border-mars-magenta/70 p-4 rounded mb-6 text-xs space-y-2.5">
                 <div class="flex flex-wrap justify-between items-center gap-2">
                     <span class="text-mars-magenta font-bold uppercase font-mono">❌ Fichas de Prompt IA Devueltas para Subsanar (${rejectedPrompts.length})</span>
-                    ${!state.user?.admin ? `<button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-amber-400 text-black px-3 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">[ 🔄 Registrar Enlace Corregido ]</button>` : ''}
+                    ${!state.user?.admin ? `<button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-amber-400 text-black px-3 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">[ ${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''} Registrar Enlace Corregido ]</button>` : ''}
                 </div>
                 <div class="space-y-2">
                     ${rejectedPrompts.map(p => {
@@ -703,7 +703,7 @@ Object.assign(ui, {
                             <div class="min-w-0">
                                 <span class="text-white font-bold uppercase font-mono">${this.escapeHTML(p.tool || 'IA')} (${this.escapeHTML(fmtAiAuthor(p))})</span>
                                 <p class="text-red-200 font-sans mt-0.5 break-words">Motivo: "${this.escapeHTML(p.rejectReason || 'Requiere subsanación ética o de permisos.')}"</p>
-                                ${safeRejUrl ? `<a href="${safeRejUrl}" target="_blank" rel="noopener noreferrer" class="mt-1.5 inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1 bg-slate-900 border border-cyan-500/40 text-cyan-300 text-xs font-mono rounded hover:bg-cyan-950">📄 Abrir Ficha Devuelta ↗</a>` : ''}
+                                ${safeRejUrl ? `<a href="${safeRejUrl}" target="_blank" rel="noopener noreferrer" class="mt-1.5 inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1 bg-slate-900 border border-cyan-500/40 text-cyan-300 text-xs font-mono rounded hover:bg-cyan-950">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} Abrir Ficha Devuelta ↗</a>` : ''}
                             </div>
                             <div class="flex items-center gap-2 shrink-0">
                                 <span class="text-[11px] text-slate-400 font-mono">${this.escapeHTML(p.date || '')}</span>
@@ -789,9 +789,9 @@ Object.assign(ui, {
                             const defBit = (typeof DELIVERABLES_DEF !== 'undefined' ? DELIVERABLES_DEF : []).find(d => d.key === bitacoraDocKey) || {};
                             const rawBitOpenDate = schedBit.openDate || defBit.defaultOpenDate;
                             const bitOpenLabel = rawBitOpenDate ? new Date(rawBitOpenDate).toLocaleDateString('es-ES') : 'la próxima fase';
-                            return `<button type="button" onclick="ui.notify('🔒 La Bitácora se abre el ${this.escapeJsArg(bitOpenLabel)} según el cronograma oficial.', 'info')" class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2.5 bg-slate-900 border border-slate-700 text-slate-400 hover:text-amber-300 hover:border-amber-400/60 font-bold uppercase text-xs text-center transition-colors">🔒 Bloqueada por cronograma (ver fecha)</button>`;
+                            return `<button type="button" onclick="ui.notify('🔒 La Bitácora se abre el ${this.escapeJsArg(bitOpenLabel)} según el cronograma oficial.', 'info')" class="min-h-[44px] inline-flex items-center justify-center gap-1 flex-1 sm:flex-initial px-4 py-2.5 bg-slate-900 border border-slate-700 text-slate-400 hover:text-amber-300 hover:border-amber-400/60 font-bold uppercase text-xs text-center transition-colors">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Bloqueada por cronograma (ver fecha)</button>`;
                         })()
-                        : `<button type="button" onclick="ui.modalSubmitRoleDeliverable('${bitacoraDocKey}')" class="min-h-[44px] flex-1 sm:flex-initial px-4 py-2.5 ${isBitacoraDueSoon ? 'bg-mars-cyan text-black hover:bg-white shadow-[0_0_10px_rgba(0,255,204,0.3)]' : 'bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black'} font-black uppercase text-xs transition-all text-center">📤 Subir Bitácora</button>`
+                        : `<button type="button" onclick="ui.modalSubmitRoleDeliverable('${bitacoraDocKey}')" class="min-h-[44px] inline-flex items-center justify-center gap-1 flex-1 sm:flex-initial px-4 py-2.5 ${isBitacoraDueSoon ? 'bg-mars-cyan text-black hover:bg-white shadow-[0_0_10px_rgba(0,255,204,0.3)]' : 'bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black'} font-black uppercase text-xs transition-all text-center">${typeof marsIcon === 'function' ? marsIcon('upload', 'w-4 h-4 shrink-0') : ''} Subir Bitácora</button>`
                     ) : `<span class="min-h-[44px] inline-flex items-center px-3 py-2 bg-black/60 border border-slate-800 text-slate-400 text-[11px] font-sans">🔒 Subida exclusiva de Operaciones e IA (o su Auxiliar vinculado)</span>`}
                     <button type="button" onclick="ui.roleDeliverablesPhase='${curPhaseKey}'; ui.roleDeliverablesScope='MY_ROLE'; ui.navigate('role_deliverables', { section: 'deliverables' });" class="min-h-[44px] flex-1 sm:flex-initial px-3.5 py-2.5 bg-black border border-slate-700 text-slate-300 hover:text-white hover:border-mars-cyan font-bold uppercase text-xs transition-all text-center">
                         Mis Entregables ➔
@@ -838,7 +838,7 @@ Object.assign(ui, {
                     <p class="text-xs text-slate-300 font-sans mt-0.5"><strong>1. Fichas diarias:</strong> registra cada uso de IA al momento · <strong>2. Entrega trimestral:</strong> recopila las fichas en la Bitácora de Liderazgo.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" onclick="ui.scrollToAnchor('ailog-bitacora-section')" class="min-h-[44px] bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan px-3.5 py-2.5 text-xs font-bold uppercase rounded transition-colors">📄 Ir a Entrega trimestral (4A/4B)</button>
+                    <button type="button" onclick="ui.scrollToAnchor('ailog-bitacora-section')" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan px-3.5 py-2.5 text-xs font-bold uppercase rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} Ir a Entrega trimestral (4A/4B)</button>
                     ${!state.user?.admin ? `<button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase hover:bg-white transition-all">+ Registrar Ficha de Prompt</button>` : ''}
                 </div>
             </div>
@@ -853,7 +853,7 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-cyan mb-6">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3">
                     <h3 class="font-orbitron text-mars-cyan text-sm sm:text-base uppercase tracking-tighter">1. Fichas Diarias de Uso de IA (Aprobadas)</h3>
-                    ${approvedPrompts.length > 0 ? `<button type="button" onclick="ui.copyApprovedAiIndex()" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">📋 Copiar Índice de Prompts Aprobados</button>` : ''}
+                    ${approvedPrompts.length > 0 ? `<button type="button" onclick="ui.copyApprovedAiIndex()" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4 shrink-0') : ''} Copiar Índice de Prompts Aprobados</button>` : ''}
                 </div>
                 <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-1.5 pb-1 mb-4 border-b border-slate-800">
                     <button type="button" onclick="ui.aiLogDeptFilter='ALL'; ui.render()" class="shrink-0 whitespace-nowrap min-h-[44px] text-xs font-mono px-3 py-1 rounded border transition-colors ${activeDeptFilter === 'ALL' ? 'bg-mars-cyan text-black border-mars-cyan font-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'}">Todos (${approvedPrompts.length})</button>
@@ -879,7 +879,7 @@ Object.assign(ui, {
                                 }
                                 <div class="flex flex-wrap items-center gap-2">
                                     ${(isOps && !state.user?.admin) ? `<button type="button" onclick="ui.modalRejectAIPrompt('${this.escapeJsArg(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-amber-950/60 border border-amber-500/60 text-amber-200 hover:bg-amber-400 hover:text-black font-bold uppercase rounded transition-colors">↩ Devolver</button>` : ''}
-                                    ${(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || String(state.user?.role || '').toUpperCase() === 'LYE') ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeJsArg(co.id || state.user.coId || '')}', '${this.escapeJsArg(String(p.id))}')" class="min-h-[44px] px-3 py-1.5 text-xs bg-red-950/60 border border-mars-magenta/50 text-red-300 hover:bg-mars-magenta hover:text-white font-bold uppercase rounded transition-colors">🚫 Anular</button>` : ''}
+                                    ${(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD') || String(state.user?.role || '').toUpperCase() === 'LYE') ? `<button type="button" onclick="ui.invalidateAIPromptTeacher('${this.escapeJsArg(co.id || state.user.coId || '')}', '${this.escapeJsArg(String(p.id))}')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs bg-red-950/60 border border-mars-magenta/50 text-red-300 hover:bg-mars-magenta hover:text-white font-bold uppercase rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('shield-alert', 'w-4 h-4 shrink-0') : ''} Anular</button>` : ''}
                                 </div>
                             </div>
                         </div>
@@ -956,7 +956,7 @@ Object.assign(ui, {
                             <input type="url" id="taller-return-drive-url" placeholder="https://docs.google.com/document/d/..." onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" required class="flex-1 min-h-[44px] bg-slate-900 border border-cyan-500/60 p-2.5 text-base sm:text-xs text-white outline-none focus:border-cyan-400 font-mono">
                             ${dt.btn || ''}
                         </div>
-                        ${curHojaUrl ? `<button type="button" onclick="const inp=document.getElementById('taller-return-drive-url'); if(inp){inp.value='${this.escapeJsArg(curHojaUrl)}'; if(ui.checkDriveInputLive) ui.checkDriveInputLive(inp);}" class="mt-2 min-h-[44px] px-3 py-1.5 bg-slate-900 border border-cyan-500/50 text-cyan-300 hover:bg-cyan-950 text-xs font-bold uppercase rounded transition-colors">📋 Usar mismo enlace DOC_10</button>` : ''}
+                        ${curHojaUrl ? `<button type="button" onclick="const inp=document.getElementById('taller-return-drive-url'); if(inp){inp.value='${this.escapeJsArg(curHojaUrl)}'; if(ui.checkDriveInputLive) ui.checkDriveInputLive(inp);}" class="mt-2 min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-slate-900 border border-cyan-500/50 text-cyan-300 hover:bg-cyan-950 text-xs font-bold uppercase rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4 shrink-0') : ''} Usar mismo enlace DOC_10</button>` : ''}
                         <div class="mt-2">${dt.checkbox || ''}</div>`;
                     })()}
                     <p class="text-xs text-slate-400 mt-1">El departamento Técnico revisará este enlace para subsanar los defectos físicos indicados.</p>
@@ -1053,7 +1053,7 @@ Object.assign(ui, {
         const actionLabel = 'Registrar en Bitácora IA';
         const isAlreadyInAiLog = (this.current === 'ailog' || (this.current === 'cart' && this.opsSubTab === 'ailog'));
         const actions = `
-            ${!isAlreadyInAiLog ? `<button type="button" onclick="ui.closeModal(); ui.navigate('ailog');" class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan px-3.5 py-2.5 text-xs font-bold uppercase transition-colors">📋 Ver Bitácora IA ➔</button>` : ''}
+            ${!isAlreadyInAiLog ? `<button type="button" onclick="ui.closeModal(); ui.navigate('ailog');" class="min-h-[44px] inline-flex items-center justify-center gap-1 w-full sm:w-auto bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan px-3.5 py-2.5 text-xs font-bold uppercase transition-colors">${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4 shrink-0') : ''} Ver Bitácora IA ➔</button>` : ''}
             <button type="button" id="btn-ai-save-another" onclick="ui.submitReportAI(true)" class="min-h-[44px] w-full sm:w-auto bg-slate-900 border border-mars-cyan text-mars-cyan px-4 py-2.5 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black transition-colors">+ Guardar y Registrar Otro</button>
             <button type="button" id="btn-ai-save-close" onclick="ui.submitReportAI(false)" class="min-h-[44px] w-full sm:w-auto bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase hover:bg-white transition-colors">${actionLabel}</button>`;
         this.showModal("Registrar Ficha de Prompt IA", html, actions);
@@ -1182,7 +1182,7 @@ Object.assign(ui, {
                 </div>
             </div>`;
             const actions = `
-                <button type="button" onclick="ui.confirmInvalidateAIPromptTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(promptId)}', ${phaseCtx ? `'${this.escapeJsArg(phaseCtx)}'` : 'null'})" class="min-h-[44px] px-4 py-2 bg-mars-magenta text-white hover:bg-mars-magenta text-xs font-black uppercase rounded">🚫 Sí, Anular Ficha</button>
+                <button type="button" onclick="ui.confirmInvalidateAIPromptTeacher('${this.escapeJsArg(cid)}', '${this.escapeJsArg(promptId)}', ${phaseCtx ? `'${this.escapeJsArg(phaseCtx)}'` : 'null'})" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-4 py-2 bg-mars-magenta text-white hover:bg-mars-magenta text-xs font-black uppercase rounded">${typeof marsIcon === 'function' ? marsIcon('shield-alert', 'w-4 h-4 shrink-0') : ''} Sí, Anular Ficha</button>
             `;
             return this.showModal('🚫 Anular Ficha de Bitácora IA', body, actions);
         }

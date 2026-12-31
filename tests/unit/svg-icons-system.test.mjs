@@ -422,3 +422,116 @@ test('v2.1.91 Sub-bloque A: globe/truck, renderClassRadarBar SVG, Coevaluación 
     assert.ok(uiCore.includes("if (key === 'OPERACIONES_IA') return 'OPERACIONES E IA';"), 'HUD debe mostrar OPERACIONES E IA');
     assert.equal(uiCore.includes("cardBadge.textContent = '🃏'"), false, 'miniLogo no debe usar emoji 🃏');
 });
+
+test('v2.1.92 Sub-bloque A: 5 nuevos iconos SVG (81 totales) y migración de ui-core y ui-empresa-core', () => {
+    const ctx = createMarsketContext();
+    const keys = Object.keys(ctx.MARSKET_ICONS);
+    assert.ok(keys.length >= 81, `Se esperan al menos 81 iconos, hay ${keys.length}`);
+    for (const k of ['video', 'unlock', 'calendar', 'download', 'target']) {
+        assert.ok(Object.prototype.hasOwnProperty.call(ctx.MARSKET_ICONS, k), `Falta icono ${k}`);
+        const svg = ctx.marsIcon(k, 'w-4 h-4');
+        assert.ok(svg.startsWith('<svg ') && svg.endsWith('</svg>'), `Icono ${k} debe ser SVG válido`);
+    }
+
+    const uiCore = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-core.js'), 'utf8');
+    const empCore = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-core.js'), 'utf8');
+    ctx.state.data = { config: { deliverableSchedule: { preliminaryReport: { guideDocUrl: 'https://docs.google.com/document/d/1abc123456789/edit' } } } };
+    const tplHtml = ctx.ui.renderDocTemplateBtn('preliminaryReport');
+    assert.ok(tplHtml.includes(ctx.MARSKET_ICONS['file-text']), 'renderDocTemplateBtn debe usar SVG file-text');
+    assert.ok(tplHtml.includes(ctx.MARSKET_ICONS['clipboard-list']), 'renderDocTemplateBtn debe usar SVG clipboard-list');
+    assert.equal(tplHtml.includes('📄'), false, 'renderDocTemplateBtn no debe usar emoji 📄');
+    assert.equal(tplHtml.includes('📋'), false, 'renderDocTemplateBtn no debe usar emoji 📋');
+    for (const forbidden of ['📅 Calendario de Entregas', '💡 Cómo recuperar saldo']) {
+        assert.equal(uiCore.includes(forbidden), false, `ui-core.js no debe contener "${forbidden}"`);
+    }
+    for (const forbidden of ['⚔️ Duelos Generales', '🏆 Clasificación Liga Aeroespacial', '💶 Dividendos de Clasificación', '🧹 Borrar Todos los Avisos']) {
+        assert.equal(empCore.includes(forbidden), false, `ui-empresa-core.js no debe contener "${forbidden}"`);
+    }
+});
+
+test('v2.1.92 Sub-bloque B: icono scissors (82 totales) y migración de ui-empresa-tech, ui-empresa-market y ui-empresa-ops', () => {
+    const ctx = createMarsketContext();
+    const keys = Object.keys(ctx.MARSKET_ICONS);
+    assert.ok(keys.length >= 82, `Se esperan al menos 82 iconos, hay ${keys.length}`);
+    assert.ok(Object.prototype.hasOwnProperty.call(ctx.MARSKET_ICONS, 'scissors'), 'Falta icono scissors');
+    const scSvg = ctx.marsIcon('scissors', 'w-4 h-4');
+    assert.ok(scSvg.startsWith('<svg ') && scSvg.endsWith('</svg>'), 'Icono scissors debe ser SVG válido');
+
+    const techJs = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-tech.js'), 'utf8');
+    const mktJs = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-market.js'), 'utf8');
+    const opsJs = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-ops.js'), 'utf8');
+
+    for (const forbidden of ['🎥 Ver Vídeo E', '📹 + Vídeo E', '✏️ Editar', '✂️ Separar unidades', '🤝 Vender sobra', '🚀 Enviar a Operaciones', '💾 Guardar Enlace de Vídeo']) {
+        assert.equal(techJs.includes(forbidden), false, `ui-empresa-tech.js no debe contener "${forbidden}"`);
+    }
+    for (const forbidden of ['📤 Enviar a Finanzas', '🚀 Catálogo', '📡 Especiales I+D', '🧪 Piezas Especiales de 2.ª mano', '🛒 Añadir al Carrito', '🤝 Pedir lote directo']) {
+        assert.equal(mktJs.includes(forbidden), false, `ui-empresa-market.js no debe contener "${forbidden}"`);
+    }
+    for (const forbidden of ['📋 Copiar Lista de Recados', '🏠 Todo de casa / reciclado', '📤 Subir Bitácora', '📋 Copiar Índice de Prompts Aprobados', '🚫 Anular</button>']) {
+        assert.equal(opsJs.includes(forbidden), false, `ui-empresa-ops.js no debe contener "${forbidden}"`);
+    }
+});
+
+test('v2.1.92 Sub-bloque C: migración SVG de ui-empresa-finance, ui-empresa-gov-brand y ui-stock-market', () => {
+    const finJs = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-finance.js'), 'utf8');
+    const govJs = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-gov-brand.js'), 'utf8');
+    const stkJs = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-stock-market.js'), 'utf8');
+
+    for (const forbidden of ['💰 Ir a Finanzas', '🛒 Reabrir en Carrito', '📤 Enviar pedido a Finanzas', '🏷️ Nuestros anuncios en 2.ª mano', '📊 Copiar para Sheets', '⚙️ Revisar Partidas</button>']) {
+        assert.equal(finJs.includes(forbidden), false, `ui-empresa-finance.js no debe contener "${forbidden}"`);
+    }
+    for (const forbidden of ['⚖️ Trámites y Asamblea', '🗳️ Votaciones del equipo', '📓 Actas de reuniones', '🚀 Permiso de Vuelo (AESA)', '🔒 Buzón confidencial al profesorado', '🚦 Coevaluación de equipo', '📤 Enviar propuesta al CEO']) {
+        assert.equal(govJs.includes(forbidden), false, `ui-empresa-gov-brand.js no debe contener "${forbidden}"`);
+    }
+    for (const forbidden of ['📈 Bolsa Escolar', '🚀 3 reglas en 20 segundos', '💼 Acciones en tu cartera', '📜 Historial reciente', '👩‍🏫 Claustro', '🏆 Top 10', '💾 Guardar parámetros']) {
+        assert.equal(stkJs.includes(forbidden), false, `ui-stock-market.js no debe contener "${forbidden}"`);
+    }
+});
+
+test('v2.1.92 Sub-bloque D: migración SVG de ui-docente-core, ui-docente-eval y ui-docente-contest', () => {
+    const docCore = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-docente-core.js'), 'utf8');
+    const docEval = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-docente-eval.js'), 'utf8');
+    const docContest = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-docente-contest.js'), 'utf8');
+
+    for (const forbidden of ['📝 Evaluar</button>', '🔎 Evidencias / IA', '📰 Publicaciones de Prensa y Lengua', '⚠ Ejecutar Restauración', '📄 AESA PDF']) {
+        assert.equal(docCore.includes(forbidden), false, `ui-docente-core.js no debe contener "${forbidden}"`);
+    }
+    for (const forbidden of ['📊 Exportar Acta CSV', '👉 Corregir siguiente', '📸 Foto</button>', '💾 Guardar nota de esta empresa', '🎯 Visor</button>', '💾 Altura</button>', '🚫 Anular</button>', '🛠️ Herramientas ▾', '🚦 Coevaluación de Equipo · Mapa de Calor']) {
+        assert.equal(docEval.includes(forbidden), false, `ui-docente-eval.js no debe contener "${forbidden}"`);
+    }
+    for (const forbidden of ['🖥️ Pantalla Completa', '🏆 Revelar 1º Gold', '🎖️ Revelar 5 Roles', '🖨️ Abrir Diplomas para Imprimir', '🎟️ Plazas Extra · Wildcards', '🛡️ Seguro de 2.º Lanzamiento']) {
+        assert.equal(docContest.includes(forbidden), false, `ui-docente-contest.js no debe contener "${forbidden}"`);
+    }
+});
+
+test('v2.1.92 Sub-bloque E: migración SVG de ui-docente-management', () => {
+    const mgmt = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-docente-management.js'), 'utf8');
+
+    for (const forbidden of [
+        '🔓 Abrir Fase\n',
+        '🔒 Bloquear Fase\n',
+        '🎛️ Fase Oficial Activa del Simulador',
+        '📅 Cronograma Oficial de Fases (I – V)',
+        '📄 Chuletas Alumnos (5 A4)',
+        '💾 Guardar Cronograma',
+        '🏆 Clasificación General — Liga Aeroespacial',
+        '⚔️ Duelos Generales de Fase III',
+        '🏁 Cerrar y Liquidar Ventana</button>',
+        '⏳ Cronograma Maestro: Entregables Curriculares y Candados',
+        '🔐 Verificador Automático de Permisos Google Drive',
+        '💡 Buzón de Consultas, Bugs y Sugerencias',
+        '🗑️ Purgar Resueltos / Antiguos',
+        '🛠️ Solicitudes de Material Externo / I+D',
+        '⚖️ Registro Central de Sanciones',
+        '📢 Comunicado de Novedades de Fase',
+        '👥 Perfiles Invitados Externos (PROF-XXXX)',
+        '➕ Crear invitado PROF'
+    ]) {
+        assert.equal(mgmt.includes(forbidden), false, `ui-docente-management.js no debe contener "${forbidden}"`);
+    }
+    // Preservar aserciones existentes y popups print sin tailwind.css
+    assert.equal(mgmt.includes('🔐 Verificador Drive'), true, 'Debe preservar pestaña Verificador Drive');
+    assert.equal(mgmt.includes('<span>📄 Plantilla y Rúbrica</span>'), true, 'Debe preservar summary Plantilla y Rúbrica');
+    assert.equal(mgmt.includes('🎯 Elegir Desafíos'), true, 'Debe preservar botón Elegir Desafíos');
+    assert.equal(mgmt.includes('🌐 Todas'), true, 'Debe preservar filtro Todas en Duelos');
+});

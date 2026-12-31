@@ -270,7 +270,7 @@ test('Aislamiento de docentes de asignatura (FYQ): sin sidebar de Coordinación 
     ui.evalSelectedCriterion = 'c_ws';
     const htmlFocusedCards = ui.renderAdminEval();
     assert.ok(htmlFocusedCards.includes('id="eval-deliverable-select"'), 'Debe conservar desplegable de entregable');
-    assert.ok(htmlFocusedCards.includes('🎯 Visor'), 'Las tarjetas deben ofrecer botón directo al Visor');
+    assert.ok(htmlFocusedCards.includes('Visor') && htmlFocusedCards.includes('<svg '), 'Las tarjetas deben ofrecer botón directo al Visor');
     assert.ok(htmlFocusedCards.includes('🟢 Nota: 8.8'), 'CO_A1 debe mostrar su nota de taller 8.8');
     assert.ok(htmlFocusedCards.includes('🟡 Entregado sin nota'), 'CO_A2 debe mostrar entregado sin nota en taller');
 

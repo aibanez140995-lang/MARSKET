@@ -254,8 +254,8 @@ Object.assign(ui, {
                         ${hasPendingName
                             ? `<button type="button" disabled class="min-h-[44px] w-full bg-slate-900 border border-amber-500/40 text-amber-300 font-black uppercase text-xs px-4 py-2.5 text-center cursor-not-allowed">⏳ Cambio de nombre en revisión</button>`
                             : ((this.isCompanyBankrupt && this.isCompanyBankrupt(co))
-                                ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] w-full bg-slate-800 border border-mars-magenta/60 text-red-300 font-black uppercase text-xs px-4 py-2.5 text-center cursor-not-allowed">🔒 Bloqueado: Saldo ≤ 0 €v</button>`
-                                : `<button type="button" onclick="ui.modalStatutoryNameChange()" class="min-h-[44px] w-full bg-amber-400 text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all text-center shadow-[0_0_10px_rgba(255,204,0,0.3)]">🏛️ ${isNameResub ? 'Volver a solicitar (-10 €v)' : 'Solicitar cambio (-50 €v)'}</button>`)}
+                                ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] inline-flex items-center justify-center gap-1 w-full bg-slate-800 border border-mars-magenta/60 text-red-300 font-black uppercase text-xs px-4 py-2.5 text-center cursor-not-allowed">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Bloqueado: Saldo ≤ 0 €v</button>`
+                                : `<button type="button" onclick="ui.modalStatutoryNameChange()" class="min-h-[44px] inline-flex items-center justify-center gap-1 w-full bg-amber-400 text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all text-center shadow-[0_0_10px_rgba(255,204,0,0.3)]">${typeof marsIcon === 'function' ? marsIcon('building', 'w-4 h-4 shrink-0') : ''} ${isNameResub ? 'Volver a solicitar (-10 €v)' : 'Solicitar cambio (-50 €v)'}</button>`)}
                     </div>
                 </div>
                 ${hasPendingName ? `
@@ -267,7 +267,7 @@ Object.assign(ui, {
                         <div class="flex flex-col sm:flex-row gap-2">
                             ${(() => {
                                 const safeNameUrl = co.nameChangeRequest.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(co.nameChangeRequest.driveUrl) : encodeURI(co.nameChangeRequest.driveUrl).replace(/"/g, '&quot;')) : '';
-                                return safeNameUrl ? `<a href="${safeNameUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors"><span>📄 Ver Solicitud en Docs ↗</span></a>` : '';
+                                return safeNameUrl ? `<a href="${safeNameUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Ver Solicitud en Docs ↗</span></a>` : '';
                             })()}
                             <button type="button" onclick="ui.cancelNameChangeRequest()" class="min-h-[44px] px-3 py-1.5 text-xs bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase rounded transition-colors">↩ Retirar Solicitud</button>
                         </div>
@@ -281,7 +281,7 @@ Object.assign(ui, {
                             <p class="text-[11px] text-amber-300 font-sans mt-1">El coste abonado no es reembolsable tras denegación. Puedes presentar una nueva solicitud abonando <strong>10 €v</strong>.</p>
                         </div>
                         <div class="flex flex-wrap gap-2">
-                            ${(() => { const safeRetNameUrl = (co.nameChangeRequest.returnDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(co.nameChangeRequest.returnDriveUrl)) ? this.sanitizeDriveUrl(co.nameChangeRequest.returnDriveUrl) : ''; return safeRetNameUrl ? `<a href="${safeRetNameUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors"><span>📄 Ver respuesta ↗</span></a>` : ''; })()}
+                            ${(() => { const safeRetNameUrl = (co.nameChangeRequest.returnDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(co.nameChangeRequest.returnDriveUrl)) ? this.sanitizeDriveUrl(co.nameChangeRequest.returnDriveUrl) : ''; return safeRetNameUrl ? `<a href="${safeRetNameUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/60 transition-colors">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Ver respuesta ↗</span></a>` : ''; })()}
                             <button type="button" onclick="ui.dismissNameChangeRejection()" class="min-h-[44px] px-3 py-1.5 text-xs bg-slate-900 border border-red-400/50 text-red-200 hover:bg-red-800 font-bold uppercase rounded">Entendido / Archivar</button>
                         </div>
                     </div>
@@ -329,7 +329,7 @@ Object.assign(ui, {
                 <h4 class="text-white font-orbitron font-bold text-sm uppercase mb-1">Propuesta de Identidad (Eslogan / Logo) recibida de Marketing</h4>
                 <p class="text-xs text-slate-300 mb-2">Enfoque: <strong class="text-mars-cyan">${this.escapeHTML(co.brandApproval.concept || 'General')}</strong></p>
                 <div class="mb-3">
-                    ${(() => { const safeBrandUrl = this.sanitizeDriveUrl(co.brandApproval.driveUrl); return safeBrandUrl ? `<a href="${safeBrandUrl}" data-doc-url="${this.escapeAttr(co.brandApproval.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono font-bold"><span>📄 Abrir Expediente Slogan en Google Drive ↗</span></a>` : ''; })()}
+                    ${(() => { const safeBrandUrl = this.sanitizeDriveUrl(co.brandApproval.driveUrl); return safeBrandUrl ? `<a href="${safeBrandUrl}" data-doc-url="${this.escapeAttr(co.brandApproval.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono font-bold">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Abrir Expediente Slogan en Google Drive ↗</span></a>` : ''; })()}
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <button type="button" onclick="ui.endorseBrandProposal('${this.escapeJsArg(state.user.coId)}')" class="min-h-[44px] bg-mars-green text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all">✅ Avalar y elevar a Coordinación</button>
@@ -448,7 +448,7 @@ Object.assign(ui, {
                         <span class="px-2 py-0.5 text-[10px] font-mono uppercase bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-bold">Normas y sanciones</span>
                         <span class="text-xs text-slate-400 font-mono">[ACTIVAS: ${activeSanctions.length}]</span>
                     </div>
-                    <h3 class="font-orbitron text-mars-magenta text-sm sm:text-base uppercase tracking-tighter mt-1">⚖️ Sanciones registradas</h3>
+                    <h3 class="font-orbitron text-mars-magenta text-sm sm:text-base uppercase tracking-tighter mt-1 flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('scale', 'w-4 h-4 shrink-0') : ''}<span>Sanciones registradas</span></h3>
                 </div>
                 ${hasSanctions ? `
                     <span class="text-xs font-mono text-red-400 bg-red-950/60 border border-red-500/50 px-2.5 py-1">Total Multas: -${totalSanctionsAmount.toFixed(2)} €v</span>
@@ -473,7 +473,7 @@ Object.assign(ui, {
                                     <span class="text-xs text-slate-300 block break-words">${this.escapeHTML(r.action || r.decision || r.desc || '')}</span>
                                     <span class="text-[10px] text-slate-400 font-mono block mt-0.5">${this.escapeHTML(r.date || '')}</span>
                                 </div>
-                                ${(() => { const safeResUrl = this.sanitizeDriveUrl(r.driveUrl); return safeResUrl ? `<a href="${safeResUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50 shrink-0"><span>📄 Abrir en Google Drive ↗</span></a>` : ''; })()}
+                                ${(() => { const safeResUrl = this.sanitizeDriveUrl(r.driveUrl); return safeResUrl ? `<a href="${safeResUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50 shrink-0">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Abrir en Google Drive ↗</span></a>` : ''; })()}
                             </div>
                         `).join('')}
                     </div>
@@ -543,7 +543,7 @@ Object.assign(ui, {
                         <span class="text-[10px] font-mono text-slate-400">${this.escapeHTML(updDateStr)}</span>
                     </div>
                     <details class="text-[11px] text-slate-300 font-sans">
-                        <summary class="min-h-[44px] flex items-center cursor-pointer select-none text-slate-400 hover:text-white font-mono">👁️ Ver detalle ▾</summary>
+                        <summary class="min-h-[44px] flex items-center gap-2 cursor-pointer select-none text-slate-400 hover:text-white font-mono">${typeof marsIcon === 'function' ? marsIcon('eye', 'w-4 h-4 shrink-0') : ''} Ver detalle ▾</summary>
                         <div class="pt-1 text-slate-300 space-y-0.5">
                             <div>Puesto consultado: <strong class="text-white">${this.escapeHTML(deptDisp)}</strong></div>
                             ${rec.date ? `<div class="text-[10px] text-slate-400 font-mono">Enviado: ${this.escapeHTML(rec.date)}</div>` : ''}
@@ -553,9 +553,9 @@ Object.assign(ui, {
             }).join('');
         const hrConfidentialCardHtml = `
             <div class="terminal-border bg-mars-card p-4 border-l-4 border-l-mars-magenta space-y-2.5">
-                <h3 class="text-sm font-orbitron font-bold text-white uppercase">🔒 Buzón confidencial al profesorado</h3>
+                <h3 class="text-sm font-orbitron font-bold text-white uppercase flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>Buzón confidencial al profesorado</span></h3>
                 <p class="text-xs text-slate-200 leading-relaxed"><strong>100 % confidencial:</strong> si un compañero falta o no responde, avisa aquí. <strong>Ni el CEO ni tus compañeros lo verán jamás.</strong></p>
-                <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] w-full sm:w-auto px-4 py-2 bg-slate-900 border border-slate-600 text-slate-100 hover:border-mars-cyan text-xs font-bold uppercase rounded transition-colors">🔒 Enviar aviso al profesorado</button>
+                <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] inline-flex items-center justify-center gap-1 w-full sm:w-auto px-4 py-2 bg-slate-900 border border-slate-600 text-slate-100 hover:border-mars-cyan text-xs font-bold uppercase rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Enviar aviso al profesorado</button>
                 <details class="bg-slate-950/70 border border-slate-800 rounded mt-2">
                     <summary class="min-h-[44px] px-3 py-2 cursor-pointer select-none text-xs font-bold text-slate-200 hover:text-white flex items-center justify-between gap-2">
                         <span>📋 Estado de comunicaciones con tutoría</span>
@@ -597,7 +597,7 @@ Object.assign(ui, {
         <div class="space-y-4">
             ${auxResPillHtml}
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 class="font-orbitron text-white text-base sm:text-lg font-black uppercase tracking-tight">⚖️ Trámites y Asamblea</h2>
+                <h2 class="font-orbitron text-white text-base sm:text-lg font-black uppercase tracking-tight flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('scale', 'w-5 h-5 shrink-0') : ''}<span>Trámites y Asamblea</span></h2>
                 ${headerActions}
             </div>
             <div class="flex flex-nowrap overflow-x-auto sm:overflow-visible gap-1.5 pb-1 sm:pb-0" role="tablist" aria-label="Secciones de Trámites y Asamblea">
@@ -610,7 +610,7 @@ Object.assign(ui, {
             <div role="tabpanel" aria-hidden="${activeResTab !== 'decisiones'}" class="${activeResTab === 'decisiones' ? 'space-y-4' : 'hidden'}">
                 <div id="resolutions-motions-panel" class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan">
                     <div class="flex flex-wrap justify-between items-center mb-4 gap-2 border-b border-mars-border pb-2.5">
-                        <h3 class="font-orbitron text-mars-cyan text-sm sm:text-base uppercase tracking-tighter">🗳️ Votaciones del equipo</h3>
+                        <h3 class="font-orbitron text-mars-cyan text-sm sm:text-base uppercase tracking-tighter flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('vote', 'w-4 h-4 shrink-0') : ''}<span>Votaciones del equipo</span></h3>
                         <span class="text-xs text-slate-300 font-mono">${openPendingVoteCount > 0 ? `${openPendingVoteCount} por votar` : 'Al día'}</span>
                     </div>
                     <div class="space-y-4">
@@ -650,10 +650,10 @@ Object.assign(ui, {
                                     actions += `<p class="text-[11px] text-amber-300 font-sans mt-2">⏳ ${total >= totalRoles ? 'Todos han votado · Turno del CEO para cerrar la votación.' : 'Esperando al resto de socios y al cierre del CEO.'}</p>`;
                                 }
                                 actions += `<details class="mt-2 bg-black/50 border border-slate-800 p-2 rounded text-xs">
-                                    <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Compañero ausente o votación atascada?</summary>
+                                    <summary class="min-h-[44px] flex items-center gap-2 cursor-pointer text-amber-300 font-mono font-bold select-none">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''} ¿Compañero ausente o votación atascada?</summary>
                                     <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2 font-sans">
                                         <p>• Si alguien falta hoy y bloquea la votación, avisa confidencialmente al profesorado.</p>
-                                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🚨 Avisar al profesor</button>
+                                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">${typeof marsIcon === 'function' ? marsIcon('shield-alert', 'w-4 h-4 shrink-0') : ''} Avisar al profesor</button>
                                     </div>
                                 </details>`;
                             } else {
@@ -725,7 +725,7 @@ Object.assign(ui, {
                 <div id="resolutions-minutes-panel" class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan">
                     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3 border-b border-mars-border pb-3">
                         <div class="min-w-0 flex-1">
-                            <h3 class="font-orbitron text-mars-cyan text-sm sm:text-base uppercase tracking-tighter">📓 Actas de reuniones</h3>
+                            <h3 class="font-orbitron text-mars-cyan text-sm sm:text-base uppercase tracking-tighter flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Actas de reuniones</span></h3>
                             <p class="text-xs text-slate-300 mt-0.5">${(co.meetingMinutes || []).length} guardadas · acuerdos de equipo (DOC_16).</p>
                         </div>
                         <button type="button" onclick="ui.modalRegisterMeetingMinute()" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all whitespace-nowrap rounded-sm">+ Guardar nueva acta</button>
@@ -734,7 +734,7 @@ Object.assign(ui, {
                 </div>` : `
                 <details id="resolutions-minutes-panel" class="terminal-border bg-mars-card border-t-4 border-t-mars-cyan">
                     <summary class="min-h-[44px] px-4 py-3 flex items-center justify-between gap-2 cursor-pointer select-none">
-                        <span class="font-orbitron text-mars-cyan text-xs sm:text-sm font-bold uppercase">📓 Actas de reuniones (${(co.meetingMinutes || []).length})</span>
+                        <span class="font-orbitron text-mars-cyan text-xs sm:text-sm font-bold uppercase flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Actas de reuniones (${(co.meetingMinutes || []).length})</span></span>
                         <span class="text-mars-cyan shrink-0">▾</span>
                     </summary>
                     <div class="px-4 pb-4 pt-2 border-t border-slate-800">${minutesBodyHtml}</div>
@@ -822,7 +822,7 @@ Object.assign(ui, {
                     const cardBody = `
                     <div ${isCollapsedPhaseIAesa ? '' : 'id="aesa-license-tramite-panel" '}class="terminal-border bg-mars-card p-5 border-t-4 ${aesaSt === 'APROBADA' ? 'border-t-mars-green' : (aesaSt === 'DENEGADA' ? 'border-t-red-500' : 'border-t-mars-cyan')}">
                         <div class="flex flex-wrap justify-between items-center gap-2 border-b border-mars-border pb-2.5 mb-3">
-                            <h3 class="font-orbitron font-bold text-white text-sm sm:text-base uppercase tracking-wide">🚀 Permiso de Vuelo (AESA)</h3>
+                            <h3 class="font-orbitron font-bold text-white text-sm sm:text-base uppercase tracking-wide flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('rocket', 'w-4 h-4 shrink-0') : ''}<span>Permiso de Vuelo (AESA)</span></h3>
                             ${aesaBadge}
                         </div>
                         ${this.renderWorkflowTracker ? this.renderWorkflowTracker(['Preliminar I+D', '1ª Compra + Visado', 'Permiso AESA', 'Coordinación'], aesaTrackerIdx) : ''}
@@ -841,15 +841,15 @@ Object.assign(ui, {
                             ` : ''; })()}
                             ${(isCeoRes && isAesaUnlocked && (aesaSt === 'SIN_SOLICITAR' || aesaSt === 'DENEGADA')) ? `
                                 ${(feeToPay > 0 && this.isCompanyBankrupt && this.isCompanyBankrupt(co))
-                                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] flex-1 bg-slate-900 border border-mars-magenta/60 text-red-300 font-black uppercase text-xs px-4 py-2 cursor-not-allowed">🔒 Bloqueado (Saldo ≤ 0 €v)</button>`
-                                    : `<button type="button" onclick="ui.modalLaunchLicense()" class="min-h-[44px] flex-1 ${aesaSt === 'DENEGADA' ? 'bg-red-600 text-white hover:bg-white hover:text-red-700' : 'bg-mars-yellow text-black hover:bg-white'} font-black uppercase text-xs px-4 py-2 transition-all rounded-sm">${isResub ? `🔄 Subsanar AESA (${feeToPay} €v)` : `🚀 Tramitar AESA (${feeToPay} €v)`}</button>`
+                                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] inline-flex items-center justify-center gap-1 flex-1 bg-slate-900 border border-mars-magenta/60 text-red-300 font-black uppercase text-xs px-4 py-2 cursor-not-allowed">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Bloqueado (Saldo ≤ 0 €v)</button>`
+                                    : `<button type="button" onclick="ui.modalLaunchLicense()" class="min-h-[44px] inline-flex items-center justify-center gap-1 flex-1 ${aesaSt === 'DENEGADA' ? 'bg-red-600 text-white hover:bg-white hover:text-red-700' : 'bg-mars-yellow text-black hover:bg-white'} font-black uppercase text-xs px-4 py-2 transition-all rounded-sm">${isResub ? `${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''} Subsanar AESA (${feeToPay} €v)` : `${typeof marsIcon === 'function' ? marsIcon('rocket', 'w-4 h-4 shrink-0') : ''} Tramitar AESA (${feeToPay} €v)`}</button>`
                                 }
                             ` : ''}
                             ${(isTechRes && aesaSt === 'APROBADA') ? `
-                                <button type="button" onclick="ui.navigate('tech')" class="min-h-[44px] flex-1 bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all rounded-sm">🧪 Ir al Banco de Vuelos ➔</button>
+                                <button type="button" onclick="ui.navigate('tech')" class="min-h-[44px] inline-flex items-center justify-center gap-1 flex-1 bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all rounded-sm">${typeof marsIcon === 'function' ? marsIcon('flask', 'w-4 h-4 shrink-0') : ''} Ir al Banco de Vuelos ➔</button>
                             ` : ''}
                             ${(aesaSt === 'APROBADA') ? `
-                                <button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeJsArg(state.user?.coId || '')}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-950/70 border border-emerald-400 text-emerald-200 hover:bg-emerald-400 hover:text-black font-black uppercase text-xs rounded transition-colors">📄 Descargar Licencia PDF</button>
+                                <button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeJsArg(state.user?.coId || '')}')" class="min-h-[44px] inline-flex items-center gap-1 px-3.5 py-2 bg-emerald-950/70 border border-emerald-400 text-emerald-200 hover:bg-emerald-400 hover:text-black font-black uppercase text-xs rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} Descargar Licencia PDF</button>
                             ` : ''}
                         </div>
                     </div>`;
@@ -969,7 +969,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" id="btn-submit-statutory" ${curBalStat < feeStat ? 'disabled' : ''} onclick="ui.executeStatutoryNameChange()" class="min-h-[44px] w-full sm:w-auto ${curBalStat < feeStat ? 'bg-slate-800 text-slate-400 cursor-not-allowed' : 'bg-amber-400 text-black hover:bg-white'} px-6 py-2.5 text-xs font-black uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)]">${curBalStat < feeStat ? `🔒 Saldo insuficiente (< ${feeStat} €v)` : `Solicitar cambio y abonar ${feeStat} €v`}</button>`;
+        const actions = `<button type="button" id="btn-submit-statutory" ${curBalStat < feeStat ? 'disabled' : ''} onclick="ui.executeStatutoryNameChange()" class="min-h-[44px] inline-flex items-center justify-center gap-1 w-full sm:w-auto ${curBalStat < feeStat ? 'bg-slate-800 text-slate-400 cursor-not-allowed' : 'bg-amber-400 text-black hover:bg-white'} px-6 py-2.5 text-xs font-black uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)]">${curBalStat < feeStat ? `${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Saldo insuficiente (< ${feeStat} €v)` : `Solicitar cambio y abonar ${feeStat} €v`}</button>`;
         this.showModal("Cambiar nombre de la empresa", html, actions);
     },
 
@@ -1104,7 +1104,7 @@ Object.assign(ui, {
                 </div>
             </div>
         `;
-        const actions = `<button type="button" id="btn-submit-minute" onclick="ui.submitMeetingMinute()" class="min-h-[44px] w-full sm:w-auto bg-mars-cyan text-black px-6 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">📓 Guardar acta</button>`;
+        const actions = `<button type="button" id="btn-submit-minute" onclick="ui.submitMeetingMinute()" class="min-h-[44px] inline-flex items-center justify-center gap-1 w-full sm:w-auto bg-mars-cyan text-black px-6 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} Guardar acta</button>`;
         this.showModal("Registrar acta de reunión", html, actions);
     },
 
@@ -1675,11 +1675,11 @@ Object.assign(ui, {
                     </div>
                     ${isMktUser 
                         ? (isBankrupt
-                            ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-red-500/40 text-slate-400 px-3.5 py-2 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado (≤ 0 €v)</button>`
+                            ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-slate-800 border border-red-500/40 text-slate-400 px-3.5 py-2 text-xs font-black uppercase cursor-not-allowed">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Bloqueado (≤ 0 €v)</button>`
                             : (hasPendingMktPack
                                 ? `<button type="button" disabled class="min-h-[44px] bg-slate-800 border border-amber-500/40 text-amber-200 px-3.5 py-2 text-xs font-black uppercase cursor-not-allowed">⏳ Esperando a Finanzas</button>`
                                 : (afterFree < 0
-                                    ? `<button type="button" onclick="ui.notify('Necesitas ${Math.ceil(Math.abs(afterFree))} €v libres más para contratar este paquete. Consigue liquidez con contratos, patrocinios o elige un pack más económico.', 'warning')" class="min-h-[44px] bg-slate-800 border border-red-500/40 text-red-200 px-3.5 py-2 text-xs font-bold uppercase hover:border-red-400 transition-colors">🔒 Faltan ${Math.ceil(Math.abs(afterFree))} €v libres</button>`
+                                    ? `<button type="button" onclick="ui.notify('Necesitas ${Math.ceil(Math.abs(afterFree))} €v libres más para contratar este paquete. Consigue liquidez con contratos, patrocinios o elige un pack más económico.', 'warning')" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-slate-800 border border-red-500/40 text-red-200 px-3.5 py-2 text-xs font-bold uppercase hover:border-red-400 transition-colors">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Faltan ${Math.ceil(Math.abs(afterFree))} €v libres</button>`
                                     : `<button type="button" onclick="ui.modalRequestMktPackage('${this.escapeJsArg(pkg.id)}')" class="min-h-[44px] bg-mars-yellow text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">Contratar</button>`)))
                         : `<span class="min-h-[44px] inline-flex items-center justify-center bg-slate-900 text-slate-400 px-3.5 py-2 text-xs font-bold uppercase border border-slate-700 cursor-not-allowed">Solo Marketing</span>`
                     }
@@ -1699,7 +1699,7 @@ Object.assign(ui, {
                     ${(() => { const safeCampUrl1 = (c.driveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(c.driveUrl) && this.sanitizeDriveUrl) ? this.sanitizeDriveUrl(c.driveUrl) : ''; return safeCampUrl1
                         ? `<div class="mb-2"><a href="${safeCampUrl1}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono"><span>Ver propuesta de campaña en Docs ↗</span></a></div>`
                         : ''; })()}
-                    ${(() => { const safeCreatUrl = this.sanitizeDriveUrl(c.url); return safeCreatUrl ? `<a href="${safeCreatUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center text-xs text-mars-yellow hover:underline">🔗 Ver Creatividad</a>` : ''; })()}
+                    ${(() => { const safeCreatUrl = this.sanitizeDriveUrl(c.url); return safeCreatUrl ? `<a href="${safeCreatUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 text-xs text-mars-yellow hover:underline">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} Ver Creatividad</a>` : ''; })()}
                 </div>`;
             }
 
@@ -1752,7 +1752,7 @@ Object.assign(ui, {
                 } else if (actStatus === 'RECHAZADO_CEO' && isMarketing) {
                     actionControls = `
                         <div class="shrink-0">
-                            <button type="button" onclick="ui.modalResubmitMktAction('${this.escapeJsArg(c.id)}', '${this.escapeJsArg(actId)}')" class="min-h-[44px] bg-mars-yellow text-black px-3 py-1.5 text-xs font-black uppercase hover:bg-white transition-all shadow-sm rounded-sm">✏️ Corregir y reenviar</button>
+                            <button type="button" onclick="ui.modalResubmitMktAction('${this.escapeJsArg(c.id)}', '${this.escapeJsArg(actId)}')" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-mars-yellow text-black px-3 py-1.5 text-xs font-black uppercase hover:bg-white transition-all shadow-sm rounded-sm">${typeof marsIcon === 'function' ? marsIcon('file-edit', 'w-4 h-4 shrink-0') : ''} Corregir y reenviar</button>
                         </div>
                     `;
                 }
@@ -1773,14 +1773,14 @@ Object.assign(ui, {
                         ${act.date ? `<span class="text-[11px] text-slate-400 block font-mono">Fecha: ${this.escapeHTML(act.date)}</span>` : ''}
                         ${actStatus === 'RECHAZADO_CEO' ? `
                             <div class="text-[11px] text-mars-magenta font-mono">Motivo devolución CEO: "${this.escapeHTML(actFeedback || 'Revisión requerida por CEO')}"</div>
-                            ${(() => { const safeActRetUrl = this.sanitizeDriveUrl(act.returnDriveUrl); return safeActRetUrl ? `<div class="mt-1"><a href="${safeActRetUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white rounded transition-colors font-mono font-bold mt-1"><span>📄 Ver Correcciones del CEO en Drive ↗</span></a></div>` : ''; })()}
+                            ${(() => { const safeActRetUrl = this.sanitizeDriveUrl(act.returnDriveUrl); return safeActRetUrl ? `<div class="mt-1"><a href="${safeActRetUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 text-xs bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white rounded transition-colors font-mono font-bold mt-1">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Ver Correcciones del CEO en Drive ↗</span></a></div>` : ''; })()}
                         ` : ''}
                         ${(actStatus === 'PENDIENTE_CEO' && !isCEO) ? `
                         <details class="mt-2 bg-black/50 border border-slate-800 p-2 rounded text-xs">
-                            <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿El CEO no ha revisado esta acción?</summary>
+                            <summary class="min-h-[44px] flex items-center gap-2 cursor-pointer text-amber-300 font-mono font-bold select-none">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''} ¿El CEO no ha revisado esta acción?</summary>
                             <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2 font-sans">
                                 <p>• Mientras el CEO revisa la acción, puedes preparar la siguiente en Google Docs o consultar <strong>Órbita.</strong></p>
-                                <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🚨 Avisar al profesor</button>
+                                <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">${typeof marsIcon === 'function' ? marsIcon('shield-alert', 'w-4 h-4 shrink-0') : ''} Avisar al profesor</button>
                             </div>
                         </details>` : ''}
                     </div>
@@ -1815,11 +1815,11 @@ Object.assign(ui, {
                     : ''; })()}
                 ${status === 'PENDIENTE_FINANZAS' ? `
                 <details class="bg-slate-950/80 border border-slate-800 p-2.5 mt-2 rounded text-xs">
-                    <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿Finanzas aún no ha aprobado? Qué adelantar hoy</summary>
+                    <summary class="min-h-[44px] flex items-center gap-2 cursor-pointer text-amber-300 font-mono font-bold select-none">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''} ¿Finanzas aún no ha aprobado? Qué adelantar hoy</summary>
                     <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2">
                         <p>• Prepara en Google Docs el borrador de tu próxima creatividad o revisa tus entregables de Marca y Lengua.</p>
                         ${this.renderDocTemplateBtn ? `<div class="pt-0.5">${this.renderDocTemplateBtn('DOC_12_ACCION_MKT', '📄 Plantilla Oficial de Acción (Adelantar Borrador)')}</div>` : ''}
-                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🔒 Si el bloqueo persiste: Avisar al profesorado (Confidencial) ➔</button>
+                        <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Si el bloqueo persiste: Avisar al profesorado (Confidencial) ➔</button>
                     </div>
                 </details>` : ''}
                 ${(status === 'DENEGADO' || status === 'RECHAZADO') ? `
@@ -1827,10 +1827,10 @@ Object.assign(ui, {
                     <p class="text-red-200 font-sans"><strong class="text-mars-magenta uppercase">Motivo de Finanzas:</strong> "${this.escapeHTML(c.rejectReason || 'Ajustar presupuesto o tipo de pack antes de volver a solicitar.')}"</p>
                     ${(this.getEffectiveRole(co) === 'MARKETING' || state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD')) ? (
                         (this.isCompanyBankrupt && this.isCompanyBankrupt(co))
-                            ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-800 border border-mars-magenta/60 text-red-300 px-3.5 py-2 text-xs font-black uppercase cursor-not-allowed">🔒 Bloqueado: Números Rojos (≤ 0 €v)</button>`
+                            ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-slate-800 border border-mars-magenta/60 text-red-300 px-3.5 py-2 text-xs font-black uppercase cursor-not-allowed">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Bloqueado: Números Rojos (≤ 0 €v)</button>`
                             : (hasPendingMktPack
                                 ? `<button type="button" disabled class="min-h-[44px] bg-slate-800 border border-amber-500/40 text-amber-200 px-3.5 py-2 text-xs font-black uppercase cursor-not-allowed">⏳ Esperando a Finanzas</button>`
-                                : `<button type="button" onclick="ui.modalRequestMktPackage('${this.escapeJsArg(c.packageId || '')}')" class="min-h-[44px] bg-amber-400 text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">🔄 Volver a solicitar pack</button>`)
+                                : `<button type="button" onclick="ui.modalRequestMktPackage('${this.escapeJsArg(c.packageId || '')}')" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-amber-400 text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''} Volver a solicitar pack</button>`)
                     ) : ''}
                 </div>` : ''}
                 ${status === 'ACTIVO' ? `
@@ -1838,7 +1838,7 @@ Object.assign(ui, {
                     <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="text-xs font-bold uppercase text-mars-yellow">Acciones Consumidas: ${usedActions} / ${totalActions}</span>
-                            ${['MK-TRA', 'MK-HYB', 'MK-SUP'].includes(c.packageId) ? `<button type="button" onclick="ui.newsSectionTab='marsket'; ui.navigate('news')" class="min-h-[44px] px-2.5 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">📰 Ver en Órbita. ➔</button>` : ''}
+                            ${['MK-TRA', 'MK-HYB', 'MK-SUP'].includes(c.packageId) ? `<button type="button" onclick="ui.newsSectionTab='marsket'; ui.navigate('news')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('newspaper', 'w-4 h-4 shrink-0') : ''} Ver en Órbita. ➔</button>` : ''}
                         </div>
                         ${remaining > 0 ? ((this.getEffectiveRole(co) === 'MARKETING' || state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD')) ? `<button type="button" onclick="ui.modalConsumeMktAction('${this.escapeJsArg(c.id)}')" class="min-h-[44px] bg-mars-cyan text-black px-3.5 py-2 text-xs font-black uppercase hover:bg-white transition-colors">+ Publicar Acción (${remaining} disp.)</button>` : `<span class="text-xs text-slate-400 font-sans">Solo Dpto. Marketing (o su Auxiliar vinculado) · ${remaining} disp.</span>`) : `<span class="text-xs text-mars-green font-bold uppercase">✓ Cupo Completado</span>`}
                     </div>
@@ -1953,7 +1953,7 @@ Object.assign(ui, {
                             <p class="text-mars-green font-mono font-bold text-lg">${bestEff.toFixed(2)}</p>
                         </div>
                     </div>
-                    ${safeBestVideo ? `<div class="mt-2 pt-2 border-t border-slate-800"><a href="${safeBestVideo}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-cyan-950/70 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded transition-colors">🎥 Ver Vídeo Cálculo E en Drive ↗</a></div>` : ''}
+                    ${safeBestVideo ? `<div class="mt-2 pt-2 border-t border-slate-800"><a href="${safeBestVideo}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-1 px-3 py-2 bg-cyan-950/70 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('video', 'w-4 h-4 shrink-0') : ''} Ver Vídeo Cálculo E en Drive ↗</a></div>` : ''}
                 </div>
             `;
         }
@@ -1991,7 +1991,7 @@ Object.assign(ui, {
                     <span class="text-xs bg-mars-yellow text-black font-black px-2 py-0.5 uppercase block w-fit">Paso 2: Aval del CEO Requerido</span>
                     <p class="text-xs text-white font-sans">Marketing ha presentado esta propuesta. Revisa el documento Drive y decide si avalarla ante Coordinación Docente:</p>
                     <div>
-                        ${(() => { const safeBrandCeoUrl = this.sanitizeDriveUrl(co.brandApproval.driveUrl); return safeBrandCeoUrl ? `<a href="${safeBrandCeoUrl}" data-doc-url="${this.escapeAttr(co.brandApproval.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono font-bold"><span>📄 Abrir Propuesta de Slogan en Google Drive ↗</span></a>` : ''; })()}
+                        ${(() => { const safeBrandCeoUrl = this.sanitizeDriveUrl(co.brandApproval.driveUrl); return safeBrandCeoUrl ? `<a href="${safeBrandCeoUrl}" data-doc-url="${this.escapeAttr(co.brandApproval.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-900/50 transition-colors font-mono font-bold">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Abrir Propuesta de Slogan en Google Drive ↗</span></a>` : ''; })()}
                         ${(() => {
                             const rawPendLogo = String(co.brandApproval?.pendingLogo || '').trim();
                             if (!rawPendLogo || !/^(\/?api\/media\/|https?:\/\/)/i.test(rawPendLogo)) return '';
@@ -2011,12 +2011,12 @@ Object.assign(ui, {
                     <span class="text-mars-yellow font-bold uppercase block">⏳ Paso 2: En revisión del CEO</span>
                     <p class="text-slate-200 font-sans">Tu propuesta de Slogan y Logo está esperando el aval del CEO antes de pasar a Coordinación Docente.</p>
                     <details class="bg-black/60 border border-slate-800 p-2.5 rounded">
-                        <summary class="min-h-[44px] flex items-center cursor-pointer text-amber-300 font-mono font-bold select-none">🤝 ¿El CEO aún no ha revisado? Qué adelantar hoy</summary>
+                        <summary class="min-h-[44px] flex items-center gap-2 cursor-pointer text-amber-300 font-mono font-bold select-none">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''} ¿El CEO aún no ha revisado? Qué adelantar hoy</summary>
                         <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 space-y-2">
                             <p>• Prepara tu plan de campaña en <strong>📢 Campañas</strong> o avanza el entregable <strong>${activeMktDelLabel}</strong>.</p>
                             <div class="flex flex-wrap gap-2">
-                                <button type="button" onclick="ui.navigate('campaigns', { anchorId: 'mkt-campaigns-section' })" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-yellow/60 text-mars-yellow hover:bg-mars-yellow hover:text-black text-xs font-bold uppercase rounded">📢 Ir a Campañas ➔</button>
-                                <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">🔒 Si el bloqueo persiste: Buzón Confidencial ➔</button>
+                                <button type="button" onclick="ui.navigate('campaigns', { anchorId: 'mkt-campaigns-section' })" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-slate-900 border border-mars-yellow/60 text-mars-yellow hover:bg-mars-yellow hover:text-black text-xs font-bold uppercase rounded">${typeof marsIcon === 'function' ? marsIcon('megaphone', 'w-4 h-4 shrink-0') : ''} Ir a Campañas ➔</button>
+                                <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-red-950/70 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Si el bloqueo persiste: Buzón Confidencial ➔</button>
                             </div>
                         </div>
                     </details>
@@ -2036,7 +2036,7 @@ Object.assign(ui, {
                 ${brandTrackerHtml}
                 <span class="${isWithdrawnByMkt ? 'text-amber-300' : 'text-mars-magenta'} font-black uppercase block">${isWithdrawnByMkt ? '✏️ Propuesta retirada por Marketing para editar' : '↩️ Devuelta por el CEO para subsanar'}</span>
                 <p class="text-slate-200 break-words font-sans">Motivo: "${this.escapeHTML(co.brandApproval.feedback || 'Revisar criterios en Google Docs antes de reenviar.')}"</p>
-                ${(() => { const safeBrandRetCeo = (co.brandApproval.returnDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(co.brandApproval.returnDriveUrl)) ? this.sanitizeDriveUrl(co.brandApproval.returnDriveUrl) : ''; return safeBrandRetCeo ? `<a href="${safeBrandRetCeo}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 bg-red-950/60 text-red-200 border border-red-500/50 rounded font-mono text-xs hover:bg-red-900/60"><span>📄 Ver Correcciones del CEO en Drive ↗</span></a>` : ''; })()}
+                ${(() => { const safeBrandRetCeo = (co.brandApproval.returnDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(co.brandApproval.returnDriveUrl)) ? this.sanitizeDriveUrl(co.brandApproval.returnDriveUrl) : ''; return safeBrandRetCeo ? `<a href="${safeBrandRetCeo}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 min-h-[44px] px-3 py-1.5 bg-red-950/60 text-red-200 border border-red-500/50 rounded font-mono text-xs hover:bg-red-900/60">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Ver Correcciones del CEO en Drive ↗</span></a>` : ''; })()}
             </div>`;
         } else if (estadoActual === 'RECHAZADO') {
             unifiedBrandStatusHtml = `
@@ -2044,7 +2044,7 @@ Object.assign(ui, {
                 ${brandTrackerHtml}
                 <span class="text-mars-magenta font-black uppercase block">❌ Propuesta Rechazada por Coordinación</span>
                 <p class="text-slate-200 break-words font-sans">Motivo: "${this.escapeHTML(co.brandApproval.feedback || 'Incumplimiento de criterios oficiales.')}"</p>
-                ${(() => { const safeBrandRetCoord = (co.brandApproval.returnDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(co.brandApproval.returnDriveUrl)) ? this.sanitizeDriveUrl(co.brandApproval.returnDriveUrl) : ''; return safeBrandRetCoord ? `<a href="${safeBrandRetCoord}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 bg-red-950/60 text-red-200 border border-red-500/50 rounded font-mono text-xs hover:bg-red-900/60"><span>📄 Ver Dictamen de Coordinación en Drive ↗</span></a>` : ''; })()}
+                ${(() => { const safeBrandRetCoord = (co.brandApproval.returnDriveUrl && typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(co.brandApproval.returnDriveUrl)) ? this.sanitizeDriveUrl(co.brandApproval.returnDriveUrl) : ''; return safeBrandRetCoord ? `<a href="${safeBrandRetCoord}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 min-h-[44px] px-3 py-1.5 bg-red-950/60 text-red-200 border border-red-500/50 rounded font-mono text-xs hover:bg-red-900/60">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Ver Dictamen de Coordinación en Drive ↗</span></a>` : ''; })()}
             </div>`;
         } else if (!hasAnyBrandSubmission || (!co.slogan && !co.logo && !co.pendingSlogan && !co.brandApproval?.driveUrl)) {
             unifiedBrandStatusHtml = `
@@ -2112,13 +2112,13 @@ Object.assign(ui, {
                         <span class="text-amber-300 font-bold uppercase block">🏆 Objetivo Estratégico & Patrocinios</span>
                         <span class="text-xs text-slate-300 font-sans">Aporta al Premio «Mejor Estrategia de Marketing» en Fase V y consulta patrocinios desde Fase I.</span>
                     </div>
-                    <button type="button" onclick="ui.navigate('contracts', { subTab: 'sponsors', anchorId: 'contracts-sponsor-section' })" class="min-h-[44px] shrink-0 px-3 py-1.5 bg-black border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs uppercase rounded transition-all">🤝 Patrocinios ➔</button>
+                    <button type="button" onclick="ui.navigate('contracts', { subTab: 'sponsors', anchorId: 'contracts-sponsor-section' })" class="min-h-[44px] inline-flex items-center justify-center gap-1 shrink-0 px-3 py-1.5 bg-black border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs uppercase rounded transition-all">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''} Patrocinios ➔</button>
                 </div>
             </div>`;
 
         const brandQuickLinksHtml = (canShowBrandLeagueBtn || canShowBrandCardBtn) ? `
             <div class="flex flex-wrap items-center gap-2">
-                ${canShowBrandLeagueBtn ? `<button type="button" onclick="ui.openStudentLeagueView()" class="min-h-[44px] px-3 py-1.5 bg-emerald-950/70 border border-emerald-400/60 text-emerald-300 hover:bg-emerald-400 hover:text-black font-bold uppercase text-xs rounded transition-colors">🏆 Ver Clasificación</button>` : ''}
+                ${canShowBrandLeagueBtn ? `<button type="button" onclick="ui.openStudentLeagueView()" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-emerald-950/70 border border-emerald-400/60 text-emerald-300 hover:bg-emerald-400 hover:text-black font-bold uppercase text-xs rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-4 h-4 shrink-0') : ''} Ver Clasificación</button>` : ''}
                 ${canShowBrandCardBtn ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id || state.user.coId)}', true)" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs rounded transition-colors">🃏 Ver Mi Carta Oficial</button>` : ''}
             </div>` : '';
 
@@ -2157,7 +2157,7 @@ Object.assign(ui, {
                                     ${co.slogan ? `<p class="text-white font-orbitron font-bold italic text-sm break-words">"${this.escapeHTML(co.slogan)}"</p>` : `<p class="text-slate-300 font-mono text-[11px]">Pendiente de eslogan oficial</p>`}
                                 </div>
                             </div>
-                            <button type="button" onclick="ui.newsSectionTab='quien'; ui.navigate('news')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors shrink-0">📰 Ver en Órbita. ➔</button>
+                            <button type="button" onclick="ui.newsSectionTab='quien'; ui.navigate('news')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors shrink-0">${typeof marsIcon === 'function' ? marsIcon('newspaper', 'w-4 h-4 shrink-0') : ''} Ver en Órbita. ➔</button>
                         </div>`;
                     })()}
 
@@ -2186,9 +2186,9 @@ Object.assign(ui, {
                                 return `
                                 <div class="bg-black/60 border border-amber-500/40 p-3 rounded text-xs text-slate-200 space-y-2 font-sans">
                                     <p>🔒 Propuesta actualmente en trámite (<strong>${this.escapeHTML(estadoBadgeLabel)}</strong>). Para evitar sobrescrituras accidentales, el envío está bloqueado mientras se revisa.</p>
-                                    ${(() => { const safeSentBrandUrl = this.sanitizeDriveUrl(co.brandApproval?.driveUrl); return safeSentBrandUrl ? `<a href="${safeSentBrandUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/40 rounded font-mono"><span>📄 Ver Propuesta Enviada ↗</span></a>` : ''; })()}
+                                    ${(() => { const safeSentBrandUrl = this.sanitizeDriveUrl(co.brandApproval?.driveUrl); return safeSentBrandUrl ? `<a href="${safeSentBrandUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/40 rounded font-mono">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Ver Propuesta Enviada ↗</span></a>` : ''; })()}
                                     ${(estadoActual === 'PENDIENTE_CEO' && isMktBrand) ? `
-                                        <button type="button" onclick="ui.withdrawBrandProposalByMkt()" class="min-h-[44px] w-full bg-slate-900 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black px-4 py-2 text-xs font-bold uppercase transition-all">✏️ Retirar del CEO para editar</button>
+                                        <button type="button" onclick="ui.withdrawBrandProposalByMkt()" class="min-h-[44px] inline-flex items-center justify-center gap-1 w-full bg-slate-900 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black px-4 py-2 text-xs font-bold uppercase transition-all">${typeof marsIcon === 'function' ? marsIcon('file-edit', 'w-4 h-4 shrink-0') : ''} Retirar del CEO para editar</button>
                                     ` : ''}
                                 </div>`;
                             }
@@ -2208,9 +2208,9 @@ Object.assign(ui, {
                             <div class="mb-3 space-y-2">
                                 <span class="text-[11px] text-slate-300 font-sans block">¿Qué quieres modificar o enviar? Elige una opción y pega abajo vuestro Google Doc (con el eslogan y/o el logo dentro):</span>
                                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                    <button type="button" data-change-type="AMBOS" aria-pressed="${activeBrandType === 'AMBOS'}" onclick="ui.selectBrandChangeType('AMBOS')" class="min-h-[44px] px-2.5 py-2 rounded border text-xs font-bold transition-colors ${activeBrandType === 'AMBOS' ? 'bg-mars-cyan/15 border-mars-cyan text-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">🎨 Eslogan y Logo</button>
-                                    <button type="button" data-change-type="SLOGAN" aria-pressed="${activeBrandType === 'SLOGAN'}" onclick="ui.selectBrandChangeType('SLOGAN')" class="min-h-[44px] px-2.5 py-2 rounded border text-xs font-bold transition-colors ${activeBrandType === 'SLOGAN' ? 'bg-mars-cyan/15 border-mars-cyan text-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">✏️ Solo Eslogan</button>
-                                    <button type="button" data-change-type="LOGO" aria-pressed="${activeBrandType === 'LOGO'}" onclick="ui.selectBrandChangeType('LOGO')" class="min-h-[44px] px-2.5 py-2 rounded border text-xs font-bold transition-colors ${activeBrandType === 'LOGO' ? 'bg-mars-cyan/15 border-mars-cyan text-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">🖼️ Solo Logo</button>
+                                    <button type="button" data-change-type="AMBOS" aria-pressed="${activeBrandType === 'AMBOS'}" onclick="ui.selectBrandChangeType('AMBOS')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded border text-xs font-bold transition-colors ${activeBrandType === 'AMBOS' ? 'bg-mars-cyan/15 border-mars-cyan text-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">${typeof marsIcon === 'function' ? marsIcon('palette', 'w-4 h-4 shrink-0') : ''} Eslogan y Logo</button>
+                                    <button type="button" data-change-type="SLOGAN" aria-pressed="${activeBrandType === 'SLOGAN'}" onclick="ui.selectBrandChangeType('SLOGAN')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded border text-xs font-bold transition-colors ${activeBrandType === 'SLOGAN' ? 'bg-mars-cyan/15 border-mars-cyan text-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">${typeof marsIcon === 'function' ? marsIcon('file-edit', 'w-4 h-4 shrink-0') : ''} Solo Eslogan</button>
+                                    <button type="button" data-change-type="LOGO" aria-pressed="${activeBrandType === 'LOGO'}" onclick="ui.selectBrandChangeType('LOGO')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded border text-xs font-bold transition-colors ${activeBrandType === 'LOGO' ? 'bg-mars-cyan/15 border-mars-cyan text-mars-cyan' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">${typeof marsIcon === 'function' ? marsIcon('image', 'w-4 h-4 shrink-0') : ''} Solo Logo</button>
                                 </div>
                                 <div class="text-[11px] font-mono text-mars-yellow">${activeBrandTypeLabel} · Abierto en Fases I–IV</div>
                             </div>
@@ -2235,7 +2235,7 @@ Object.assign(ui, {
                                     </label>`;
                                 })()}
                             </div>
-                            <button type="button" id="btn-submit-brand" onclick="ui.submitBrandProposalToCEO()" class="w-full min-h-[44px] bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">📤 Enviar propuesta al CEO</button>
+                            <button type="button" id="btn-submit-brand" onclick="ui.submitBrandProposalToCEO()" class="w-full min-h-[44px] inline-flex items-center justify-center gap-1 bg-mars-cyan text-black px-4 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">${typeof marsIcon === 'function' ? marsIcon('upload', 'w-4 h-4 shrink-0') : ''} Enviar propuesta al CEO</button>
                             <div id="company-logo-live-warning" class="hidden"></div>
                             <div id="company-logo-live-preview" class="hidden"></div>`;
                         })()}
@@ -2296,7 +2296,7 @@ Object.assign(ui, {
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             ${(this.getEffectiveRole(co) === 'MARKETING' || state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD')) ? (
                                 isBrandBankrupt
-                                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-900 border border-mars-magenta/60 text-red-300 px-4 py-2.5 text-xs font-black uppercase tracking-wider cursor-not-allowed flex items-center justify-center gap-1.5"><span>🔒 Bloqueado (Saldo ≤ 0 €v)</span></button>`
+                                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] bg-slate-900 border border-mars-magenta/60 text-red-300 px-4 py-2.5 text-xs font-black uppercase tracking-wider cursor-not-allowed flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>Bloqueado (Saldo ≤ 0 €v)</span></button>`
                                     : `<button type="button" onclick="ui.modalRequestMktPackage()" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all shadow-[0_0_12px_rgba(255,204,0,0.3)] flex items-center justify-center gap-1.5"><span>+ Contratar Paquete</span></button>`
                             ) : `<span class="min-h-[44px] bg-slate-900/60 border border-slate-800 text-slate-400 px-3 py-2 text-xs font-mono flex items-center justify-center">Solo Dpto. Marketing</span>`}
                             <button type="button" onclick="ui.navigate('campaigns', { anchorId: 'mkt-campaigns-section' })" class="min-h-[44px] bg-slate-900 text-mars-yellow border border-mars-yellow/60 px-4 py-2.5 text-xs font-bold uppercase tracking-wider hover:bg-mars-yellow hover:text-black transition-all flex items-center justify-center gap-1.5">
@@ -2457,7 +2457,7 @@ Object.assign(ui, {
             </div>
         `;
         const cannotAffordInit = selectedPkg ? (freeBalMkt < Number(selectedPkg.price || 0)) : false;
-        const actions = `<button type="button" id="btn-submit-mkt-pack" ${cannotAffordInit ? 'disabled' : ''} onclick="ui.confirmRequestMktPackage()" class="min-h-[44px] ${cannotAffordInit ? 'bg-slate-800 text-slate-400 cursor-not-allowed' : 'bg-mars-yellow text-black hover:bg-white transition-all'} px-5 py-2.5 text-xs font-black uppercase w-full sm:w-auto">${cannotAffordInit ? `🔒 Saldo libre insuficiente (< ${Number(selectedPkg.price || 0).toFixed(0)} €v)` : 'Enviar Solicitud a Finanzas'}</button>`;
+        const actions = `<button type="button" id="btn-submit-mkt-pack" ${cannotAffordInit ? 'disabled' : ''} onclick="ui.confirmRequestMktPackage()" class="min-h-[44px] inline-flex items-center justify-center gap-1 ${cannotAffordInit ? 'bg-slate-800 text-slate-400 cursor-not-allowed' : 'bg-mars-yellow text-black hover:bg-white transition-all'} px-5 py-2.5 text-xs font-black uppercase w-full sm:w-auto">${cannotAffordInit ? `${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Saldo libre insuficiente (< ${Number(selectedPkg.price || 0).toFixed(0)} €v)` : 'Enviar Solicitud a Finanzas'}</button>`;
         this.showModal("Contratar Paquete Publicitario", html, actions);
     },
 
@@ -2865,7 +2865,7 @@ Object.assign(ui, {
         const ceoCorrectionsBtn = safeModalActRetUrl ? `
             <div class="bg-red-950/40 border border-red-500/40 p-2.5 rounded mb-2">
                 <p class="text-[11px] text-red-200 font-bold mb-1">Anotaciones del CEO en Google Drive:</p>
-                <a href="${safeModalActRetUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 text-xs text-mars-cyan hover:underline font-mono"><span>📄 Abrir Correcciones del CEO en Google Drive ↗</span></a>
+                <a href="${safeModalActRetUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 text-xs text-mars-cyan hover:underline font-mono">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Abrir Correcciones del CEO en Google Drive ↗</span></a>
             </div>
         ` : '';
 
@@ -3373,7 +3373,7 @@ Object.assign(ui, {
             return `
             <div id="peer-eval-card" class="terminal-border bg-mars-card/80 p-4 border-l-4 border-l-slate-600">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h3 class="text-sm font-orbitron font-bold text-slate-300 uppercase">🚦 Coevaluación de equipo</h3>
+                    <h3 class="text-sm font-orbitron font-bold text-slate-300 uppercase flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('traffic-light', 'w-4 h-4 shrink-0') : ''}<span>Coevaluación de equipo</span></h3>
                     <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-400">Cerrada</span>
                 </div>
                 <p class="text-xs text-slate-400 font-sans mt-1.5">Coordinación abrirá este cuestionario rápido (25 s · confidencial) al cerrar cada fase.</p>
@@ -3472,7 +3472,7 @@ Object.assign(ui, {
         <div id="peer-eval-card" class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan space-y-4">
             <div class="flex flex-wrap items-start justify-between gap-2 border-b border-mars-border pb-3">
                 <div class="space-y-1">
-                    <h3 class="font-orbitron text-mars-cyan text-sm sm:text-base font-bold uppercase tracking-wide">🚦 Coevaluación de equipo · Fase ${this.escapeHTML(activePhase)}</h3>
+                    <h3 class="font-orbitron text-mars-cyan text-sm sm:text-base font-bold uppercase tracking-wide flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('traffic-light', 'w-4 h-4 shrink-0') : ''}<span>Coevaluación de equipo · Fase ${this.escapeHTML(activePhase)}</span></h3>
                     <p class="text-xs text-slate-200 font-sans">Valora con semáforo a cada puesto y haz tu autoevaluación. <strong>100 % confidencial:</strong> solo el profesorado ve tus respuestas. Sin texto libre.</p>
                 </div>
                 <span class="px-2.5 py-1 rounded text-[11px] font-mono font-bold bg-slate-900 border border-slate-700 text-slate-200 shrink-0">${completedCount}/${expectedRoles.length} puestos</span>

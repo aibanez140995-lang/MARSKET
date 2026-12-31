@@ -92,6 +92,7 @@ function createCoordContext(user = { role: 'COORD_GENERAL', admin: true, isCoord
     };
 
     vm.createContext(context);
+    vm.runInContext(read('js/icons.js'), context);
     vm.runInContext(read('js/config.js'), context);
     vm.runInContext(read('js/gamification.js'), context);
     vm.runInContext(read('js/ui-docente-management.js'), context);

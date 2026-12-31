@@ -271,7 +271,7 @@ test('Bloque 3 (UI Pull-Only Buzón HR): bloque <details> neutro cerrado por def
     assert.match(html, /🔵 Recibido por el claustro/);
     assert.match(html, /🟡 En seguimiento por tutoría/);
     assert.match(html, /🟢 Cerrado por el claustro/);
-    assert.match(html, /👁️ Ver detalle/);
+    assert.match(html, /<svg [^>]*>[\s\S]*?<\/svg>\s*Ver detalle/);
     // Nunca fuerza open en el <details>
     assert.doesNotMatch(html, /<details[^>]*\bopen\b[^>]*>[\s\S]*?Estado de comunicaciones con tutoría/);
 

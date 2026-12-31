@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.91) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.92) ---
 
-const APP_VERSION = "2.1.91";
+const APP_VERSION = "2.1.92";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1989,6 +1989,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.92",
+      date: "2026-12-31",
+      title: "Renovación completa de iconos vectoriales en todas las pantallas de alumnado, Bolsa, profesorado y Coordinación",
+      highlights: [
+        { type: "EMPRESAS Y BOLSA ESCOLAR", text: "Todas las pantallas del alumnado y de la Bolsa Escolar sustituyen sus emojis de botones, pestañas y títulos por iconos vectoriales nítidos y uniformes: Inicio, Taller del Cohete, Banco de Vuelos, Compras, Finanzas, Gobernanza, Marca y accesos rápidos." },
+        { type: "PANEL DOCENTE Y EVALUACIÓN", text: "Las herramientas de corrección, rúbricas, actas, coevaluación y Concurso Final estrenan los mismos iconos vectoriales adaptados a móvil, mejorando la lectura y el tacto tanto en Modo Día como en Modo Noche." },
+        { type: "PANEL DE COORDINACIÓN Y CONTROL", text: "Coordinación completa la renovación visual en Fases y Plazos, Liga, Duelos, Brent, sanciones, catálogo I+D, telemetría y comunicados, incorporando además 6 nuevos iconos (vídeo, desbloqueo, calendario, descarga, objetivo y separación de lotes)." }
+      ]
+    },
     {
       version: "2.1.91",
       date: "2026-12-30",

@@ -94,19 +94,19 @@ Object.assign(ui, {
         </div>
         <div id="market-cart-draft-banner" class="${(canBuy && cartArrMkt.length > 0) ? '' : 'hidden '}mb-2 w-full bg-cyan-950/50 border border-mars-cyan/60 px-3 py-2 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-sans">
             <span id="market-cart-draft-text" class="text-cyan-100 font-semibold">📝 Tienes ${cartArrMkt.length} partida(s) en borrador (${cartTotalEurV.toFixed(2)} €v, sin cobro todavía)</span>
-            <button type="button" onclick="ui.modalCheckout()" class="min-h-[44px] shrink-0 px-3.5 py-1.5 bg-mars-cyan text-black hover:bg-white font-black uppercase text-xs rounded transition-colors whitespace-nowrap">📤 Enviar a Finanzas ➔</button>
+            <button type="button" onclick="ui.modalCheckout()" class="min-h-[44px] inline-flex items-center justify-center gap-1 shrink-0 px-3.5 py-1.5 bg-mars-cyan text-black hover:bg-white font-black uppercase text-xs rounded transition-colors whitespace-nowrap">${typeof marsIcon === 'function' ? marsIcon('upload', 'w-4 h-4 shrink-0') : ''} Enviar a Finanzas ➔</button>
         </div>
         <div id="market-cart-over-budget" class="${(canBuy && cartTotalEurV > 0 && cartTotalEurV > freeBalMkt) ? '' : 'hidden '}mb-2 w-full text-xs font-sans text-amber-200 bg-amber-950/50 border border-amber-500/50 px-3 py-2 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <span id="market-cart-over-budget-text">⚠️ Tu carrito (${cartTotalEurV.toFixed(2)} €v) supera el Saldo Libre Real (${freeBalMkt.toFixed(2)} €v). Ajusta cantidades antes de enviarlo a Finanzas.</span>
             <div class="flex flex-wrap gap-1.5 shrink-0">
-                <button type="button" onclick="ui.navigate('contracts', { subTab: 'contracts' })" class="min-h-[44px] px-3 py-1.5 bg-amber-400 text-black hover:bg-white font-black uppercase text-[11px] rounded">🤝 Contratos</button>
-                <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px] rounded">📡 Ver pedidos</button>
+                <button type="button" onclick="ui.navigate('contracts', { subTab: 'contracts' })" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-amber-400 text-black hover:bg-white font-black uppercase text-[11px] rounded">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''} Contratos</button>
+                <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px] rounded">${typeof marsIcon === 'function' ? marsIcon('radio', 'w-4 h-4 shrink-0') : ''} Ver pedidos</button>
             </div>
         </div>
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex items-center gap-2 flex-wrap" title="Precio ajustado automáticamente según la cotización de la energía">
                 ${brentPillMkt}
-                ${freeBalMkt <= 0 ? `<button type="button" onclick="ui.navigate('contracts', { subTab: 'contracts' })" class="min-h-[44px] px-2.5 py-1 bg-amber-400 text-black font-black uppercase text-[11px] rounded-sm hover:bg-white transition-colors">💡 Conseguir fondos ➔</button>` : ''}
+                ${freeBalMkt <= 0 ? `<button type="button" onclick="ui.navigate('contracts', { subTab: 'contracts' })" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1 bg-amber-400 text-black font-black uppercase text-[11px] rounded-sm hover:bg-white transition-colors">${typeof marsIcon === 'function' ? marsIcon('lightbulb', 'w-4 h-4 shrink-0') : ''} Conseguir fondos ➔</button>` : ''}
             </div>
             ${canBuy ? `
             <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black px-3 py-1.5 font-bold uppercase text-xs rounded-sm transition-all whitespace-nowrap">
@@ -128,8 +128,8 @@ Object.assign(ui, {
         ${(this.marketTab !== 'SPECIAL' || cartArrMkt.length > 0) ? stickyMarketBarHtml : ''}
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6 border-b border-mars-border pb-3">
             <div role="tablist" aria-label="Mercados de suministro" class="grid grid-cols-${co ? 2 : 1} sm:flex sm:flex-wrap gap-1.5 sm:gap-2 w-full sm:w-auto">
-                <button type="button" role="tab" aria-selected="${this.marketTab==='B2C'}" onclick="ui.setMarketTab('B2C')" class="min-h-[44px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center justify-center text-center leading-tight ${this.marketTab==='B2C'?'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'}"><span class="sm:hidden">🚀 Catálogo</span><span class="hidden sm:inline">🚀 Catálogo (Oficial y 2.ª mano)</span></button>
-                ${co ? `<button type="button" role="tab" aria-selected="${this.marketTab==='SPECIAL'}" onclick="ui.setMarketTab('SPECIAL')" class="min-h-[44px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors flex items-center justify-center text-center leading-tight ${this.marketTab==='SPECIAL'?'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]':(returnedSpecialMkt > 0 ? 'bg-amber-950/60 text-amber-300 border border-amber-400' : 'bg-slate-900 text-slate-200 hover:text-white border border-slate-700')}"><span class="sm:hidden">📡 I+D${specialCountMkt > 0 ? ` (${specialCountMkt})` : ''}</span><span class="hidden sm:inline">📡 Especiales I+D${specialCountMkt > 0 ? ` (${specialCountMkt})` : ''}</span></button>` : ''}
+                <button type="button" role="tab" aria-selected="${this.marketTab==='B2C'}" onclick="ui.setMarketTab('B2C')" class="min-h-[44px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors inline-flex items-center justify-center gap-1 text-center leading-tight ${this.marketTab==='B2C'?'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'}"><span class="sm:hidden inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('rocket', 'w-4 h-4 shrink-0') : ''} Catálogo</span><span class="hidden sm:inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('rocket', 'w-4 h-4 shrink-0') : ''} Catálogo (Oficial y 2.ª mano)</span></button>
+                ${co ? `<button type="button" role="tab" aria-selected="${this.marketTab==='SPECIAL'}" onclick="ui.setMarketTab('SPECIAL')" class="min-h-[44px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors inline-flex items-center justify-center gap-1 text-center leading-tight ${this.marketTab==='SPECIAL'?'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]':(returnedSpecialMkt > 0 ? 'bg-amber-950/60 text-amber-300 border border-amber-400' : 'bg-slate-900 text-slate-200 hover:text-white border border-slate-700')}"><span class="sm:hidden inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('radio', 'w-4 h-4 shrink-0') : ''} I+D${specialCountMkt > 0 ? ` (${specialCountMkt})` : ''}</span><span class="hidden sm:inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('radio', 'w-4 h-4 shrink-0') : ''} Especiales I+D${specialCountMkt > 0 ? ` (${specialCountMkt})` : ''}</span></button>` : ''}
             </div>
             ${(canBuy && hasReceivedPiecesMkt) ? `
             <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
@@ -217,7 +217,7 @@ Object.assign(ui, {
 
         const orphanB2BHtml = (orphanB2BOffers.length > 0 && (activeCat === 'ALL' || isB2BFilter)) ? `
         <div class="catalog-group mb-6">
-            <h3 class="font-orbitron text-mars-yellow text-xs sm:text-sm uppercase border-b border-mars-yellow/40 pb-1.5 mb-3 font-bold">🧪 Piezas Especiales de 2.ª mano (${orphanB2BOffers.length})</h3>
+            <h3 class="font-orbitron text-mars-yellow text-xs sm:text-sm uppercase border-b border-mars-yellow/40 pb-1.5 mb-3 font-bold flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('flask', 'w-4 h-4 shrink-0') : ''}<span>Piezas Especiales de 2.ª mano (${orphanB2BOffers.length})</span></h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 ${orphanB2BOffers.map(off => {
                     const offQty = Math.max(1, Number(off.qty) || 1);
@@ -256,17 +256,17 @@ Object.assign(ui, {
                 const minusBtn = `<button type="button" data-catalog-minus-btn="${this.escapeHTML(item.id)}" onclick="ui.removeFromCart('${this.escapeJsArg(item.id)}')" aria-label="Quitar 1 de ${this.escapeAttr(item.name)}" class="${inCartQty > 0 ? '' : 'hidden '}min-h-[44px] min-w-[44px] bg-slate-900 text-slate-200 border border-slate-700 hover:border-mars-cyan hover:text-white font-black py-2 px-2.5 text-xs font-mono transition-all rounded-sm">-1</button>`;
                 let actionBtn = canBuy 
                     ? (isBankrupt
-                        ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[44px] bg-slate-800 text-slate-400 border border-red-500/40 cursor-not-allowed font-black py-2 px-3 text-xs uppercase tracking-wider">🔒 Bloqueado Saldo ≤ 0</button>`
+                        ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[44px] inline-flex items-center justify-center gap-1 bg-slate-800 text-slate-400 border border-red-500/40 cursor-not-allowed font-black py-2 px-3 text-xs uppercase tracking-wider">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Bloqueado Saldo ≤ 0</button>`
                         : (isConsumable
                             ? `<div class="flex gap-1.5 w-full">
                                 ${minusBtn}
-                                <button type="button" onclick="ui.addToCart('${this.escapeJsArg(item.id)}', 1)" class="flex-1 min-h-[44px] bg-mars-cyan text-black hover:bg-white font-black py-2 px-2 text-xs uppercase tracking-wider transition-all rounded-sm">🛒 +1</button>
+                                <button type="button" onclick="ui.addToCart('${this.escapeJsArg(item.id)}', 1)" class="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1 bg-mars-cyan text-black hover:bg-white font-black py-2 px-2 text-xs uppercase tracking-wider transition-all rounded-sm">${typeof marsIcon === 'function' ? marsIcon('shopping-cart', 'w-4 h-4 shrink-0') : ''} +1</button>
                                 <button type="button" onclick="ui.addToCart('${this.escapeJsArg(item.id)}', 5)" aria-label="Añadir 5 de ${this.escapeAttr(item.name)}" class="min-h-[44px] min-w-[44px] bg-slate-900 text-slate-200 border border-slate-700 hover:border-mars-cyan hover:text-white font-black py-2 px-2.5 text-xs font-mono transition-all rounded-sm">+5</button>
                                 <button type="button" onclick="ui.addToCart('${this.escapeJsArg(item.id)}', 10)" aria-label="Añadir 10 de ${this.escapeAttr(item.name)}" class="min-h-[44px] min-w-[44px] bg-slate-900 text-slate-200 border border-slate-700 hover:border-mars-cyan hover:text-white font-black py-2 px-2.5 text-xs font-mono transition-all rounded-sm">+10</button>
                                </div>`
                             : `<div class="flex gap-1.5 w-full">
                                 ${minusBtn}
-                                <button type="button" onclick="ui.addToCart('${this.escapeJsArg(item.id)}')" class="flex-1 min-h-[44px] bg-mars-cyan text-black hover:bg-white font-black py-2 px-3 text-xs uppercase tracking-wider transition-all rounded-sm">🛒 Añadir al Carrito</button>
+                                <button type="button" onclick="ui.addToCart('${this.escapeJsArg(item.id)}')" class="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1 bg-mars-cyan text-black hover:bg-white font-black py-2 px-3 text-xs uppercase tracking-wider transition-all rounded-sm">${typeof marsIcon === 'function' ? marsIcon('shopping-cart', 'w-4 h-4 shrink-0') : ''} Añadir al Carrito</button>
                                </div>`)) 
                     : (isDocente ? `<span class="block text-center text-slate-300 text-xs uppercase font-bold py-2 border border-slate-800 bg-black/40">Modo Supervisión</span>` : '');
 
@@ -348,7 +348,7 @@ Object.assign(ui, {
                 <div class="flex justify-center gap-2 mt-3 flex-wrap">
                     <button type="button" onclick="ui.setCatalogCategory('ALL')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-bold text-xs uppercase">Ver Todas las Categorías</button>
                     ${canBuy ? (isBankrupt
-                        ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-red-500/40 text-slate-400 font-bold text-xs uppercase cursor-not-allowed">🔒 I+D Bloqueado (Saldo ≤ 0 €v)</button>`
+                        ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-4 py-2 bg-slate-800 border border-red-500/40 text-slate-400 font-bold text-xs uppercase cursor-not-allowed">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} I+D Bloqueado (Saldo ≤ 0 €v)</button>`
                         : `<button type="button" onclick="ui.modalSpecialItem()" class="min-h-[44px] px-4 py-2 bg-mars-magenta text-white font-bold text-xs uppercase hover:bg-white hover:text-mars-magenta transition-all shadow-[0_0_10px_rgba(255,0,85,0.3)]">+ Solicitar Material I+D</button>`) : ''}
                 </div>
                </div>`;
@@ -364,7 +364,7 @@ Object.assign(ui, {
                     : 0;
                 const draftCartRo = Array.isArray(co?.cart) ? co.cart.length : 0;
                 const finShortcutBtn = (effRoleRo === 'FINANZAS' && pendingFinTotalRo > 0)
-                    ? `<button type="button" onclick="ui.navigate('finance', { subTab: 'approve', anchorId: 'finance-pending-inbox' })" class="min-h-[44px] shrink-0 px-3.5 py-1.5 bg-mars-yellow text-black hover:bg-white font-black uppercase text-xs rounded transition-colors">⚡ Ir a Finanzas a aprobar (${pendingFinTotalRo}) ➔</button>`
+                    ? `<button type="button" onclick="ui.navigate('finance', { subTab: 'approve', anchorId: 'finance-pending-inbox' })" class="min-h-[44px] inline-flex items-center justify-center gap-1 shrink-0 px-3.5 py-1.5 bg-mars-yellow text-black hover:bg-white font-black uppercase text-xs rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('zap', 'w-4 h-4 shrink-0') : ''} Ir a Finanzas a aprobar (${pendingFinTotalRo}) ➔</button>`
                     : '';
                 const draftNoteRo = draftCartRo > 0
                     ? `<span class="block text-cyan-200 mt-1">🧪 I+D tiene <strong>${draftCartRo} partida(s) en borrador</strong> en el carrito sin enviar todavía.</span>`
@@ -451,15 +451,15 @@ Object.assign(ui, {
             }
             if (effRole === 'FINANZAS') {
                 return isBankrupt
-                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[44px] bg-slate-800 text-slate-400 border border-red-500/40 font-black py-2.5 px-3 text-xs uppercase cursor-not-allowed">🔒 Autorización Bloqueada (Saldo ≤ 0)</button>`
+                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[44px] inline-flex items-center justify-center gap-1 bg-slate-800 text-slate-400 border border-red-500/40 font-black py-2.5 px-3 text-xs uppercase cursor-not-allowed">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Autorización Bloqueada (Saldo ≤ 0)</button>`
                     : `<button type="button" onclick="ui.approveB2BBuyByFinanzas('${this.escapeJsArg(pendingBuyOrder.id)}')" class="w-full min-h-[44px] bg-mars-yellow text-black font-black py-2.5 px-3 text-xs uppercase shadow-[0_0_12px_rgba(255,204,0,0.4)] hover:bg-white transition-all">✓ Autorizar Compra 2.ª mano (${Number(item.price).toFixed(2)} €v)</button>`;
             }
             return `<button type="button" onclick="ui.closeModal(); ui.navigate('orders');" class="w-full min-h-[44px] flex items-center justify-center bg-amber-950/60 border border-amber-500/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs uppercase px-2 text-center rounded transition-colors">⏳ Solicitado a Finanzas ➔</button>`;
         }
         if (canBuy) {
             return isBankrupt
-                ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[44px] bg-slate-800 text-slate-400 border border-red-500/40 font-black py-2.5 px-3 text-xs uppercase tracking-wider cursor-not-allowed">🔒 Compra Bloqueada (Saldo ≤ 0)</button>`
-                : `<button type="button" onclick="ui.modalBuyB2B('${this.escapeJsArg(item.id)}')" class="w-full min-h-[44px] bg-mars-yellow/20 text-mars-yellow border border-mars-yellow hover:bg-mars-yellow hover:text-black font-black py-2.5 px-3 text-xs uppercase tracking-wider transition-all">🤝 Pedir lote directo</button>`;
+                ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[44px] inline-flex items-center justify-center gap-1 bg-slate-800 text-slate-400 border border-red-500/40 font-black py-2.5 px-3 text-xs uppercase tracking-wider cursor-not-allowed">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Compra Bloqueada (Saldo ≤ 0)</button>`
+                : `<button type="button" onclick="ui.modalBuyB2B('${this.escapeJsArg(item.id)}')" class="w-full min-h-[44px] inline-flex items-center justify-center gap-1 bg-mars-yellow/20 text-mars-yellow border border-mars-yellow hover:bg-mars-yellow hover:text-black font-black py-2.5 px-3 text-xs uppercase tracking-wider transition-all">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''} Pedir lote directo</button>`;
         }
         if (effRole === 'FINANZAS') {
             return `<span class="block text-center text-slate-400 text-xs uppercase font-bold border border-slate-800 p-2.5 bg-black/40 min-h-[44px] flex items-center justify-center">I+D (o su Auxiliar) debe solicitar la compra</span>`;
@@ -831,8 +831,8 @@ Object.assign(ui, {
             ? `<div class="p-2.5 bg-red-950/60 border border-mars-magenta text-red-200 text-xs font-sans mb-3 rounded space-y-2">
                 <p>⛔ Tu saldo libre real (descontando pedidos ya aprobados en taller) es de <strong>${freeBal.toFixed(2)} €v</strong>. Necesitas <strong>${offerPriceCheck.toFixed(2)} €v</strong> libres para solicitar esta compra de 2.ª mano.</p>
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick="ui.closeModal(); ui.navigate('contracts', { subTab: 'contracts' });" class="min-h-[44px] px-3 py-1.5 bg-amber-400 text-black hover:bg-white font-black uppercase text-[11px] rounded">🤝 Ir a Contratos</button>
-                    <button type="button" onclick="ui.closeModal(); ui.navigate('orders');" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px] rounded">📡 Ver pedidos retenidos</button>
+                    <button type="button" onclick="ui.closeModal(); ui.navigate('contracts', { subTab: 'contracts' });" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-amber-400 text-black hover:bg-white font-black uppercase text-[11px] rounded">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''} Ir a Contratos</button>
+                    <button type="button" onclick="ui.closeModal(); ui.navigate('orders');" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px] rounded">${typeof marsIcon === 'function' ? marsIcon('radio', 'w-4 h-4 shrink-0') : ''} Ver pedidos retenidos</button>
                 </div>
                </div>`
             : '';
@@ -889,8 +889,8 @@ Object.assign(ui, {
             </div>
         `;
         const actions = lowFreeBlocked
-            ? `<button type="button" disabled class="min-h-[44px] bg-slate-800 border border-mars-magenta/60 text-red-300 px-6 py-2.5 text-xs font-black uppercase cursor-not-allowed w-full sm:w-auto">🔒 Saldo libre insuficiente (${freeBal.toFixed(2)} €v)</button>`
-            : `<button type="button" onclick="ui.confirmBuyB2B('${this.escapeJsArg(offerId)}')" class="min-h-[44px] bg-mars-yellow text-black px-6 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all w-full sm:w-auto">🤝 Pedir lote directo a Finanzas</button>`;
+            ? `<button type="button" disabled class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-slate-800 border border-mars-magenta/60 text-red-300 px-6 py-2.5 text-xs font-black uppercase cursor-not-allowed w-full sm:w-auto">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Saldo libre insuficiente (${freeBal.toFixed(2)} €v)</button>`
+            : `<button type="button" onclick="ui.confirmBuyB2B('${this.escapeJsArg(offerId)}')" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-mars-yellow text-black px-6 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all w-full sm:w-auto">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''} Pedir lote directo a Finanzas</button>`;
         this.showModal("Solicitar compra de 2.ª mano a Finanzas", html, actions);
     },
 

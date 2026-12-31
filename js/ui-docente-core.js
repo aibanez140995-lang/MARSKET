@@ -362,8 +362,8 @@ Object.assign(ui, {
                     <span class="text-[11px] font-mono whitespace-nowrap ${bal <= 0 ? 'text-red-300 font-bold' : 'text-mars-green'}">Saldo: ${bal.toFixed(2)} €v</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                    ${state.user?.role === 'BIO' ? '' : `<button type="button" onclick="ui.closeModal(); ui.goToCompanyEval('${this.escapeJsArg(cid)}');" class="min-h-[44px] px-3 py-1.5 bg-mars-cyan text-black hover:bg-white font-black uppercase text-[11px] rounded">📝 Evaluar</button>`}
-                    <button type="button" onclick="ui.closeModal(); ui.modalInspectContractEvidences('${this.escapeJsArg(cid)}');" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-[11px] rounded">🔎 Evidencias / IA</button>
+                    ${state.user?.role === 'BIO' ? '' : `<button type="button" onclick="ui.closeModal(); ui.goToCompanyEval('${this.escapeJsArg(cid)}');" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-mars-cyan text-black hover:bg-white font-black uppercase text-[11px] rounded">${typeof marsIcon === 'function' ? marsIcon('file-edit', 'w-4 h-4 shrink-0') : ''} Evaluar</button>`}
+                    <button type="button" onclick="ui.closeModal(); ui.modalInspectContractEvidences('${this.escapeJsArg(cid)}');" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-slate-800 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-[11px] rounded">${typeof marsIcon === 'function' ? marsIcon('search', 'w-4 h-4 shrink-0') : ''} Evidencias / IA</button>
                     <button type="button" onclick="ui.closeModal(); ui.openCompanyCardModal('${this.escapeJsArg(cid)}', true);" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan font-bold uppercase text-[11px] rounded">🃏 Carta</button>
                 </div>
             </div>`;
@@ -1163,7 +1163,7 @@ Object.assign(ui, {
                     const safeHref = (driveUrl && this.sanitizeDriveUrl) ? this.sanitizeDriveUrl(driveUrl) : '';
                     const critInfoFyq = typeof this.getCriterionForDocKey === 'function' ? this.getCriterionForDocKey(def.key) : null;
                     const evalBtnFyq = (critInfoFyq && critInfoFyq.subject === 'FYQ' && typeof this.openRubricGrader === 'function')
-                        ? `<button type="button" onclick="ui.openRubricGrader('${this.escapeJsArg(cid)}', 'FYQ', '${this.escapeJsArg(critInfoFyq.critId)}')" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-xs font-black bg-mars-cyan text-black rounded hover:bg-white">📝 Evaluar</button>`
+                        ? `<button type="button" onclick="ui.openRubricGrader('${this.escapeJsArg(cid)}', 'FYQ', '${this.escapeJsArg(critInfoFyq.critId)}')" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-xs font-black bg-mars-cyan text-black rounded hover:bg-white">${typeof marsIcon === 'function' ? marsIcon('file-edit', 'w-4 h-4 shrink-0') : ''} Evaluar</button>`
                         : '';
                     rows += `
                         <tr class="border-b border-slate-800 text-xs">
@@ -1259,7 +1259,7 @@ Object.assign(ui, {
                         <td class="p-2.5 font-mono text-slate-200">Fase ${this.escapeHTML(ph)} · ${this.escapeHTML(meta.shortName)}</td>
                         <td class="p-2.5 font-mono text-[10px]"><span class="px-2 py-0.5 border rounded ${stCls}">${this.escapeHTML(stLabel)}</span></td>
                         <td class="p-2.5 font-mono text-slate-400">${this.escapeHTML(dateFormatted)}</td>
-                        <td class="p-2.5"><div class="flex flex-wrap items-center gap-1.5">${safeHref ? `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px]">📄 Abrir documento ↗</a>` : `<span class="min-h-[44px] inline-flex items-center px-2.5 py-1 text-[11px] font-mono text-amber-300 border border-amber-500/40 bg-amber-950/30">⚠️ Enlace Drive no válido</span>`}${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(pr.driveUrl) : ''}</div></td>
+                        <td class="p-2.5"><div class="flex flex-wrap items-center gap-1.5">${safeHref ? `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px]">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} Abrir documento ↗</a>` : `<span class="min-h-[44px] inline-flex items-center px-2.5 py-1 text-[11px] font-mono text-amber-300 border border-amber-500/40 bg-amber-950/30">⚠️ Enlace Drive no válido</span>`}${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(pr.driveUrl) : ''}</div></td>
                     </tr>`;
                     return;
                 }
@@ -1296,7 +1296,7 @@ Object.assign(ui, {
         <div class="terminal-border bg-mars-card p-5 mb-6 border-l-4 border-l-mars-cyan">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div>
-                    <h4 class="font-orbitron text-mars-cyan text-xs sm:text-sm font-bold uppercase">📰 Publicaciones de Prensa y Lengua (LEN · Coordinación)</h4>
+                    <h4 class="font-orbitron text-mars-cyan text-xs sm:text-sm font-bold uppercase flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('newspaper', 'w-4 h-4 shrink-0') : ''}<span>Publicaciones de Prensa y Lengua (LEN · Coordinación)</span></h4>
                     <p class="text-[11px] text-slate-300 mt-0.5">Entregas de Nota de prensa (F-I), Anuncio publicitario (F-II), Reportaje (F-III) y Noticia (F-IV) pendientes de revisión editorial o evaluación.</p>
                 </div>
                 <span class="px-2.5 py-1 text-xs font-mono font-bold ${count > 0 ? 'bg-amber-400 text-black' : 'bg-slate-900 text-slate-400 border border-slate-700'}">
@@ -1559,14 +1559,14 @@ Object.assign(ui, {
             <div class="flex items-center gap-4 flex-wrap">
                 <label for="restore-json-file" class="sr-only">Seleccionar archivo JSON de restauración</label>
                 <input type="file" id="restore-json-file" accept=".json" class="min-h-[44px] text-xs text-slate-300 bg-black border border-slate-700 p-2 w-full md:w-auto flex-grow">
-                <button onclick="ui.restoreStateFromJSON()" class="min-h-[44px] bg-mars-magenta text-white font-black px-6 py-2.5 text-xs uppercase tracking-widest hover:bg-white hover:text-mars-magenta transition-all border border-mars-magenta shadow-[0_0_10px_rgba(255,0,85,0.4)] whitespace-nowrap w-full md:w-auto">⚠ Ejecutar Restauración</button>
+                <button onclick="ui.restoreStateFromJSON()" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-mars-magenta text-white font-black px-6 py-2.5 text-xs uppercase tracking-widest hover:bg-white hover:text-mars-magenta transition-all border border-mars-magenta shadow-[0_0_10px_rgba(255,0,85,0.4)] whitespace-nowrap w-full md:w-auto">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''} Ejecutar Restauración</button>
             </div>
         </div>
 
         <details class="terminal-border bg-mars-card border-t-4 border-t-red-600 mt-6 shadow-[0_0_20px_rgba(255,0,0,0.15)]">
             <summary class="cursor-pointer p-4 sm:p-5 flex justify-between items-center flex-wrap gap-2 hover:bg-red-950/30 transition-colors select-none">
                 <div>
-                    <h3 class="font-orbitron text-red-500 text-xs sm:text-sm uppercase tracking-widest font-black">⚠️ ZONA DE PELIGRO: RESET GENERAL DE FÁBRICA (2400 €v · 24 Entregables)</h3>
+                    <h3 class="font-orbitron text-red-500 text-xs sm:text-sm uppercase tracking-widest font-black flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>ZONA DE PELIGRO: RESET GENERAL DE FÁBRICA (2400 €v · 24 Entregables)</span></h3>
                     <p class="text-xs text-slate-300 uppercase mt-0.5">Inicialización limpia de toda la simulación para un nuevo arranque oficial del curso.</p>
                 </div>
                 <span class="bg-red-950/80 border border-red-500 text-red-400 px-3 py-1 text-xs font-black uppercase">ACCIÓN DESTRUCTIVA PROTEGIDA</span>
@@ -1883,8 +1883,8 @@ Object.assign(ui, {
                                     <td class="p-2.5 font-bold text-white sticky left-0 bg-slate-950/95 z-10">${this.escapeHTML(co.name)} <span class="text-[10px] text-slate-400">[${this.escapeHTML(co.classGroup || 'A')}]</span></td>
                                     <td class="p-2.5 font-mono text-[10px]"><span class="px-2 py-0.5 border rounded ${stCls}">${stLbl}</span></td>
                                     <td class="p-2.5 font-mono text-slate-400">${this.escapeHTML(lic.appliedDate || '--')}</td>
-                                    <td class="p-2.5">${safeDoc14 ? `<div class="flex items-center gap-1.5"><a href="${safeDoc14}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 text-[11px] bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono">📄 DOC_14 ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(lic.driveUrl) : ''}</div>` : '<span class="text-slate-500 italic">--</span>'}</td>
-                                    <td class="p-2.5 text-right">${isApp ? `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-2.5 py-1 bg-emerald-950 hover:bg-emerald-500 text-emerald-300 hover:text-black border border-emerald-500/50 rounded text-[11px] font-mono font-bold">📄 AESA PDF</button>` : '<span class="text-slate-500">--</span>'}</td>
+                                    <td class="p-2.5">${safeDoc14 ? `<div class="flex items-center gap-1.5"><a href="${safeDoc14}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} DOC_14 ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(lic.driveUrl) : ''}</div>` : '<span class="text-slate-500 italic">--</span>'}</td>
+                                    <td class="p-2.5 text-right">${isApp ? `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeJsArg(cid)}')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1 bg-emerald-950 hover:bg-emerald-500 text-emerald-300 hover:text-black border border-emerald-500/50 rounded text-[11px] font-mono font-bold">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} AESA PDF</button>` : '<span class="text-slate-500">--</span>'}</td>
                                 </tr>`;
                             }).join('')}
                         </tbody>

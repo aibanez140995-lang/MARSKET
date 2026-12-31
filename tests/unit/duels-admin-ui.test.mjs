@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 
 function buildAdminHarness(overrides = {}) {
-    const files = ['js/config.js', 'js/gamification.js', 'js/ui-core.js', 'js/ui-docente-core.js', 'js/ui-docente-management.js'];
+    const files = ['js/icons.js', 'js/config.js', 'js/gamification.js', 'js/ui-core.js', 'js/ui-docente-core.js', 'js/ui-docente-management.js'];
     const sandbox = {
         console,
         Date,

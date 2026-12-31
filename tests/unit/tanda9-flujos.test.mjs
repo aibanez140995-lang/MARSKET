@@ -534,7 +534,8 @@ test('T9-03b [DOC_15 / Órbita.]: CEO Prensa muestra En revisión por Redacción
     const dashHost = { innerHTML: '', appendChild(n) { this.innerHTML += n.innerHTML || ''; } };
     ui.viewDashboard(dashHost);
     assert.equal(dashHost.innerHTML.includes('⏳ En revisión por Redacción'), true);
-    assert.equal(dashHost.innerHTML.includes('📰 Ver en Órbita.'), true);
+    assert.equal(dashHost.innerHTML.includes('Ver en Órbita.'), true);
+    assert.equal(dashHost.innerHTML.includes(ctx.MARSKET_ICONS.newspaper), true);
 
     let navigatedTo = null;
     ui.navigate = (v) => { navigatedTo = v; };

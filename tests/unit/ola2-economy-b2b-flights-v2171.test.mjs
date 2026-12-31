@@ -157,7 +157,7 @@ test('OLA2-06: Paridad de vuelos verificados en Órbita, Evaluación docente (�
     assert.equal(orbJs.includes('if (!vUrl) return ft.hasVideo === true;'), true);
 
     const evalJs = read('js/ui-docente-eval.js');
-    assert.equal(evalJs.includes('💾 Altura'), true);
+    assert.equal(evalJs.includes("marsIcon('save', 'w-4 h-4 shrink-0')") && evalJs.includes(' Altura</button>'), true);
     assert.equal(evalJs.includes("${f.verified ? 'disabled' : ''}"), false);
     assert.equal(evalJs.includes("${isVer ? 'disabled' : ''}"), false);
 

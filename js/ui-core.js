@@ -267,27 +267,30 @@ const ui = {
         if (this.isDocsEditorUrl(tplUrl)) {
             const viewUrl = this.getGoogleViewUrl(tplUrl);
             const copyUrl = this.getGoogleCopyUrl(tplUrl);
-            const viewLabel = customLabel || '📄 Ver Plantilla Oficial';
+            const viewLabel = customLabel || 'Ver Plantilla Oficial';
+            const docIco = typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : '';
+            const copyIco = typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4') : '';
 
             return `
             <div class="inline-flex flex-wrap items-center gap-2">
-                <a href="${encodeURI(viewUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] bg-slate-900 border border-slate-700 hover:border-cyan-400 text-cyan-300 hover:text-white px-3.5 py-2 text-xs font-bold uppercase transition-all shadow-sm group rounded">
-                    <span>${viewLabel}</span>
+                <a href="${encodeURI(viewUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1 min-h-[44px] bg-slate-900 border border-slate-700 hover:border-cyan-400 text-cyan-300 hover:text-white px-3.5 py-2 text-xs font-bold uppercase transition-all shadow-sm group rounded">
+                    ${customLabel ? '' : docIco}<span>${viewLabel}</span>
                     <span class="text-xs text-cyan-400 font-mono group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform">↗</span>
                 </a>
-                <a href="${encodeURI(copyUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] bg-cyan-950/60 border border-mars-cyan/70 hover:bg-mars-cyan hover:text-black text-mars-cyan px-3.5 py-2 text-xs font-black uppercase transition-all shadow-sm group rounded">
-                    <span>📋 Hacer Copia en Drive</span>
+                <a href="${encodeURI(copyUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1 min-h-[44px] bg-cyan-950/60 border border-mars-cyan/70 hover:bg-mars-cyan hover:text-black text-mars-cyan px-3.5 py-2 text-xs font-black uppercase transition-all shadow-sm group rounded">
+                    ${copyIco}<span>Hacer Copia en Drive</span>
                     <span class="text-xs font-mono group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform">↗</span>
                 </a>
             </div>
             `;
         }
 
-        const singleLabel = customLabel || '📄 Abrir Plantilla en Drive';
+        const singleLabel = customLabel || 'Abrir Plantilla en Drive';
+        const singleIco = typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : '';
         return `
             <div class="inline-flex items-center">
                 <a href="${encodeURI(tplUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 min-h-[44px] bg-slate-900 border border-slate-700 hover:border-cyan-400 text-cyan-300 hover:text-white px-4 py-2 text-xs font-bold uppercase transition-all shadow-sm group rounded">
-                    <span>${singleLabel}</span>
+                    ${customLabel ? '' : singleIco}<span>${singleLabel}</span>
                     <span class="text-xs text-cyan-400 font-mono group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform">↗</span>
                 </a>
             </div>
@@ -1059,12 +1062,12 @@ const ui = {
         if (state.user.role !== 'AUXILIAR') return '';
         const openAuxVotes = (co?.votingMotions || []).filter(m => m && m.status === 'ABIERTA' && (!m.votes || !m.votes['AUXILIAR'])).length;
         const voteBtnHtml = openAuxVotes > 0
-            ? `<button type="button" onclick="ui.navigate('resolutions', { subTab: 'decisiones', anchorId: 'resolutions-motions-panel' })" class="min-h-[44px] shrink-0 px-3 py-1.5 rounded bg-mars-yellow text-black hover:bg-white text-xs font-black uppercase transition-colors whitespace-nowrap">🗳️ Voto pendiente (${openAuxVotes}) ➔</button>`
+            ? `<button type="button" onclick="ui.navigate('resolutions', { subTab: 'decisiones', anchorId: 'resolutions-motions-panel' })" class="min-h-[44px] shrink-0 px-3 py-1.5 rounded bg-mars-yellow text-black hover:bg-white text-xs font-black uppercase transition-colors whitespace-nowrap inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('vote', 'w-4 h-4') : ''}<span>Voto pendiente (${openAuxVotes}) ➔</span></button>`
             : '';
         if (!co?.auxRoleDept) {
             const decBtnHtml = openAuxVotes > 0
                 ? voteBtnHtml
-                : `<button type="button" onclick="ui.navigate('resolutions', { subTab: 'decisiones' })" class="min-h-[44px] shrink-0 px-3 py-1.5 rounded bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase transition-colors whitespace-nowrap">🗳️ Ir a Decisiones ➔</button>`;
+                : `<button type="button" onclick="ui.navigate('resolutions', { subTab: 'decisiones' })" class="min-h-[44px] shrink-0 px-3 py-1.5 rounded bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase transition-colors whitespace-nowrap inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('vote', 'w-4 h-4') : ''}<span>Ir a Decisiones ➔</span></button>`;
             return `<div class="mb-3 bg-cyan-950/40 border border-mars-cyan/50 px-3.5 py-2 rounded text-xs text-cyan-200 font-sans flex flex-wrap items-center justify-between gap-2"><span>🤝 <strong>Socio Auxiliar sin departamento asignado todavía</strong> · Puedes votar en Asamblea y pedir al CEO que te vincule a un departamento.</span>${decBtnHtml}</div>`;
         }
         const deptLabel = String(co.auxRoleDept).replace(/_/g, ' ');
@@ -3311,7 +3314,7 @@ const ui = {
                         <button type="button" onclick="ui.closeModal(); ui.navigateAdmin('eval', { mode: 'aula' });" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all shadow-sm">Ir a Rúbricas y Entregas</button>
                         ${(isCoord || ['FYQ', 'LYE', 'LEN', 'MAT'].includes(String(state.user?.role || '').toUpperCase())) ? `<button type="button" onclick="ui.closeModal(); ui.navigateAdmin('dash', { mode: 'aula', dashFilter: 'PENDING' });" class="text-xs bg-mars-yellow text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all shadow-sm">Ir a Validaciones y Aduana</button>` : ''}
                         <button type="button" onclick="ui.closeModal(); ui.navigateAdmin('contracts', { mode: 'aula' });" class="text-xs bg-slate-800 border border-slate-600 text-white px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] hover:bg-slate-700 transition-all">Ir a Contratos &amp; Misiones</button>
-                        ${isCoord ? `<button type="button" onclick="ui.closeModal(); ui.navigateAdmin('startups', { mode: 'coord' });" class="text-xs bg-amber-400 text-black px-3.5 py-2 font-black font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all">🔑 Llavero de Startups (TIC)</button>` : ''}
+                        ${isCoord ? `<button type="button" onclick="ui.closeModal(); ui.navigateAdmin('startups', { mode: 'coord' });" class="text-xs bg-amber-400 text-black px-3.5 py-2 font-black font-mono uppercase rounded min-h-[44px] hover:bg-white transition-all inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('key', 'w-4 h-4') : ''}<span>Llavero de Startups (TIC)</span></button>` : ''}
                     </div>
                 </div>
 
@@ -3489,9 +3492,9 @@ const ui = {
                 if (this.isDocsEditorUrl(tplUrl)) {
                     const viewUrl = this.getGoogleViewUrl(tplUrl);
                     const copyUrl = this.getGoogleCopyUrl(tplUrl);
-                    tplBadge = `<span class="inline-flex flex-wrap items-center gap-1.5 mt-1 sm:mt-0 sm:ml-2"><a href="${encodeURI(viewUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-[11px] text-cyan-300 hover:border-cyan-400 hover:text-white font-mono transition-colors">📄 Ver Plantilla Oficial ↗</a><a href="${encodeURI(copyUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1.5 bg-cyan-950/60 border border-mars-cyan/50 rounded text-[11px] text-mars-cyan hover:bg-mars-cyan hover:text-black font-mono font-bold transition-colors">📋 Hacer Copia en Drive ↗</a></span>`;
+                    tplBadge = `<span class="inline-flex flex-wrap items-center gap-1 mt-1 sm:mt-0 sm:ml-2"><a href="${encodeURI(viewUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-[11px] text-cyan-300 hover:border-cyan-400 hover:text-white font-mono transition-colors">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Ver Plantilla Oficial ↗</span></a><a href="${encodeURI(copyUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-cyan-950/60 border border-mars-cyan/50 rounded text-[11px] text-mars-cyan hover:bg-mars-cyan hover:text-black font-mono font-bold transition-colors">${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4') : ''}<span>Hacer Copia en Drive ↗</span></a></span>`;
                 } else {
-                    tplBadge = `<a href="${encodeURI(tplUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-[11px] text-cyan-300 hover:border-cyan-400 hover:text-white font-mono ml-1.5 transition-colors">📄 Plantilla Drive ↗</a>`;
+                    tplBadge = `<a href="${encodeURI(tplUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-[11px] text-cyan-300 hover:border-cyan-400 hover:text-white font-mono ml-1.5 transition-colors">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Plantilla Drive ↗</span></a>`;
                 }
             }
             return `<li class="border-b border-slate-800/80 py-2 flex justify-between items-center gap-2 flex-wrap"><span class="flex flex-wrap items-center gap-1.5">${deptTag}<strong class="text-white">${this.escapeHTML(d.shortName || d.name)}</strong> <span class="text-slate-400">(${this.escapeHTML(d.subject)})</span>: ${statusLabel}${tplBadge}</span>${lockLabel}</li>`;
@@ -3518,7 +3521,7 @@ const ui = {
                 teamChain = `Tus directores (Técnico, Finanzas, Marketing, Operaciones) redactan en Google Drive ➔ Tú revisas y visas ➔ Elevas la entrega al Claustro Docente.`;
                 contingencyHtml = `
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3">
-                    <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Sanciones y Gobernanza)</summary>
+                    <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none"><span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('settings', 'w-4 h-4') : ''}<span>Procedimientos Especiales (Sanciones y Gobernanza)</span></span></summary>
                     <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed font-sans">
                         <p>• <strong>Expediente AEE:</strong> Cuando un docente registra o retira una sanción, el sistema avisa automáticamente a todo el equipo y archiva el expediente en <strong>[⚖️ Trámites]</strong> (sin necesidad de redactar comunicado).</p>
                         <p>• <strong>Asamblea y Actas:</strong> En <strong>[⚖️ Trámites]</strong> convoca votaciones, registra las actas de dirección (exclusivo CEO) y gestiona al Socio Auxiliar.</p>
@@ -3527,7 +3530,7 @@ const ui = {
                 </details>`;
                 roleButtons = `
                     <button type="button" onclick="ui.navigate('dashboard'); ui.closeModal();" class="text-xs bg-mars-cyan text-black px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Sala de Mando</button>
-                    <button type="button" onclick="ui.navigate('contracts'); ui.closeModal();" class="text-xs bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a 🚀 MI STARTUP</button>
+                    <button type="button" onclick="ui.navigate('contracts'); ui.closeModal();" class="text-xs bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px] inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('rocket', 'w-4 h-4') : ''}<span>Ir a MI STARTUP</span></button>
                     <button type="button" onclick="ui.navigate('resolutions'); ui.closeModal();" class="text-xs bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan px-3.5 py-2 font-bold font-mono uppercase rounded min-h-[44px]">Ir a Trámites</button>
                 `;
                 roleWarning = 'Nunca apruebes un documento sin abrir su enlace de Google Drive para comprobar que está completo y compartido con «Fomento centros de enseñanza (Lector)».';
@@ -3545,7 +3548,7 @@ const ui = {
                 teamChain = `Tú entregas el Preliminar y pides piezas en ⚙️ Ingeniería (SUPER-MARSKET) ➔ Finanzas autoriza el presupuesto ➔ Operaciones recepciona y valida contigo la Hoja de Taller.`;
                 contingencyHtml = `
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3">
-                    <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Mercado 2.ª Mano y Pedidos)</summary>
+                    <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none"><span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('settings', 'w-4 h-4') : ''}<span>Procedimientos Especiales (Mercado 2.ª Mano y Pedidos)</span></span></summary>
                     <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed font-sans">
                         <p>• <strong>Segunda mano (B2B):</strong> Dentro del propio <strong>SUPER-MARSKET</strong> verás debajo de cada artículo si otra empresa lo vende de 2.ª mano (o usa el filtro <em>♻️ Con 2.ª mano</em>). Para vender sobras sin documentos extra, usa <strong>[VENDER B2B]</strong> en <strong>Taller</strong>.</p>
                         <p>• <strong>Órdenes Rechazadas:</strong> Si Finanzas rechaza un pedido por falta de fondos, vuelve a añadir las piezas ajustadas en <strong>SUPER-MARSKET</strong> y reenvía.</p>
@@ -3571,7 +3574,7 @@ const ui = {
                 teamChain = `Técnico o Marketing te envían peticiones de compra ➔ Tú autorizas los fondos en Finanzas & ECO ➔ Se descuenta del saldo al ejecutarse.`;
                 contingencyHtml = `
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3">
-                    <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Patrocinios y Números Rojos)</summary>
+                    <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none"><span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('settings', 'w-4 h-4') : ''}<span>Procedimientos Especiales (Patrocinios y Números Rojos)</span></span></summary>
                     <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed font-sans">
                         <p>• <strong>Patrocinios:</strong> Si la empresa obtiene un patrocinador en el Micro-Pitch de Inglés (Oro, Plata, Bronce, Cobre o Colaborador, visibles en <strong>🚀 MI STARTUP</strong>), el abono entra directo en caja.</p>
                         <p>• <strong>Bloqueo en Números Rojos (≤ 0 €v):</strong> Si el saldo cae a 0 €v o entra en negativo por tasas o sanciones, todas las compras, pedidos y tasas quedan congelados hasta recuperar saldo positivo con Contratos, Patrocinios o ventas B2B.</p>
@@ -3598,7 +3601,7 @@ const ui = {
                 teamChain = `Identidad: Tú propones ➔ CEO avala ➔ Coordinación aprueba · Campañas: Finanzas autoriza el pack ➔ CEO valida cada acción ➔ Claustro califica.`;
                 contingencyHtml = `
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3">
-                    <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Subsanación y Logotipo)</summary>
+                    <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none"><span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('settings', 'w-4 h-4') : ''}<span>Procedimientos Especiales (Subsanación y Logotipo)</span></span></summary>
                     <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed font-sans">
                         <p>• <strong>Subsanación CEO:</strong> Si el CEO devuelve una acción con observaciones, corrige el documento en Drive y pulsa <strong>[✏️ Subsanar Enlace y Reenviar al CEO]</strong>.</p>
                         <p>• <strong>Logotipo:</strong> El enlace del logo debe ser un archivo de imagen en Google Drive (/file/d/...), no un Google Doc ni una carpeta.</p>
@@ -3624,7 +3627,7 @@ const ui = {
                 teamChain = `Finanzas libera los fondos ➔ Tú recepcionas las piezas físicas y verificas cada iteración del montaje con Técnico ➔ Documentas y auditas la IA.`;
                 contingencyHtml = `
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3">
-                    <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Procedimientos Especiales (Auditoría de IA y Taller)</summary>
+                    <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none"><span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('settings', 'w-4 h-4') : ''}<span>Procedimientos Especiales (Auditoría de IA y Taller)</span></span></summary>
                     <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed">
                         <p>• <strong>Evidencias Éticas de IA:</strong> Documenta siempre en tu Google Doc oficial el prompt, el modelo usado y la comprobación humana; el uso opaco de IA conlleva sanción.</p>
                         <p>• <strong>Hoja de Taller viva:</strong> Técnico diseña y envía las versiones de configuración del cohete a Taller; tú las validas o devuelves con incidencias para formar el histórico. Cuando el prototipo esté listo en <strong>Fase III</strong>, Operaciones eleva la Hoja definitiva al CEO.</p>
@@ -3650,7 +3653,7 @@ const ui = {
                 teamChain = `Auditas permisos y calidad de enlaces de Drive ➔ Respaldas al departamento asignado en paridad operativa ➔ Desbloqueas votaciones con tu voto personal.`;
                 contingencyHtml = `
                 <details class="bg-black/60 border border-slate-800 p-2.5 rounded text-xs mt-3" open>
-                    <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none">⚙️ Vinculación Departamental Plena (Cómo funciona)</summary>
+                    <summary class="min-h-[44px] flex items-center justify-between gap-2 cursor-pointer text-mars-cyan font-bold uppercase select-none"><span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('settings', 'w-4 h-4') : ''}<span>Vinculación Departamental Plena (Cómo funciona)</span></span></summary>
                     <div class="mt-2 space-y-2 text-slate-300 border-t border-slate-800 pt-2 leading-relaxed font-sans">
                         <p>• <strong>Paridad + Voto Propio:</strong> Cuando el CEO solicita tu vinculación y Coordinación la aprueba, heredas todas las funciones del departamento asignado (mostrando <code>AUXILIAR (DPTO)</code> en tu cabecera) mientras conservas tu propio PIN y tu voto independiente en <strong>[⚖️ Trámites]</strong>.</p>
                     </div>
@@ -4575,7 +4578,7 @@ const ui = {
                     <span class="text-xs font-bold uppercase ${stBadge}">[${this.escapeHTML(status)}] • ${this.escapeHTML(s.date)}</span>
                 </div>
                 <p class="text-slate-200 italic text-xs mt-1 pl-2 border-l-2 border-slate-700 break-words">"${this.escapeHTML(s.text)}"</p>
-                ${s.driveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(s.driveUrl)) ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(s.driveUrl) : encodeURI(s.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] text-xs text-mars-cyan hover:underline font-mono inline-flex items-center gap-1 mt-1 pl-2">📄 Evidencia Drive ↗</a>` : ''}
+                ${s.driveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(s.driveUrl)) ? `<a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(s.driveUrl) : encodeURI(s.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] text-xs text-mars-cyan hover:underline font-mono inline-flex items-center gap-1 mt-1 pl-2">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Evidencia Drive ↗</span></a>` : ''}
             </div>`;
         }).join('') || '<p class="text-slate-300 italic text-xs">No has enviado reportes desde esta entidad todavía.</p>';
 
@@ -6103,8 +6106,8 @@ const ui = {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.closeModal(); ui.navigate('contracts', { subTab: 'contracts' })" class="min-h-[44px] bg-mars-green text-black font-black px-4 py-2 text-xs uppercase rounded-sm hover:bg-white transition-all w-full sm:w-auto">🤝 Ir a Contratos</button>
-            ${effRole === 'TECNICO' ? `<button type="button" onclick="ui.closeModal(); ui.navigate('tech_workshop', { workshopTab: 'pieces' })" class="min-h-[44px] bg-mars-yellow text-black font-black px-4 py-2 text-xs uppercase rounded-sm hover:bg-white transition-all w-full sm:w-auto">🔧 Vender Excedentes B2B</button>` : ''}
+            <button type="button" onclick="ui.closeModal(); ui.navigate('contracts', { subTab: 'contracts' })" class="min-h-[44px] bg-mars-green text-black font-black px-4 py-2 text-xs uppercase rounded-sm hover:bg-white transition-all w-full sm:w-auto inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4') : ''}<span>Ir a Contratos</span></button>
+            ${effRole === 'TECNICO' ? `<button type="button" onclick="ui.closeModal(); ui.navigate('tech_workshop', { workshopTab: 'pieces' })" class="min-h-[44px] bg-mars-yellow text-black font-black px-4 py-2 text-xs uppercase rounded-sm hover:bg-white transition-all w-full sm:w-auto inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('wrench', 'w-4 h-4') : ''}<span>Vender Excedentes B2B</span></button>` : ''}
         `;
         return this.showModal('🚨 Cuenta en Números Rojos', html, actions);
     },
@@ -6123,12 +6126,12 @@ const ui = {
                     <span class="text-xs text-slate-100 font-sans">Gastos bloqueados hasta recuperar saldo &gt; 0 €v.</span>
                 </div>
                 <div class="flex flex-wrap gap-2 w-full sm:w-auto shrink-0">
-                    <button type="button" onclick="ui.navigate('contracts', { subTab: 'contracts' })" class="min-h-[44px] flex-1 sm:flex-initial bg-mars-green text-black font-black uppercase text-xs px-3 py-1.5 rounded-sm hover:bg-white transition-all whitespace-nowrap">🤝 Ir a Contratos</button>
-                    ${showTechSellBtn ? `<button type="button" onclick="ui.navigate('tech_workshop', { workshopTab: 'pieces' })" class="min-h-[44px] flex-1 sm:flex-initial bg-mars-yellow text-black font-black uppercase text-xs px-3 py-1.5 rounded-sm hover:bg-white transition-all whitespace-nowrap">🔧 Vender B2B</button>` : ''}
+                    <button type="button" onclick="ui.navigate('contracts', { subTab: 'contracts' })" class="min-h-[44px] flex-1 sm:flex-initial bg-mars-green text-black font-black uppercase text-xs px-3 py-1.5 rounded-sm hover:bg-white transition-all whitespace-nowrap inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4') : ''}<span>Ir a Contratos</span></button>
+                    ${showTechSellBtn ? `<button type="button" onclick="ui.navigate('tech_workshop', { workshopTab: 'pieces' })" class="min-h-[44px] flex-1 sm:flex-initial bg-mars-yellow text-black font-black uppercase text-xs px-3 py-1.5 rounded-sm hover:bg-white transition-all whitespace-nowrap inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('wrench', 'w-4 h-4') : ''}<span>Vender B2B</span></button>` : ''}
                 </div>
             </div>
             <details class="mt-1.5 text-xs text-amber-200 font-sans">
-                <summary class="min-h-[44px] py-2 flex items-center cursor-pointer select-none font-bold hover:text-white">💡 Cómo recuperar saldo ▾</summary>
+                <summary class="min-h-[44px] py-2 flex items-center gap-1 cursor-pointer select-none font-bold hover:text-white">${typeof marsIcon === 'function' ? marsIcon('lightbulb', 'w-4 h-4') : ''}<span>Cómo recuperar saldo ▾</span></summary>
                 <p class="mt-1 text-slate-200 leading-relaxed">Con saldo ≤ 0 €v no se aprueban compras B2C/B2B, campañas ni tasas. Recupera liquidez cobrando <strong>Contratos Comerciales</strong>, consiguiendo un <strong>Patrocinio</strong> o vendiendo piezas en el <strong>Mercado B2B</strong>.</p>
             </details>
         </div>`;
@@ -7210,7 +7213,7 @@ const ui = {
         <div class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-yellow mb-8">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3 border-b border-mars-border pb-3">
                 <div>
-                    <h3 class="font-orbitron text-mars-yellow text-sm sm:text-base uppercase tracking-tighter font-black">📅 Calendario de Entregas</h3>
+                    <h3 class="font-orbitron text-mars-yellow text-sm sm:text-base uppercase tracking-tighter font-black inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('calendar', 'w-5 h-5') : ''}<span>Calendario de Entregas</span></h3>
                     <p class="text-xs text-slate-300 mt-1">Fechas límite y estado real de cada entregable.</p>
                 </div>
             </div>
@@ -7686,7 +7689,7 @@ const ui = {
             this._pendingConfirmCancelFn = null;
             const body = `<p class="text-xs sm:text-sm text-slate-200 leading-relaxed">Aún no has abierto el enlace de Google Drive de este documento en esta sesión. Ábrelo para revisarlo o confirma si ya lo leíste en otra pestaña.</p>`;
             const actions = `
-                ${safeUrl ? `<a href="${safeUrl}" data-doc-url="${this.escapeAttr(cleanUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 bg-mars-cyan text-black hover:bg-white border border-mars-cyan px-5 py-2.5 text-xs font-black uppercase tracking-wider shadow-[0_0_10px_rgba(0,240,255,0.3)] transition-all">📄 Abrir en Drive ↗</a>` : ''}
+                ${safeUrl ? `<a href="${safeUrl}" data-doc-url="${this.escapeAttr(cleanUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-mars-cyan text-black hover:bg-white border border-mars-cyan px-5 py-2.5 text-xs font-black uppercase tracking-wider shadow-[0_0_10px_rgba(0,240,255,0.3)] transition-all">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Abrir en Drive ↗</span></a>` : ''}
                 <button type="button" onclick="ui.executeConfirmAction()" class="min-h-[44px] bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-white px-4 py-2.5 text-xs font-bold uppercase tracking-widest transition-all">${this.escapeHTML(actionLabel)}</button>
             `;
             this.showModal('📄 Confirmar Revisión del Documento', body, actions);
@@ -7790,9 +7793,9 @@ const ui = {
         const canDeptSubmitInDrawer = Boolean(isOwnStudentDrawer && effRoleDrawer !== 'CEO' && effRoleDrawer === ownerRoleDrawer && !isLockedDrawer && !isHojaPreF3Drawer && (isReturned || (!isDeliveredToTeacher && !isPendingCeo)));
         const safeDocKeyDrawerJs = this.escapeJsArg(docKey);
         const deptSubmitBtnHtml = canDeptSubmitInDrawer
-            ? `<button type="button" onclick="ui.closeDrawer(); ui.modalSubmitRoleDeliverable('${safeDocKeyDrawerJs}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all rounded">${isReturned ? '✏️ Corregir y reenviar' : '📤 Subir enlace Drive'}</button>`
+            ? `<button type="button" onclick="ui.closeDrawer(); ui.modalSubmitRoleDeliverable('${safeDocKeyDrawerJs}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon(isReturned ? 'file-edit' : 'upload', 'w-4 h-4') : ''}<span>${isReturned ? 'Corregir y reenviar' : 'Subir enlace Drive'}</span></button>`
             : (isHojaPreF3Drawer && isOwnStudentDrawer && (effRoleDrawer === 'TECNICO' || effRoleDrawer === 'OPERACIONES_IA')
-                ? `<button type="button" onclick="ui.closeDrawer(); ui.navigate('${effRoleDrawer === 'TECNICO' ? 'engineering' : 'cart'}', { workshopTab: 'hoja', anchorId: 'tech-hoja-taller-panel' })" class="min-h-[44px] px-4 py-2 text-xs bg-slate-900 text-mars-cyan border border-mars-cyan/60 font-bold uppercase hover:bg-mars-cyan hover:text-black transition-all rounded">⚙️ Gestionar en Taller</button>`
+                ? `<button type="button" onclick="ui.closeDrawer(); ui.navigate('${effRoleDrawer === 'TECNICO' ? 'engineering' : 'cart'}', { workshopTab: 'hoja', anchorId: 'tech-hoja-taller-panel' })" class="min-h-[44px] px-4 py-2 text-xs bg-slate-900 text-mars-cyan border border-mars-cyan/60 font-bold uppercase hover:bg-mars-cyan hover:text-black transition-all rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('settings', 'w-4 h-4') : ''}<span>Gestionar en Taller</span></button>`
                 : '');
         if (doc) {
             const dateStr = item.updatedAt || item.date || '';
@@ -7831,12 +7834,12 @@ const ui = {
                         <a href="${safeHref}" data-doc-url="${this.escapeAttr(item.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-slate-900/90 text-cyan-300 border border-slate-700 rounded hover:bg-slate-900/90 transition-colors">
                             <span>Abrir ${tipoDoc} ↗</span>
                         </a>
-                        ${safeDrawerReturnUrl ? `<a href="${safeDrawerReturnUrl}" data-doc-url="${this.escapeAttr(item.returnDriveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-red-950/60 text-red-200 border border-red-500/50 rounded hover:bg-red-900 transition-colors font-bold"><span>📄 Correcciones Docente ↗</span></a>` : ''}
+                        ${safeDrawerReturnUrl ? `<a href="${safeDrawerReturnUrl}" data-doc-url="${this.escapeAttr(item.returnDriveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 text-xs bg-red-950/60 text-red-200 border border-red-500/50 rounded hover:bg-red-900 transition-colors font-bold">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Correcciones Docente ↗</span></a>` : ''}
                         ${(state.user && this.getEffectiveRole(co) === 'CEO' && status === 'SUBMITTED_TO_CEO') ? `
                             <button type="button" onclick="ui.closeDrawer(); ui.approveDeliverableByCEO('${safeDocKeyDrawerJs}')" class="min-h-[44px] px-4 py-2 text-xs bg-mars-green text-black font-black uppercase hover:bg-white transition-all">Aprobar CEO</button>
                             <button type="button" onclick="ui.closeDrawer(); ui.modalCeoReturnDeliverable('${safeDocKeyDrawerJs}')" class="min-h-[44px] px-4 py-2 text-xs bg-red-700 text-white font-black uppercase hover:bg-white hover:text-red-700 transition-all border border-red-500">Devolver para Subsanación</button>
                         ` : ((state.user && this.getEffectiveRole(co) === 'CEO' && isDrawerReturned && item.returnByTeacher) ? `
-                            <button type="button" onclick="ui.closeDrawer(); ui.modalCeoResubmitDeliverable('${safeDocKeyDrawerJs}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all">[ 🔄 Reenviar Subsanado al Docente ]</button>
+                            <button type="button" onclick="ui.closeDrawer(); ui.modalCeoResubmitDeliverable('${safeDocKeyDrawerJs}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4') : ''}<span>Reenviar Subsanado al Docente</span></button>
                             ${isDeptOwnedDrawer ? `<button type="button" onclick="ui.closeDrawer(); ui.modalCeoReturnDeliverable('${safeDocKeyDrawerJs}')" class="min-h-[44px] px-4 py-2 text-xs bg-slate-900 border border-amber-400/60 text-amber-200 font-bold uppercase hover:bg-amber-400 hover:text-black transition-all">↩️ Devolver al dpto.</button>` : ''}
                         ` : deptSubmitBtnHtml)}
                     </div>
@@ -7847,7 +7850,7 @@ const ui = {
                     ${isDrawerReturned && (item.returnReason || item.returnReasonId) ? `<div class="bg-red-950/40 border border-red-500/40 p-2 text-xs text-red-300 mb-2 rounded"><strong class="uppercase">Motivo (${item.returnByTeacher ? 'Claustro Docente' : 'CEO'}):</strong> ${this.escapeHTML(item.returnReason || item.returnReasonId)}</div>` : ''}
                     <div class="mt-1 flex items-center gap-2 flex-wrap">
                         <span class="text-xs text-amber-300/90 font-sans italic">Este documento aún no tiene enlace de Google Drive registrado o requiere actualizar su enlace oficial.</span>
-                        ${(state.user && this.getEffectiveRole(co) === 'CEO' && isDrawerReturned && item.returnByTeacher) ? `<button type="button" onclick="ui.closeDrawer(); ui.modalCeoResubmitDeliverable('${safeDocKeyDrawerJs}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all">[ 🔄 Reenviar Subsanado al Docente ]</button>${isDeptOwnedDrawer ? `<button type="button" onclick="ui.closeDrawer(); ui.modalCeoReturnDeliverable('${safeDocKeyDrawerJs}')" class="min-h-[44px] px-4 py-2 text-xs bg-slate-900 border border-amber-400/60 text-amber-200 font-bold uppercase hover:bg-amber-400 hover:text-black transition-all">↩️ Devolver al dpto.</button>` : ''}` : deptSubmitBtnHtml}
+                        ${(state.user && this.getEffectiveRole(co) === 'CEO' && isDrawerReturned && item.returnByTeacher) ? `<button type="button" onclick="ui.closeDrawer(); ui.modalCeoResubmitDeliverable('${safeDocKeyDrawerJs}')" class="min-h-[44px] px-4 py-2 text-xs bg-amber-400 text-black font-black uppercase hover:bg-white transition-all inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4') : ''}<span>Reenviar Subsanado al Docente</span></button>${isDeptOwnedDrawer ? `<button type="button" onclick="ui.closeDrawer(); ui.modalCeoReturnDeliverable('${safeDocKeyDrawerJs}')" class="min-h-[44px] px-4 py-2 text-xs bg-slate-900 border border-amber-400/60 text-amber-200 font-bold uppercase hover:bg-amber-400 hover:text-black transition-all">↩️ Devolver al dpto.</button>` : ''}` : deptSubmitBtnHtml}
                     </div>
                 `;
             }
@@ -7865,8 +7868,8 @@ const ui = {
                     <div class="pt-1 flex items-center gap-2 flex-wrap">
                         ${lockBadge}
                         ${templateBtn}
-                        ${hasStructRubric ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(coId)}', '${this.escapeJsArg(critInfo.subject)}', '${this.escapeJsArg(critInfo.critId)}')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 border text-xs font-mono font-bold uppercase rounded transition-colors ${hasBreakdown ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${hasBreakdown ? '📊 Ver Desglose de Nota (Rúbrica)' : '📋 Ver Rúbrica Detallada del Profesorado'}</button>` : ''}
-                        ${(!hasStructRubric && extRubricHref) ? `<a href="${encodeURI(extRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white text-xs font-mono font-bold uppercase rounded transition-colors">📋 Rúbrica Externa ↗</a>` : ''}
+                        ${hasStructRubric ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(coId)}', '${this.escapeJsArg(critInfo.subject)}', '${this.escapeJsArg(critInfo.critId)}')" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 border text-xs font-mono font-bold uppercase rounded transition-colors ${hasBreakdown ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${typeof marsIcon === 'function' ? marsIcon(hasBreakdown ? 'bar-chart' : 'clipboard-list', 'w-4 h-4') : ''}<span>${hasBreakdown ? 'Ver Desglose de Nota (Rúbrica)' : 'Ver Rúbrica Detallada del Profesorado'}</span></button>` : ''}
+                        ${(!hasStructRubric && extRubricHref) ? `<a href="${encodeURI(extRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white text-xs font-mono font-bold uppercase rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4') : ''}<span>Rúbrica Externa ↗</span></a>` : ''}
                     </div>
                     <p class="text-white font-bold uppercase text-xs sm:text-sm pt-1">${this.escapeHTML(def.name)}</p>
                     <p class="text-slate-300 text-xs uppercase">Departamento Responsable: <strong class="text-mars-yellow">${this.escapeHTML(def.role.replace('_',' '))}</strong> | Límite: <strong>${this.escapeHTML(dlDate.replace('T', ' '))}</strong></p>
@@ -7955,7 +7958,7 @@ const ui = {
             const hasStruct = typeof this.getStructuredRubric === 'function' && Boolean(this.getStructuredRubric(sub, c.id));
             const hasBd = Boolean(grade.rubricBreakdowns?.[c.id]);
             const rBtn = hasStruct
-                ? `<button type="button" onclick="ui.closeDrawer(); ui.openStudentRubricModal('${this.escapeJsArg(safeCid)}', '${this.escapeJsArg(sub)}', '${this.escapeJsArg(c.id)}')" class="min-h-[44px] px-3 py-1.5 text-xs font-mono font-bold uppercase rounded border ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200' : 'bg-mars-pink/15 border-mars-pink/60 text-mars-pink-soft'}">${hasBd ? '📊 Desglose' : '📋 Rúbrica'}</button>`
+                ? `<button type="button" onclick="ui.closeDrawer(); ui.openStudentRubricModal('${this.escapeJsArg(safeCid)}', '${this.escapeJsArg(sub)}', '${this.escapeJsArg(c.id)}')" class="min-h-[44px] px-3 py-1.5 text-xs font-mono font-bold uppercase rounded border inline-flex items-center gap-1 ${hasBd ? 'bg-emerald-950/70 border-emerald-400/60 text-emerald-200' : 'bg-mars-pink/15 border-mars-pink/60 text-mars-pink-soft'}">${typeof marsIcon === 'function' ? marsIcon(hasBd ? 'bar-chart' : 'clipboard-list', 'w-4 h-4') : ''}<span>${hasBd ? 'Desglose' : 'Rúbrica'}</span></button>`
                 : '';
             return `
             <div class="flex justify-between items-center text-xs uppercase border-b border-slate-800/80 pb-1.5 gap-2">
@@ -8382,7 +8385,7 @@ const ui = {
 
         const actions = (isOpenMode && canBuyRole)
             ? `<div class="flex flex-wrap items-center justify-end gap-2 w-full">
-                   <button type="button" onclick="ui.closeModal(); ui.navigate('dashboard', { anchorId: 'contest-insurance-card' })" class="min-h-[44px] px-4 py-2 bg-mars-green text-black hover:bg-white font-black text-xs uppercase rounded">🛡️ Ir a contratar ahora ➔</button>
+                   <button type="button" onclick="ui.closeModal(); ui.navigate('dashboard', { anchorId: 'contest-insurance-card' })" class="min-h-[44px] px-4 py-2 bg-mars-green text-black hover:bg-white font-black text-xs uppercase rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('shield-check', 'w-4 h-4') : ''}<span>Ir a contratar ahora ➔</span></button>
                    <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-slate-600 text-white hover:bg-slate-700 font-bold text-xs uppercase rounded">✓ Entendido</button>
                </div>`
             : `<button type="button" onclick="ui.closeModal()" class="min-h-[44px] w-full sm:w-auto px-5 py-2 bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase rounded">✓ Entendido</button>`;

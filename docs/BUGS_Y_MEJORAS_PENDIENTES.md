@@ -27,10 +27,27 @@
 - [ ] `[GF-2191-02]` `[BAJO]` `api/index.php:17220` — Restringir `$changes` con allowlist explícita también en el ítem objetivo de `PATCH /api/catalog/:id`.
 - [ ] `[GF-2191-03]` `[BAJO]` `js/ui-docente-management.js:7030-7039` — Limpiar `linkedGroupId`/`linkedFromCatalogId` huérfanos cuando solo sobreviva 1 artículo en un grupo tras borrar una empresa.
 - [ ] `[GF-2191-04]` `[BAJO]` `tests/unit/tech-benchmarks-and-fin-progressive.test.mjs:427-462` — Endurecer aserciones (`resetTechBenchmarksDefaults` sin `if`, resetear `lastNotice = null` antes de `E > 200` y acotar regex de `saveTechBenchmarks`).
+- [ ] `[GF-2192-01]` `[BAJO]` `js/ui-empresa-tech.js:143,201,209-210` — Añadir `aria-label` explícito en botones escritorio de editar/borrar vuelo y revisar en `360px` la concatenación `video` + `file-edit`.
+- [ ] `[GF-2192-02]` `[BAJO]` `js/ui-docente-eval.js:1091,6540,6635` — Añadir `title`/`aria-label` en botones de limpieza/borrado de fila de rúbrica y valorar migrar `⬇️ PDF Nota` a SVG `download`.
+- [ ] `[GF-2192-03]` `[BAJO]` `js/ui-empresa-gov-brand.js:653,1780,1818,2014` y `js/ui-stock-market.js:475` — Revisar indicador desplegable `▾` en `<summary>` con `flex`.
+- [ ] `[GF-2192-04]` `[BAJO]` `js/ui-docente-management.js:1142,1225,1739-10199,5956` — Unificar guarda defensiva `typeof marsIcon === 'function'`, valorar icono `eye-off` simétrico para ocultar PINs y limpiar `+`/`[` `]` estéticos menores.
+- [ ] `[GF-2192-05]` `[BAJO]` `js/ui-core.js:270,277,288,293` — Envolver `viewLabel`/`singleLabel` con `this.escapeHTML(...)` en `renderDocTemplateBtn(docKey, customLabel)` (preexistente; actualmente solo recibe literales estáticos).
 
 ### 🎨 UI/UX
 - [x] `[NEXT-UX-01]` **Modal de Carta Oficial más grande, contenido interior más legible y 4 botones en 1 sola fila (`js/ui-core.js`).**
-- [ ] `[NEXT-UX-04-B]` *(Remanente `v2.1.91` · Fase C)* **Migrar el resto de botones repetitivos (`🔒`, `🔄`, `💾`, `✏️`, `📊`, `📄`, `🤝`, `📋`, `📤`, `🚀`, `🖨️`, `🗑️`, `🖼️`, `👁️`) y las 49 cabeceras `<h1>`–`<h3>` a SVG** (los 4 iconos `printer`, `trash`, `image`, `eye` ya están en `js/icons.js`).
+- [x] `[NEXT-UX-04-B]` *(v2.1.92)* **Migrar el resto de botones repetitivos (`🔒`, `🔄`, `💾`, `✏️`, `📊`, `📄`, `🤝`, `📋`, `📤`, `🚀`, `🖨️`, `🗑️`, `🖼️`, `👁️`) y cabeceras `<h1>`–`<h4>` a SVG (`js/icons.js`, 82 iconos).**
+
+---
+
+## Tanda 18 — Completada ✅ (`v2.1.92` · 2026-12-31)
+
+### 🎨 Gran Migración SVG (Sub-bloques A–E · 82 iconos en `js/icons.js`)
+- [x] **Sub-bloque A:** 5 iconos nuevos (`video`, `unlock`, `calendar`, `download`, `target`) + migración de `js/ui-core.js` y `js/ui-empresa-core.js`.
+- [x] **Sub-bloque B:** icono `scissors` (82 totales) + migración de `js/ui-empresa-tech.js`, `js/ui-empresa-market.js` y `js/ui-empresa-ops.js`.
+- [x] **Sub-bloque C:** migración de `js/ui-empresa-finance.js`, `js/ui-empresa-gov-brand.js` y `js/ui-stock-market.js`.
+- [x] **Sub-bloque D:** migración de `js/ui-docente-core.js`, `js/ui-docente-eval.js` y `js/ui-docente-contest.js`.
+- [x] **Sub-bloque E:** migración completa de `js/ui-docente-management.js` (Lotes 1–3, preservando popups `window.print()` sin `css/tailwind.css` y aserciones heredadas) + corrección `min-h-[44px]` y triángulo desplegable nativo en `<summary>` de acta de dividendos y emisor confidencial HR.
+- [x] **Tests y certificación:** tests de regresión A–E en `tests/unit/svg-icons-system.test.mjs`, carga de `js/icons.js` en `duels-admin-ui.test.mjs` y `phase5b-coord-mgmt-hud-ux.test.mjs`. Revisión Global Goldfish **3/3 `[PASS]`** (`0 CRÍTICO / 0 ALTO / 0 MEDIO`).
 
 ---
 

@@ -1315,11 +1315,11 @@ Object.assign(ui, {
         const draftWarning = !fc.published
             ? `<div class="bg-amber-400/15 border border-amber-400 px-3 py-1.5 text-[11px] text-amber-300 font-bold uppercase flex items-center justify-between gap-2 flex-wrap">
                     <span class="projector-private-only">🔒 Borrador privado (oculto al alumnado hasta publicar)</span>
-                    <button type="button" onclick="const m=document.getElementById('modal-overlay'); if(m&&m.requestFullscreen){m.requestFullscreen().catch(()=>ui.notify('Tu navegador bloqueó pantalla completa; gira el móvil a horizontal.', 'info'));}else{ui.notify('Tu navegador móvil no permite pantalla completa automática; usa el modo horizontal.', 'info');}" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-black uppercase rounded-sm ml-auto">🖥️ Pantalla Completa</button>
+                    <button type="button" onclick="const m=document.getElementById('modal-overlay'); if(m&&m.requestFullscreen){m.requestFullscreen().catch(()=>ui.notify('Tu navegador bloqueó pantalla completa; gira el móvil a horizontal.', 'info'));}else{ui.notify('Tu navegador móvil no permite pantalla completa automática; usa el modo horizontal.', 'info');}" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-black uppercase rounded-sm ml-auto">${typeof marsIcon === 'function' ? marsIcon('eye', 'w-4 h-4 shrink-0') : ''} Pantalla Completa</button>
                </div>`
             : `<div class="bg-mars-green/15 border border-mars-green px-3 py-1.5 text-xs text-mars-green font-bold uppercase flex items-center justify-between gap-2 flex-wrap">
                     <span>🟢 VEREDICTO OFICIAL PROCLAMADO AL CENTRO (19/05/2027)</span>
-                    <button type="button" onclick="const m=document.getElementById('modal-overlay'); if(m&&m.requestFullscreen){m.requestFullscreen().catch(()=>ui.notify('Tu navegador bloqueó pantalla completa; gira el móvil a horizontal.', 'info'));}else{ui.notify('Tu navegador móvil no permite pantalla completa automática; usa el modo horizontal.', 'info');}" class="min-h-[44px] px-3 py-1 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-black uppercase rounded-sm">🖥️ Pantalla Completa</button>
+                    <button type="button" onclick="const m=document.getElementById('modal-overlay'); if(m&&m.requestFullscreen){m.requestFullscreen().catch(()=>ui.notify('Tu navegador bloqueó pantalla completa; gira el móvil a horizontal.', 'info'));}else{ui.notify('Tu navegador móvil no permite pantalla completa automática; usa el modo horizontal.', 'info');}" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-black uppercase rounded-sm">${typeof marsIcon === 'function' ? marsIcon('eye', 'w-4 h-4 shrink-0') : ''} Pantalla Completa</button>
                </div>`;
 
         let bodyContent = '';
@@ -1388,9 +1388,9 @@ Object.assign(ui, {
                 <span class="projector-private-only text-[11px] font-mono text-slate-300 uppercase mr-1">🎬 Suspense Gala:</span>
                 <button type="button" onclick="ui.openContestProjectorModal('podium', 1)" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=1?'bg-amber-700 text-white':'bg-slate-800 text-amber-300 border border-amber-500/40'}">🥉 Revelar 3º</button>
                 <button type="button" onclick="ui.openContestProjectorModal('podium', 2)" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=2?'bg-slate-300 text-black':'bg-slate-800 text-slate-200 border border-slate-600'}">🥈 Revelar 2º</button>
-                <button type="button" onclick="ui.openContestProjectorModal('podium', 3)" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=3?'bg-amber-400 text-black':'bg-slate-800 text-amber-400 border border-amber-400/60'}">🏆 Revelar 1º Gold</button>
-                <button type="button" onclick="ui.openContestProjectorModal('podium', 4)" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=4?'bg-mars-green text-black':'bg-slate-800 text-mars-cyan border border-mars-cyan/50'}">🎖️ Revelar 5 Roles</button>
-                <button type="button" onclick="ui.openContestProjectorModal('podium', 0)" class="min-h-[44px] px-3 py-1.5 text-xs font-bold uppercase bg-black border border-slate-700 text-slate-400 hover:text-white rounded-sm">🔒 Ocultar</button>
+                <button type="button" onclick="ui.openContestProjectorModal('podium', 3)" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=3?'bg-amber-400 text-black':'bg-slate-800 text-amber-400 border border-amber-400/60'}">${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-4 h-4 shrink-0') : ''} Revelar 1º Gold</button>
+                <button type="button" onclick="ui.openContestProjectorModal('podium', 4)" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=4?'bg-mars-green text-black':'bg-slate-800 text-mars-cyan border border-mars-cyan/50'}">${typeof marsIcon === 'function' ? marsIcon('medal', 'w-4 h-4 shrink-0') : ''} Revelar 5 Roles</button>
+                <button type="button" onclick="ui.openContestProjectorModal('podium', 0)" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-bold uppercase bg-black border border-slate-700 text-slate-400 hover:text-white rounded-sm">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Ocultar</button>
             </div>`;
 
             bodyContent = `
@@ -1451,7 +1451,7 @@ Object.assign(ui, {
                                     <td class="p-3 text-right font-orbitron font-black text-lg tabular-nums ${hasLaunch ? 'text-mars-green' : 'text-slate-500'}">${hasLaunch ? Number(item.launch.efficiency).toFixed(4) : '--'}</td>
                                     <td class="p-3 text-center">
                                         ${safeVideo
-                                            ? `<a href="${safeVideo}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-3 py-1.5 bg-mars-cyan/15 border border-slate-700 text-cyan-300 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black">🎥 Ver Vídeo ↗</a>`
+                                            ? `<a href="${safeVideo}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 bg-mars-cyan/15 border border-slate-700 text-cyan-300 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black">${typeof marsIcon === 'function' ? marsIcon('video', 'w-4 h-4 shrink-0') : ''} Ver Vídeo ↗</a>`
                                             : '<span class="text-xs text-slate-500">Sin vídeo</span>'}
                                     </td>
                                 </tr>`;
@@ -1740,7 +1740,7 @@ Object.assign(ui, {
             this.showModal(
                 'Diplomas Fase V — MARS-KET 2.0',
                 `<p class="text-xs text-slate-300 font-sans">El navegador ha bloqueado la ventana emergente de impresión. Pulsa el botón inferior para abrir e imprimir los 6 diplomas en A4 apaisado.</p>`,
-                `<button type="button" onclick="ui.openPrintContestWindow()" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-5 py-2.5 hover:bg-white transition-all">🖨️ Abrir Diplomas para Imprimir</button>`
+                `<button type="button" onclick="ui.openPrintContestWindow()" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-mars-cyan text-black font-black uppercase text-xs px-5 py-2.5 hover:bg-white transition-all">${typeof marsIcon === 'function' ? marsIcon('printer', 'w-4 h-4 shrink-0') : ''} Abrir Diplomas para Imprimir</button>`
             );
         }
     },
@@ -2076,7 +2076,7 @@ Object.assign(ui, {
                 <!-- Plazas Extra Meritocráticas: Wildcards (0-2) -->
                 <div class="mt-5 pt-4 border-t border-slate-800 space-y-3">
                     <div>
-                        <h4 class="text-xs sm:text-sm font-orbitron font-black text-amber-300 uppercase tracking-wider">🎟️ Plazas Extra · Wildcards (0–2 opcionales)</h4>
+                        <h4 class="text-xs sm:text-sm font-orbitron font-black text-amber-300 uppercase tracking-wider flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('award', 'w-4 h-4 shrink-0') : ''}<span>Plazas Extra · Wildcards (0–2 opcionales)</span></h4>
                         <p class="text-xs text-slate-400 mt-0.5">Además de la campeona de cada clase (A–F), puedes invitar hasta 2 finalistas extra: W1 por mejor eficiencia E verificada y W2 por mejor IGE Global.</p>
                     </div>
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -2103,7 +2103,7 @@ Object.assign(ui, {
                 <div id="contest-insurance-admin-panel" class="mt-5 pt-4 border-t border-slate-800 space-y-3">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div>
-                            <h4 class="text-xs sm:text-sm font-orbitron font-black text-mars-cyan uppercase tracking-wider">🛡️ Seguro de 2.º Lanzamiento (Aviso F3+ · Compra F5)</h4>
+                            <h4 class="text-xs sm:text-sm font-orbitron font-black text-mars-cyan uppercase tracking-wider flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('shield-check', 'w-4 h-4 shrink-0') : ''}<span>Seguro de 2.º Lanzamiento (Aviso F3+ · Compra F5)</span></h4>
                             <p class="text-xs text-slate-400 mt-0.5">Solo contratable por CEO o Finanzas de startups finalistas antes de lanzar. Se cobra en Libro Mayor y <strong>NO suma al coste C del cohete</strong>.</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -2485,7 +2485,7 @@ Object.assign(ui, {
                                     <td class="p-3 text-right font-orbitron font-black tabular-nums ${hasLaunch ? 'text-mars-green' : 'text-slate-500'}">${hasLaunch ? Number(item.launch.efficiency).toFixed(4) : '--'}</td>
                                     <td class="p-3 text-center">
                                         ${safeVideo
-                                            ? `<a href="${safeVideo}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-3 py-1.5 bg-mars-cyan/15 border border-slate-700 text-cyan-300 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black">🎥 Ver Vídeo Cálculo E ↗</a>`
+                                            ? `<a href="${safeVideo}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 bg-mars-cyan/15 border border-slate-700 text-cyan-300 text-xs font-bold uppercase hover:bg-mars-cyan hover:text-black">${typeof marsIcon === 'function' ? marsIcon('video', 'w-4 h-4 shrink-0') : ''} Ver Vídeo Cálculo E ↗</a>`
                                             : '<span class="text-slate-500">--</span>'}
                                     </td>
                                 </tr>`;

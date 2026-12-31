@@ -95,7 +95,7 @@ test('BLK3-RESOLUTIONS: 3 subpestañas en lenguaje de aula, Buzón Confidencial 
     assert.equal(h.includes('Gestiones') && h.includes('<svg '), true);
     assert.equal(h.includes('Normas') && h.includes('<svg '), true);
     assert.equal(h.includes('+ Proponer votación'), true);
-    assert.equal(h.includes('🔒 Buzón confidencial al profesorado'), true);
+    assert.equal(h.includes('Buzón confidencial al profesorado') && h.includes('<svg '), true);
     assert.equal(h.includes('Ni el CEO ni tus compañeros lo verán jamás.'), true);
     assert.equal(h.includes('Expediente Disciplinario Inmaculado'), false);
     assert.equal(h.includes('Razón Social Oficial'), false);
@@ -139,7 +139,8 @@ test('BLK3-DELIV-CRONO: Entregadas en lista plana sin details anidados y calenda
     restore();
     assert.equal(cronHtml.includes('hidden sm:grid'), false);
     assert.equal(cronHtml.includes('DESPLEGAR '), false);
-    assert.equal(cronHtml.includes('📅 Calendario de Entregas'), true);
+    assert.equal(cronHtml.includes('Calendario de Entregas'), true);
+    assert.equal(cronHtml.includes('<svg '), true);
     assert.equal(cronHtml.includes('bg-black border border-slate-700 px-2 py-0.5">PENDIENTE</span>'), false);
 });
 

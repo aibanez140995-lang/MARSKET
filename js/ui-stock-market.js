@@ -272,7 +272,7 @@ Object.assign(ui, {
             wrap.innerHTML = `
             <div class="terminal-border bg-red-950/40 border border-red-500/60 rounded-xl p-5 text-center space-y-3">
                 <p class="text-sm font-bold text-red-200 font-sans">⚠️ ${this.escapeHTML(this._stockOverviewError)}</p>
-                <button type="button" onclick="ui.loadStockMarketOverview(true)" class="min-h-[44px] px-4 py-2 rounded-lg bg-mars-cyan text-black font-black text-xs uppercase">🔄 Reintentar</button>
+                <button type="button" onclick="ui.loadStockMarketOverview(true)" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-4 py-2 rounded-lg bg-mars-cyan text-black font-black text-xs uppercase">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''} Reintentar</button>
             </div>`;
             el.appendChild(wrap);
             return;
@@ -301,9 +301,9 @@ Object.assign(ui, {
             <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                 ${isCoord && ov.featureMode === 'all' ? `
                 <button type="button" onclick="ui.setStockAdminScope('promo')" class="min-h-[44px] px-3 rounded-lg text-xs font-bold border transition-colors ${ov.scope !== 'test' ? 'bg-mars-cyan border-mars-cyan text-black' : 'bg-slate-950 border-slate-700 text-slate-200 hover:border-mars-cyan'}">Promoción A–F</button>
-                <button type="button" onclick="ui.setStockAdminScope('test')" class="min-h-[44px] px-3 rounded-lg text-xs font-bold border transition-colors ${ov.scope === 'test' ? 'bg-amber-400 border-amber-300 text-black' : 'bg-slate-950 border-slate-700 text-slate-200 hover:border-amber-400'}">🧪 TEST</button>` : ''}
+                <button type="button" onclick="ui.setStockAdminScope('test')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 rounded-lg text-xs font-bold border transition-colors ${ov.scope === 'test' ? 'bg-amber-400 border-amber-300 text-black' : 'bg-slate-950 border-slate-700 text-slate-200 hover:border-amber-400'}">${typeof marsIcon === 'function' ? marsIcon('flask', 'w-4 h-4 shrink-0') : ''} TEST</button>` : ''}
                 ${isCoord && ov.featureMode === 'off' ? `<span class="px-2.5 py-1.5 rounded-lg bg-amber-950/60 border border-amber-400/60 text-amber-200 text-[11px] font-sans font-semibold">🧪 Laboratorio TEST — Bolsa A–F en OFF, la IPO real permanece intacta</span>` : ''}
-                ${isCoord ? `<button type="button" onclick="ui.navigateAdmin('gamif_stock')" class="min-h-[44px] px-3 rounded-lg bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase transition-colors">⚙️ Parámetros</button>` : ''}
+                ${isCoord ? `<button type="button" onclick="ui.navigateAdmin('gamif_stock')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 rounded-lg bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase transition-colors">${typeof marsIcon === 'function' ? marsIcon('settings', 'w-4 h-4 shrink-0') : ''} Parámetros</button>` : ''}
             </div>
         </div>` : (state.user.isStockGuest ? `
         <div id="stock-guest-banner" class="bg-slate-900/90 border border-mars-pink/60 rounded-xl px-4 py-3 text-xs text-slate-200 font-sans">
@@ -321,7 +321,7 @@ Object.assign(ui, {
         const welcomeHtml = showWelcome ? `
         <section id="stock-welcome-card" class="terminal-border bg-cyan-950/35 border border-mars-cyan/60 rounded-xl p-4 space-y-2.5">
             <div class="flex items-start justify-between gap-2">
-                <h3 class="text-sm font-orbitron font-bold text-mars-cyan uppercase">🚀 3 reglas en 20 segundos</h3>
+                <h3 class="text-sm font-orbitron font-bold text-mars-cyan uppercase flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('rocket', 'w-4 h-4 shrink-0') : ''}<span>3 reglas en 20 segundos</span></h3>
             </div>
             <ul class="text-xs text-slate-200 font-sans space-y-1.5 list-disc pl-4 leading-relaxed">
                 <li><strong>1.000 $ personales:</strong> es otra moneda distinta al <strong class="font-mono">€v</strong> de tu empresa. Nunca toca el cohete ni tu nota LOMLOE (<strong>0 %</strong>).</li>
@@ -366,7 +366,7 @@ Object.assign(ui, {
                 <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-1.5 pb-0.5" aria-label="Ordenar startups">
                     <button type="button" onclick="ui.setStockSortBy('change')" class="shrink-0 min-h-[44px] px-3 rounded-lg text-xs font-bold border transition-colors ${sortBy === 'change' ? 'bg-amber-400 border-amber-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-amber-400'}">▲ Mayor subida</button>
                     <button type="button" onclick="ui.setStockSortBy('price')" class="shrink-0 min-h-[44px] px-3 rounded-lg text-xs font-bold border transition-colors ${sortBy === 'price' ? 'bg-amber-400 border-amber-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-amber-400'}">$ Precio</button>
-                    <button type="button" onclick="ui.setStockSortBy('ige')" class="shrink-0 min-h-[44px] px-3 rounded-lg text-xs font-bold border transition-colors ${sortBy === 'ige' ? 'bg-amber-400 border-amber-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-amber-400'}">📊 IGE</button>
+                    <button type="button" onclick="ui.setStockSortBy('ige')" class="shrink-0 min-h-[44px] inline-flex items-center justify-center gap-1 px-3 rounded-lg text-xs font-bold border transition-colors ${sortBy === 'ige' ? 'bg-amber-400 border-amber-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-amber-400'}">${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4 shrink-0') : ''} IGE</button>
                     <button type="button" onclick="ui.setStockSortBy('fav')" class="shrink-0 min-h-[44px] px-3 rounded-lg text-xs font-bold border transition-colors ${sortBy === 'fav' ? 'bg-amber-400 border-amber-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-amber-400'}">⭐ Favoritas (${favs.size})</button>
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 font-sans">
@@ -418,7 +418,7 @@ Object.assign(ui, {
             bodyHtml = `
             <div class="space-y-3.5">
                 <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-4 space-y-2.5">
-                    <h4 class="text-xs font-orbitron font-bold text-white uppercase tracking-wider">💼 Acciones en tu cartera</h4>
+                    <h4 class="text-xs font-orbitron font-bold text-white uppercase tracking-wider flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('briefcase', 'w-4 h-4 shrink-0') : ''}<span>Acciones en tu cartera</span></h4>
                     ${positions.length === 0 ? `
                     <p class="text-xs text-slate-300 font-sans">Aún no tienes acciones ejecutadas. Envía una orden desde <strong>Parqué</strong> y se ejecutará al abrir el próximo corte (<strong>${this.escapeHTML(nextCutLabel)}</strong>).</p>` : `
                     <div class="space-y-2">
@@ -472,7 +472,7 @@ Object.assign(ui, {
 
                 ${historyOrders.length > 0 ? `
                 <details class="bg-slate-950/90 border border-slate-800 rounded-xl p-4">
-                    <summary class="cursor-pointer min-h-[44px] flex items-center text-xs font-orbitron font-bold text-slate-300 uppercase tracking-wider">📜 Historial reciente (${historyOrders.length})</summary>
+                    <summary class="cursor-pointer min-h-[44px] flex items-center gap-2 text-xs font-orbitron font-bold text-slate-300 uppercase tracking-wider">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} Historial reciente (${historyOrders.length})</summary>
                     <div class="space-y-2 pt-2">
                         ${historyOrders.slice(0, 20).map(o => {
                             const stMatch = stocks.find(s => String(s.cid) === String(o.company_id));
@@ -507,9 +507,9 @@ Object.assign(ui, {
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-1.5">
                         ${isStudent ? `<button type="button" onclick="ui.setStockRankTab('class')" class="shrink-0 min-h-[44px] px-3 rounded-lg text-xs font-bold border transition-colors ${rankTab === 'class' ? 'bg-mars-cyan border-mars-cyan text-black' : 'bg-slate-900 border-slate-700 text-slate-200'}">Mi Clase (${myClass === 'TEST' ? 'TEST' : `4º ${this.escapeHTML(myClass)}`})</button>` : ''}
-                        <button type="button" onclick="ui.setStockRankTab('faculty')" class="shrink-0 min-h-[44px] px-3 rounded-lg text-xs font-bold border transition-colors ${rankTab === 'faculty' ? 'bg-mars-pink border-mars-pink text-white' : 'bg-slate-900 border-slate-700 text-slate-200'}">👩‍🏫 Claustro</button>
+                        <button type="button" onclick="ui.setStockRankTab('faculty')" class="shrink-0 min-h-[44px] inline-flex items-center justify-center gap-1 px-3 rounded-lg text-xs font-bold border transition-colors ${rankTab === 'faculty' ? 'bg-mars-pink border-mars-pink text-white' : 'bg-slate-900 border-slate-700 text-slate-200'}">${typeof marsIcon === 'function' ? marsIcon('graduation-cap', 'w-4 h-4 shrink-0') : ''} Claustro</button>
                         <button type="button" onclick="ui.setStockRankTab('global')" class="shrink-0 min-h-[44px] px-3 rounded-lg text-xs font-bold border transition-colors ${rankTab === 'global' ? 'bg-mars-cyan border-mars-cyan text-black' : 'bg-slate-900 border-slate-700 text-slate-200'}">${isStudent ? 'Global (A–F)' : 'Global Alumnos'}</button>
-                        <button type="button" onclick="ui.setStockRankTab('top10')" class="shrink-0 min-h-[44px] px-3 rounded-lg text-xs font-bold border transition-colors ${rankTab === 'top10' ? 'bg-amber-400 border-amber-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-200'}">🏆 Top 10</button>
+                        <button type="button" onclick="ui.setStockRankTab('top10')" class="shrink-0 min-h-[44px] inline-flex items-center justify-center gap-1 px-3 rounded-lg text-xs font-bold border transition-colors ${rankTab === 'top10' ? 'bg-amber-400 border-amber-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-200'}">${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-4 h-4 shrink-0') : ''} Top 10</button>
                     </div>
                     <span class="text-xs text-slate-400 font-sans">Sin nombres reales (solo empresa y rol)</span>
                 </div>
@@ -550,14 +550,14 @@ Object.assign(ui, {
             <header class="terminal-border bg-mars-card rounded-xl p-4 flex flex-wrap items-center justify-between gap-2.5">
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
-                        <h2 class="font-orbitron text-base sm:text-lg font-black text-amber-300 uppercase">📈 Bolsa Escolar</h2>
+                        <h2 class="font-orbitron text-base sm:text-lg font-black text-amber-300 uppercase flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('trending-up', 'w-5 h-5 shrink-0') : ''}<span>Bolsa Escolar</span></h2>
                         <span class="px-2 py-0.5 rounded bg-slate-900 border border-amber-500/40 text-[11px] font-mono text-amber-200">Moneda personal ($) · ${this.escapeHTML(scopeLabel)}</span>
                     </div>
                     <p class="text-xs text-slate-300 font-sans mt-0.5">🔒 <strong>Mercado cerrado hasta ${this.escapeHTML(nextCutLabel)}</strong> · Las órdenes se ejecutan al precio nuevo de apertura (0 % nota LOMLOE).</p>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" onclick="ui.reopenStockWelcome()" class="min-h-[44px] px-3 rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-xs font-bold text-slate-200">❓ 3 reglas</button>
-                    <button type="button" onclick="ui.loadStockMarketOverview(true)" class="min-h-[44px] px-3 rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-xs font-bold text-mars-cyan">🔄 Actualizar</button>
+                    <button type="button" onclick="ui.reopenStockWelcome()" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-xs font-bold text-slate-200">${typeof marsIcon === 'function' ? marsIcon('help-circle', 'w-4 h-4 shrink-0') : ''} 3 reglas</button>
+                    <button type="button" onclick="ui.loadStockMarketOverview(true)" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-xs font-bold text-mars-cyan">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''} Actualizar</button>
                 </div>
             </header>
 
@@ -849,20 +849,20 @@ Object.assign(ui, {
             <header class="terminal-border bg-mars-card rounded-xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
-                        <h3 class="font-orbitron text-sm sm:text-base font-black text-amber-300 uppercase tracking-wider">📈 Bolsa Escolar · Fase III</h3>
+                        <h3 class="font-orbitron text-sm sm:text-base font-black text-amber-300 uppercase tracking-wider flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('trending-up', 'w-5 h-5 shrink-0') : ''}<span>Bolsa Escolar · Fase III</span></h3>
                         <span class="px-2.5 py-0.5 rounded border text-xs font-mono font-bold ${flagBadgeCls}">${flagLabel}</span>
                     </div>
                     <p class="text-xs text-slate-300 font-sans mt-1">Configura las reglas económicas de los próximos cortes L/X/V 08:00 (Europe/Madrid). Los cambios no reescriben sesiones ya liquidadas.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
-                    <button type="button" onclick="ui.navigateAdmin('gamif_flags')" class="min-h-[44px] px-3.5 py-2 rounded-lg bg-slate-900 border border-slate-600 hover:border-mars-cyan text-xs font-bold text-slate-200 uppercase transition-colors">🎛️ Cambiar OFF/TEST/ALL</button>
-                    <button type="button" onclick="ui.navigateAdmin('stock_claustro')" class="min-h-[44px] px-3.5 py-2 rounded-lg bg-mars-cyan text-black hover:bg-white text-xs font-black uppercase transition-colors">💼 Mi Cartera (Claustro)</button>
+                    <button type="button" onclick="ui.navigateAdmin('gamif_flags')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3.5 py-2 rounded-lg bg-slate-900 border border-slate-600 hover:border-mars-cyan text-xs font-bold text-slate-200 uppercase transition-colors">${typeof marsIcon === 'function' ? marsIcon('sliders', 'w-4 h-4 shrink-0') : ''} Cambiar OFF/TEST/ALL</button>
+                    <button type="button" onclick="ui.navigateAdmin('stock_claustro')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3.5 py-2 rounded-lg bg-mars-cyan text-black hover:bg-white text-xs font-black uppercase transition-colors">${typeof marsIcon === 'function' ? marsIcon('briefcase', 'w-4 h-4 shrink-0') : ''} Mi Cartera (Claustro)</button>
                 </div>
             </header>
 
             <section class="terminal-border bg-mars-card rounded-xl p-4 sm:p-5 space-y-4">
                 <div class="border-b border-slate-800 pb-2">
-                    <h4 class="font-orbitron text-xs sm:text-sm font-bold text-mars-cyan uppercase">⚙️ Parámetros del Motor (afectan a cortes futuros)</h4>
+                    <h4 class="font-orbitron text-xs sm:text-sm font-bold text-mars-cyan uppercase flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('settings', 'w-4 h-4 shrink-0') : ''}<span>Parámetros del Motor (afectan a cortes futuros)</span></h4>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 text-xs font-sans">
                     <div class="space-y-1">
@@ -927,18 +927,18 @@ Object.assign(ui, {
                     </div>
                 </div>
                 <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-800">
-                    <button type="button" onclick="ui.handleSaveStockMarketConfig()" class="min-h-[44px] px-5 py-2.5 rounded-lg bg-mars-green text-black hover:bg-white font-black text-xs uppercase tracking-wider transition-colors">💾 Guardar parámetros</button>
+                    <button type="button" onclick="ui.handleSaveStockMarketConfig()" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-5 py-2.5 rounded-lg bg-mars-green text-black hover:bg-white font-black text-xs uppercase tracking-wider transition-colors">${typeof marsIcon === 'function' ? marsIcon('save', 'w-4 h-4 shrink-0') : ''} Guardar parámetros</button>
                 </div>
             </section>
 
             <section class="terminal-border bg-mars-card rounded-xl p-4 sm:p-5 space-y-3 border-t-4 border-t-amber-400">
                 <div>
-                    <h4 class="font-orbitron text-xs sm:text-sm font-bold text-amber-300 uppercase">🧪 Simulador y Mantenimiento (solo TEST)</h4>
+                    <h4 class="font-orbitron text-xs sm:text-sm font-bold text-amber-300 uppercase flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('flask', 'w-4 h-4 shrink-0') : ''}<span>Simulador y Mantenimiento (solo TEST)</span></h4>
                     <p class="text-xs text-slate-300 font-sans mt-1">Estas acciones operan únicamente sobre las startups de prueba (<strong>TEST</strong>). Nunca modifican la Bolsa real de <strong>Promoción A–F</strong>.</p>
                 </div>
                 <div class="flex flex-wrap gap-2.5">
-                    <button type="button" onclick="ui.handleAdminStockForceCutTest()" class="min-h-[44px] px-4 py-2 rounded-lg bg-amber-400 text-black hover:bg-white font-black text-xs uppercase transition-colors">⚡ Forzar corte ahora (TEST)</button>
-                    <button type="button" onclick="ui.handleAdminStockResetTest()" class="min-h-[44px] px-4 py-2 rounded-lg bg-slate-950 border border-mars-magenta text-mars-magenta hover:bg-mars-magenta hover:text-white font-bold text-xs uppercase transition-colors">🔄 Resetear Bolsa TEST</button>
+                    <button type="button" onclick="ui.handleAdminStockForceCutTest()" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-4 py-2 rounded-lg bg-amber-400 text-black hover:bg-white font-black text-xs uppercase transition-colors">${typeof marsIcon === 'function' ? marsIcon('zap', 'w-4 h-4 shrink-0') : ''} Forzar corte ahora (TEST)</button>
+                    <button type="button" onclick="ui.handleAdminStockResetTest()" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-4 py-2 rounded-lg bg-slate-950 border border-mars-magenta text-mars-magenta hover:bg-mars-magenta hover:text-white font-bold text-xs uppercase transition-colors">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''} Resetear Bolsa TEST</button>
                 </div>
             </section>
             ${typeof this.renderStockGuestsAdminSection === 'function' ? this.renderStockGuestsAdminSection() : ''}

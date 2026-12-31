@@ -245,9 +245,9 @@ Object.assign(ui, {
             </details>` : '';
 
         return `<div class="mb-4 space-y-2 animate-in fade-in slide-in-from-top-4" role="region" aria-label="Notificaciones operativas">
-            <div class="flex justify-between items-center mb-1">
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-1">
                 <span class="text-xs font-mono uppercase text-slate-400">Avisos y Notificaciones (${myNotifs.length})</span>
-                <button type="button" onclick="ui.dismissAllRoleNotifications()" class="min-h-[44px] bg-slate-900 border border-slate-700 text-slate-300 hover:text-white px-2.5 py-1 text-xs font-bold uppercase transition-all">[ 🧹 Borrar Todos los Avisos ]</button>
+                <button type="button" onclick="ui.dismissAllRoleNotifications()" class="min-h-[44px] bg-slate-900 border border-slate-700 text-slate-300 hover:text-white px-2.5 py-1 text-xs font-bold uppercase transition-all inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('trash', 'w-4 h-4') : ''}<span>Borrar Todos los Avisos</span></button>
             </div>
             ${latestNotifHtml}
             ${extraAccordionHtml}
@@ -409,10 +409,10 @@ Object.assign(ui, {
         wrapper.innerHTML = `
         ${adminSelector}
         ${this.renderActiveContractTacticalBanner ? this.renderActiveContractTacticalBanner(co) : ''}
-        <div role="tablist" aria-label="Secciones del Dossier Académico" class="grid grid-cols-3 sm:flex sm:flex-wrap gap-1.5 sm:gap-2 mb-5 border-b border-mars-border pb-2.5">
-            <button type="button" role="tab" aria-selected="${tab==='eval'}" onclick="ui.showDossierTab('eval')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-bold uppercase flex items-center justify-center text-center leading-tight ${tab==='eval'?'bg-mars-cyan text-black':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'} transition-colors"><span class="sm:hidden">📊 Evaluación</span><span class="hidden sm:inline">📊 Evaluación Continua (100%)</span></button>
-            <button type="button" role="tab" aria-selected="${tab==='docs'}" onclick="ui.showDossierTab('docs')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-bold uppercase flex items-center justify-center text-center leading-tight ${tab==='docs'?'bg-mars-cyan text-black':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'} transition-colors"><span class="sm:hidden">📁 Bóveda</span><span class="hidden sm:inline">📁 Bóveda de Entregables</span></button>
-            <button type="button" role="tab" aria-selected="${tab==='cronograma'}" onclick="ui.showDossierTab('cronograma')" class="min-h-[44px] px-2 sm:px-4 py-2 text-[10px] sm:text-xs font-bold uppercase flex items-center justify-center text-center leading-tight ${tab==='cronograma'?'bg-mars-cyan text-black':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'} transition-colors">📅 Cronograma</button>
+        <div role="tablist" aria-label="Secciones del Dossier Académico" class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-1.5 sm:gap-2 mb-5 border-b border-mars-border pb-2.5">
+            <button type="button" role="tab" aria-selected="${tab==='eval'}" onclick="ui.showDossierTab('eval')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 sm:px-4 py-2 text-[10px] sm:text-xs font-bold uppercase flex items-center justify-center gap-1 text-center leading-tight ${tab==='eval'?'bg-mars-cyan text-black':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'} transition-colors">${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4') : ''}<span class="sm:hidden">Evaluación</span><span class="hidden sm:inline">Evaluación Continua (100%)</span></button>
+            <button type="button" role="tab" aria-selected="${tab==='docs'}" onclick="ui.showDossierTab('docs')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 sm:px-4 py-2 text-[10px] sm:text-xs font-bold uppercase flex items-center justify-center gap-1 text-center leading-tight ${tab==='docs'?'bg-mars-cyan text-black':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'} transition-colors">${typeof marsIcon === 'function' ? marsIcon('folder', 'w-4 h-4') : ''}<span class="sm:hidden">Bóveda</span><span class="hidden sm:inline">Bóveda de Entregables</span></button>
+            <button type="button" role="tab" aria-selected="${tab==='cronograma'}" onclick="ui.showDossierTab('cronograma')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 sm:px-4 py-2 text-[10px] sm:text-xs font-bold uppercase flex items-center justify-center gap-1 text-center leading-tight ${tab==='cronograma'?'bg-mars-cyan text-black':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'} transition-colors">${typeof marsIcon === 'function' ? marsIcon('calendar', 'w-4 h-4') : ''}<span>Cronograma</span></button>
         </div>
         <div id="dossier-content" class="w-full"></div>
         `;
@@ -1133,11 +1133,11 @@ Object.assign(ui, {
                                 ? state.isContractSelectionWindowOpen(clockMetrics.phaseInfo.key, co)
                                 : ((clockMetrics.phaseInfo.key !== 'I') || (typeof this.isBudgetInitialDelivered === 'function' ? this.isBudgetInitialDelivered(co) : false));
                             if (aesaNeedsCeo) {
-                                return `<div class="pt-1 flex justify-center"><button type="button" onclick="ui.modalLaunchLicense()" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-mars-yellow/70 text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold text-xs uppercase rounded">🚀 Siguiente acción: ${aesaSt === 'DENEGADA' ? 'Subsanar' : 'Tramitar'} Licencia de Vuelo AESA ➔</button></div>`;
+                                return `<div class="pt-1 flex justify-center"><button type="button" onclick="ui.modalLaunchLicense()" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-mars-yellow/70 text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold text-xs uppercase rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('rocket', 'w-4 h-4') : ''}<span>Siguiente acción: ${aesaSt === 'DENEGADA' ? 'Subsanar' : 'Tramitar'} Licencia de Vuelo AESA ➔</span></button></div>`;
                             } else if (openMotions > 0) {
-                                return `<div class="pt-1 flex justify-center"><button type="button" onclick="ui.navigate('resolutions', { subTab: 'decisiones', anchorId: 'resolutions-motions-panel' })" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-mars-yellow/60 text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold text-xs uppercase rounded">⚖️ Siguiente acción: Revisar ${openMotions} moción(es) en Asamblea ➔</button></div>`;
+                                return `<div class="pt-1 flex justify-center"><button type="button" onclick="ui.navigate('resolutions', { subTab: 'decisiones', anchorId: 'resolutions-motions-panel' })" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-mars-yellow/60 text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold text-xs uppercase rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('scale', 'w-4 h-4') : ''}<span>Siguiente acción: Revisar ${openMotions} moción(es) en Asamblea ➔</span></button></div>`;
                             } else if (!hasPhaseContract && canChooseContract) {
-                                return `<div class="pt-1 flex justify-center"><button type="button" onclick="ui.navigate('contracts', { subTab: 'contracts' })" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded">🤝 Siguiente acción: Elegir Contrato Comercial de Fase ${this.escapeHTML(clockMetrics.phaseInfo.key)} ➔</button></div>`;
+                                return `<div class="pt-1 flex justify-center"><button type="button" onclick="ui.navigate('contracts', { subTab: 'contracts' })" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4') : ''}<span>Siguiente acción: Elegir Contrato Comercial de Fase ${this.escapeHTML(clockMetrics.phaseInfo.key)} ➔</span></button></div>`;
                             }
                             return '';
                         })()}
@@ -1198,7 +1198,7 @@ Object.assign(ui, {
                                     </details>
                                 </div>
                                 <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-red-900/50">
-                                    <button type="button" onclick="ui.modalCeoResubmitDeliverable('${this.escapeJsArg(d.key)}')" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)]">🔄 Reenviar subsanado al profe</button>
+                                    <button type="button" onclick="ui.modalCeoResubmitDeliverable('${this.escapeJsArg(d.key)}')" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)] inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4') : ''}<span>Reenviar subsanado al profe</span></button>
                                 </div>
                             </div>`;
                         }).join('')}
@@ -1219,7 +1219,7 @@ Object.assign(ui, {
                                     ${prSubDl ? `<div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-amber-200"><span>⏳ Plazo: <strong class="text-white">${this.escapeHTML(prSubLbl)}</strong></span>${prSubBadge ? `<span class="px-1.5 py-0.5 rounded ${prSubBadge.class}">${this.escapeHTML(prSubBadge.text)}</span>` : ''}</div>` : ''}
                                 </div>
                                 <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0">
-                                    <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeJsArg(ph)}')" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all">[ 🔄 REENVIAR ${this.escapeHTML(prMeta.shortName.toUpperCase())} ]</button>
+                                    <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeJsArg(ph)}')" class="min-h-[44px] bg-amber-400 text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4') : ''}<span>Reenviar ${this.escapeHTML(prMeta.shortName.toUpperCase())}</span></button>
                                 </div>
                             </div>`;
                         }).join('')}
@@ -1371,7 +1371,7 @@ Object.assign(ui, {
             let aesaActionBtn = `<button type="button" onclick="ui.navigate('resolutions', { subTab: 'gestiones', anchorId: 'aesa-license-tramite-panel' })" class="min-h-[44px] w-full bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-cyan hover:text-white font-bold uppercase text-xs px-3 py-2 rounded transition-colors">Ver Requisitos en Trámites ➔</button>`;
             if (aesaSt === 'APROBADA') {
                 aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-emerald-950/60 border border-mars-green text-mars-green">✓ AUTORIZADA</span>';
-                aesaActionBtn = `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeJsArg(co.id || state.user?.coId || '')}')" class="min-h-[44px] w-full bg-emerald-950/70 border border-emerald-400 text-emerald-200 hover:bg-emerald-400 hover:text-black font-black uppercase text-xs px-3 py-2 rounded transition-colors">📄 Descargar Licencia PDF</button>`;
+                aesaActionBtn = `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeJsArg(co.id || state.user?.coId || '')}')" class="min-h-[44px] w-full bg-emerald-950/70 border border-emerald-400 text-emerald-200 hover:bg-emerald-400 hover:text-black font-black uppercase text-xs px-3 py-2 rounded transition-colors inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Descargar Licencia PDF</span></button>`;
             } else if (aesaSt === 'PENDIENTE_DOCENTE') {
                 aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/60 border border-amber-400 text-amber-300">⏳ EN CLAUSTRO</span>';
                 aesaActionBtn = `<button type="button" onclick="ui.navigate('resolutions', { subTab: 'gestiones', anchorId: 'aesa-license-tramite-panel' })" class="min-h-[44px] w-full bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs px-3 py-2 rounded transition-colors">Ver Estado en Trámites ➔</button>`;
@@ -1380,8 +1380,8 @@ Object.assign(ui, {
                     ? '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-red-950/70 border border-red-500 text-red-300">⚠️ DENEGADA</span>'
                     : `<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/60 border border-mars-yellow text-mars-yellow">LISTA (${feeToPay} €v)</span>`;
                 aesaActionBtn = (feeToPay > 0 && this.isCompanyBankrupt && this.isCompanyBankrupt(co))
-                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] w-full bg-slate-900 border border-mars-magenta/60 text-red-300 font-black uppercase text-xs px-3 py-2 rounded cursor-not-allowed">🔒 Saldo ≤ 0 €v</button>`
-                    : `<button type="button" onclick="ui.modalLaunchLicense()" class="min-h-[44px] w-full ${aesaSt === 'DENEGADA' ? 'bg-red-600 text-white hover:bg-white hover:text-red-700' : 'bg-mars-yellow text-black hover:bg-white'} font-black uppercase text-xs px-3 py-2 rounded transition-colors">${isResub ? `🔄 Subsanar AESA (${feeToPay} €v)` : `🚀 Tramitar AESA (${feeToPay} €v)`}</button>`;
+                    ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] w-full bg-slate-900 border border-mars-magenta/60 text-red-300 font-black uppercase text-xs px-3 py-2 rounded cursor-not-allowed inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4') : ''}<span>Saldo ≤ 0 €v</span></button>`
+                    : `<button type="button" onclick="ui.modalLaunchLicense()" class="min-h-[44px] w-full ${aesaSt === 'DENEGADA' ? 'bg-red-600 text-white hover:bg-white hover:text-red-700' : 'bg-mars-yellow text-black hover:bg-white'} font-black uppercase text-xs px-3 py-2 rounded transition-colors inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon(isResub ? 'refresh' : 'rocket', 'w-4 h-4') : ''}<span>${isResub ? `Subsanar AESA (${feeToPay} €v)` : `Tramitar AESA (${feeToPay} €v)`}</span></button>`;
             } else if (isPrelimPendingCeo) {
                 aesaChip = '<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-950/60 border border-amber-400 text-amber-300">VISAR PRELIMINAR</span>';
                 aesaActionBtn = `<button type="button" onclick="ui.scrollToAnchor('ceo-executive-tray')" class="min-h-[44px] w-full bg-amber-950/60 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black font-bold uppercase text-xs px-3 py-2 rounded transition-colors">↑ Visar Preliminar Arriba</button>`;
@@ -1452,12 +1452,12 @@ Object.assign(ui, {
                                     </div>
                                     <div class="shrink-0 flex flex-wrap items-center gap-1.5">
                                         ${published ? (published.status === 'RETURNED' ? `
-                                            <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeJsArg(p.phase)}')" class="min-h-[44px] bg-red-950/60 border border-red-400 text-red-200 hover:bg-red-500 hover:text-white font-bold uppercase text-xs px-3 py-1.5 rounded">🔄 Reenviar Subsanado</button>
+                                            <button type="button" onclick="ui.modalPublishPressRelease('${this.escapeJsArg(p.phase)}')" class="min-h-[44px] bg-red-950/60 border border-red-400 text-red-200 hover:bg-red-500 hover:text-white font-bold uppercase text-xs px-3 py-1.5 rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4') : ''}<span>Reenviar Subsanado</span></button>
                                         ` : (() => {
                                             const isActuallyPublished = isPhasePublishedInOrbita(p.phase);
                                             const safePubUrl = published.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(published.driveUrl) : encodeURI(published.driveUrl).replace(/"/g, '&quot;')) : '';
                                             if (isActuallyPublished) {
-                                                return `<button type="button" onclick="ui.openMyStartupArticleInOrbita('${this.escapeJsArg(p.phase)}')" class="min-h-[44px] inline-flex items-center px-3 py-1.5 text-xs text-emerald-300 border border-emerald-500/50 bg-emerald-950/50 hover:bg-emerald-400 hover:text-black rounded font-mono font-bold transition-colors">📰 Ver en Órbita.</button>${safePubUrl ? `<a href="${safePubUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1.5 text-xs text-slate-300 border border-slate-700 bg-slate-900 rounded font-mono">Doc ↗</a>` : ''}`;
+                                                return `<button type="button" onclick="ui.openMyStartupArticleInOrbita('${this.escapeJsArg(p.phase)}')" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 text-xs text-emerald-300 border border-emerald-500/50 bg-emerald-950/50 hover:bg-emerald-400 hover:text-black rounded font-mono font-bold transition-colors">${typeof marsIcon === 'function' ? marsIcon('newspaper', 'w-4 h-4') : ''}<span>Ver en Órbita.</span></button>${safePubUrl ? `<a href="${safePubUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1.5 text-xs text-slate-300 border border-slate-700 bg-slate-900 rounded font-mono">Doc ↗</a>` : ''}`;
                                             }
                                             return `<span class="min-h-[44px] inline-flex items-center px-3 py-1.5 text-xs text-amber-300 border border-amber-500/50 bg-amber-950/40 rounded font-mono font-bold">⏳ En revisión por Redacción</span>${safePubUrl ? `<a href="${safePubUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1.5 text-xs text-cyan-300 border border-cyan-500/40 bg-cyan-950/30 rounded font-mono">Ver Doc ↗</a>` : ''}`;
                                         })()) : (!isPrUnlocked ? `
@@ -1736,7 +1736,7 @@ Object.assign(ui, {
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
                     <div>
                         <span class="text-[10px] font-mono uppercase px-2 py-0.5 bg-mars-yellow/20 border border-mars-yellow text-mars-yellow font-bold">Rol Comodín // Clase ${this.escapeHTML(co.classGroup || 'A')}</span>
-                        <h3 class="font-orbitron font-black text-sm sm:text-base text-white uppercase mt-1">🤝 Tu Misión Hoy como Socio Auxiliar</h3>
+                        <h3 class="font-orbitron font-black text-sm sm:text-base text-white uppercase mt-1 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-5 h-5') : ''}<span>Tu Misión Hoy como Socio Auxiliar</span></h3>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
                         <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-amber-300 font-bold">Hitos F-${this.escapeHTML(phaseInfo.key)}: ${phaseDeliveredCount}/${phaseTotalCount}</span>
@@ -1745,8 +1745,8 @@ Object.assign(ui, {
                 </div>
                 <p class="text-xs text-slate-200 font-sans leading-relaxed">${reqText}</p>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                    <button type="button" onclick="ui.roleDeliverablesScope='ALL'; ui.navigate('role_deliverables', { section: 'deliverables' });" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-3 py-2 hover:bg-white transition-all rounded-sm">🔍 1. Auditar Drive del Equipo ➔</button>
-                    <button type="button" onclick="ui.navigate('resolutions', { subTab: 'decisiones', anchorId: 'resolutions-motions-panel' })" class="min-h-[44px] bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs px-3 py-2 transition-all rounded-sm">🗳️ 2. Votar en Asamblea (${openMotionsPendingMyVote}) ➔</button>
+                    <button type="button" onclick="ui.roleDeliverablesScope='ALL'; ui.navigate('role_deliverables', { section: 'deliverables' });" class="min-h-[44px] bg-mars-cyan text-black font-black uppercase text-xs px-3 py-2 hover:bg-white transition-all rounded-sm inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('search', 'w-4 h-4') : ''}<span>1. Auditar Drive del Equipo ➔</span></button>
+                    <button type="button" onclick="ui.navigate('resolutions', { subTab: 'decisiones', anchorId: 'resolutions-motions-panel' })" class="min-h-[44px] bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs px-3 py-2 transition-all rounded-sm inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('vote', 'w-4 h-4') : ''}<span>2. Votar en Asamblea (${openMotionsPendingMyVote}) ➔</span></button>
                 </div>
                 <details class="bg-black/50 border border-slate-800 rounded p-2.5 text-xs">
                     <summary class="min-h-[44px] flex items-center justify-between cursor-pointer text-amber-300 font-bold select-none">
@@ -2419,11 +2419,11 @@ Object.assign(ui, {
 
             const teammateAbsentRescueHtml = (!state.user?.admin && !state.user?.isVip) ? `
                         <details class="text-left bg-slate-950/80 border border-slate-800 p-2 rounded">
-                            <summary class="min-h-[44px] flex items-center cursor-pointer text-xs font-mono text-amber-300 font-bold select-none">🤝 ¿Falta el compañero de turno? Qué puedes adelantar</summary>
+                            <summary class="min-h-[44px] flex items-center gap-1 cursor-pointer text-xs font-mono text-amber-300 font-bold select-none">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4') : ''}<span>¿Falta el compañero de turno? Qué puedes adelantar</span></summary>
                             <div class="mt-2 pt-2 border-t border-slate-800 text-xs text-slate-300 space-y-2">
                                 <p>• Revisa la vista <strong>Empresa</strong> para comprobar que los enlaces Drive abren sin pedir permiso.</p>
                                 <p>• ${(effectiveRole === 'OPERACIONES_IA' || effectiveRole === 'OPERACIONES' || effectiveRole === 'TECNICO') ? 'Registra usos de IA en <strong>🤖 Bitácora IA</strong> o avanza el borrador siguiente.' : 'Prepara en Google Docs el borrador de tu siguiente entrega.'}</p>
-                                <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/60 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded">⚠️ Avisar al profesorado (Buzón confidencial) ➔</button>
+                                <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] px-3 py-1.5 bg-red-950/60 border border-red-500/50 text-red-200 hover:bg-red-800 text-xs font-bold uppercase rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4') : ''}<span>Avisar al profesorado (Buzón confidencial) ➔</span></button>
                             </div>
                         </details>` : '';
             let actionControlsHtml = '';
@@ -2613,7 +2613,7 @@ Object.assign(ui, {
         const bodyDeliverablesHtml = filteredDefs.length === 0
             ? `<div class="p-6 terminal-border border-dashed rounded-lg text-center space-y-3">
                 <p class="text-slate-300 text-xs uppercase">No hay entregables con estos filtros.</p>
-                <button type="button" onclick="ui.roleDeliverablesScope='ALL'; ui.roleDeliverablesPhase='ALL'; ui.setRoleDeliverablesStatusFilter('ALL');" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">🔄 Ver todos los entregables</button>
+                <button type="button" onclick="ui.roleDeliverablesScope='ALL'; ui.roleDeliverablesPhase='ALL'; ui.setRoleDeliverablesStatusFilter('ALL');" class="min-h-[44px] px-4 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4') : ''}<span>Ver todos los entregables</span></button>
                </div>`
             : `
             <div class="space-y-5">
@@ -4508,7 +4508,7 @@ Object.assign(ui, {
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                     <div>
                         <span class="text-[10px] font-mono uppercase text-mars-cyan font-bold">Torneo por Divisiones // Sin riesgo en caja</span>
-                        <h3 class="text-base sm:text-lg font-orbitron font-black text-white uppercase">⚔️ Duelos Generales</h3>
+                        <h3 class="text-base sm:text-lg font-orbitron font-black text-white uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('swords', 'w-5 h-5') : ''}<span>Duelos Generales</span></h3>
                     </div>
                     <span class="px-2.5 py-1 text-xs font-mono font-bold rounded bg-slate-900 border border-mars-cyan/50 text-mars-cyan whitespace-nowrap">⚔️ ×${myDuelWins} · Permanente</span>
                 </div>
@@ -5045,7 +5045,7 @@ Object.assign(ui, {
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                 <div>
                     <span class="text-[10px] font-mono uppercase text-emerald-400 font-bold">Liga Aeroespacial // Reparto de Cierre</span>
-                    <h3 class="text-sm font-orbitron font-bold text-white uppercase">💶 Dividendos de Clasificación (Tope 100 €v)</h3>
+                    <h3 class="text-sm font-orbitron font-bold text-white uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('coins', 'w-4 h-4') : ''}<span>Dividendos de Clasificación (Tope 100 €v)</span></h3>
                 </div>
                 ${divBadgeHtml}
             </div>
@@ -5072,8 +5072,8 @@ Object.assign(ui, {
             const viewerIsTest = typeof gamification !== 'undefined' && gamification.isTestCompany(co, state.user.coId);
             const leagueSubSwitchHtml = (leagueOn && duelsOn) ? `
             <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-2 pb-1">
-                <button type="button" onclick="ui.setLeagueSubTab('ranking')" class="min-h-[44px] px-4 py-2 text-xs font-orbitron font-bold uppercase rounded shrink-0 whitespace-nowrap transition-colors ${activeLeagueSubTab === 'ranking' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan'}">🏆 Liga IGE</button>
-                <button type="button" onclick="ui.setLeagueSubTab('duels')" class="min-h-[44px] px-4 py-2 text-xs font-orbitron font-bold uppercase rounded shrink-0 whitespace-nowrap transition-colors ${activeLeagueSubTab === 'duels' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan'}">⚔️ Duelos</button>
+                <button type="button" onclick="ui.setLeagueSubTab('ranking')" class="min-h-[44px] px-4 py-2 text-xs font-orbitron font-bold uppercase rounded shrink-0 whitespace-nowrap transition-colors inline-flex items-center gap-1 ${activeLeagueSubTab === 'ranking' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan'}">${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-4 h-4') : ''}<span>Liga IGE</span></button>
+                <button type="button" onclick="ui.setLeagueSubTab('duels')" class="min-h-[44px] px-4 py-2 text-xs font-orbitron font-bold uppercase rounded shrink-0 whitespace-nowrap transition-colors inline-flex items-center gap-1 ${activeLeagueSubTab === 'duels' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan'}">${typeof marsIcon === 'function' ? marsIcon('swords', 'w-4 h-4') : ''}<span>Duelos</span></button>
             </div>` : '';
 
             if (activeLeagueSubTab === 'duels') {
@@ -5109,14 +5109,14 @@ Object.assign(ui, {
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                     <div>
                         <span class="text-[10px] font-mono uppercase text-emerald-400 font-bold">Parrilla Oficial // IGE 0–100</span>
-                        <h3 class="text-base sm:text-lg font-orbitron font-black text-white uppercase">🏆 Clasificación Liga Aeroespacial</h3>
+                        <h3 class="text-base sm:text-lg font-orbitron font-black text-white uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-5 h-5') : ''}<span>Clasificación Liga Aeroespacial</span></h3>
                         <p class="text-xs text-slate-300">${cardsOn ? 'Pulsa sobre cualquier startup para abrir el Anverso de su Carta Oficial.' : 'Clasificación agregada por Índice Global de Empresa (IGE).'}</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <button type="button" onclick="ui.setLeagueScopeFilter('promo')" class="min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded ${leagueScope === 'promo' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-300'}">Promoción</button>
                         <button type="button" onclick="ui.setLeagueScopeFilter('class')" class="min-h-[44px] px-3.5 py-2 text-xs font-mono font-bold uppercase rounded ${leagueScope === 'class' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-300'}">Mi Clase (${this.escapeHTML(myClass)})</button>
-                        ${(cardsOn || medalsOn) ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(state.user.coId)}', true)" class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors">🃏 Mi Carta</button>` : ''}
-                        ${co.cardMetrics ? `<button type="button" onclick="ui.openStudentIgeBreakdownModal('${this.escapeJsArg(state.user.coId)}')" class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors">📊 Mi IGE</button>` : ''}
+                        ${(cardsOn || medalsOn) ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(state.user.coId)}', true)" class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('award', 'w-4 h-4') : ''}<span>Mi Carta</span></button>` : ''}
+                        ${co.cardMetrics ? `<button type="button" onclick="ui.openStudentIgeBreakdownModal('${this.escapeJsArg(state.user.coId)}')" class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-emerald-500/70 text-emerald-300 hover:bg-emerald-400 hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4') : ''}<span>Mi IGE</span></button>` : ''}
                     </div>
                 </div>
                 <div class="overflow-x-auto max-h-[60vh] overflow-y-auto border border-slate-800 rounded">
@@ -5666,7 +5666,7 @@ Object.assign(ui, {
             </div>
         </div>`;
 
-        const actions = `<button type="button" onclick="ui.executeSignContract('${this.escapeJsArg(contract.id)}')" class="w-full sm:w-auto min-h-[44px] bg-mars-cyan text-black hover:bg-white font-black text-xs px-5 py-2.5 uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(0,240,255,0.3)]">✍️ Confirmar y Firmar</button>`;
+        const actions = `<button type="button" onclick="ui.executeSignContract('${this.escapeJsArg(contract.id)}')" class="w-full sm:w-auto min-h-[44px] bg-mars-cyan text-black hover:bg-white font-black text-xs px-5 py-2.5 uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(0,240,255,0.3)] inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('file-signature', 'w-4 h-4') : ''}<span>Confirmar y Firmar</span></button>`;
         this.showModal(`FIRMA VINCULANTE DE CONTRATO COMERCIAL`, body, actions);
     },
 
