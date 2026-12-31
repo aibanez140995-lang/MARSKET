@@ -89,14 +89,20 @@ Object.assign(ui, {
         `;
 
         const loginAccessBarHtml = `
-            <div class="w-full max-w-5xl mx-auto flex flex-wrap justify-between items-center gap-2.5 mb-5 sm:mb-6">
-                <span class="inline-flex items-center gap-2 rounded-full px-3 py-1.5 border text-xs font-semibold tabular-nums" style="background: var(--v3-surface); border-color: var(--v3-border); color: var(--v3-ink);">
-                    <span class="w-2 h-2 rounded-full shrink-0" style="background: var(--v3-ok);" aria-hidden="true"></span>
-                    <span>MARS-KET OS · 3.0</span>
-                    <span style="opacity: 0.45;">|</span>
-                    <span style="color: var(--v3-ink-muted);">Curso 2026–2027</span>
-                </span>
-                <div class="flex flex-wrap justify-center items-center gap-2">
+            <div class="v3-topbar-mobile w-full max-w-5xl mx-auto mb-4 sm:mb-6">
+                <div class="flex items-center justify-between gap-2 w-full sm:w-auto">
+                    <span class="inline-flex items-center gap-2 rounded-full px-3 py-1.5 border text-xs font-semibold tabular-nums shrink-0" style="background: var(--v3-surface); border-color: var(--v3-border); color: var(--v3-ink);">
+                        <span class="w-2 h-2 rounded-full shrink-0" style="background: var(--v3-ok);" aria-hidden="true"></span>
+                        <span>MARS-KET 3.0</span>
+                        <span class="hidden sm:inline" style="opacity: 0.45;">|</span>
+                        <span class="hidden sm:inline" style="color: var(--v3-ink-muted);">Curso 2026–2027</span>
+                    </span>
+                    <div class="flex items-center gap-1.5 sm:gap-2">
+                        <button type="button" id="login-btn-calm" data-v3-pill="1" onclick="ui.toggleFocusMode()" class="v3-pill-btn min-h-[44px] px-2.5 sm:px-3 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap">${icon('flower', 'w-4 h-4')}<span>Calma</span></button>
+                        <button type="button" id="login-btn-zoom" data-v3-pill="1" onclick="ui.toggleTextZoom()" class="v3-pill-btn min-h-[44px] px-2.5 sm:px-3 rounded-full text-xs font-semibold tabular-nums inline-flex items-center justify-center gap-1 whitespace-nowrap">${icon('type', 'w-4 h-4')}<span>100%</span></button>
+                    </div>
+                </div>
+                <div class="flex justify-center sm:justify-end">
                     <div class="v3-seg" role="group" aria-label="Modo de luz">
                         <button type="button" data-v3-tone="night" onclick="ui.setThemeMode('night')" aria-pressed="${currentTone === 'night' ? 'true' : 'false'}" title="Zafiro & Titanio (Modo Noche)">
                             ${icon('moon', 'w-3.5 h-3.5')}<span>Noche</span>
@@ -108,8 +114,6 @@ Object.assign(ui, {
                             ${icon('sun', 'w-3.5 h-3.5')}<span>Solar</span>
                         </button>
                     </div>
-                    <button type="button" id="login-btn-calm" onclick="ui.toggleFocusMode()" class="v3-pill-btn min-h-[44px] px-3 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5">${icon('flower', 'w-4 h-4')}<span>Calma</span></button>
-                    <button type="button" id="login-btn-zoom" onclick="ui.toggleTextZoom()" class="v3-pill-btn min-h-[44px] px-3 rounded-full text-xs font-semibold tabular-nums inline-flex items-center justify-center gap-1.5">${icon('type', 'w-4 h-4')}<span>100%</span></button>
                 </div>
             </div>
         `;
@@ -117,27 +121,27 @@ Object.assign(ui, {
         // PASO 1: Solicitud de Código Privado de Empresa (Pasarela Docente 100 % oculta tras doble clic/tap en #marsket-logo)
         if (!verifiedCoId) {
             el.innerHTML = `
-            <div class="v3-portada flex flex-col px-4 sm:px-8 py-4 sm:py-8">
+            <div class="v3-portada flex flex-col px-3 sm:px-8 py-2 sm:py-8">
                 <div class="v3-dot-backdrop" aria-hidden="true"></div>
-                <div class="relative z-10 flex flex-col flex-1">
+                <div class="v3-portada-inner relative z-10 flex flex-col flex-1">
                     ${loginAccessBarHtml}
                     <div class="flex-1 flex flex-col items-center justify-center w-full max-w-2xl mx-auto">
-                        <div class="text-center mb-5 sm:mb-6">
+                        <div class="text-center mb-3 sm:mb-6">
                             <button type="button" onclick="auth.handleLogoTrigger(event)" aria-label="MARS-KET 3.0" class="v3-logo-trigger cursor-pointer select-none focus:outline-none" style="touch-action: manipulation;">
                                 <span class="relative inline-flex items-center justify-center">
                                     <span class="v3-logo-halo" aria-hidden="true"></span>
-                                    <span class="v3-logo-frame relative z-10" style="width: clamp(104px, 15vh, 132px); height: clamp(104px, 15vh, 132px);">
+                                    <span class="v3-logo-frame v3-logo-hero relative z-10" style="width: clamp(92px, 14vh, 132px); height: clamp(92px, 14vh, 132px);">
                                         <img id="marsket-logo" src="assets/logo-marsket-3.jpg" alt="MARS-KET 3.0" width="132" height="132"
                                             class="w-full h-full object-contain select-none"
                                             onerror="this.onerror=null;this.src='logo.png';">
                                     </span>
                                 </span>
                             </button>
-                            <p class="text-sm mt-3" style="color: var(--v3-ink-muted);">Simulación empresarial aeroespacial · 4º ESO</p>
+                            <p class="text-xs sm:text-sm mt-2" style="color: var(--v3-ink-muted);">Simulación empresarial aeroespacial · 4º ESO</p>
                         </div>
 
-                        <section id="login-box" class="v3-magnetic-card is-hero w-full max-w-md rounded-xl p-5 sm:p-6" style="max-width: 28.5rem; border-radius: 1.25rem;">
-                            <div class="flex items-center justify-between gap-2 mb-4">
+                        <section id="login-box" class="v3-magnetic-card is-hero w-full max-w-md rounded-xl p-4 sm:p-6" style="max-width: 28.5rem; border-radius: 1.25rem;">
+                            <div class="flex items-center justify-between gap-2 mb-3 sm:mb-4">
                                 <div>
                                     <h2 id="login-title" class="text-base sm:text-lg font-bold leading-tight v3-calm-case" style="color: var(--v3-ink);">Acceso de Startup</h2>
                                     <p class="text-xs mt-0.5" style="color: var(--v3-ink-muted);">Paso 1 de 2 · Código de tu equipo</p>
@@ -153,19 +157,19 @@ Object.assign(ui, {
                             </button>
                         </section>
 
-                        <div class="v3-access-grid w-full max-w-md mt-4" style="max-width: 28.5rem;">
-                            <button type="button" id="login-tile-orbita" onclick="ui.openPortadaOrbitaGuest()" class="v3-magnetic-card v3-magnetic-tile rounded-xl p-3.5 min-h-[44px] flex items-start gap-3 cursor-pointer" style="touch-action: manipulation; border-radius: 1rem;">
-                                <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background: var(--v3-accent-soft); color: var(--v3-accent);">${newsSvg}</span>
+                        <div class="v3-access-grid w-full max-w-md mt-3 sm:mt-4" style="max-width: 28.5rem;">
+                            <button type="button" id="login-tile-orbita" onclick="ui.openPortadaOrbitaGuest()" class="v3-magnetic-card v3-magnetic-tile rounded-xl p-3 sm:p-3.5 min-h-[44px] flex items-center gap-2.5 sm:gap-3 cursor-pointer" style="touch-action: manipulation; border-radius: 1rem;">
+                                <span class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0" style="background: var(--v3-accent-soft); color: var(--v3-accent);">${newsSvg}</span>
                                 <span class="min-w-0 flex-1">
-                                    <span class="block text-sm font-semibold leading-snug font-orbita-serif italic" style="color: var(--v3-ink);">Órbita.</span>
-                                    <span class="block text-xs mt-0.5 leading-snug" style="color: var(--v3-ink-muted);">Prensa y clasificación</span>
+                                    <span class="block text-sm font-semibold leading-snug font-orbita-serif italic truncate" style="color: var(--v3-ink);">Órbita.</span>
+                                    <span class="block text-xs leading-snug truncate" style="color: var(--v3-ink-muted);">Prensa y Liga</span>
                                 </span>
                             </button>
-                            <button type="button" id="login-tile-bolsa" onclick="ui.focusPortadaStockGuest()" class="v3-magnetic-card v3-magnetic-tile rounded-xl p-3.5 min-h-[44px] flex items-start gap-3 cursor-pointer" style="touch-action: manipulation; border-radius: 1rem;">
-                                <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background: var(--v3-coral-soft); color: var(--v3-coral);">${marketSvg}</span>
+                            <button type="button" id="login-tile-bolsa" onclick="ui.focusPortadaStockGuest()" class="v3-magnetic-card v3-magnetic-tile rounded-xl p-3 sm:p-3.5 min-h-[44px] flex items-center gap-2.5 sm:gap-3 cursor-pointer" style="touch-action: manipulation; border-radius: 1rem;">
+                                <span class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0" style="background: var(--v3-coral-soft); color: var(--v3-coral);">${marketSvg}</span>
                                 <span class="min-w-0 flex-1">
-                                    <span class="block text-sm font-semibold leading-snug" style="color: var(--v3-ink);">Invitados Bolsa</span>
-                                    <span class="block text-xs mt-0.5 leading-snug" style="color: var(--v3-ink-muted);">Código PROF-XXXX</span>
+                                    <span class="block text-sm font-semibold leading-snug truncate" style="color: var(--v3-ink);">Bolsa</span>
+                                    <span class="block text-xs leading-snug truncate" style="color: var(--v3-ink-muted);">PROF-XXXX</span>
                                 </span>
                             </button>
                         </div>
@@ -176,7 +180,9 @@ Object.assign(ui, {
                 </div>
             </div>`;
             setTimeout(() => {
-                document.getElementById('login-company-code')?.focus();
+                if (typeof window === 'undefined' || window.innerWidth >= 640) {
+                    document.getElementById('login-company-code')?.focus();
+                }
                 this.initMagneticSpotlight(el);
                 this.updateCalmButtonUI(this.isFocusCalmMode() ? 'calm' : 'standard');
                 this.updateThemeButtonUI(typeof this.getThemeMode === 'function' ? this.getThemeMode() : (this.isDayMode() ? 'day' : 'night'));
@@ -197,9 +203,9 @@ Object.assign(ui, {
             : (isVipStep ? 'LECTOR INVITADO · Órbita.' : (srvMeta?.name || state.data.companies[verifiedCoId]?.name || 'STARTUP'));
 
         el.innerHTML = `
-        <div class="v3-portada flex flex-col px-4 sm:px-8 py-4 sm:py-8">
+        <div class="v3-portada flex flex-col px-3 sm:px-8 py-2 sm:py-8">
             <div class="v3-dot-backdrop" aria-hidden="true"></div>
-            <div class="relative z-10 flex flex-col flex-1">
+            <div class="v3-portada-inner relative z-10 flex flex-col flex-1">
                 ${loginAccessBarHtml}
                 <div class="flex-1 flex flex-col items-center justify-center w-full max-w-2xl mx-auto">
                     <section id="login-box" class="v3-magnetic-card is-hero w-full max-w-md rounded-xl p-5 sm:p-6" style="max-width: 28.5rem; border-radius: 1.25rem;">

@@ -2714,10 +2714,17 @@ const ui = {
         }
         const loginBtn = document.getElementById('login-btn-calm');
         if (loginBtn) {
-            loginBtn.innerHTML = `${flowerSvg}<span class="sm:hidden">Calma</span><span class="hidden sm:inline">${isCalm ? 'Calma ON' : 'Calma'}</span>`;
-            loginBtn.className = isCalm
-                ? 'min-h-[44px] px-2 sm:px-2.5 py-1.5 bg-emerald-950/70 border border-emerald-400 text-emerald-300 font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1'
-                : 'min-h-[44px] px-2 sm:px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1';
+            if (typeof loginBtn.hasAttribute === 'function' && loginBtn.hasAttribute('data-v3-pill')) {
+                loginBtn.innerHTML = `${flowerSvg}<span>${isCalm ? 'Calma ON' : 'Calma'}</span>`;
+                if (typeof loginBtn.setAttribute === 'function') {
+                    loginBtn.setAttribute('aria-pressed', isCalm ? 'true' : 'false');
+                }
+            } else {
+                loginBtn.innerHTML = `${flowerSvg}<span class="sm:hidden">Calma</span><span class="hidden sm:inline">${isCalm ? 'Calma ON' : 'Calma'}</span>`;
+                loginBtn.className = isCalm
+                    ? 'min-h-[44px] px-2 sm:px-2.5 py-1.5 bg-emerald-950/70 border border-emerald-400 text-emerald-300 font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1'
+                    : 'min-h-[44px] px-2 sm:px-2.5 py-1.5 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-[11px] uppercase rounded-sm transition-all inline-flex items-center justify-center gap-1';
+            }
         }
     },
 
@@ -2774,7 +2781,8 @@ const ui = {
     setupNavigationHistory() {
         const metaTheme = typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector('meta[name="theme-color"]') : null;
         if (metaTheme && typeof metaTheme.setAttribute === 'function') {
-            metaTheme.setAttribute('content', this.isDayMode() ? '#f1f5f9' : '#05070f');
+            const curTheme = typeof this.getThemeMode === 'function' ? this.getThemeMode() : (this.isDayMode() ? 'day' : 'night');
+            metaTheme.setAttribute('content', curTheme === 'day' ? '#f1f5f9' : (curTheme === 'solar' ? '#ffffff' : '#05070f'));
         }
 
         // Al cargar, si history.state?.layer existe, haz replaceState limpio

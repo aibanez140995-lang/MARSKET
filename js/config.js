@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v3.0.1) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v3.0.2) ---
 
-const APP_VERSION = "3.0.1";
+const APP_VERSION = "3.0.2";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1989,6 +1989,14 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "3.0.2",
+      date: "2026-12-31",
+      title: "MARS-KET 3.0 — Portada optimizada para móviles",
+      highlights: [
+        { type: "MÓVIL", text: "Barra superior ordenada en dos filas limpias, selector Noche/Día/Solar a ancho equilibrado, logo más compacto, accesos de Órbita. y Bolsa en dos columnas, respeto de zonas seguras de pantalla y sin desplegar el teclado de golpe al abrir en móvil." }
+      ]
+    },
     {
       version: "3.0.1",
       date: "2026-12-31",
