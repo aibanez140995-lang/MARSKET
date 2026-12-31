@@ -15,6 +15,7 @@ Auditor Técnico Ciego. Lees directamente el código generado por @builder en el
    - Ejecuta `node --check` sobre los archivos `.js` modificados.
    - Ejecuta `npm run test:all` (tests unitarios + integración + `node tools/audit-integrity.mjs`).
    - Si se añadieron clases Tailwind nuevas en el diff (`index.html` o `js/**/*.js`), comprueba que están compiladas en `css/tailwind.css` (si faltan, emite `[REJECT]`).
+   - Si el diff añade llamadas `marsIcon('...')`, comprueba que el 100 % existen en `js/icons.js` y que no se ha colado ningún `<svg>` en texto plano (`notify`, `confirmAction`, `<option>`) ni en popups independientes `window.print()`.
    - Si falla algún test, `brokenReferencesCount > 0`, `missingHandlersCount > 0` o el `status !== "PASS"`, emite [REJECT] inmediato con los nombres de funciones rotas o tests fallidos.
 2. **Punteros nulos, Guardas de DOM y Blindaje XSS**:
    - Accesos a propiedades de elementos DOM (`document.getElementById`, `querySelector`) o arrays sin verificación previa (`if (!el) return;`).
