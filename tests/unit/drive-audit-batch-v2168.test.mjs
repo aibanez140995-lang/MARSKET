@@ -328,7 +328,7 @@ test('DA-05: Rate-limit 180/min Coordinación sin IP, versión sincronizada en 5
     }
     const ctx = createMarsketContext();
     const curVer = ctx.APP_VERSION;
-    assert.ok(curVer && /^2\.1\.(6[89]|[7-9]\d)$/.test(curVer), `APP_VERSION (${curVer}) debe ser >= 2.1.68`);
+    assert.ok(curVer && /^(?:2\.1\.(6[89]|[7-9]\d)|2\.[2-9]\.\d+|[3-9]\.\d+\.\d+)$/.test(curVer), `APP_VERSION (${curVer}) debe ser >= 2.1.68`);
     for (const rel of ['js/config.js', 'index.html', 'sw.js', '.htaccess', 'api/index.php']) {
         assert.ok(read(rel).includes(curVer), `${rel} debe estar en ${curVer}`);
     }

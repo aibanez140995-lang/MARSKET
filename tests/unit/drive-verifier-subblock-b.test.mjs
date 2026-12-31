@@ -267,7 +267,7 @@ test('B3: Visor docente actualiza pastilla sin dirty flag, oculta si DISABLED, b
 test('B4: Consistencia de versión (>= v2.1.66), APP_CHANGELOG en lenguaje de aula y ausencia de UTF-8 BOM', () => {
     const ctx = createMarsketContext();
     const curVer = String(ctx.APP_VERSION || '');
-    assert.ok(/^2\.1\.(6[6-9]|[7-9]\d)$/.test(curVer), `APP_VERSION esperada >= 2.1.66, recibida ${curVer}`);
+    assert.ok(/^(?:2\.1\.(6[6-9]|[7-9]\d)|2\.[2-9]\.\d+|[3-9]\.\d+\.\d+)$/.test(curVer), `APP_VERSION esperada >= 2.1.66, recibida ${curVer}`);
     const versionFiles = ['js/config.js', 'index.html', 'sw.js', '.htaccess', 'api/index.php'];
     for (const rel of versionFiles) {
         const buf = fs.readFileSync(path.join(ROOT_DIR, rel));
