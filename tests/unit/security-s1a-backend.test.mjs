@@ -46,16 +46,19 @@ test('SEC-05: applyAutoLateSanctionToCompanyServer recalcula el saldo con recalc
         const snippet = [
             'declare(strict_types=1);',
             'date_default_timezone_set("Europe/Madrid");',
+            'function pushCompanyNotificationServer(array &$co, ...$args): void {}',
             php.slice(recalcStart, recalcEnd),
             php.slice(sancStart, sancEnd),
             '$co = ["initialBalance" => 2400.0, "ledger" => [["id" => "TX-BUY-1", "tx_id" => "TX-BUY-1", "delta" => -100.0]], "sanctions" => [], "notifications" => []];',
-            '$res = applyAutoLateSanctionToCompanyServer($co, "DOC_4", "Presupuesto Inicial", "LEVEL_1", -50.0, 120000, 1700000000000, false, 1700000000000);',
+            '$cand = ["sancId" => "AUTO-LATE-DOC4", "docKey" => "budgetInitial", "docLabel" => "Presupuesto Inicial", "subject" => "ECO", "amount" => -100.0, "tier" => "Moderada", "mode" => "DELIVERED_LATE", "delayLabel" => "2 d"];',
+            '$res = applyAutoLateSanctionToCompanyServer($co, $cand, 1700000000000, false);',
             'echo json_encode(["bal" => $co["balance"], "firstFinal" => $co["ledger"][0]["final"], "applied" => $res]);'
         ].join('\n');
         const out = execFileSync('php', ['-r', snippet], { encoding: 'utf8' });
         const parsed = JSON.parse(out);
-        assert.equal(parsed.bal, 2250);
-        assert.equal(parsed.firstFinal, 2250);
+        assert.equal(parsed.applied, true);
+        assert.equal(parsed.bal, 2200);
+        assert.equal(parsed.firstFinal, 2200);
     }
 });
 
