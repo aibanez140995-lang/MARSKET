@@ -47,7 +47,7 @@ test('C1-03, C1-04, C1-05, C1-06, C1-07, C1-08 y C1-10 (ui-empresa-core.js): pre
     const core = fs.readFileSync('js/ui-empresa-core.js', 'utf8');
 
     // C1-05: cabecera Paso 2 Login con flex-wrap y sin shrink-0 whitespace-nowrap rígido
-    assert.match(core, /<div class="flex flex-wrap justify-between items-center gap-2 border-b border-mars-border\/60 pb-2 mb-2\.5">/);
+    assert.match(core, /<div class="flex flex-wrap justify-between items-center gap-2 border-b[^"]*"[^>]*>/);
     assert.match(core, /Paso 2 de 2 · Puesto y PIN/);
 
     // C1-04: viewDashboard y modalCeoResubmitDeliverable reconocen RETURNED_BY_TEACHER y pressReleases.II

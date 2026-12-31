@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.91) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v3.0.1) ---
 
-const APP_VERSION = "2.1.91";
+const APP_VERSION = "3.0.1";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1989,6 +1989,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "3.0.1",
+      date: "2026-12-31",
+      title: "MARS-KET 3.0 (Bloque 1) — Nueva Portada HYPERION y Modo Patio Solar",
+      highlights: [
+        { type: "PORTADA Y LOGO 3.0", text: "Nueva portada con estética de cristal esmerilado, luz magnética al mover el ratón por las tarjetas y el nuevo logotipo oficial MARS-KET 3.0." },
+        { type: "MODO PATIO SOLAR", text: "Se añade un tercer modo de luz de máximo contraste en blanco y negro para ver la pantalla con claridad bajo el sol, junto a Noche, Día, Calma y Zoom." },
+        { type: "ACCESOS LIMPIOS", text: "Tarjetas directas en portada para leer el diario Órbita. y entrar como invitado de Bolsa, manteniendo el acceso del Claustro oculto." }
+      ]
+    },
     {
       version: "2.1.91",
       date: "2026-12-30",
