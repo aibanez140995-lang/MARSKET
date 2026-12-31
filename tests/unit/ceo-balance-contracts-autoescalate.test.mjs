@@ -304,6 +304,7 @@ test('V2143-01: getCeoDeptPulseData y openTeamPulseReadOnlyModal incluyen entreg
     co.deliverables = {};
     let modalHtml = '';
     ui.showModal = (_t, html) => { modalHtml = html; };
+    ui.openDrawer = (_t, html) => { modalHtml = html; };
     ui.openTeamPulseReadOnlyModal('astra');
     assert.equal(modalHtml.includes('Dirección General (CEO)'), true);
     assert.equal(modalHtml.includes('pendiente(s)'), true);

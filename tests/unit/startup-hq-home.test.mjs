@@ -154,6 +154,7 @@ test('viewStudentHome respeta flags league, cards y medals (incluido Próximamen
 
 test('openTeamPulseReadOnlyModal nunca expone inactivityReports (DOC_2)', () => {
     const { context, modals } = buildUiHarness({ role: 'TECNICO' });
+    context.ui.openDrawer = (title, body) => { modals.push({ title, body }); };
     context.ui.openTeamPulseReadOnlyModal('CO_A1');
     assert.equal(modals.length, 1);
     assert.ok(!modals[0].body.includes('CONFIDENCIAL_DOC_2'));

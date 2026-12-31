@@ -2004,7 +2004,7 @@ const APP_CHANGELOG = [
       date: "2026-12-31",
       title: "MARS-KET 3.0 (Sub-bloque 2A) — Nuevo Menú Lateral, Barra Móvil y Sin Modo Solar",
       highlights: [
-        { type: "MENÚ ESCRITORIO", text: "Nuevo menú lateral flotante que se puede plegar para el alumnado en ordenador, con acceso rápido a tu departamento, Entregables, Contratos, Órbita., Órdenes, Asamblea y Mi Chuleta." },
+        { type: "MENÚ ESCRITORIO", text: "Nuevo menú lateral flotante que se puede plegar para el alumnado en ordenador, con acceso rápido a tu departamento, Entregables, Contratos, Órbita., Órdenes, Asamblea y la guía de tu puesto." },
         { type: "MÓVIL 360px", text: "Nueva barra fija en la parte inferior con 5 botones cómodos para el pulgar (Inicio, Mi Dpto., Entregas, Contratos y Más) y cabecera ajustada de borde a borde." },
         { type: "DISEÑO LIMPIO", text: "Se elimina el Modo Solar para simplificar el uso a Noche, Día y Modo Calma, y se estrena el logotipo MARS-KET 3.0 en el interior de la plataforma manteniendo intactos tu Carta Oficial y el Estado del equipo." }
       ]
