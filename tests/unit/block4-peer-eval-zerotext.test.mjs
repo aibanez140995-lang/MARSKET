@@ -66,7 +66,7 @@ test('Bloque 4 — api/index.php expone endpoints atómicos, reconcilia company_
     assert.match(idxPhp, /exportPeerEvaluationsBackupServer\(\$pdo\)/);
     assert.match(idxPhp, /restorePeerEvaluationsBackupServer\(\$pdo,/);
     assert.match(idxPhp, /DELETE FROM peer_evaluations WHERE company_id = :cid/);
-    assert.match(idxPhp, /\$incAuxReqSt = strtoupper\(trim\(\(string\)\(\$incCo\['auxRoleRequest'\]\['status'\] \?\? ''\)\)\);/);
+    assert.match(idxPhp, /auxRoleRequest y brandApproval son 100% solo lectura para alumnos en POST \/api\/state/);
     assert.match(idxPhp, /\$currentState\['config'\]\['peerEvalPhase'\] = 'OFF';/);
     assert.match(idxPhp, /MAX\(shared_updated_at \+ 1, :su\)/);
 });

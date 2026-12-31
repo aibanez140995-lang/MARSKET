@@ -263,8 +263,8 @@ test('REG-S3-01 [S3-CRIT-01]: ui-orbita usa safeHref en sourceUrl y stripDangero
 
     const idxMkt = php.indexOf("case 'UPDATE_MARKETING':");
     assert.notEqual(idxMkt, -1);
-    const mktBlock = php.slice(idxMkt, idxMkt + 10000);
-    assert.equal(mktBlock.includes("\$incomingItem['url'] = \$actDriveIn;"), true);
+    const mktBlock = php.slice(idxMkt, idxMkt + 14000);
+    assert.equal(mktBlock.includes("'url' => \$actDriveIn,"), true);
 });
 test('REG-S3-02 [S3-CRIT-02]: SAVE_GRADE servidor aplica sanciones gradePenalty < 0, poda rubricBreakdowns sobrescritos y limpia [🔄 Subsanado] solo en criterios calificados', async () => {
     const php = read('api/index.php');

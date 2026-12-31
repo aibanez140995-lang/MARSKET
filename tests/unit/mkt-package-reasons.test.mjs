@@ -178,12 +178,12 @@ test('MKT-02: api/index.php blinda UPDATE_MARKETING (sin DOC_5, lista blanca, MK
     const php = readRepo('api/index.php');
     const idxMkt = php.indexOf("case 'UPDATE_MARKETING':");
     assert.notEqual(idxMkt, -1);
-    const mktSlice10k = php.slice(idxMkt, idxMkt + 10000);
+    const mktSlice10k = php.slice(idxMkt, idxMkt + 14000);
 
     assert.equal(mktSlice10k.includes('INVALID_MARKETING_REASON'), true);
     assert.equal(mktSlice10k.includes('CAMPAIGN_IMMUTABLE'), true);
     assert.equal(mktSlice10k.includes("\$pkgIdIn === 'MK-SAT' && \$reqReason === \$mktPrintOnlyReason"), true);
-    assert.equal(mktSlice10k.includes("\$incomingItem['url'] = \$actDriveIn;"), true);
+    assert.equal(mktSlice10k.includes("'url' => \$actDriveIn,"), true);
     assert.equal(mktSlice10k.includes('DOC_5'), false);
 
     const idxRej = php.indexOf("case 'REJECT_MKT_CAMPAIGN':");

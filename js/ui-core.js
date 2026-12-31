@@ -210,10 +210,18 @@ const ui = {
         else if (docKey === 'hoja_taller_fyq') candidateKeys = ['hoja_taller_fyq', 'DOC_10_HOJA_TALLER'];
 
         // 1. Revisar si el entregable o su alias tiene override explícito o fue limpiado (clearedGuide)
+        const isSafeTplDriveUrl = (u) => {
+            const clean = String(u || '').trim();
+            if (!clean) return false;
+            return typeof GOOGLE_DRIVE_REGEX !== 'undefined'
+                ? GOOGLE_DRIVE_REGEX.test(clean)
+                : /^https:\/\/(docs|drive)\.google\.com\//i.test(clean);
+        };
         for (const k of candidateKeys) {
             const s = schedMap[k];
             if (s && s.guideDocUrl && String(s.guideDocUrl).trim()) {
-                return String(s.guideDocUrl).trim();
+                const cand = String(s.guideDocUrl).trim();
+                return isSafeTplDriveUrl(cand) ? cand : '';
             }
             if (s && s.clearedGuide === true && (k === docKey || k === 'hoja_taller_fyq')) {
                 return '';
@@ -224,14 +232,16 @@ const ui = {
         for (const k of candidateKeys) {
             const def = defs.find(d => d.key === k);
             if (def && def.defaultGuideDocUrl && String(def.defaultGuideDocUrl).trim()) {
-                return String(def.defaultGuideDocUrl).trim();
+                const cand = String(def.defaultGuideDocUrl).trim();
+                return isSafeTplDriveUrl(cand) ? cand : '';
             }
         }
 
         // 3. Fallback a OFFICIAL_DOC_TEMPLATES
         for (const k of candidateKeys) {
             if (templates[k] && templates[k].copyUrl && String(templates[k].copyUrl).trim()) {
-                return String(templates[k].copyUrl).trim();
+                const cand = String(templates[k].copyUrl).trim();
+                return isSafeTplDriveUrl(cand) ? cand : '';
             }
         }
 
@@ -265,31 +275,34 @@ const ui = {
         if (!tplUrl) return '';
 
         if (this.isDocsEditorUrl(tplUrl)) {
-            const viewUrl = this.getGoogleViewUrl(tplUrl);
-            const copyUrl = this.getGoogleCopyUrl(tplUrl);
-            const viewLabel = customLabel || 'Ver Plantilla Oficial';
+            const viewUrl = this.sanitizeDriveUrl(this.getGoogleViewUrl(tplUrl));
+            const copyUrl = this.sanitizeDriveUrl(this.getGoogleCopyUrl(tplUrl));
+            if (!viewUrl && !copyUrl) return '';
+            const viewLabel = this.escapeHTML(customLabel || 'Ver Plantilla Oficial');
             const docIco = typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : '';
             const copyIco = typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4') : '';
 
             return `
             <div class="inline-flex flex-wrap items-center gap-2">
-                <a href="${encodeURI(viewUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1 min-h-[44px] bg-slate-900 border border-slate-700 hover:border-cyan-400 text-cyan-300 hover:text-white px-3.5 py-2 text-xs font-bold uppercase transition-all shadow-sm group rounded">
+                ${viewUrl ? `<a href="${viewUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1 min-h-[44px] bg-slate-900 border border-slate-700 hover:border-cyan-400 text-cyan-300 hover:text-white px-3.5 py-2 text-xs font-bold uppercase transition-all shadow-sm group rounded">
                     ${customLabel ? '' : docIco}<span>${viewLabel}</span>
                     <span class="text-xs text-cyan-400 font-mono group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform">↗</span>
-                </a>
-                <a href="${encodeURI(copyUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1 min-h-[44px] bg-cyan-950/60 border border-mars-cyan/70 hover:bg-mars-cyan hover:text-black text-mars-cyan px-3.5 py-2 text-xs font-black uppercase transition-all shadow-sm group rounded">
+                </a>` : ''}
+                ${copyUrl ? `<a href="${copyUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1 min-h-[44px] bg-cyan-950/60 border border-mars-cyan/70 hover:bg-mars-cyan hover:text-black text-mars-cyan px-3.5 py-2 text-xs font-black uppercase transition-all shadow-sm group rounded">
                     ${copyIco}<span>Hacer Copia en Drive</span>
                     <span class="text-xs font-mono group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform">↗</span>
-                </a>
+                </a>` : ''}
             </div>
             `;
         }
 
-        const singleLabel = customLabel || 'Abrir Plantilla en Drive';
+        const safeTplUrl = this.sanitizeDriveUrl(tplUrl);
+        if (!safeTplUrl) return '';
+        const singleLabel = this.escapeHTML(customLabel || 'Abrir Plantilla en Drive');
         const singleIco = typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : '';
         return `
             <div class="inline-flex items-center">
-                <a href="${encodeURI(tplUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 min-h-[44px] bg-slate-900 border border-slate-700 hover:border-cyan-400 text-cyan-300 hover:text-white px-4 py-2 text-xs font-bold uppercase transition-all shadow-sm group rounded">
+                <a href="${safeTplUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 min-h-[44px] bg-slate-900 border border-slate-700 hover:border-cyan-400 text-cyan-300 hover:text-white px-4 py-2 text-xs font-bold uppercase transition-all shadow-sm group rounded">
                     ${customLabel ? '' : singleIco}<span>${singleLabel}</span>
                     <span class="text-xs text-cyan-400 font-mono group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform">↗</span>
                 </a>
@@ -1987,10 +2000,11 @@ const ui = {
     recordSecurityIncident(severity, rawText, context, matchedWord) {
         const teamId = (state.user && !state.user.admin) ? state.user.coId : (state.currentUser?.coId || 'AEE');
         const studentAlias = (state.user && !state.user.admin) ? state.user.role : (state.currentUser?.role || 'ESTUDIANTE');
-        const offendingText = this.cleanInput(rawText);
+        const rawCat = String(severity || 'LEXICON').toUpperCase();
+        const safeCat = ['NAME', 'PROFANITY', 'LEXICON', 'PII', 'SECURITY'].includes(rawCat) ? rawCat : 'LEXICON';
         const timestamp = new Date().toISOString();
 
-        // Enviar payload silencioso: POST /api/moderation/report
+        // Enviar únicamente metadatos redactados (Zero-PII): POST /api/moderation/report
         try {
             const modToken = (typeof state !== 'undefined' && typeof state.getAuthToken === 'function')
                 ? state.getAuthToken(state.user, state.data)
@@ -2005,8 +2019,8 @@ const ui = {
                     body: JSON.stringify({
                         team_id: teamId,
                         student_alias: studentAlias,
-                        offending_text: offendingText,
-                        matched_term: matchedWord,
+                        offending_text: '[REDACTADO_LOPD]',
+                        matched_term: safeCat,
                         timestamp: timestamp
                     })
                 }).catch(() => {});
@@ -2021,17 +2035,17 @@ const ui = {
             team_id: teamId,
             role: studentAlias,
             student_alias: studentAlias,
-            severity: severity,
-            word: matchedWord,
-            matched_term: matchedWord,
+            severity: safeCat,
+            word: '[FILTRO:' + safeCat + ']',
+            matched_term: '[FILTRO:' + safeCat + ']',
             context: context,
-            text: offendingText,
-            offending_text: offendingText,
+            text: '[REDACTADO_LOPD]',
+            offending_text: '[REDACTADO_LOPD]',
             date: new Date().toLocaleString(),
             timestamp: timestamp,
             resolved: false
         });
-        telemetry.log("SECURITY", `[${severity}] Interceptado en ${context}: "${matchedWord}"`);
+        telemetry.log("SECURITY", `[${safeCat}] Interceptado en ${context}`);
         state.save();
     },
 
@@ -3490,11 +3504,16 @@ const ui = {
             let tplBadge = '';
             if (tplUrl) {
                 if (this.isDocsEditorUrl(tplUrl)) {
-                    const viewUrl = this.getGoogleViewUrl(tplUrl);
-                    const copyUrl = this.getGoogleCopyUrl(tplUrl);
-                    tplBadge = `<span class="inline-flex flex-wrap items-center gap-1 mt-1 sm:mt-0 sm:ml-2"><a href="${encodeURI(viewUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-[11px] text-cyan-300 hover:border-cyan-400 hover:text-white font-mono transition-colors">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Ver Plantilla Oficial ↗</span></a><a href="${encodeURI(copyUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-cyan-950/60 border border-mars-cyan/50 rounded text-[11px] text-mars-cyan hover:bg-mars-cyan hover:text-black font-mono font-bold transition-colors">${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4') : ''}<span>Hacer Copia en Drive ↗</span></a></span>`;
+                    const viewUrl = this.sanitizeDriveUrl(this.getGoogleViewUrl(tplUrl));
+                    const copyUrl = this.sanitizeDriveUrl(this.getGoogleCopyUrl(tplUrl));
+                    if (viewUrl || copyUrl) {
+                        tplBadge = `<span class="inline-flex flex-wrap items-center gap-1 mt-1 sm:mt-0 sm:ml-2">${viewUrl ? `<a href="${viewUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-[11px] text-cyan-300 hover:border-cyan-400 hover:text-white font-mono transition-colors">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Ver Plantilla Oficial ↗</span></a>` : ''}${copyUrl ? `<a href="${copyUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-cyan-950/60 border border-mars-cyan/50 rounded text-[11px] text-mars-cyan hover:bg-mars-cyan hover:text-black font-mono font-bold transition-colors">${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4') : ''}<span>Hacer Copia en Drive ↗</span></a>` : ''}</span>`;
+                    }
                 } else {
-                    tplBadge = `<a href="${encodeURI(tplUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-[11px] text-cyan-300 hover:border-cyan-400 hover:text-white font-mono ml-1.5 transition-colors">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Plantilla Drive ↗</span></a>`;
+                    const safeSingleTpl = this.sanitizeDriveUrl(tplUrl);
+                    if (safeSingleTpl) {
+                        tplBadge = `<a href="${safeSingleTpl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-[11px] text-cyan-300 hover:border-cyan-400 hover:text-white font-mono ml-1.5 transition-colors">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4') : ''}<span>Plantilla Drive ↗</span></a>`;
+                    }
                 }
             }
             return `<li class="border-b border-slate-800/80 py-2 flex justify-between items-center gap-2 flex-wrap"><span class="flex flex-wrap items-center gap-1.5">${deptTag}<strong class="text-white">${this.escapeHTML(d.shortName || d.name)}</strong> <span class="text-slate-400">(${this.escapeHTML(d.subject)})</span>: ${statusLabel}${tplBadge}</span>${lockLabel}</li>`;
@@ -3968,7 +3987,7 @@ const ui = {
 
     getActivePhaseAnnouncementForUser(overrideAnn = null, overrideRole = null) {
         const isPreview = Boolean(overrideAnn);
-        if (!isPreview && (!state.user || state.user.admin || state.user.isVip)) return null;
+        if (!isPreview && (!state.user || state.user.admin || state.user.isVip || state.user.isStockGuest)) return null;
         const ann = overrideAnn || state.data?.config?.phaseAnnouncement;
         if (!ann || typeof ann !== 'object') return null;
         const mode = String(ann.mode || 'off').toLowerCase();
@@ -4014,7 +4033,7 @@ const ui = {
         const ann = this.getActivePhaseAnnouncementForUser(overrideAnn, overrideRole);
         if (!ann) return;
 
-        if (markSeenOnClose && !overrideAnn && state.user && !state.user.admin && !state.user.isVip && ann.id) {
+        if (markSeenOnClose && !overrideAnn && state.user && !state.user.admin && !state.user.isVip && !state.user.isStockGuest && ann.id) {
             try {
                 const seenKey = `marsket_seen_phase_ann_${state.user.coId || 'co'}_${state.user.role || 'role'}_${ann.id}`;
                 if (typeof localStorage !== 'undefined') localStorage.setItem(seenKey, '1');
@@ -7869,7 +7888,7 @@ const ui = {
                         ${lockBadge}
                         ${templateBtn}
                         ${hasStructRubric ? `<button type="button" onclick="ui.openStudentRubricModal('${this.escapeJsArg(coId)}', '${this.escapeJsArg(critInfo.subject)}', '${this.escapeJsArg(critInfo.critId)}')" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 border text-xs font-mono font-bold uppercase rounded transition-colors ${hasBreakdown ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200 hover:bg-emerald-400 hover:text-black' : 'bg-cyan-950/60 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black'}">${typeof marsIcon === 'function' ? marsIcon(hasBreakdown ? 'bar-chart' : 'clipboard-list', 'w-4 h-4') : ''}<span>${hasBreakdown ? 'Ver Desglose de Nota (Rúbrica)' : 'Ver Rúbrica Detallada del Profesorado'}</span></button>` : ''}
-                        ${(!hasStructRubric && extRubricHref) ? `<a href="${encodeURI(extRubricHref).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white text-xs font-mono font-bold uppercase rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4') : ''}<span>Rúbrica Externa ↗</span></a>` : ''}
+                        ${(() => { const safeExtRub = (!hasStructRubric && extRubricHref) ? this.sanitizeDriveUrl(extRubricHref) : ''; return safeExtRub ? `<a href="${safeExtRub}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white text-xs font-mono font-bold uppercase rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4') : ''}<span>Rúbrica Externa ↗</span></a>` : ''; })()}
                     </div>
                     <p class="text-white font-bold uppercase text-xs sm:text-sm pt-1">${this.escapeHTML(def.name)}</p>
                     <p class="text-slate-300 text-xs uppercase">Departamento Responsable: <strong class="text-mars-yellow">${this.escapeHTML(def.role.replace('_',' '))}</strong> | Límite: <strong>${this.escapeHTML(dlDate.replace('T', ' '))}</strong></p>
@@ -8077,6 +8096,98 @@ const ui = {
         this.showModal("Protocolo de Privacidad y Blindaje RGPD (Art. 13 & LOPDGDD)", html, "");
     },
 
+    clearAllSessionState() {
+        // SEC-12: purga centralizada de temporizadores, ventana compañera, cachés RAM y DOM sensible
+        if (this._printPersistTimer) { clearTimeout(this._printPersistTimer); this._printPersistTimer = null; }
+        if (this._credentialsPrintClearTimer) { clearTimeout(this._credentialsPrintClearTimer); this._credentialsPrintClearTimer = null; }
+        if (this._orbitaReadTimer) { clearTimeout(this._orbitaReadTimer); this._orbitaReadTimer = null; }
+        if (this._rubricCompanionWin) {
+            try { if (!this._rubricCompanionWin.closed) this._rubricCompanionWin.close(); } catch (_e) {}
+            this._rubricCompanionWin = null;
+        }
+        this._lastContestDocHtml = null;
+        this._lastCatalogDocHtml = null;
+        this._adminVipTelemetry = null;
+        this._adminNewsTelemetryItems = null;
+        this._rubricEditorState = null;
+        this._duelChallengeDraft = null;
+        this._opsReceiptDrafts = null;
+        this._pendingFinReview = null;
+        this._openedDocUrls = null;
+        this._pendingConfirmFn = null;
+        this._pendingConfirmCancelFn = null;
+        this._pendingPrintPersistOpts = null;
+        this._brandDraftUrl = null;
+        this._brandDraftCoId = null;
+        this._driveVerifierAdmin = null;
+        this._driveVerifierAdminLoading = false;
+        this._driveAccessClientCache = null;
+        this._teacherDriveBadgeCache = null;
+        this._lastRestrictedUrls = null;
+        if (this._coordDriveAuditState) this._coordDriveAuditState.cancelled = true;
+        this._coordDriveAuditState = null;
+        this._retroLateSanctionsState = null;
+        this._rubricGraderState = null;
+        this._savingRubricGrader = false;
+        this._evalDrafts = {};
+        this._pendingSanctionEvalCtx = null;
+        this._peerEvalDraft = null;
+        this._peerEvalReportCache = null;
+        this._peerEvalReportLoading = null;
+        this._peerEvalReportError = null;
+        this._adminPeerEvalPhase = null;
+        this._stockOverviewCache = null;
+        this._stockOverviewLoading = false;
+        this._stockOverviewError = null;
+        this._stockOrderDraft = null;
+        this._stockAdminScope = null;
+        this._stockGuestsList = null;
+        this._stockGuestsLoading = false;
+        this._stockGuestLastCreated = null;
+        this._forceShowStockWelcome = false;
+        this._pendingLinkedCatalogImg = null;
+        this._pendingCustomDrafts = {};
+        this.stockSubTab = 'market';
+        this.stockClassFilter = 'ALL';
+        this.stockSortBy = 'change';
+        this.stockRankTab = 'class';
+        this.clearSensitiveDomOnExit();
+        if (typeof this.closeLayer === 'function') this.closeLayer('rubric_grader', true);
+    },
+
+    clearSensitiveDomOnExit() {
+        this._pendingCredentialsPrintHtml = null;
+        if (typeof document === 'undefined') return;
+        const clearInner = (id) => {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = '';
+        };
+        const hideEl = (id) => {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('hidden');
+        };
+        clearInner('credentials-print-area');
+        hideEl('modal-overlay');
+        const mTitle = document.getElementById('modal-title');
+        if (mTitle) mTitle.textContent = '';
+        clearInner('modal-body');
+        clearInner('modal-actions');
+        hideEl('hud-drawer-overlay');
+        const dTitle = document.getElementById('hud-drawer-title');
+        if (dTitle) dTitle.textContent = '';
+        clearInner('hud-drawer-body');
+        hideEl('onboarding-overlay');
+        clearInner('onboarding-body');
+        hideEl('rubric-grader-overlay');
+        clearInner('rubric-grader-overlay');
+        clearInner('hud-student-chip');
+        clearInner('nav-container');
+        hideEl('student-nav-more-popover');
+        clearInner('student-nav-more-popover');
+        hideEl('hud-student-gear-popover');
+        clearInner('hud-toast-container');
+    },
+
     closeModal(skipHistory = false) { 
         if (typeof document !== 'undefined' && document.fullscreenElement && typeof document.exitFullscreen === 'function') {
             document.exitFullscreen().catch(() => {});
@@ -8102,6 +8213,13 @@ const ui = {
         }
         const elOverlay = document.getElementById('modal-overlay');
         if(elOverlay) elOverlay.classList.add('hidden');
+        this._pendingCredentialsPrintHtml = null;
+        const printArea = document.getElementById('credentials-print-area');
+        if (printArea) printArea.innerHTML = '';
+        const mBody = document.getElementById('modal-body');
+        if (mBody) mBody.innerHTML = '';
+        const mActions = document.getElementById('modal-actions');
+        if (mActions) mActions.innerHTML = '';
         if (typeof this.closeLayer === 'function') this.closeLayer('modal', skipHistory);
         const modalBox = document.querySelector('#modal-overlay > div');
         if (modalBox) {
@@ -8737,6 +8855,7 @@ const ui = {
         </div>
         </body></html>`);
         w.document.close();
+        try { w.opener = null; } catch (_e) {}
     },
 
     renderBrentCompactPill(co = null) {
@@ -9152,6 +9271,7 @@ const ui = {
         win.document.open();
         win.document.write(docHtml);
         win.document.close();
+        try { win.opener = null; } catch (_e) {}
     }
 };
 

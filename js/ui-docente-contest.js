@@ -1491,6 +1491,7 @@ Object.assign(ui, {
             printWin.document.open();
             printWin.document.write(this._lastContestDocHtml);
             printWin.document.close();
+            try { printWin.opener = null; } catch (_e) {}
         }
     },
 
@@ -1669,6 +1670,7 @@ Object.assign(ui, {
             printWin.document.open();
             printWin.document.write(docHtml);
             printWin.document.close();
+            try { printWin.opener = null; } catch (_e) {}
             this.notify("Generando Acta Imprimible de Podio y Galardones...", "success");
         } else {
             const modalBody = `
@@ -1735,7 +1737,7 @@ Object.assign(ui, {
         const docHtml = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Diplomas Fase V — MARS-KET 2.0</title><style>@page{size:A4 landscape;margin:10mm;}body{font-family:Arial,sans-serif;background:#fff;color:#0f172a;margin:0;}@media print{.no-print{display:none !important;}}</style></head><body><div class="no-print" style="padding:10px 16px;background:#0f172a;color:#fff;display:flex;justify-content:space-between;align-items:center;font-size:12px;"><span>Diplomas Oficiales Fase V (A4 Apaisado · 1 hoja por diploma)</span><button type="button" onclick="window.print()" style="padding:8px 14px;background:#22c55e;color:#000;font-weight:800;border:none;cursor:pointer;">🖨️ Imprimir Diplomas</button></div>${pagesHtml}<script>window.onload=function(){setTimeout(function(){window.focus();window.print();},350);};</script></body></html>`;
         this._lastContestDocHtml = docHtml;
         const win = window.open('', '_blank');
-        if (win) { win.document.open(); win.document.write(docHtml); win.document.close(); }
+        if (win) { win.document.open(); win.document.write(docHtml); win.document.close(); try { win.opener = null; } catch (_e) {} }
         else if (typeof this.showModal === 'function') {
             this.showModal(
                 'Diplomas Fase V — MARS-KET 2.0',

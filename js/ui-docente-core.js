@@ -2155,6 +2155,7 @@ Object.assign(ui, {
         win.document.open();
         win.document.write(docHtml);
         win.document.close();
+        try { win.opener = null; } catch (_e) {}
     },
 
     modalRejectLaunchLicense(coId) {
@@ -2722,5 +2723,6 @@ Object.assign(ui, {
         win.document.open();
         win.document.write(docHtml);
         win.document.close();
+        try { win.opener = null; } catch (_e) {}
     }
 });

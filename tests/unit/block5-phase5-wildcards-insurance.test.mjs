@@ -108,7 +108,7 @@ test('Bloque 5 — api/index.php blinda Fase V: pushCompanyNotificationServer fi
     assert.match(php, /case 'BUY_CONTEST_INSURANCE':/);
     assert.match(php, /case 'REFUND_CONTEST_INSURANCE':/);
     assert.match(php, /'BUY_CONTEST_INSURANCE', 'REFUND_CONTEST_INSURANCE'/);
-    assert.match(php, /'inactivityReports', 'contestInsurance'/);
+    assert.match(php, /\$payload\['companies'\]\[\$studentCoId\] = \$otherCo;/);
     assert.match(php, /'TX-CONTEST-INS-UPG-' \. \$cid \. '-' \. \$now/);
     assert.match(php, /'TX-CONTEST-INS-' \. \$cid \. '-' \. \$now/);
     assert.match(php, /REFUND-CONTEST-INS-/);

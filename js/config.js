@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.92) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.93) ---
 
-const APP_VERSION = "2.1.92";
+const APP_VERSION = "2.1.93";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1989,6 +1989,17 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.93",
+      date: "2026-12-31",
+      title: "Refuerzo integral de seguridad, privacidad de menores y estabilidad en ordenadores compartidos",
+      highlights: [
+        { type: "PROTECCIÓN DEL MENOR Y PRIVACIDAD", text: "Se refuerzan las barreras para impedir textos libres fuera de los motivos oficiales y enlaces de Google Drive en sugerencias, avisos internos, actas, votaciones y campañas de Marketing. Además, los avisos de filtro de lenguaje ya no guardan texto original ni datos personales y se limpian automáticamente pasados 30 días." },
+        { type: "ORDENADORES COMPARTIDOS DEL AULA", text: "Al cerrar sesión o cerrar la ventana de tarjetas de acceso, los códigos y PINs se borran de inmediato del navegador para que no puedan imprimirse ni verse después. También se vacían los borradores en memoria, las ventanas acopladas de corrección y los favoritos de invitados de Bolsa." },
+        { type: "MERCADO B2B Y CUENTAS EXACTAS", text: "Las empresas de prueba (TEST) quedan totalmente separadas de las empresas reales (A–F) en el mercado de segunda mano. Además, se corrige el cálculo del saldo al aplicar sanciones automáticas por retraso y en el cierre automático de contratos, evitando desfases o errores al guardar." },
+        { type: "CONEXIÓN Y ENLACES SEGUROS", text: "Las páginas y descargas de noticias refuerzan el control de enlaces y el espacio de almacenamiento del servidor, se exige conexión cifrada HTTPS en producción y todos los documentos de impresión y enlaces de plantilla se abren de forma aislada y segura." }
+      ]
+    },
     {
       version: "2.1.92",
       date: "2026-12-31",

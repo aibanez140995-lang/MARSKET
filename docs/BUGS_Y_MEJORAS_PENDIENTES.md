@@ -22,7 +22,14 @@
 
 ## Próxima Actualización — Mejoras Pendientes 📝
 
-### 🔍 Hallazgos Goldfish diferidos (`MEDIO` / `BAJO`)
+### 🔍 Hallazgos Goldfish y Auditoría de Seguridad diferidos (`MEDIO` / `BAJO`)
+- [ ] `[SEC-09]` `[MEDIO]` `api/db.php`, `api/index.php` — *(Requiere ventana sin clase + copia previa BD)* Eliminar fallback determinista HMAC (fail-closed 503), externalizar clave maestra en hash bcrypt, migrar PINs docentes a `bcrypt` / alumnos a cifrado autenticado y desacoplar rate-limit por cuenta + IP laxa (NAT escolar).
+- [ ] `[SEC-17-DRIVE]` `[MEDIO]` `api/index.php:613,634,650` — Cifrar `tokenEnc` del Verificador Drive con AES-256-GCM derivado de secreto de servidor y enviarlo en cuerpo `POST` JSON (en lugar de query string).
+- [ ] `[SEC-06-CI]` `[MEDIO]` `.github/workflows/deploy-cdmon.yml:67` — Confirmar soporte `AUTH TLS` (FTPS) en el panel CDMON y activar `vars.CDMON_FTP_TLS = 1` en GitHub.
+- [ ] `[SEC-20]` `[BAJO]` `js/ui-core.js`, `js/ui-empresa-core.js`, `js/ui-docente-management.js` — Unificar helper `ui.sanitizeImageUrl()` excluyendo `svg+xml` y `http://` en `getDirectDriveImageUrl`, `previewNanoBananaUrl`, `renderCompanyAvatarHtml` y `sponsorData.logo`.
+- [ ] `[SEC-21]` `[BAJO]` `js/ui-docente-eval.js`, `js/ui-docente-management.js`, `js/ui-docente-contest.js` — Envolver literales internos de manejadores inline con `escapeJsArg` para higiene defensiva.
+- [ ] `[SEC-24]` `[BAJO]` `.htaccess`, `tools/deploy-cdmon.mjs`, raíz local — Retirar artefactos `loaderio-*` si no hay pruebas de carga activas, quitar `css/input.css` de `deploy-cdmon.mjs` y borrar backups locales antiguos `marsket_cdmon.sql`/`.zip`.
+- [ ] `[GF-S1S2-BAJOS]` `[BAJO]` `api/index.php:7009,10987`, `js/ui-docente-eval.js:1209,1333,1360`, `js/ui-orbita.js:202` — Omitir ofertas B2B huérfanas sin vendedor en `GET /api/state`, exigir ambas empresas en aprobación de Aduana, omitir `<a>` cuando `sanitizeDriveUrl` devuelva `''` en lugar de `href="#"`, y valorar soporte `/api/news/image?...` en `getNewsImageSrc`/`resolvePrintImageUrl`.
 - [ ] `[GF-2191-01]` `[MEDIO]` `js/ui-docente-eval.js` — Unificar a futuro `modalCoordDeliverableBatch` con `exportClassDeliverableSnapshotPDF`/`downloadClassDeliverableDocsPDF` (incluyendo soporte de notas de prensa y `d.url`/`d.dataUrl`).
 - [ ] `[GF-2191-02]` `[BAJO]` `api/index.php:17220` — Restringir `$changes` con allowlist explícita también en el ítem objetivo de `PATCH /api/catalog/:id`.
 - [ ] `[GF-2191-03]` `[BAJO]` `js/ui-docente-management.js:7030-7039` — Limpiar `linkedGroupId`/`linkedFromCatalogId` huérfanos cuando solo sobreviva 1 artículo en un grupo tras borrar una empresa.

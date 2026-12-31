@@ -4112,11 +4112,37 @@ Object.assign(ui, {
         const proxySrc = (!driveMatch && /^https?:\/\//i.test(cleanUrl)) ? ('/api/news/image?url=' + encodeURIComponent(cleanUrl)) : '';
         previewEl.innerHTML = `
             <div class="relative group mt-2 border border-cyan-400/50 rounded overflow-hidden max-h-48 bg-black flex items-center justify-center">
-                <img src="${this.escapeAttr(directSrc)}" alt="Vista previa" data-proxy="${this.escapeAttr(proxySrc)}" class="max-h-48 w-full object-contain" onerror="if(this.dataset.proxy && !this.dataset.triedProxy){this.dataset.triedProxy='1';this.src=this.dataset.proxy;return;}this.onerror=null;this.parentElement.innerHTML='<span class=\\'text-xs text-red-400 p-2 font-mono\\'>No se pudo cargar la imagen desde la URL. Comprueba el enlace o descarga la foto y súbela como archivo.</span>'">
+                <img src="${this.escapeAttr(directSrc)}" alt="Vista previa" data-proxy="${this.escapeAttr(proxySrc)}" class="max-h-48 w-full object-contain" onerror="if(this.dataset.proxy && !this.dataset.triedProxy){this.dataset.triedProxy='1';if(typeof ui.loadProxiedPreviewImage==='function'){ui.loadProxiedPreviewImage(this);return;}this.src=this.dataset.proxy;return;}this.onerror=null;this.parentElement.innerHTML='<span class=\\'text-xs text-red-400 p-2 font-mono\\'>No se pudo cargar la imagen desde la URL. Comprueba el enlace o descarga la foto y súbela como archivo.</span>'">
                 <span class="absolute bottom-1 right-1 bg-black/80 text-[10px] text-cyan-300 font-mono px-1.5 py-0.5 rounded border border-cyan-500/40">${driveMatch ? 'Google Drive' : 'Enlace URL'}</span>
             </div>
         `;
         previewEl.classList.remove('hidden');
+    },
+
+    async loadProxiedPreviewImage(imgEl) {
+        if (!imgEl || !imgEl.dataset?.proxy) return;
+        const proxyUrl = imgEl.dataset.proxy;
+        const showFail = () => {
+            if (imgEl.parentElement) {
+                imgEl.parentElement.innerHTML = '<span class="text-xs text-red-400 p-2 font-mono">No se pudo cargar la imagen desde la URL. Comprueba el enlace o descarga la foto y súbela como archivo.</span>';
+            }
+        };
+        try {
+            const token = (typeof state !== 'undefined' && typeof state.getAuthToken === 'function')
+                ? state.getAuthToken(state.user, state.data)
+                : '';
+            const headers = token ? { 'X-Marsket-Auth': token } : {};
+            const resp = await fetch(proxyUrl, { headers });
+            if (!resp.ok) return showFail();
+            const blob = await resp.blob();
+            if (!blob || !blob.size || !blob.type || !/^image\//i.test(blob.type)) return showFail();
+            const objUrl = URL.createObjectURL(blob);
+            imgEl.onload = () => { try { URL.revokeObjectURL(objUrl); } catch (_e) {} };
+            imgEl.onerror = () => { try { URL.revokeObjectURL(objUrl); } catch (_e) {} showFail(); };
+            imgEl.src = objUrl;
+        } catch (_e) {
+            showFail();
+        }
     },
 
     getCurrentPhaseKey() {

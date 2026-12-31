@@ -47,10 +47,18 @@ Object.assign(ui, {
         return `marsket_stock_favs_${coId}_${role}`;
     },
 
+    _getStockFavStorage() {
+        if (state.user?.isStockGuest) {
+            return (typeof sessionStorage !== 'undefined') ? sessionStorage : null;
+        }
+        return (typeof localStorage !== 'undefined') ? localStorage : null;
+    },
+
     _getStockFavoritesSet() {
         try {
-            if (typeof localStorage === 'undefined') return new Set();
-            const raw = localStorage.getItem(this._getStockFavStorageKey());
+            const store = this._getStockFavStorage();
+            if (!store) return new Set();
+            const raw = store.getItem(this._getStockFavStorageKey());
             if (!raw) return new Set();
             const arr = JSON.parse(raw);
             return new Set(Array.isArray(arr) ? arr.map(String) : []);
@@ -66,8 +74,9 @@ Object.assign(ui, {
         if (favs.has(cleanCid)) favs.delete(cleanCid);
         else favs.add(cleanCid);
         try {
-            if (typeof localStorage !== 'undefined') {
-                localStorage.setItem(this._getStockFavStorageKey(), JSON.stringify(Array.from(favs)));
+            const store = this._getStockFavStorage();
+            if (store) {
+                store.setItem(this._getStockFavStorageKey(), JSON.stringify(Array.from(favs)));
             }
         } catch (e) {}
         if (this._isStockViewActive()) this.render();

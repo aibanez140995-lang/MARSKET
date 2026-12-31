@@ -312,6 +312,7 @@ Object.assign(ui, {
         win.document.open();
         win.document.write(docHtml);
         win.document.close();
+        try { win.opener = null; } catch (_e) {}
         win.focus();
     },
 
@@ -1205,7 +1206,7 @@ Object.assign(ui, {
                             const stoichOk = (f.stoichDevPct !== undefined && f.stoichDevPct !== null && Number(f.stoichDevPct) <= 10);
                             const trigOk = (f.trigDevPct !== undefined && f.trigDevPct !== null && Number(f.trigDevPct) < 5);
                             const videoBadgeHtml = hasValidVideo
-                                ? `<a href="${encodeURI(vUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 bg-cyan-950/70 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded transition-colors shrink-0">${typeof marsIcon === 'function' ? marsIcon('video', 'w-4 h-4 shrink-0') : ''} Ver Vídeo E ↗</a>`
+                                ? `<a href="${this.sanitizeDriveUrl(vUrl) || '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 bg-cyan-950/70 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded transition-colors shrink-0">${typeof marsIcon === 'function' ? marsIcon('video', 'w-4 h-4 shrink-0') : ''} Ver Vídeo E ↗</a>`
                                 : `<span class="text-[11px] font-mono text-slate-500 uppercase">Sin vídeo E</span>`;
                             const verifyBtnHtml = hasValidVideo
                                 ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(this.evalSelectedCo)}', '${this.escapeJsArg(String(f.id || ''))}', ${isVer ? 'false' : 'true'})" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded border transition-colors shrink-0 ${isVer ? 'bg-emerald-950/60 border-emerald-500/60 text-emerald-300 hover:bg-red-950/60 hover:border-mars-magenta/60 hover:text-red-300' : 'bg-mars-green text-black border-mars-green hover:bg-white'}">${isVer ? '↩ Revocar E' : '✅ Verificar E'}</button>`
@@ -1329,8 +1330,8 @@ Object.assign(ui, {
                                         return `
                                         <div class="mt-2 pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
                                             ${stBadge}
-                                            <a href="${encodeURI(prUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black rounded font-bold">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} Abrir Drive ↗</a>
-                                            ${prPdf ? `<a href="${encodeURI(prPdf).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white rounded font-bold" title="Descargar copia PDF">⬇️ PDF</a>` : ''}
+                                            <a href="${this.sanitizeDriveUrl(prUrl) || '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black rounded font-bold">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} Abrir Drive ↗</a>
+                                            ${prPdf ? `<a href="${this.sanitizeDriveUrl(prPdf) || '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white rounded font-bold" title="Descargar copia PDF">⬇️ PDF</a>` : ''}
                                             ${typeof this.renderTeacherEvalDriveCheckBtnHtml === 'function' ? this.renderTeacherEvalDriveCheckBtnHtml(prUrl) : ''}
                                             ${critRubricBtn}
                                             ${!isPrReturned ? `<button type="button" onclick="ui.modalTeacherReturnPressRelease('${this.escapeJsArg(this.evalSelectedCo)}', '${ph}')" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-red-950/60 border border-mars-magenta/50 text-red-300 hover:bg-mars-magenta hover:text-white rounded font-bold">↩ Pedir corrección</button>` : ''}
@@ -1356,8 +1357,8 @@ Object.assign(ui, {
                                     return `
                                     <div class="mt-2 pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
                                         ${stBadge}
-                                        <a href="${encodeURI(dUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black rounded font-bold">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} Abrir Drive ↗</a>
-                                        ${dPdf ? `<a href="${encodeURI(dPdf).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white rounded font-bold" title="Descargar copia PDF">⬇️ PDF</a>` : ''}
+                                        <a href="${this.sanitizeDriveUrl(dUrl) || '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 bg-cyan-950/60 border border-cyan-500/50 text-cyan-200 hover:bg-cyan-500 hover:text-black rounded font-bold">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} Abrir Drive ↗</a>
+                                        ${dPdf ? `<a href="${this.sanitizeDriveUrl(dPdf) || '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:text-white rounded font-bold" title="Descargar copia PDF">⬇️ PDF</a>` : ''}
                                         ${typeof this.renderTeacherEvalDriveCheckBtnHtml === 'function' ? this.renderTeacherEvalDriveCheckBtnHtml(dUrl) : ''}
                                         ${critRubricBtn}
                                         ${!isReturned && !isCeoPending ? `<button type="button" onclick="ui.modalTeacherReturnDeliverable('${this.escapeJsArg(this.evalSelectedCo)}', '${this.escapeJsArg(mapKey)}')" class="min-h-[44px] lg:min-h-[34px] inline-flex items-center px-2.5 py-1 bg-red-950/60 border border-mars-magenta/50 text-red-300 hover:bg-mars-magenta hover:text-white rounded font-bold">↩ Pedir corrección</button>` : ''}
@@ -3595,6 +3596,7 @@ Object.assign(ui, {
         win.document.open();
         win.document.write(docHtml);
         win.document.close();
+        try { win.opener = null; } catch (_e) {}
     },
 
     exportCompanyProgressReportPDF(cid, maxPhaseKey = null) {
@@ -5659,6 +5661,10 @@ Object.assign(ui, {
             delete overlay.dataset.docSig;
         }
         this._rubricGraderState = null;
+        if (this._rubricCompanionWin) {
+            try { if (!this._rubricCompanionWin.closed) this._rubricCompanionWin.close(); } catch (_e) {}
+            this._rubricCompanionWin = null;
+        }
         state.pausePolling = false;
         if (typeof this.closeLayer === 'function') {
             this.closeLayer('rubric_grader', skipHistory);
@@ -7450,6 +7456,7 @@ Object.assign(ui, {
         win.document.open();
         win.document.write(html);
         win.document.close();
+        try { win.opener = null; } catch (_e) {}
     },
 
     importRubricFromTsv() {

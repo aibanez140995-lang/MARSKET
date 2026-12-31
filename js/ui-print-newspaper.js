@@ -3904,6 +3904,7 @@ Object.assign(ui, {
         win.document.open();
         win.document.write(docHtml);
         win.document.close();
+        try { win.opener = null; } catch (_e) {}
         this.notify("Maqueta A3 lista en nueva pestaña (recuerda: A3 Horizontal · Márgenes Ninguno · Escala 100%).", "success");
     }
 });

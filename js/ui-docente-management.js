@@ -5165,6 +5165,7 @@ Object.assign(ui, {
         win.document.open();
         win.document.write(docHtml);
         win.document.close();
+        try { win.opener = null; } catch (_e) {}
     },
 
     exportLoginsReportPDF() {
@@ -5302,6 +5303,7 @@ Object.assign(ui, {
         win.document.open();
         win.document.write(docHtml);
         win.document.close();
+        try { win.opener = null; } catch (_e) {}
     },
 
     exportCompanyLoginsPDF(cid) {
@@ -5431,6 +5433,7 @@ Object.assign(ui, {
         win.document.open();
         win.document.write(docHtml);
         win.document.close();
+        try { win.opener = null; } catch (_e) {}
     },
 
     async loadAdminVipTelemetry(forceToast = false) {
@@ -9067,10 +9070,11 @@ Object.assign(ui, {
     },
 
     showCredentialsModal(title, previewBody, printCardsHtml) {
-        // Almacenar contenido en el área de impresión
+        // Guardar en RAM temporal: nunca estacionar PINs en el DOM oculto #credentials-print-area en reposo
+        this._pendingCredentialsPrintHtml = printCardsHtml || previewBody;
         const printArea = document.getElementById('credentials-print-area');
         if (printArea) {
-            printArea.innerHTML = printCardsHtml || previewBody;
+            printArea.innerHTML = '';
         }
 
         const actionButtons = `
@@ -9084,10 +9088,31 @@ Object.assign(ui, {
 
     printCredentialCards() {
         if (!this.checkCoordinatorAccess()) return;
-        if (typeof window !== 'undefined' && typeof window.print === 'function') {
-            window.print();
-        } else {
+        const printHtml = this._pendingCredentialsPrintHtml || '';
+        const printArea = typeof document !== 'undefined' ? document.getElementById('credentials-print-area') : null;
+        if (!printHtml || !printArea || typeof window === 'undefined' || typeof window.print !== 'function') {
             this.notify("La función de impresión no está disponible en este entorno.", "warning");
+            return;
+        }
+        if (this._credentialsPrintClearTimer) {
+            clearTimeout(this._credentialsPrintClearTimer);
+            this._credentialsPrintClearTimer = null;
+        }
+        const clearPrintArea = () => {
+            if (this._credentialsPrintClearTimer) {
+                clearTimeout(this._credentialsPrintClearTimer);
+                this._credentialsPrintClearTimer = null;
+            }
+            if (printArea) printArea.innerHTML = '';
+        };
+        printArea.innerHTML = printHtml;
+        if (typeof window.addEventListener === 'function') {
+            window.addEventListener('afterprint', clearPrintArea, { once: true });
+        }
+        try {
+            window.print();
+        } finally {
+            this._credentialsPrintClearTimer = setTimeout(clearPrintArea, 1000);
         }
     },
 
@@ -9321,6 +9346,7 @@ Object.assign(ui, {
             printWin.document.open();
             printWin.document.write(this._lastCatalogDocHtml);
             printWin.document.close();
+            try { printWin.opener = null; } catch (_e) {}
         }
     },
 
@@ -9660,6 +9686,7 @@ Object.assign(ui, {
             printWin.document.open();
             printWin.document.write(docHtml);
             printWin.document.close();
+            try { printWin.opener = null; } catch (_e) {}
             this.notify("Generando Catálogo Oficial PDF en ventana de impresión...", "success");
         } else {
             const modalBody = `

@@ -47,25 +47,96 @@ function formatBytes(bytes) {
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-function downloadFile(curlBin, ftpUrl, user, pass, localDest) {
-    execFileSync(
-        curlBin,
-        ['-sS', '--fail', '--connect-timeout', '20', '--max-time', '120', '-u', `${user}:${pass}`, '-o', localDest, ftpUrl],
-        { stdio: 'pipe' }
-    );
+function escapeCurlConfigValue(val) {
+    const str = String(val ?? '');
+    if (/[\x00-\x1f\x7f]/.test(str)) {
+        throw new Error('Credenciales FTP contienen caracteres de control no permitidos.');
+    }
+    return str.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
+function redactSecret(text, secret) {
+    const out = String(text ?? '');
+    if (!secret) return out;
+    return out.split(String(secret)).join('***');
+}
+
+export function isDbFtpTlsEnabled(rawValue) {
+    const norm = String(rawValue ?? '').trim().toLowerCase();
+    if (norm === '') return true;
+    return norm !== '0' && norm !== 'false' && norm !== 'off' && norm !== 'no';
+}
+
+export function buildDbDownloadInvocation({ host, port = '21', remoteFile, user, pass, localDest, ftpTls = true }) {
+    const cleanHost = String(host ?? '').trim();
+    if (!cleanHost || !/^[a-zA-Z0-9.-]+$/.test(cleanHost)) {
+        throw new Error('CDMON_FTP_HOST inválido.');
+    }
+    const cleanPort = String(port ?? '21').trim();
+    if (!/^\d{1,5}$/.test(cleanPort) || Number(cleanPort) < 1 || Number(cleanPort) > 65535) {
+        throw new Error('CDMON_FTP_PORT inválido.');
+    }
+    const rawUser = String(user ?? '');
+    if (!rawUser || rawUser.includes(':')) {
+        throw new Error('CDMON_FTP_USER inválido (obligatorio y sin ":").');
+    }
+    const cleanUser = escapeCurlConfigValue(rawUser);
+    const cleanPass = escapeCurlConfigValue(pass);
+    if (!cleanPass) {
+        throw new Error('CDMON_FTP_PASS es obligatorio.');
+    }
+    const cleanRemote = String(remoteFile ?? '').trim();
+    if (!cleanRemote.startsWith('/') || /(?:^|\/)\.\.(?:\/|$)/.test(cleanRemote) || /[\x00-\x1f\x7f?#{}[\]\s]/.test(cleanRemote)) {
+        throw new Error('Ruta remota SQLite inválida.');
+    }
+    const cleanDest = String(localDest ?? '').trim();
+    if (!cleanDest || /[\x00-\x1f\x7f]/.test(cleanDest)) {
+        throw new Error('Ruta de destino local inválida.');
+    }
+    const args = [
+        '-sS',
+        '--fail',
+        '--globoff',
+        '--connect-timeout', '20',
+        '--max-time', '120'
+    ];
+    if (ftpTls) {
+        // FTPS explícito estricto (AUTH TLS; verificación CA habilitada)
+        args.push('--ssl-reqd');
+    }
+    const ftpUrl = `ftp://${cleanHost}:${cleanPort}${cleanRemote}`;
+    args.push('-K', '-', '-o', cleanDest, ftpUrl);
+    const stdinConfig = `user = "${cleanUser}:${cleanPass}"\n`;
+    return { args, stdinConfig, ftpUrl };
+}
+
+function downloadFile(curlBin, { host, port, remoteFile, user, pass, localDest, ftpTls }) {
+    const inv = buildDbDownloadInvocation({ host, port, remoteFile, user, pass, localDest, ftpTls });
+    try {
+        execFileSync(curlBin, inv.args, {
+            input: inv.stdinConfig,
+            stdio: ['pipe', 'pipe', 'pipe']
+        });
+    } catch (err) {
+        const msg = redactSecret(err.stderr?.toString() || err.message || 'Error cURL', pass);
+        const wrapped = new Error(msg);
+        wrapped.status = err.status;
+        throw wrapped;
+    }
 }
 
 function main() {
     const env = loadEnvFile(path.join(ROOT_DIR, '.env'));
-    const host = env.CDMON_FTP_HOST || '185.42.104.199';
-    const port = env.CDMON_FTP_PORT || '21';
-    const user = env.CDMON_FTP_USER;
-    const pass = env.CDMON_FTP_PASS;
+    const host = env.CDMON_FTP_HOST || env.FTP_HOST || process.env.CDMON_FTP_HOST || process.env.FTP_HOST || '';
+    const port = env.CDMON_FTP_PORT || process.env.CDMON_FTP_PORT || '21';
+    const user = env.CDMON_FTP_USER || env.FTP_USER || process.env.CDMON_FTP_USER || process.env.FTP_USER || '';
+    const pass = env.CDMON_FTP_PASS || env.FTP_PASS || process.env.CDMON_FTP_PASS || process.env.FTP_PASS || '';
+    const ftpTls = isDbFtpTlsEnabled(env.CDMON_FTP_TLS ?? process.env.CDMON_FTP_TLS);
     const webDir = env.CDMON_REMOTE_WEB_DIR || '/web';
     const sqlitePath = env.CDMON_SQLITE_PATH || '/data/marsket.sqlite';
 
-    if (!user || !pass) {
-        console.error('[ERROR] Faltan CDMON_FTP_USER o CDMON_FTP_PASS en .env.');
+    if (!host || !user || !pass) {
+        console.error('[ERROR] Faltan CDMON_FTP_HOST, CDMON_FTP_USER o CDMON_FTP_PASS en .env.');
         process.exit(1);
     }
 
@@ -82,16 +153,15 @@ function main() {
         { suffix: '-shm', localName: 'marsket_cdmon.sqlite-shm', required: false }
     ];
 
-    console.log(`[CDMON DB] Conectando a ${host}:${port} para descargar ${remoteBase}...`);
+    console.log(`[CDMON DB] Conectando a ${host}:${port} (${ftpTls ? 'FTPS --ssl-reqd' : 'FTP sin TLS'}) para descargar ${remoteBase}...`);
 
     for (const t of targets) {
         const remoteFile = `${remoteBase}${t.suffix}`;
         const localFile = path.join(dataDir, t.localName);
         const tmpFile = `${localFile}.tmp`;
-        const ftpUrl = `ftp://${host}:${port}${remoteFile}`;
 
         try {
-            downloadFile(curlBin, ftpUrl, user, pass, tmpFile);
+            downloadFile(curlBin, { host, port, remoteFile, user, pass, localDest: tmpFile, ftpTls });
             if (!fs.existsSync(tmpFile) || fs.statSync(tmpFile).size === 0) {
                 throw new Error('Archivo descargado vacío');
             }
@@ -131,4 +201,7 @@ function main() {
     }
 }
 
-main();
+const isMainModule = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isMainModule) {
+    main();
+}

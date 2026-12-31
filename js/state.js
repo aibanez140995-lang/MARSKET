@@ -3771,28 +3771,35 @@ const state = {
         this.lastCompanyVersion = 0;
         this._adminCredentialsFetched = false;
         this.setOfflineContainment(false);
-        if (this.data && typeof this.sanitizeForLocalStorage === 'function') {
+        if (typeof DEFAULT_STATE !== 'undefined' && typeof this.migrate === 'function') {
+            this.data = this.migrate(JSON.parse(JSON.stringify(DEFAULT_STATE)));
+        } else if (this.data && typeof this.sanitizeForLocalStorage === 'function') {
             this.data = this.sanitizeForLocalStorage(this.data);
         }
         if (typeof ui !== 'undefined') {
-            ui._peerEvalDraft = null;
-            ui._peerEvalReportCache = null;
-            ui._peerEvalReportLoading = null;
-            ui._peerEvalReportError = null;
-            ui._adminPeerEvalPhase = null;
-            ui._stockOverviewCache = null;
-            ui._stockOverviewLoading = false;
-            ui._stockOverviewError = null;
-            ui._stockOrderDraft = null;
-            ui._stockAdminScope = null;
-            ui._stockGuestsList = null;
-            ui._stockGuestsLoading = false;
-            ui._stockGuestLastCreated = null;
-            ui._forceShowStockWelcome = false;
-            ui.stockSubTab = 'market';
-            ui.stockClassFilter = 'ALL';
-            ui.stockSortBy = 'change';
-            ui.stockRankTab = 'class';
+            if (typeof ui.clearAllSessionState === 'function') {
+                ui.clearAllSessionState();
+            } else {
+                ui._peerEvalDraft = null;
+                ui._peerEvalReportCache = null;
+                ui._peerEvalReportLoading = null;
+                ui._peerEvalReportError = null;
+                ui._adminPeerEvalPhase = null;
+                ui._stockOverviewCache = null;
+                ui._stockOverviewLoading = false;
+                ui._stockOverviewError = null;
+                ui._stockOrderDraft = null;
+                ui._stockAdminScope = null;
+                ui._stockGuestsList = null;
+                ui._stockGuestsLoading = false;
+                ui._stockGuestLastCreated = null;
+                ui._forceShowStockWelcome = false;
+                ui.stockSubTab = 'market';
+                ui.stockClassFilter = 'ALL';
+                ui.stockSortBy = 'change';
+                ui.stockRankTab = 'class';
+                if (typeof ui.clearSensitiveDomOnExit === 'function') ui.clearSensitiveDomOnExit();
+            }
         }
         if (typeof auth !== 'undefined') auth.verifiedCoId = null;
         try { localStorage.removeItem(this.storageKey); } catch(e) {}
@@ -4183,6 +4190,15 @@ const state = {
                         if (sCred.auxRoleDept) {
                             lCo.auxRoleDept = sCred.auxRoleDept;
                         }
+                        if (sCred.auxRoleRequest && typeof sCred.auxRoleRequest === 'object') {
+                            const sAuxTs = Number(sCred.auxRoleRequest.updatedAt) || 0;
+                            const lAuxTs = Number(lCo.auxRoleRequest?.updatedAt) || 0;
+                            if (!lCo.auxRoleRequest || sAuxTs >= lAuxTs) {
+                                lCo.auxRoleRequest = { ...lCo.auxRoleRequest, ...sCred.auxRoleRequest };
+                            } else if (sCred.auxRoleRequest.pin) {
+                                lCo.auxRoleRequest = { ...lCo.auxRoleRequest, pin: sCred.auxRoleRequest.pin };
+                            }
+                        }
                     }
                 }
             }
@@ -4192,6 +4208,9 @@ const state = {
             if (typeof ui !== 'undefined' && ui.adminTab === 'startups' && typeof ui.renderAdminStartups === 'function') {
                 const subContainer = document.getElementById('admin-subtab-container');
                 if (subContainer) subContainer.innerHTML = ui.renderAdminStartups();
+            } else if (typeof ui !== 'undefined' && ui.adminTab === 'dash' && typeof ui.renderAdminDash === 'function') {
+                const subContainer = document.getElementById('admin-subtab-container');
+                if (subContainer) subContainer.innerHTML = ui.renderAdminDash();
             }
             return true;
         } catch(e) {
@@ -6289,9 +6308,6 @@ const state = {
                         console.warn('[SECURITY] Reset Epoch superior detectado. Destruyendo caché huérfana local.');
                         
                         try {
-                            const savedSession = localStorage.getItem('marsket_session');
-                            const savedRole = localStorage.getItem('marsket_user_role');
-                            const savedV1Session = this.sessionKey ? localStorage.getItem(this.sessionKey) : null;
                             const savedFocusMode = localStorage.getItem('marsket_focus_mode');
                             const savedTextZoom = localStorage.getItem('marsket_text_zoom');
                             const savedTheme = localStorage.getItem('marsket_theme');
@@ -6310,11 +6326,8 @@ const state = {
                                 }
                             }
                             
-                            localStorage.clear(); // Purga masiva
+                            localStorage.clear(); // Purga masiva (sesión vive exclusivamente en sessionStorage)
                             
-                            if (savedSession) localStorage.setItem('marsket_session', savedSession);
-                            if (savedRole) localStorage.setItem('marsket_user_role', savedRole);
-                            if (savedV1Session && this.sessionKey) localStorage.setItem(this.sessionKey, savedV1Session);
                             if (savedFocusMode !== null) localStorage.setItem('marsket_focus_mode', savedFocusMode);
                             if (savedTextZoom !== null) localStorage.setItem('marsket_text_zoom', savedTextZoom);
                             if (savedTheme === 'day' || savedTheme === 'night') localStorage.setItem('marsket_theme', savedTheme);

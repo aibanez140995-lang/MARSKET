@@ -260,6 +260,9 @@ function fetchLiveBrentUsdServer(): array {
             CURLOPT_CONNECTTIMEOUT => 2,
             CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; MARS-KET-OS/2.0)',
             CURLOPT_HTTPHEADER => ['Accept: application/json'],
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
             CURLOPT_FOLLOWLOCATION => false
         ]);
         $respBody = curl_exec($ch);
@@ -314,6 +317,9 @@ function fetchLiveBrentUsdServer(): array {
             CURLOPT_TIMEOUT => 3,
             CURLOPT_CONNECTTIMEOUT => 2,
             CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; MARS-KET-OS/2.0)',
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_MAXREDIRS => 3
         ]);
@@ -356,7 +362,10 @@ function maybeAutoRefreshBrentServer(\PDO $pdo, array &$decoded): bool {
         return false;
     }
 
-    $lockPath = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'marsket_brent_auto.lock';
+    $dataLockDir = dirname(__DIR__) . '/data';
+    $lockPath = (is_dir($dataLockDir) && is_writable($dataLockDir))
+        ? ($dataLockDir . DIRECTORY_SEPARATOR . 'brent_auto.lock')
+        : (rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'marsket_brent_auto.lock');
     $fp = @fopen($lockPath, 'c');
     if (!$fp) return false;
     if (!@flock($fp, LOCK_EX | LOCK_NB)) {

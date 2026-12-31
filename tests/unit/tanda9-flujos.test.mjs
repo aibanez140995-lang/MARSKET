@@ -56,7 +56,7 @@ test('T9-01b [C1-14]: DOC_1 cobra 50/10 €v, reembolsa al retirar pendiente, no
     assert.equal(resBlock.includes("['hasDeniedBefore'] = true"), true);
     assert.equal(resBlock.includes('10 €v'), true);
 
-    const postBlock = extractBlock(php, "// Proteger nameChangeRequest (DOC_1)", 600);
+    const postBlock = extractBlock(php, "// Proteger nameChangeRequest y brandApproval", 700);
     assert.equal(postBlock.includes("\$incCo['nameChangeRequest'] = \$srvNcr;"), true);
 
     const ctx = createMarsketContext();
@@ -230,10 +230,10 @@ test('T9-01g [Tribunal Goldfish 9.1]: legados DOC_1, bloqueo GRADE_MKT_ACTION si
     const mktBlock = extractBlock(php, "case 'GRADE_MKT_ACTION':", 3200);
     assert.equal(mktBlock.includes('MKT_ACTION_NOT_VALIDATED_BY_CEO'), true);
 
-    const studentPostBlock = extractBlock(php, "'executiveResolutions', 'inactivityReports'", 600);
-    assert.equal(studentPostBlock.includes("'inactivityReports'"), true);
+    const studentPostBlock = extractBlock(php, '// Whitelist estricta para alumnado en POST /api/state', 1200);
+    assert.equal(studentPostBlock.includes("\$payload['companies'][\$studentCoId] = \$otherCo;"), true);
 
-    const motionPost = extractBlock(php, '// Proteger votingMotions:', 4200);
+    const motionPost = extractBlock(php, '// Proteger votingMotions:', 6000);
     assert.equal(motionPost.includes('$allowedMotionTypesServer'), true);
     assert.equal(motionPost.includes('isValidDriveUrlServer($motDriveUrl)'), true);
 
