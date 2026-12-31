@@ -39,10 +39,25 @@
 - [ ] `[GF-2192-03]` `[BAJO]` `js/ui-empresa-gov-brand.js:653,1780,1818,2014` y `js/ui-stock-market.js:475` — Revisar indicador desplegable `▾` en `<summary>` con `flex`.
 - [ ] `[GF-2192-04]` `[BAJO]` `js/ui-docente-management.js:1142,1225,1739-10199,5956` — Unificar guarda defensiva `typeof marsIcon === 'function'`, valorar icono `eye-off` simétrico para ocultar PINs y limpiar `+`/`[` `]` estéticos menores.
 - [ ] `[GF-2192-05]` `[BAJO]` `js/ui-core.js:270,277,288,293` — Envolver `viewLabel`/`singleLabel` con `this.escapeHTML(...)` en `renderDocTemplateBtn(docKey, customLabel)` (preexistente; actualmente solo recibe literales estáticos).
+- [ ] `[GF-2194-01]` `[MEDIO]` `js/ui-docente-contest.js:1389` — Botón `Revelar 3º` usa `bg-amber-700 text-white` sin regla sólida en `css/theme-day.css` (preexistente; cambiar a `bg-amber-600` o añadir override en Modo Día).
+- [ ] `[GF-2194-02]` `[BAJO]` `js/ui-docente-management.js:3272,2511,2573` y `js/ui-docente-core.js:2454` — Contraste sutil del punto decorativo `marsDot('green')` sobre `bg-emerald-400` en Modo Noche (`Promoción (A–F)` activo) y `marsDot('slate')` sobre `bg-slate-800` en Modo Día (`Sin entregas aún`); añadir `flex-wrap gap-1` en cabeceras flex del desglose IGE para `360px`.
+- [ ] `[GF-2194-03]` `[BAJO]` `js/ui-core.js:5728-5754,5793,5806`, `js/ui-empresa-finance.js:696,749,813` y `js/ui-empresa-tech.js:436,445` — Añadir `📢`→`megaphone`, `🟡` y `↩️` a `_formatCompassEmojiSvg`, aplicarlo a los 3 `stLabel` restantes en `viewOrders()`, migrar `🔴 DENEGADA` a `marsDot('red')` en I+D, y revisar `sm:truncate` en el contenedor `inline-flex` de la brújula.
+- [ ] `[GF-2194-04]` `[BAJO]` `js/ui-empresa-ops.js:734,736`, `js/ui-empresa-core.js:2647`, `js/ui-docente-eval.js:1757` y `js/ui-docente-contest.js:1355,1389-1390,2181,2545,2568,2585` — Migrar colores inline `#00ff66`/`#ff0055` a clases Tailwind para Modo Día, añadir `flex-wrap` opcional en `360px` y valorar limpieza de emojis residuales adyacentes (`⭐`, `🛡️`, `🆕`, `↩️`).
 
 ### 🎨 UI/UX
 - [x] `[NEXT-UX-01]` **Modal de Carta Oficial más grande, contenido interior más legible y 4 botones en 1 sola fila (`js/ui-core.js`).**
 - [x] `[NEXT-UX-04-B]` *(v2.1.92)* **Migrar el resto de botones repetitivos (`🔒`, `🔄`, `💾`, `✏️`, `📊`, `📄`, `🤝`, `📋`, `📤`, `🚀`, `🖨️`, `🗑️`, `🖼️`, `👁️`) y cabeceras `<h1>`–`<h4>` a SVG (`js/icons.js`, 82 iconos).**
+
+---
+
+## Tanda 19 — Completada ✅ (`v2.1.94` · 2026-12-31)
+
+### 🎨 Limpieza Integral SVG y Puntos de Estado `marsDot` (Sub-bloques A–D · 84 iconos en `js/icons.js`)
+- [x] **Sub-bloque A:** `js/icons.js` (+`x-circle`, `info` = 84 iconos + `MARSKET_DOT_COLORS` + `marsDot`, ajustado `amber` a `bg-mars-yellow` para contraste AA en Modo Día), helper `_formatCompassEmojiSvg` en `js/ui-core.js`, migración de `ui-core.js` y `ui-empresa-core.js` y corrección de 6 cabeceras `<h1-h4>` `inline-flex → flex`.
+- [x] **Sub-bloque B:** migración de `ui-empresa-tech.js` (+ ajuste KPIs `360px` en Banco de Vuelos), `ui-empresa-market.js`, `ui-empresa-ops.js`, `ui-empresa-finance.js`, `ui-empresa-gov-brand.js` y `ui-stock-market.js`.
+- [x] **Sub-bloque C:** migración de `ui-docente-core.js`, `ui-docente-eval.js` y `ui-docente-contest.js` (preservando popups `window.print()` y aserciones heredadas).
+- [x] **Sub-bloque D:** migración de `ui-docente-management.js` (22 iconos `marsIcon`, 3 tonos `marsDot`) y ajuste en `tests/unit/tanda9-flujos.test.mjs:511` (`↩ Devuelto por CEO`).
+- [x] **Tests y certificación:** tests A–D en `tests/unit/svg-icons-system.test.mjs`, actualización de aserciones emoji en 8 tests unitarios. Revisión Global Goldfish **3/3 `[PASS]`** (`0 CRÍTICO / 0 ALTO / 0 MEDIO`).
 
 ---
 

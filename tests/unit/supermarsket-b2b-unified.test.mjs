@@ -121,7 +121,7 @@ test('SuperMARS-ket unificado: quita pestaña B2B, empareja reventas [B2B] y mue
 
     assert.ok(!vp.innerHTML.includes('Mercado Secundario (B2B)'), 'No debe existir la pestaña separada B2B');
     assert.ok(vp.innerHTML.includes('♻️ Con 2.ª mano (3)'), 'Debe mostrar la pastilla filtro 2.ª mano');
-    assert.ok(vp.innerHTML.includes('♻️ 2.ª mano (1) · desde 9,00 €v/ud'), 'Debe emparejar [B2B] Botella PET 1,5L con CAT-BOT y calcular €/ud');
+    assert.ok(vp.innerHTML.includes('2.ª mano (1) · desde 9,00 €v/ud'), 'Debe emparejar [B2B] Botella PET 1,5L con CAT-BOT y calcular €/ud');
     assert.ok(vp.innerHTML.includes('Piezas Especiales de 2.ª mano (1)'), 'Piezas exclusiveFor de rivales deben salir en mini-sección');
     assert.ok(vp.innerHTML.includes('Tobera Titanio Rival'), 'Pieza exclusiveFor rival debe ser visible');
 });

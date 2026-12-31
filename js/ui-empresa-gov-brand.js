@@ -252,7 +252,7 @@ Object.assign(ui, {
                     </div>
                     <div class="w-full pt-2 border-t border-slate-800/80">
                         ${hasPendingName
-                            ? `<button type="button" disabled class="min-h-[44px] w-full bg-slate-900 border border-amber-500/40 text-amber-300 font-black uppercase text-xs px-4 py-2.5 text-center cursor-not-allowed">⏳ Cambio de nombre en revisión</button>`
+                            ? `<button type="button" disabled class="min-h-[44px] w-full bg-slate-900 border border-amber-500/40 text-amber-300 font-black uppercase text-xs px-4 py-2.5 text-center cursor-not-allowed inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Cambio de nombre en revisión</span></button>`
                             : ((this.isCompanyBankrupt && this.isCompanyBankrupt(co))
                                 ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="min-h-[44px] inline-flex items-center justify-center gap-1 w-full bg-slate-800 border border-mars-magenta/60 text-red-300 font-black uppercase text-xs px-4 py-2.5 text-center cursor-not-allowed">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Bloqueado: Saldo ≤ 0 €v</button>`
                                 : `<button type="button" onclick="ui.modalStatutoryNameChange()" class="min-h-[44px] inline-flex items-center justify-center gap-1 w-full bg-amber-400 text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all text-center shadow-[0_0_10px_rgba(255,204,0,0.3)]">${typeof marsIcon === 'function' ? marsIcon('building', 'w-4 h-4 shrink-0') : ''} ${isNameResub ? 'Volver a solicitar (-10 €v)' : 'Solicitar cambio (-50 €v)'}</button>`)}
@@ -261,7 +261,7 @@ Object.assign(ui, {
                 ${hasPendingName ? `
                     <div class="mt-3 p-3 bg-amber-950/30 border border-amber-500/50 rounded flex flex-col gap-2.5">
                         <div class="min-w-0">
-                            <span class="text-xs font-bold text-amber-400 uppercase tracking-wide block">⏳ Solicitud de cambio de nombre en revisión</span>
+                            <span class="text-xs font-bold text-amber-400 uppercase tracking-wide flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Solicitud de cambio de nombre en revisión</span></span>
                             <p class="text-[11px] text-slate-300 font-sans mt-0.5 leading-relaxed">Motivo: <em>${this.escapeHTML(co.nameChangeRequest.reason || 'Rebranding')}</em>. Importe de ${pendingPaidFee.toFixed(2)} €v abonado (reembolsable si la retiras antes de que Coordinación decida).</p>
                         </div>
                         <div class="flex flex-col sm:flex-row gap-2">
@@ -276,7 +276,7 @@ Object.assign(ui, {
                 ${hasRejectedName ? `
                     <div class="mt-3 p-3 bg-red-950/40 border border-red-500/50 rounded flex flex-col gap-2.5">
                         <div class="min-w-0">
-                            <span class="text-xs font-bold text-red-400 uppercase tracking-wide block">❌ Cambio de nombre denegado por Coordinación</span>
+                            <span class="text-xs font-bold text-red-400 uppercase tracking-wide flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('x-circle', 'w-4 h-4 shrink-0') : ''}<span>Cambio de nombre denegado por Coordinación</span></span>
                             <p class="text-[11px] text-slate-200 font-sans mt-0.5 leading-relaxed">Motivo: <em>${this.escapeHTML(co.nameChangeRequest.rejectReason || co.nameChangeRequest.rejectionReason || co.nameChangeRequest.feedback || 'La solicitud no cumple con los criterios oficiales.')}</em></p>
                             <p class="text-[11px] text-amber-300 font-sans mt-1">El coste abonado no es reembolsable tras denegación. Puedes presentar una nueva solicitud abonando <strong>10 €v</strong>.</p>
                         </div>
@@ -295,7 +295,7 @@ Object.assign(ui, {
             nameChangeHtml = (!hasPendingName && !hasRejectedName) ? `
             <details class="terminal-border bg-mars-card/85 border border-amber-500/30 rounded overflow-hidden">
                 <summary class="min-h-[44px] px-4 py-3 flex items-center justify-between gap-2 cursor-pointer text-xs font-mono text-amber-300 hover:text-white select-none">
-                    <span>🏛️ Cambiar nombre de la startup (-${currentNameFee} €v)</span>
+                    <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('building', 'w-4 h-4 shrink-0') : ''}<span>Cambiar nombre de la startup (-${currentNameFee} €v)</span></span>
                     <span class="text-slate-400 shrink-0">▾</span>
                 </summary>
                 <div class="p-4 pt-2 border-t border-slate-800">${nameChangeCardInner}</div>
@@ -307,13 +307,13 @@ Object.assign(ui, {
             const ncrNonCeo = co.nameChangeRequest || null;
             const ncrNonCeoSt = String(ncrNonCeo?.status || '').toUpperCase();
             const ncrInfoLine = ncrNonCeoSt === 'PENDIENTE'
-                ? '<span class="text-[11px] text-amber-300 font-sans">⏳ Solicitud de cambio de nombre en revisión por Coordinación.</span>'
+                ? `<span class="text-[11px] text-amber-300 font-sans inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Solicitud de cambio de nombre en revisión por Coordinación.</span></span>`
                 : (['RECHAZADO', 'DENEGADO', 'DENEGADA'].includes(ncrNonCeoSt)
-                    ? '<span class="text-[11px] text-red-300 font-sans">❌ Cambio de nombre denegado · Turno del CEO (o su Auxiliar vinculado) para subsanar.</span>'
+                    ? `<span class="text-[11px] text-red-300 font-sans inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('x-circle', 'w-4 h-4 shrink-0') : ''}<span>Cambio de nombre denegado · Turno del CEO (o su Auxiliar vinculado) para subsanar.</span></span>`
                     : '<span class="text-[11px] text-slate-400 font-sans">Solo lo solicita el CEO (o su Auxiliar vinculado) · 50 €v (10 €v si hay que corregir).</span>');
             nameChangeHtml = `
             <div class="bg-black/50 border border-slate-800 p-4 rounded text-xs text-slate-300 flex flex-col gap-1.5">
-                <span>🏛️ Nombre de la startup: <strong class="text-white">${this.escapeHTML(co.name)}</strong></span>
+                <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('building', 'w-4 h-4 shrink-0') : ''}<span>Nombre de la startup: <strong class="text-white">${this.escapeHTML(co.name)}</strong></span></span>
                 ${ncrInfoLine}
             </div>`;
         }
@@ -770,33 +770,33 @@ Object.assign(ui, {
                     else if (isAesaUnlocked) aesaTrackerIdx = 2;
                     else if (isPrelimPendingCeo || hasPrelimDone) aesaTrackerIdx = 1;
 
-                    let aesaBadge = '<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-slate-900 border border-slate-700 text-slate-400">🔒 BLOQUEADA</span>';
+                    let aesaBadge = `<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-slate-900 border border-slate-700 text-slate-400 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>BLOQUEADA</span></span>`;
                     let aesaMsg = 'Requisitos: (1) Informe Técnico Preliminar entregado al profesorado y (2) primera compra aprobada por Finanzas y comprada por Operaciones.';
                     if (aesaSt === 'APROBADA') {
                         aesaBadge = '<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-mars-green/20 border border-mars-green text-mars-green">✓ AUTORIZADA</span>';
                         aesaMsg = 'Permiso de vuelo concedido por Coordinación Docente. El Banco de Vuelos está habilitado para I+D.';
                     } else if (aesaSt === 'PENDIENTE_DOCENTE') {
-                        aesaBadge = '<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300">⏳ EN REVISIÓN</span>';
+                        aesaBadge = `<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>EN REVISIÓN</span></span>`;
                         aesaMsg = `Solicitud tramitada por el CEO (${Number(aesaLic?.feePaid || initFee)} €v abonados). Coordinación Docente tiene la aprobación final.`;
                     } else if (aesaSt === 'DENEGADA') {
-                        aesaBadge = '<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-red-950/60 border border-red-500 text-red-300">❌ DENEGADA · CORREGIR</span>';
+                        aesaBadge = `<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-red-950/60 border border-red-500 text-red-300 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('x-circle', 'w-4 h-4 shrink-0') : ''}<span>DENEGADA · CORREGIR</span></span>`;
                         aesaMsg = `Motivo: "${this.escapeHTML(aesaLic?.rejectReason || 'Revisar documentación y permisos Drive')}".`;
                     } else if (isAesaUnlocked) {
-                        aesaBadge = '<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-mars-yellow/20 border border-mars-yellow text-mars-yellow">👉 TURNO CEO · LISTA</span>';
+                        aesaBadge = `<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-mars-yellow/20 border border-mars-yellow text-mars-yellow inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('zap', 'w-4 h-4 shrink-0') : ''}<span>TURNO CEO · LISTA</span></span>`;
                         aesaMsg = `Requisitos completados. El CEO (o su Auxiliar vinculado) ya puede tramitar el Permiso de Vuelo AESA (${feeToPay} €v) para su aprobación final.`;
                     } else if (hasPrelimDone && !hasPurchaseDone) {
                         if (hasApprovedPendingOps) {
-                            aesaBadge = '<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300">📦 1ª COMPRA EN OPS</span>';
+                            aesaBadge = `<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('package', 'w-4 h-4 shrink-0') : ''}<span>1ª COMPRA EN OPS</span></span>`;
                             aesaMsg = 'Informe Preliminar entregado y compra aprobada por Finanzas. Falta que Operaciones registre la recepción física en Taller.';
                         } else if (hasPendingFinOrder) {
-                            aesaBadge = '<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300">💰 1ª COMPRA EN FINANZAS</span>';
+                            aesaBadge = `<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-400 text-amber-300 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('coins', 'w-4 h-4 shrink-0') : ''}<span>1ª COMPRA EN FINANZAS</span></span>`;
                             aesaMsg = 'Informe Preliminar entregado y pedido enviado. Falta que Finanzas lo apruebe y Operaciones registre la recepción física.';
                         } else {
-                            aesaBadge = '<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft">🛒 FALTA 1ª COMPRA</span>';
+                            aesaBadge = `<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('shopping-cart', 'w-4 h-4 shrink-0') : ''}<span>FALTA 1ª COMPRA</span></span>`;
                             aesaMsg = 'Informe Preliminar entregado, pero falta la primera compra de materiales (aprobada por Finanzas y comprada por Operaciones).';
                         }
                     } else if (isPrelimPendingCeo) {
-                        aesaBadge = '<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-cyan-950/60 border border-mars-cyan text-mars-cyan">🟡 VISADO CEO</span>';
+                        aesaBadge = `<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-cyan-950/60 border border-mars-cyan text-mars-cyan inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('yellow') : ''}<span>VISADO CEO</span></span>`;
                         aesaMsg = 'El Informe Preliminar espera visado del CEO en Sala de Mando para avanzar hacia el permiso AESA.';
                     }
 

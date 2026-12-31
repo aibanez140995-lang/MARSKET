@@ -1213,7 +1213,7 @@ Object.assign(ui, {
                                 : `<button type="button" onclick="ui.notify('ℹ️ Este vuelo no tiene vídeo en Drive: es válido para consulta, pero requiere vídeo para verificar E en Liga y medallas.', 'info')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 text-[11px] font-mono uppercase rounded border border-slate-700 bg-slate-900 text-slate-400 shrink-0">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Sin vídeo</button>`;
                             const trigBtnHtml = (isVer && hasValidVideo && trigOk && !f.trigValidated)
                                 ? `<button type="button" onclick="ui.verifyFlightTestTeacher('${this.escapeJsArg(this.evalSelectedCo)}', '${this.escapeJsArg(String(f.id || ''))}', true, true)" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-[11px] font-bold uppercase rounded border border-mars-pink/60 bg-mars-pink/15 text-mars-pink-soft hover:bg-mars-pink hover:text-white shrink-0">${typeof marsIcon === 'function' ? marsIcon('ruler', 'w-4 h-4 shrink-0') : ''} Validar Trig.</button>`
-                                : (f.trigValidated ? `<span class="px-2 py-0.5 text-[10px] font-mono bg-mars-pink/15 border border-mars-pink/50 text-mars-pink-soft rounded">📐 Trig. OK</span>` : '');
+                                : (f.trigValidated ? `<span class="px-2 py-0.5 text-[10px] font-mono bg-mars-pink/15 border border-mars-pink/50 text-mars-pink-soft rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('ruler', 'w-4 h-4 shrink-0') : ''}<span>Trig. OK</span></span>` : '');
                             allEvidenceHtml += `<div class="text-slate-200 border-b border-slate-900 pb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 break-words"><div><div>${this.escapeHTML(f.bottle)} | H: <strong class="text-mars-green">${Number(h_mm).toFixed(0)} mm</strong> | C: ${cEff.toFixed(2)}€v${cDecl < bomCostFyq ? ` <span class="text-[10px] text-amber-300">(Decl: ${cDecl.toFixed(2)})</span>` : ''} | E: <strong class="text-mars-yellow">${Number(eShow).toFixed(2)}</strong> ${isVer ? '<span class="ml-1 px-1.5 py-0.5 bg-emerald-500/20 border border-emerald-400 text-emerald-300 text-[10px] font-bold rounded">✓ OFICIAL</span>' : ''}</div><div class="flex flex-wrap gap-1.5 mt-1 text-[10px] font-mono"><span class="text-slate-400">Fase ${this.escapeHTML(f.phase || 'II')}</span>${f.stoichDevPct !== undefined && f.stoichDevPct !== null ? `<span class="px-1.5 py-0.5 rounded border ${stoichOk ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300' : 'bg-slate-900 border-slate-700 text-slate-400'}">Estequiom: ±${Number(f.stoichDevPct).toFixed(1)}%</span>` : ''}${f.trigDevPct !== undefined && f.trigDevPct !== null ? `<span class="px-1.5 py-0.5 rounded border ${trigOk ? 'bg-mars-pink/15 border-mars-pink/40 text-mars-pink-soft' : 'bg-slate-900 border-slate-700 text-slate-400'}">Trig: ${Number(f.trigDevPct).toFixed(1)}%</span>` : ''}</div></div><div class="flex flex-wrap items-center gap-1.5 shrink-0">${videoBadgeHtml}${verifyBtnHtml}${trigBtnHtml}</div></div>`;
                         });
                         allEvidenceHtml += `</div></div>`;
@@ -1236,7 +1236,7 @@ Object.assign(ui, {
                     allEvidenceHtml += `
                     <div class="mt-4 bg-slate-950 border border-cyan-500/40 p-3 rounded space-y-2">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-xs font-bold text-mars-cyan uppercase">🤖 Bitácora IA (DOC_4)</span>
+                            <span class="text-xs font-bold text-mars-cyan uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('bot', 'w-4 h-4 shrink-0') : ''}<span>Bitácora IA (DOC_4)</span></span>
                             <span class="text-[11px] font-mono text-slate-300">${lyeAiOk} válidas / ${lyeAiPrompts.length} reg.</span>
                         </div>
                         <button type="button" onclick="ui.modalInspectContractEvidences('${this.escapeJsArg(this.evalSelectedCo)}')" class="min-h-[44px] w-full px-3 py-2 bg-cyan-950/60 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-xs rounded transition-colors">
@@ -1269,7 +1269,7 @@ Object.assign(ui, {
                     evidenceHtml += focusedEvHtml + `
                     <details class="mt-3 bg-slate-950/70 border border-slate-800 rounded">
                         <summary class="min-h-[44px] px-3 py-2 cursor-pointer text-xs font-mono text-slate-300 hover:text-white flex items-center justify-between select-none">
-                            <span>📂 Ver resto de evidencias (${this.escapeHTML(activeSubject)})</span>
+                            <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('folder', 'w-4 h-4 shrink-0') : ''}<span>Ver resto de evidencias (${this.escapeHTML(activeSubject)})</span></span>
                             <span class="text-mars-cyan">▼</span>
                         </summary>
                         <div class="p-3 pt-1 border-t border-slate-800/80">${allEvidenceHtml}</div>
@@ -1284,7 +1284,7 @@ Object.assign(ui, {
                         <div>
                             <span class="text-[10px] font-mono text-mars-cyan uppercase tracking-wider font-bold">Ficha de Calificación Activa</span>
                             <h3 class="font-orbitron text-white text-base font-bold uppercase flex items-center gap-2">
-                                <span>🚀 ${this.escapeHTML(co.name)}</span>
+                                <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('rocket', 'w-4 h-4 shrink-0') : ''}<span>${this.escapeHTML(co.name)}</span></span>
                                 <span class="text-xs font-mono px-2 py-0.5 bg-slate-800 text-slate-300 rounded border border-slate-700">Clase ${this.escapeHTML(co.classGroup || 'A')}</span>
                             </h3>
                         </div>
@@ -1322,11 +1322,11 @@ Object.assign(ui, {
                                         const validPr = prUrl && (typeof GOOGLE_DRIVE_REGEX !== 'undefined' ? GOOGLE_DRIVE_REGEX.test(prUrl) : /^https:\/\/(docs|drive)\.google\.com\//i.test(prUrl));
                                         const prPdf = validPr && typeof this.getGooglePdfExportUrl === 'function' ? this.getGooglePdfExportUrl(prUrl) : '';
                                         const prMetaInline = this.getLenPublicationMeta ? this.getLenPublicationMeta(ph) : { shortName: `Publicación Fase ${ph}` };
-                                        if (!validPr) return `<div class="mt-2 text-[11px] font-mono text-slate-400 flex flex-wrap items-center gap-2"><span>⚪ ${this.escapeHTML(prMetaInline.shortName)} (Fase ${ph}): sin entregar</span>${critRubricBtn}</div>`;
+                                        if (!validPr) return `<div class="mt-2 text-[11px] font-mono text-slate-400 flex flex-wrap items-center gap-2"><span class="inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('slate') : ''}<span>${this.escapeHTML(prMetaInline.shortName)} (Fase ${ph}): sin entregar</span></span>${critRubricBtn}</div>`;
                                         const isPrReturned = (pr.status === 'RETURNED' || pr.status === 'RETURNED_BY_TEACHER');
                                         const stBadge = isPrReturned
-                                            ? '<span class="text-red-300 font-bold">↩️ En corrección</span>'
-                                            : ((pr.resubmittedAfterTeacherReturn || pr.wasTeacherReturned) && pr.status === 'PENDING_REVIEW' ? '<span class="text-cyan-300 font-bold">🔄 Reenviado</span>' : '<span class="text-emerald-300 font-bold">✅ Entregada</span>');
+                                            ? '<span class="text-red-300 font-bold">↩ En corrección</span>'
+                                            : ((pr.resubmittedAfterTeacherReturn || pr.wasTeacherReturned) && pr.status === 'PENDING_REVIEW' ? `<span class="text-cyan-300 font-bold inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''}<span>Reenviado</span></span>` : `<span class="text-emerald-300 font-bold inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>Entregada</span></span>`);
                                         return `
                                         <div class="mt-2 pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
                                             ${stBadge}
@@ -1344,15 +1344,15 @@ Object.assign(ui, {
                                     const dObj = dUrlRaw ? dObjRaw : (prFb && prFb.driveUrl ? { driveUrl: prFb.driveUrl, status: (prFb.status === 'RETURNED' || prFb.status === 'RETURNED_BY_TEACHER') ? 'DELIVERED_TO_TEACHER' : 'DELIVERED_TO_TEACHER', returnByTeacher: (prFb.status === 'RETURNED' || prFb.status === 'RETURNED_BY_TEACHER'), resubmittedAfterTeacherReturn: Boolean(prFb.resubmittedAfterTeacherReturn), wasTeacherReturned: Boolean(prFb.wasTeacherReturned) } : dObjRaw);
                                     const dUrl = typeof dObj === 'string' ? dObj : (dObj?.driveUrl || dObj?.url || '');
                                     const validUrl = dUrl && (typeof GOOGLE_DRIVE_REGEX !== 'undefined' ? GOOGLE_DRIVE_REGEX.test(dUrl) : /^https:\/\/(docs|drive)\.google\.com\//i.test(dUrl));
-                                    if (!validUrl) return `<div class="mt-2 text-[11px] font-mono text-slate-400 flex flex-wrap items-center gap-2"><span>⚪ Sin entrega en Drive</span>${critRubricBtn}</div>`;
+                                    if (!validUrl) return `<div class="mt-2 text-[11px] font-mono text-slate-400 flex flex-wrap items-center gap-2"><span class="inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('slate') : ''}<span>Sin entrega en Drive</span></span>${critRubricBtn}</div>`;
                                     const dStatus = typeof dObj === 'object' ? (dObj.status || 'DELIVERED_TO_TEACHER') : 'DELIVERED_TO_TEACHER';
                                     const isReturned = Boolean(typeof dObj === 'object' && dObj.returnByTeacher);
                                     const isResub = Boolean(typeof dObj === 'object' && (dObj.resubmittedAfterTeacherReturn || dObj.wasTeacherReturned) && !isReturned && dStatus === 'DELIVERED_TO_TEACHER');
                                     const isCeoPending = dStatus === 'SUBMITTED_TO_CEO' || dStatus === 'PENDIENTE_CEO' || dStatus === 'EN_TALLER_OPERARIO' || dStatus === 'PENDIENTE_REVISION_CEO' || dStatus === 'DEVUELTO_A_TECNICO';
                                     const isAutoEscalated = Boolean(typeof dObj === 'object' && dObj.autoEscalatedByDeadline && dStatus === 'DELIVERED_TO_TEACHER');
                                     const stBadge = isReturned
-                                        ? '<span class="text-red-300 font-bold">↩️ En corrección</span>'
-                                        : (isResub ? '<span class="text-cyan-300 font-bold">🔄 Reenviado</span>' : (isCeoPending ? '<span class="text-amber-300 font-bold">⏳ En CEO/Taller</span>' : (isAutoEscalated ? '<span class="text-amber-300 font-bold">⚡ Elevado por plazo</span>' : '<span class="text-emerald-300 font-bold">✅ Entregado</span>')));
+                                        ? '<span class="text-red-300 font-bold">↩ En corrección</span>'
+                                        : (isResub ? `<span class="text-cyan-300 font-bold inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''}<span>Reenviado</span></span>` : (isCeoPending ? `<span class="text-amber-300 font-bold inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>En CEO/Taller</span></span>` : (isAutoEscalated ? `<span class="text-amber-300 font-bold inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('zap', 'w-4 h-4 shrink-0') : ''}<span>Elevado por plazo</span></span>` : `<span class="text-emerald-300 font-bold inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>Entregado</span></span>`)));
                                     const dPdf = typeof this.getGooglePdfExportUrl === 'function' ? this.getGooglePdfExportUrl(dUrl) : '';
                                     return `
                                     <div class="mt-2 pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
@@ -1383,14 +1383,14 @@ Object.assign(ui, {
                                             <div class="flex flex-wrap items-center gap-1.5 mt-1">
                                                 <span class="text-[11px] bg-mars-cyan text-black px-2 py-0.5 font-bold">PESO EN ASIGNATURA: ${Number((c.weight*100).toFixed(1))}%</span>
                                                 <button type="button" onclick="ui.openRubricGrader('${this.escapeJsArg(this.evalSelectedCo)}', '${this.escapeJsArg(activeSubject)}', '${this.escapeJsArg(c.id)}')" class="min-h-[44px] lg:min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 border text-[11px] font-mono font-bold uppercase rounded transition-colors ${graderBtnCls}" title="Abrir visor split-screen con documento Drive y rúbrica interactiva">
-                                                    🎯 Corregir con Visor
+                                                    ${typeof marsIcon === 'function' ? marsIcon('target', 'w-4 h-4 shrink-0') : ''}<span>Corregir con Visor</span>
                                                 </button>
                                                 <button type="button" onclick="ui.openRubricEditorModal('${this.escapeJsArg(activeSubject)}', '${this.escapeJsArg(c.id)}')" class="min-h-[44px] lg:min-h-[32px] inline-flex items-center gap-1 px-2 py-1 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow text-[11px] font-mono font-bold uppercase rounded transition-colors" title="Configurar o pegar rúbrica interactiva para este criterio">
-                                                    ✏️ Rúbrica
+                                                    ${typeof marsIcon === 'function' ? marsIcon('file-edit', 'w-4 h-4 shrink-0') : ''}<span>Rúbrica</span>
                                                 </button>
                                                 ${hasSavedCritGrade ? `
                                                 <button type="button" onclick="ui.openTeacherCorrectionModal('${this.escapeJsArg(this.evalSelectedCo)}', '${this.escapeJsArg(activeSubject)}', '${this.escapeJsArg(c.id)}')" class="min-h-[44px] lg:min-h-[32px] inline-flex items-center gap-1 px-2.5 py-1 bg-mars-pink/15 border border-mars-pink/70 text-mars-pink-soft hover:bg-mars-pink hover:text-white text-[11px] font-mono font-bold uppercase rounded transition-colors" title="Ver desglose de la corrección y descargar en PDF">
-                                                    👁️ Ver corrección
+                                                    ${typeof marsIcon === 'function' ? marsIcon('eye', 'w-4 h-4 shrink-0') : ''}<span>Ver corrección</span>
                                                 </button>` : ''}
                                             </div>
                                             ${renderInlineDocActions(c.id)}
@@ -1405,7 +1405,7 @@ Object.assign(ui, {
                                     const restHtml = restCriteria.length > 0 ? `
                                     <details class="bg-slate-950/70 border border-slate-800 rounded">
                                         <summary class="min-h-[44px] px-4 py-2.5 cursor-pointer text-xs font-mono text-slate-300 hover:text-white flex items-center justify-between select-none">
-                                            <span>📂 Ver el resto de criterios de ${this.escapeHTML(activeSubject)} (${restCriteria.length})</span>
+                                            <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('folder', 'w-4 h-4 shrink-0') : ''}<span>Ver el resto de criterios de ${this.escapeHTML(activeSubject)} (${restCriteria.length})</span></span>
                                             <span class="text-mars-cyan">▼</span>
                                         </summary>
                                         <div class="p-3 pt-1 space-y-3 border-t border-slate-800/80">${restCriteria.map(renderCritCard).join('')}</div>
@@ -1424,7 +1424,7 @@ Object.assign(ui, {
                                 const otherHtml = otherPhaseCriteria.length > 0 ? `
                                 <details class="bg-slate-950/70 border border-slate-800 rounded">
                                     <summary class="min-h-[44px] px-4 py-2.5 cursor-pointer text-xs font-mono text-slate-300 hover:text-white flex items-center justify-between select-none">
-                                        <span>📅 Ver ${otherPhaseCriteria.length} criterio(s) de otras fases</span>
+                                        <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('calendar', 'w-4 h-4 shrink-0') : ''}<span>Ver ${otherPhaseCriteria.length} criterio(s) de otras fases</span></span>
                                         <span class="text-mars-cyan">▼</span>
                                     </summary>
                                     <div class="p-3 pt-1 space-y-3 border-t border-slate-800/80">${otherPhaseCriteria.map(renderCritCard).join('')}</div>
@@ -1570,11 +1570,11 @@ Object.assign(ui, {
                     ? this.sanitizeDriveUrl(item.driveUrl)
                     : ((typeof GOOGLE_DRIVE_REGEX !== 'undefined' && GOOGLE_DRIVE_REGEX.test(String(item.driveUrl || ''))) ? encodeURI(String(item.driveUrl)).replace(/"/g, '&quot;') : '');
                 const badgeHtml = isReturned
-                    ? `<span class="text-[10px] bg-red-950/80 text-red-300 border border-red-500/60 px-2 py-0.5 rounded font-mono font-bold">[⚠️ SUBSANACIÓN DOCENTE]</span>`
+                    ? `<span class="text-[10px] bg-red-950/80 text-red-300 border border-red-500/60 px-2 py-0.5 rounded font-mono font-bold inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>SUBSANACIÓN DOCENTE</span></span>`
                     : (isPendingReview
                         ? (item.resubmittedAfterTeacherReturn
-                            ? `<span class="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-400 px-2 py-0.5 rounded font-mono font-bold">[🔄 SUBSANADO (REVISAR)]</span>`
-                            : `<span class="text-[10px] bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-mono font-bold">[⏳ PENDIENTE PUBLICACIÓN]</span>`)
+                            ? `<span class="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-400 px-2 py-0.5 rounded font-mono font-bold inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''}<span>SUBSANADO (REVISAR)</span></span>`
+                            : `<span class="text-[10px] bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-mono font-bold inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>PENDIENTE PUBLICACIÓN</span></span>`)
                         : `<span class="text-[10px] bg-emerald-950/60 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded font-mono font-bold">[✓ REVISADA / EN ÓRBITA.]</span>`);
                 const canModeratePr = typeof this.canModeratePressReleases === 'function'
                     ? this.canModeratePressReleases()
@@ -1740,7 +1740,7 @@ Object.assign(ui, {
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
                     <button type="button" onclick="ui.toggleTeacherPhaseGuide()" class="min-h-[44px] px-3 py-1 text-xs font-bold uppercase transition-all rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5">
-                        <span>📅 ${this.teacherPhaseGuideExpanded ? 'Ocultar Guía de Fases ▲' : 'Guía de Fases y Criterios ▼'}</span>
+                        <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('calendar', 'w-4 h-4 shrink-0') : ''}<span>${this.teacherPhaseGuideExpanded ? 'Ocultar Guía de Fases ▲' : 'Guía de Fases y Criterios ▼'}</span></span>
                     </button>
                 </div>
             </div>
@@ -1755,17 +1755,17 @@ Object.assign(ui, {
 
                 <div class="lg:col-span-1 bg-black/60 border border-slate-800 p-3 rounded flex flex-col justify-between gap-2">
                     <div class="flex justify-between items-center text-[11px] font-mono">
-                        <span class="text-emerald-400 font-bold">🟢 ${gradedCount} evaluadas</span>
-                        <span class="${pendingEvalCids.length > 0 ? 'text-amber-400 font-bold' : 'text-slate-400'}">🟡 ${pendingEvalCids.length} listas</span>
-                        <span class="text-slate-400">⚪ ${unsubmittedCount} sin entregar</span>
+                        <span class="text-emerald-400 font-bold inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>${gradedCount} evaluadas</span></span>
+                        <span class="${pendingEvalCids.length > 0 ? 'text-amber-400 font-bold' : 'text-slate-400'} inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('yellow') : ''}<span>${pendingEvalCids.length} listas</span></span>
+                        <span class="text-slate-400 inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('slate') : ''}<span>${unsubmittedCount} sin entregar</span></span>
                     </div>
                     ${firstPendingCo ? `
-                        <button type="button" onclick="ui.selectEvalCo('${this.escapeJsArg(firstPendingCid)}')" class="w-full min-h-[44px] bg-mars-cyan hover:bg-white text-black font-black text-xs uppercase tracking-wider px-3 py-1.5 rounded transition-colors flex items-center justify-center gap-1.5 shadow-sm">
-                            <span>👉 Calificar: ${this.escapeHTML(firstPendingCo.name)} ➔</span>
+                        <button type="button" onclick="ui.selectEvalCo('${this.escapeJsArg(firstPendingCid)}')" class="w-full min-h-[44px] bg-mars-cyan hover:bg-white text-black font-black text-xs uppercase tracking-wider px-3 py-1.5 rounded transition-colors flex items-center justify-center gap-1 shadow-sm">
+                            ${typeof marsIcon === 'function' ? marsIcon('zap', 'w-4 h-4 shrink-0') : ''}<span>Calificar: ${this.escapeHTML(firstPendingCo.name)} →</span>
                         </button>
                     ` : `
-                        <div class="text-[11px] text-emerald-400 font-mono text-center py-1">
-                            ✅ Todo al día para esta clase
+                        <div class="text-[11px] text-emerald-400 font-mono text-center py-1 inline-flex items-center justify-center gap-1 w-full">
+                            ${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>Todo al día para esta clase</span>
                         </div>
                     `}
                 </div>
@@ -1830,7 +1830,7 @@ Object.assign(ui, {
         <div class="terminal-border bg-black/80 border border-slate-800 p-4 mb-6 rounded">
             <div class="flex justify-between items-center mb-3 border-b border-slate-800 pb-2">
                 <h4 class="font-orbitron text-xs uppercase tracking-wider text-mars-yellow flex items-center gap-2">
-                    <span>📅 CRONOGRAMA OFICIAL Y RÚBRICA POR FASES (${this.escapeHTML(config?.name || activeSubject)})</span>
+                    <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('calendar', 'w-4 h-4 shrink-0') : ''}<span>CRONOGRAMA OFICIAL Y RÚBRICA POR FASES (${this.escapeHTML(config?.name || activeSubject)})</span></span>
                 </h4>
                 <button type="button" onclick="ui.toggleTeacherPhaseGuide()" class="min-h-[44px] inline-flex items-center px-3 text-xs text-slate-400 hover:text-white font-mono">
                     Cerrar ✕
@@ -1946,28 +1946,28 @@ Object.assign(ui, {
             if (selCrit !== 'ALL') {
                 const critSt = this.getCompanyCriterionEvalState(co, activeSubject, selCrit);
                 if (critSt.bucket === 'RESUBMITTED') {
-                    resubmittedPill = `<span class="text-[10px] font-mono bg-cyan-950/90 text-mars-cyan border border-mars-cyan px-2 py-0.5 rounded font-black">🔄 Reenviado</span>`;
+                    resubmittedPill = `<span class="text-[10px] font-mono bg-cyan-950/90 text-mars-cyan border border-mars-cyan px-2 py-0.5 rounded font-black inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''}<span>Reenviado</span></span>`;
                 } else if (critSt.bucket === 'PENDING') {
-                    statusPill = `<span class="text-[10px] font-mono bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-bold">🟡 Entregado sin nota</span>`;
+                    statusPill = `<span class="text-[10px] font-mono bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-bold inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('yellow') : ''}<span>Entregado sin nota</span></span>`;
                 } else if (critSt.bucket === 'AWAITING') {
-                    statusPill = `<span class="text-[10px] font-mono bg-red-950/60 text-red-300 border border-red-500/40 px-2 py-0.5 rounded font-bold">↩️ En corrección</span>`;
+                    statusPill = `<span class="text-[10px] font-mono bg-red-950/60 text-red-300 border border-red-500/40 px-2 py-0.5 rounded font-bold">↩ En corrección</span>`;
                 } else if (critSt.bucket === 'GRADED') {
-                    statusPill = `<span class="text-[10px] font-mono bg-emerald-950/70 text-emerald-300 border border-emerald-500/50 px-2 py-0.5 rounded font-bold">🟢 Nota: ${Number(critSt.scoreVal).toFixed(1)}</span>`;
+                    statusPill = `<span class="text-[10px] font-mono bg-emerald-950/70 text-emerald-300 border border-emerald-500/50 px-2 py-0.5 rounded font-bold inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>Nota: ${Number(critSt.scoreVal).toFixed(1)}</span></span>`;
                 } else {
-                    statusPill = `<span class="text-[10px] font-mono bg-slate-900 text-slate-400 border border-slate-800 px-2 py-0.5 rounded">⚪ Sin entrega</span>`;
+                    statusPill = `<span class="text-[10px] font-mono bg-slate-900 text-slate-400 border border-slate-800 px-2 py-0.5 rounded inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('slate') : ''}<span>Sin entrega</span></span>`;
                 }
                 directVisorBtn = `<button type="button" onclick="ui.openRubricGrader('${this.escapeJsArg(cid)}', '${this.escapeJsArg(activeSubject)}', '${this.escapeJsArg(selCrit)}')" class="min-h-[44px] lg:min-h-[32px] inline-flex items-center justify-center gap-1 px-2.5 py-1 bg-cyan-950/70 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-[11px] font-mono font-bold uppercase rounded transition-colors shrink-0" title="Corregir este entregable en Visor Split-Screen">${typeof marsIcon === 'function' ? marsIcon('target', 'w-4 h-4 shrink-0') : ''} Visor</button>`;
             } else {
                 if (hasGrade && pendingCount > 0) {
-                    statusPill = `<span class="text-[10px] font-mono bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-bold">🟢 ${Number(g.final).toFixed(2)} · 🟡 +${pendingCount} nuevos</span>`;
+                    statusPill = `<span class="text-[10px] font-mono bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-bold inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>${Number(g.final).toFixed(2)} ·</span>${typeof marsDot === 'function' ? marsDot('yellow') : ''}<span>+${pendingCount} nuevos</span></span>`;
                 } else if (hasGrade) {
-                    statusPill = `<span class="text-[10px] font-mono bg-emerald-950/70 text-emerald-300 border border-emerald-500/50 px-2 py-0.5 rounded font-bold">🟢 Nota: ${Number(g.final).toFixed(2)}</span>`;
+                    statusPill = `<span class="text-[10px] font-mono bg-emerald-950/70 text-emerald-300 border border-emerald-500/50 px-2 py-0.5 rounded font-bold inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>Nota: ${Number(g.final).toFixed(2)}</span></span>`;
                 } else if (pendingCount > 0) {
-                    statusPill = `<span class="text-[10px] font-mono bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-bold">🟡 ${pendingCount} doc(s) listos</span>`;
+                    statusPill = `<span class="text-[10px] font-mono bg-amber-950/70 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded font-bold inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('yellow') : ''}<span>${pendingCount} doc(s) listos</span></span>`;
                 } else if (awaitingSubsanacionCount > 0) {
-                    statusPill = `<span class="text-[10px] font-mono bg-red-950/60 text-red-300 border border-red-500/40 px-2 py-0.5 rounded font-bold">↩️ En corrección</span>`;
+                    statusPill = `<span class="text-[10px] font-mono bg-red-950/60 text-red-300 border border-red-500/40 px-2 py-0.5 rounded font-bold">↩ En corrección</span>`;
                 } else if (activeSubject === 'ING') {
-                    statusPill = `<span class="text-[10px] font-mono bg-cyan-950/60 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded font-bold">🗣️ Evaluación directa en aula</span>`;
+                    statusPill = `<span class="text-[10px] font-mono bg-cyan-950/60 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded font-bold inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('megaphone', 'w-4 h-4 shrink-0') : ''}<span>Evaluación directa en aula</span></span>`;
                 } else {
                     statusPill = `<span class="text-[10px] font-mono bg-slate-900 text-slate-400 border border-slate-800 px-2 py-0.5 rounded">⚪ Sin entregas</span>`;
                 }

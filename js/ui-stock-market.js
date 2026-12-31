@@ -311,12 +311,12 @@ Object.assign(ui, {
                 ${isCoord && ov.featureMode === 'all' ? `
                 <button type="button" onclick="ui.setStockAdminScope('promo')" class="min-h-[44px] px-3 rounded-lg text-xs font-bold border transition-colors ${ov.scope !== 'test' ? 'bg-mars-cyan border-mars-cyan text-black' : 'bg-slate-950 border-slate-700 text-slate-200 hover:border-mars-cyan'}">Promoción A–F</button>
                 <button type="button" onclick="ui.setStockAdminScope('test')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 rounded-lg text-xs font-bold border transition-colors ${ov.scope === 'test' ? 'bg-amber-400 border-amber-300 text-black' : 'bg-slate-950 border-slate-700 text-slate-200 hover:border-amber-400'}">${typeof marsIcon === 'function' ? marsIcon('flask', 'w-4 h-4 shrink-0') : ''} TEST</button>` : ''}
-                ${isCoord && ov.featureMode === 'off' ? `<span class="px-2.5 py-1.5 rounded-lg bg-amber-950/60 border border-amber-400/60 text-amber-200 text-[11px] font-sans font-semibold">🧪 Laboratorio TEST — Bolsa A–F en OFF, la IPO real permanece intacta</span>` : ''}
+                ${isCoord && ov.featureMode === 'off' ? `<span class="px-2.5 py-1.5 rounded-lg bg-amber-950/60 border border-amber-400/60 text-amber-200 text-[11px] font-sans font-semibold inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('flask', 'w-4 h-4 shrink-0') : ''}<span>Laboratorio TEST — Bolsa A–F en OFF, la IPO real permanece intacta</span></span>` : ''}
                 ${isCoord ? `<button type="button" onclick="ui.navigateAdmin('gamif_stock')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 rounded-lg bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase transition-colors">${typeof marsIcon === 'function' ? marsIcon('settings', 'w-4 h-4 shrink-0') : ''} Parámetros</button>` : ''}
             </div>
         </div>` : (state.user.isStockGuest ? `
         <div id="stock-guest-banner" class="bg-slate-900/90 border border-mars-pink/60 rounded-xl px-4 py-3 text-xs text-slate-200 font-sans">
-            <strong class="text-mars-pink-soft">💼 Invitado Claustro · ${this.escapeHTML(state.user.guestAlias || state.user.guestCode || 'Invitado')}</strong>${state.user.guestCode ? ` <span class="font-mono text-slate-400">(${this.escapeHTML(state.user.guestCode)})</span>` : ''}: tu cartera (1.000 $) compite en la <strong>Liga Claustro</strong> separada y <strong>no</strong> afecta al precio ni al stock limitado del alumnado.
+            <strong class="text-mars-pink-soft inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('briefcase', 'w-4 h-4 shrink-0') : ''}<span>Invitado Claustro · ${this.escapeHTML(state.user.guestAlias || state.user.guestCode || 'Invitado')}</span></strong>${state.user.guestCode ? ` <span class="font-mono text-slate-400">(${this.escapeHTML(state.user.guestCode)})</span>` : ''}: tu cartera (1.000 $) compite en la <strong>Liga Claustro</strong> separada y <strong>no</strong> afecta al precio ni al stock limitado del alumnado.
         </div>` : '');
 
         const retVal = Number(me.returnPct || 0);
@@ -456,7 +456,7 @@ Object.assign(ui, {
 
                 <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-4 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <h4 class="text-xs font-orbitron font-bold text-amber-300 uppercase tracking-wider">⏳ Órdenes pendientes (${this.escapeHTML(nextCutLabel)})</h4>
+                        <h4 class="text-xs font-orbitron font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Órdenes pendientes (${this.escapeHTML(nextCutLabel)})</span></h4>
                         <span class="text-xs text-slate-400 font-sans">No puedes comprar y vender la misma startup en el mismo cierre.</span>
                     </div>
                     ${pendingOrders.length === 0 ? `
@@ -593,7 +593,7 @@ Object.assign(ui, {
                 <div class="bg-mars-card border border-slate-800 rounded-xl p-3">
                     <div class="text-xs text-slate-400 font-sans">${isStudent ? 'Puesto global' : 'Liga Claustro'}</div>
                     <div class="text-base sm:text-lg font-mono font-bold text-mars-cyan tabular-nums mt-0.5">${me.eligibleForRanking && me.rank ? `#${Number(me.rank)}` : 'Pendiente'}</div>
-                    <div class="text-xs text-slate-400 font-sans">${me.eligibleForRanking ? 'En ranking ✅' : `${Number(me.executedBuys || 0)}/${minBuys} compras`}</div>
+                    <div class="text-xs text-slate-400 font-sans">${me.eligibleForRanking ? `<span class="inline-flex items-center gap-1"><span>En ranking</span>${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0 text-mars-green') : ''}</span>` : `${Number(me.executedBuys || 0)}/${minBuys} compras`}</div>
                 </div>
             </section>
 

@@ -5725,6 +5725,34 @@ const ui = {
         }
     },
 
+    _formatCompassEmojiSvg(html, cls = 'w-4 h-4 shrink-0') {
+        const s = String(html ?? '');
+        if (!s || typeof marsIcon !== 'function') return s;
+        const map = [
+            ['🚀', 'rocket'], ['⚡', 'zap'], ['🚨', 'alert-triangle'], ['⚠️', 'alert-triangle'], ['⚠', 'alert-triangle'],
+            ['⏰', 'clock'], ['⏱️', 'clock'], ['⏱', 'clock'], ['⏳', 'clock'], ['📅', 'calendar'],
+            ['✍️', 'file-edit'], ['✍', 'file-edit'], ['✏️', 'file-edit'], ['✏', 'file-edit'],
+            ['🤝', 'handshake'], ['🗳️', 'vote'], ['🗳', 'vote'], ['🛡️', 'shield-check'], ['🛡', 'shield-check'],
+            ['🔧', 'wrench'], ['🛠️', 'wrench'], ['🛠', 'wrench'], ['📋', 'clipboard-list'], ['📤', 'upload'],
+            ['📊', 'bar-chart'], ['📈', 'trending-up'], ['🏆', 'trophy'], ['⚔️', 'swords'], ['⚔', 'swords'],
+            ['🎉', 'check-circle'], ['✅', 'check-circle'], ['❌', 'x-circle'], ['ℹ️', 'info'], ['ℹ', 'info'],
+            ['✨', 'star'], ['🧪', 'flask'], ['💰', 'coins'], ['💶', 'coins'], ['🛒', 'shopping-cart'],
+            ['📦', 'package'], ['🎨', 'palette'], ['📰', 'newspaper'], ['🔒', 'lock'], ['🔓', 'unlock'],
+            ['👁️', 'eye'], ['👁', 'eye'], ['🎯', 'target'], ['💡', 'lightbulb'], ['⚖️', 'scale'], ['⚖', 'scale'],
+            ['🌐', 'globe'], ['📡', 'radio'], ['📄', 'file-text'], ['📝', 'file-edit'], ['🏅', 'medal'], ['🃏', 'award'],
+            ['👑', 'award'], ['👥', 'users'], ['📥', 'inbox'], ['🔍', 'search'], ['🔎', 'search'], ['🏷️', 'tag'], ['🏷', 'tag'],
+            ['🚦', 'traffic-light'], ['🏁', 'flag'], ['📍', 'flag'], ['🤖', 'bot'], ['⚙️', 'settings'], ['⚙', 'settings']
+        ];
+        const trimmed = s.trimStart();
+        for (const [emoji, iconName] of map) {
+            if (trimmed.startsWith(emoji)) {
+                const rest = trimmed.slice(emoji.length).trimStart();
+                return `${marsIcon(iconName, cls)}<span>${rest}</span>`;
+            }
+        }
+        return s;
+    },
+
     renderNextStepCompass(co) {
         if (!co || !state.user || state.user.admin || state.user.isVip) return '';
         const step = this.getStudentNextStep(co);
@@ -5762,7 +5790,7 @@ const ui = {
             <div class="flex flex-col gap-0.5 min-w-0 flex-1 font-sans text-xs">
                 <div class="flex flex-wrap items-center gap-1.5 min-w-0">
                     <span class="shrink-0 inline-flex items-center gap-1 font-mono font-black ${step.isWaitingTurn ? 'text-slate-300' : 'text-mars-cyan'} uppercase">${cIco(step.isWaitingTurn ? 'clock' : 'compass', 'w-4 h-4')}</span>
-                    <span class="text-slate-100 font-semibold break-words sm:truncate min-w-0" title="${this.escapeAttr(plainMissionTitle)}">${step.missionValue}</span>
+                    <span class="text-slate-100 font-semibold break-words sm:truncate min-w-0 inline-flex items-center gap-1" title="${this.escapeAttr(plainMissionTitle)}">${this._formatCompassEmojiSvg(step.missionValue, 'w-4 h-4 shrink-0')}</span>
                     ${step.dlBadge ? `<span class="inline-block px-1.5 py-0.5 font-mono font-bold uppercase text-xs shrink-0 ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : ''}
                 </div>
                 ${step.tip ? `<div class="inline-flex items-start gap-1.5 text-[11px] text-amber-200/90 leading-snug break-words">${cIco('lightbulb', 'w-4 h-4 text-amber-300')}<span>${this.escapeHTML(step.tip)}</span></div>` : ''}
@@ -5775,12 +5803,12 @@ const ui = {
             <div class="flex flex-col gap-0.5 min-w-0 flex-1 font-sans">
                 <div class="flex flex-wrap items-center gap-1.5 text-xs">
                     <span class="shrink-0 inline-flex items-center gap-1 font-mono font-black ${step.isWaitingTurn ? 'text-slate-300' : 'text-mars-cyan'} uppercase">${cIco(step.isWaitingTurn ? 'clock' : 'compass', 'w-4 h-4')}<span>${step.isWaitingTurn ? 'En espera:' : 'Hoy te toca:'}</span></span>
-                    <span class="text-slate-100 font-semibold break-words sm:truncate max-w-full" title="${this.escapeAttr(plainMissionTitle)}">${step.missionValue}</span>
+                    <span class="text-slate-100 font-semibold break-words sm:truncate max-w-full inline-flex items-center gap-1" title="${this.escapeAttr(plainMissionTitle)}">${this._formatCompassEmojiSvg(step.missionValue, 'w-4 h-4 shrink-0')}</span>
                     ${step.dlBadge ? `<span class="px-1.5 py-0.5 font-mono font-bold uppercase text-xs shrink-0 inline-block ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : ''}
                 </div>
                 ${step.tip ? `<div class="inline-flex items-start gap-1.5 text-[11px] text-amber-200/90 leading-snug break-words">${cIco('lightbulb', 'w-4 h-4 text-amber-300')}<span>${this.escapeHTML(step.tip)}</span></div>` : ''}
             </div>
-            <button type="button" onclick="ui.roleDeliverablesScope='${this.escapeJsArg(step.directScope || 'MY_ROLE')}'; ui.navigate('${this.escapeJsArg(step.directActionView)}'${navOptsArg});" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 ${step.isWaitingTurn ? 'bg-slate-800 border border-slate-600 text-slate-100 hover:border-mars-cyan hover:text-mars-cyan' : 'bg-mars-cyan text-black hover:bg-white'} font-mono font-black text-xs uppercase rounded-sm transition-colors">${step.directActionLabel}</button>
+            <button type="button" onclick="ui.roleDeliverablesScope='${this.escapeJsArg(step.directScope || 'MY_ROLE')}'; ui.navigate('${this.escapeJsArg(step.directActionView)}'${navOptsArg});" class="shrink-0 w-full sm:w-auto justify-center min-h-[44px] px-3 py-1 inline-flex items-center gap-1 ${step.isWaitingTurn ? 'bg-slate-800 border border-slate-600 text-slate-100 hover:border-mars-cyan hover:text-mars-cyan' : 'bg-mars-cyan text-black hover:bg-white'} font-mono font-black text-xs uppercase rounded-sm transition-colors">${this._formatCompassEmojiSvg(step.directActionLabel, 'w-4 h-4 shrink-0')}</button>
         </div>`;
     },
 
@@ -7232,7 +7260,7 @@ const ui = {
         <div class="terminal-border bg-mars-card p-4 sm:p-6 border-t-4 border-t-mars-yellow mb-8">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-3 border-b border-mars-border pb-3">
                 <div>
-                    <h3 class="font-orbitron text-mars-yellow text-sm sm:text-base uppercase tracking-tighter font-black inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('calendar', 'w-5 h-5') : ''}<span>Calendario de Entregas</span></h3>
+                    <h3 class="font-orbitron text-mars-yellow text-sm sm:text-base uppercase tracking-tighter font-black flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('calendar', 'w-5 h-5 shrink-0') : ''}<span>Calendario de Entregas</span></h3>
                     <p class="text-xs text-slate-300 mt-1">Fechas límite y estado real de cada entregable.</p>
                 </div>
             </div>
@@ -8867,8 +8895,8 @@ const ui = {
         const cls = info.deltaPct > 0
             ? 'bg-red-950/70 border-mars-magenta/60 text-red-300 hover:border-mars-magenta/60'
             : (info.deltaPct < 0 ? 'bg-emerald-950/70 border-emerald-500/60 text-emerald-200 hover:border-emerald-300' : 'bg-slate-900 border-amber-400/50 text-amber-200 hover:border-amber-300');
-        return `<button type="button" onclick="ui.modalBrentMonitor()" title="Ver histórico y reglas del Índice Energético Brent" class="min-h-[44px] px-3 py-1.5 border rounded-sm font-mono text-xs font-bold transition-colors sm:whitespace-nowrap text-left leading-snug ${cls}">
-            🛢️ Energía (Brent) ${sign}${info.deltaPct.toFixed(1)}% ℹ️
+        return `<button type="button" onclick="ui.modalBrentMonitor()" title="Ver histórico y reglas del Índice Energético Brent" class="min-h-[44px] px-3 py-1.5 border rounded-sm font-mono text-xs font-bold transition-colors sm:whitespace-nowrap text-left leading-snug inline-flex items-center gap-1 ${cls}">
+            ${typeof marsIcon === 'function' ? marsIcon('fuel', 'w-4 h-4 shrink-0') : ''}<span>Energía (Brent) ${sign}${info.deltaPct.toFixed(1)}%</span>${typeof marsIcon === 'function' ? marsIcon('info', 'w-4 h-4 shrink-0') : ''}
         </button>`;
     },
 

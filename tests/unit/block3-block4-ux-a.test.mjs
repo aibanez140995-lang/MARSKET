@@ -225,7 +225,7 @@ test('BLK4-FIN-OPS-ORDERS: Finanzas 2 subpestañas y gastos con "-", Bitácora I
     const vpO = makeEl('viewport');
     ui.viewOrders(vpO);
     assert.equal(vpO.innerHTML.includes('grid grid-cols-3 gap-1.5 mb-3'), true);
-    assert.equal(vpO.innerHTML.includes('👉 Requieren tu acción (1)'), true);
+    assert.equal(vpO.innerHTML.includes('Requieren tu acción (1)'), true);
     assert.equal(vpO.innerHTML.includes('En Proceso (2)'), true);
     assert.equal(vpO.innerHTML.includes('Completadas (2)'), true);
     assert.equal(vpO.innerHTML.includes('Acción: Cartel'), true, 'VALIDADO_CEO debe aparecer en En Proceso');

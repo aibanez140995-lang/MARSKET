@@ -1422,7 +1422,7 @@ Object.assign(ui, {
                 <div class="terminal-border bg-mars-card ${aesaCompactNoAction ? 'p-3' : 'p-4'} border-t-2 border-t-mars-yellow flex flex-col justify-between gap-2">
                     <div>
                         <div class="flex items-center justify-between gap-2 ${aesaCompactNoAction ? '' : 'mb-1'}">
-                            <span class="text-xs font-orbitron font-black text-white uppercase">🚀 Permiso de Vuelo (AESA)</span>
+                            <span class="text-xs font-orbitron font-black text-white uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('rocket', 'w-4 h-4 shrink-0') : ''}<span>Permiso de Vuelo (AESA)</span></span>
                             ${aesaChip}
                         </div>
                         ${aesaCompactNoAction ? '' : `<p class="text-[11px] text-slate-400 font-sans">Obligatorio para lanzar en Banco I+D. Al enviarlo, pasa a revisión de FyQ.</p>`}
@@ -1431,13 +1431,13 @@ Object.assign(ui, {
                 </div>
                 <div class="terminal-border bg-mars-card ${pressCompactNoAction ? 'p-3' : 'p-4'} border-t-2 border-t-mars-pink flex flex-col gap-2">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-orbitron font-black text-white uppercase">📰 Prensa CEO</span>
+                        <span class="text-xs font-orbitron font-black text-white uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('newspaper', 'w-4 h-4 shrink-0') : ''}<span>Prensa CEO</span></span>
                         <span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase ${hasReturnedPr ? 'bg-red-950/70 border border-red-500 text-red-300' : 'bg-slate-900 border border-slate-700 text-slate-300'}">${publishedPrCount}/${prPhases.length} Publicados${pendingReviewPrCount > 0 ? ` · ${pendingReviewPrCount} en rev.` : ''}</span>
                     </div>
                     ${pressCompactNoAction ? '' : `<p class="text-[11px] text-slate-400 font-sans">Nota F-I (${this.escapeHTML(openLabelShort)}), Reportaje F-III y Noticia F-IV. <em>F-II Anuncio lo entrega Marketing.</em></p>`}
                     <details id="ceo-press-compact-details" class="${pressCompactNoAction ? '' : 'mt-1 pt-2 border-t border-slate-800'}" ${hasReturnedPr ? 'open' : ''}>
                         <summary class="min-h-[44px] px-3 py-2 bg-slate-900 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white rounded cursor-pointer flex items-center justify-between gap-2 text-xs font-black uppercase select-none transition-colors">
-                            <span>${hasReturnedPr ? '⚠️ Subsanar Comunicado' : (hasReadyPr ? '+ Redactar Comunicado' : 'Ver Comunicados CEO')}</span>
+                            <span class="inline-flex items-center gap-1">${hasReturnedPr ? `${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>Subsanar Comunicado</span>` : (hasReadyPr ? '+ Redactar Comunicado' : 'Ver Comunicados CEO')}</span>
                             <span class="shrink-0">▾</span>
                         </summary>
                         <div class="mt-2 space-y-2">
@@ -1553,7 +1553,7 @@ Object.assign(ui, {
         <div class="terminal-border ${compassCardBorderBg} p-4 sm:p-5 mb-5">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-slate-800 pb-3 mb-4">
                 <div class="flex items-center gap-2.5 flex-wrap">
-                    <span class="text-xs font-black uppercase px-2.5 py-1 bg-mars-cyan text-black rounded font-mono shadow-[0_0_10px_rgba(0,240,255,0.4)]">📍 FASE ACTUAL // ${this.escapeHTML(phaseInfo.key)}</span>
+                    <span class="text-xs font-black uppercase px-2.5 py-1 bg-mars-cyan text-black rounded font-mono shadow-[0_0_10px_rgba(0,240,255,0.4)] inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('flag', 'w-4 h-4 shrink-0') : ''}<span>FASE ACTUAL // ${this.escapeHTML(phaseInfo.key)}</span></span>
                     <h3 class="font-orbitron font-black text-sm sm:text-base text-white uppercase tracking-wider">${this.escapeHTML(phaseInfo.name)}</h3>
                 </div>
                 <div class="flex items-center gap-2 font-mono text-xs">
@@ -1568,8 +1568,8 @@ Object.assign(ui, {
                 <!-- Barra 1: Cronómetro de Fase -->
                 <div>
                     <div class="flex justify-between items-center mb-1 text-slate-300 text-[11px] gap-2 flex-wrap">
-                        <span class="uppercase flex items-center gap-1.5 font-bold">
-                            <span>${isPhaseDanger ? '⏰' : '⏱️'}</span> Cronómetro de Fase (Tiempo Consumido)
+                        <span class="uppercase inline-flex items-center gap-1 font-bold">
+                            ${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Cronómetro de Fase (Tiempo Consumido)</span>
                         </span>
                         <span class="${isPhaseDanger ? 'text-amber-300 font-black' : 'text-mars-cyan font-bold'}">${timeAlertText}</span>
                     </div>
@@ -1587,8 +1587,8 @@ Object.assign(ui, {
                     return `
                 <div>
                     <div class="flex justify-between items-center mb-1 text-slate-300 text-[11px]">
-                        <span class="uppercase flex items-center gap-1.5 font-bold">
-                            <span>📊</span> Hitos Completados Fase ${this.escapeHTML(phaseInfo.key)}
+                        <span class="uppercase inline-flex items-center gap-1 font-bold">
+                            ${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4 shrink-0') : ''}<span>Hitos Completados Fase ${this.escapeHTML(phaseInfo.key)}</span>
                         </span>
                         <span class="${deliveredColorClass} font-bold">${phaseDeliveredCount} de ${phaseTotalCount} entregados (${phasePct}%)</span>
                     </div>
@@ -1600,9 +1600,9 @@ Object.assign(ui, {
                 <!-- Semáforos rápidos de estado -->
                 <div class="flex items-center gap-3 pt-1 text-[11px] text-slate-400 flex-wrap">
                     <span class="${deliveredColorClass} font-bold">${deliveredIcon} ${phaseDeliveredCount} Entregados al Docente</span>
-                    ${phaseCeoCount > 0 ? `<span class="text-mars-yellow font-bold">🟡 ${phaseCeoCount} En Visado CEO</span>` : ''}
-                    ${phaseReturnedCount > 0 ? `<span class="text-red-400 font-bold">🔴 ${phaseReturnedCount} Requiere Subsanación</span>` : ''}
-                    <span>⏳ ${Math.max(0, phaseTotalCount - phaseDeliveredCount - phaseCeoCount - phaseReturnedCount)} Pendientes</span>
+                    ${phaseCeoCount > 0 ? `<span class="text-mars-yellow font-bold inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('yellow') : ''}<span>${phaseCeoCount} En Visado CEO</span></span>` : ''}
+                    ${phaseReturnedCount > 0 ? `<span class="text-red-400 font-bold inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('red') : ''}<span>${phaseReturnedCount} Requiere Subsanación</span></span>` : ''}
+                    <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>${Math.max(0, phaseTotalCount - phaseDeliveredCount - phaseCeoCount - phaseReturnedCount)} Pendientes</span></span>
                 </div>`;
                 })()}
             </div>
@@ -1629,11 +1629,11 @@ Object.assign(ui, {
                 }
                 return `
                 <div class="pt-3 border-t border-slate-800/80 mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-[11px] font-mono font-bold text-mars-cyan uppercase">👥 Equipos:</span>
+                    <span class="text-[11px] font-mono font-bold text-mars-cyan uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('users', 'w-4 h-4 shrink-0') : ''}<span>Equipos:</span></span>
                     <div class="flex flex-wrap gap-1.5">
                         ${pulseChips.map(ch => `
-                            <button type="button" onclick="${ch.action}" title="${this.escapeAttr(ch.title)}" class="min-h-[44px] px-3 py-1.5 text-xs font-mono rounded border transition-colors ${ch.n > 0 ? 'bg-amber-950/50 border-amber-500/60 text-amber-300 font-bold hover:bg-amber-400 hover:text-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan hover:text-white'}">
-                                ${ch.label} · ${ch.n > 0 ? `⏳ ${ch.n}` : ch.ok}
+                            <button type="button" onclick="${ch.action}" title="${this.escapeAttr(ch.title)}" class="min-h-[44px] px-3 py-1.5 text-xs font-mono rounded border transition-colors inline-flex items-center gap-1 ${ch.n > 0 ? 'bg-amber-950/50 border-amber-500/60 text-amber-300 font-bold hover:bg-amber-400 hover:text-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan hover:text-white'}">
+                                <span>${ch.label} ·</span>${ch.n > 0 ? `${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>${ch.n}</span>` : `<span>${ch.ok}</span>`}
                             </button>
                         `).join('')}
                     </div>
@@ -1643,14 +1643,14 @@ Object.assign(ui, {
             <!-- CUADRÍCULA DE MINI-FICHAS DE ENTREGABLES DE FASE (ORDENADOS POR URGENCIA) -->
             <details id="ceo-phase-radar-details" class="pt-3 border-t border-slate-800/80">
                 <summary class="cursor-pointer min-h-[44px] flex justify-between items-center gap-2 py-1 select-none">
-                    <span class="text-xs font-mono text-mars-cyan uppercase font-bold tracking-wider">
-                        📋 Ver todos los entregables de Fase ${this.escapeHTML(phaseInfo.key)} (${phaseDeliveredCount}/${phaseTotalCount} listos)
+                    <span class="text-xs font-mono text-mars-cyan uppercase font-bold tracking-wider inline-flex items-center gap-1">
+                        ${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4 shrink-0') : ''}<span>Ver todos los entregables de Fase ${this.escapeHTML(phaseInfo.key)} (${phaseDeliveredCount}/${phaseTotalCount} listos)</span>
                     </span>
                     <span class="text-mars-cyan shrink-0">▼</span>
                 </summary>
                 <div class="mt-2.5 flex justify-end">
-                    <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] px-3 py-1.5 text-xs font-mono font-bold bg-slate-900 border border-mars-cyan/50 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded transition-colors">
-                        📋 Ir a Supervisión de Entregas ➔
+                    <button type="button" onclick="ui.navigate('role_deliverables')" class="min-h-[44px] px-3 py-1.5 text-xs font-mono font-bold bg-slate-900 border border-mars-cyan/50 text-mars-cyan hover:bg-mars-cyan hover:text-black rounded transition-colors inline-flex items-center gap-1">
+                        ${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4 shrink-0') : ''}<span>Ir a Supervisión de Entregas →</span>
                     </button>
                 </div>
                 ${(() => {
@@ -1736,7 +1736,7 @@ Object.assign(ui, {
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
                     <div>
                         <span class="text-[10px] font-mono uppercase px-2 py-0.5 bg-mars-yellow/20 border border-mars-yellow text-mars-yellow font-bold">Rol Comodín // Clase ${this.escapeHTML(co.classGroup || 'A')}</span>
-                        <h3 class="font-orbitron font-black text-sm sm:text-base text-white uppercase mt-1 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-5 h-5') : ''}<span>Tu Misión Hoy como Socio Auxiliar</span></h3>
+                        <h3 class="font-orbitron font-black text-sm sm:text-base text-white uppercase mt-1 flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-5 h-5 shrink-0') : ''}<span>Tu Misión Hoy como Socio Auxiliar</span></h3>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
                         <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-amber-300 font-bold">Hitos F-${this.escapeHTML(phaseInfo.key)}: ${phaseDeliveredCount}/${phaseTotalCount}</span>
@@ -2490,20 +2490,20 @@ Object.assign(ui, {
                     ${teammateAbsentRescueHtml}
                 </div>` : `
                 <div class="space-y-2 pt-2 border-t border-slate-800">
-                    <button type="button" onclick="ui.modalSubmitRoleDeliverable('${this.escapeJsArg(def.key)}')" class="min-h-[44px] w-full ${isReturned ? 'bg-amber-400 text-black hover:bg-white' : 'bg-mars-cyan text-black hover:bg-white'} font-black uppercase text-xs px-4 py-2 rounded transition-all">
-                        ${isReturned ? `✏️ Corregir y reenviar ${submitVerb}` : (docObj?.driveUrl ? '✏️ Actualizar enlace Drive' : `📤 Subir enlace Drive (${submitVerb})`)}
+                    <button type="button" onclick="ui.modalSubmitRoleDeliverable('${this.escapeJsArg(def.key)}')" class="min-h-[44px] w-full ${isReturned ? 'bg-amber-400 text-black hover:bg-white' : 'bg-mars-cyan text-black hover:bg-white'} font-black uppercase text-xs px-4 py-2 rounded transition-all inline-flex items-center justify-center gap-1">
+                        ${isReturned ? `${typeof marsIcon === 'function' ? marsIcon('file-edit', 'w-4 h-4 shrink-0') : ''}<span>Corregir y reenviar ${submitVerb}</span>` : (docObj?.driveUrl ? `${typeof marsIcon === 'function' ? marsIcon('file-edit', 'w-4 h-4 shrink-0') : ''}<span>Actualizar enlace Drive</span>` : `${typeof marsIcon === 'function' ? marsIcon('upload', 'w-4 h-4 shrink-0') : ''}<span>Subir enlace Drive (${submitVerb})</span>`)}
                     </button>
                     ${(!isCEO && isSubmittedCeo) ? teammateAbsentRescueHtml : ''}
                 </div>`;
             }
 
-            let statusBadge = '<span class="text-xs font-bold text-slate-300 bg-black border border-slate-700 px-2 py-0.5 rounded">⏳ Pendiente</span>';
+            let statusBadge = `<span class="text-xs font-bold text-slate-300 bg-black border border-slate-700 px-2 py-0.5 rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Pendiente</span></span>`;
             if (isDelivered) {
                 statusBadge = docObj?.autoEscalatedByDeadline
-                    ? '<span class="text-xs font-black text-amber-300 bg-amber-950/70 border border-amber-400 px-2 py-0.5 rounded">⚡ ELEVADO POR PLAZO</span>'
-                    : '<span class="text-xs font-black text-mars-green bg-mars-green/20 border border-mars-green px-2 py-0.5 rounded">🟢 Entregado</span>';
+                    ? `<span class="text-xs font-black text-amber-300 bg-amber-950/70 border border-amber-400 px-2 py-0.5 rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('zap', 'w-4 h-4 shrink-0') : ''}<span>ELEVADO POR PLAZO</span></span>`
+                    : `<span class="text-xs font-black text-mars-green bg-mars-green/20 border border-mars-green px-2 py-0.5 rounded inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>Entregado</span></span>`;
             } else if (isSubmittedCeo) {
-                statusBadge = '<span class="text-xs font-black text-mars-yellow bg-mars-yellow/20 border border-mars-yellow px-2 py-0.5 rounded">🟡 Revisión CEO</span>';
+                statusBadge = `<span class="text-xs font-black text-mars-yellow bg-mars-yellow/20 border border-mars-yellow px-2 py-0.5 rounded inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('yellow') : ''}<span>Revisión CEO</span></span>`;
                 returnBannerHtml = `
                 <div class="bg-amber-950/35 border border-amber-400/50 px-3 py-2 rounded-lg text-xs text-amber-200 font-sans">
                     <strong>¿Qué pasa ahora?</strong> ${isCEO ? 'Te toca revisarlo y darle el visto bueno para enviarlo al profesorado.' : 'Tu CEO tiene que revisarlo y darle el visto bueno para que llegue al profesorado.'}
@@ -2552,7 +2552,7 @@ Object.assign(ui, {
 
                 <details class="border border-slate-800/80 bg-black/30 rounded">
                     <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer select-none text-xs font-mono text-slate-300 hover:text-mars-cyan">
-                        <span>ℹ️ Guía en 4 pasos y descripción</span>
+                        <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('info', 'w-4 h-4 shrink-0') : ''}<span>Guía en 4 pasos y descripción</span></span>
                         <span class="shrink-0">▾</span>
                     </summary>
                     <div class="px-3 pb-3 pt-1 space-y-2 border-t border-slate-800/60">
@@ -2562,11 +2562,11 @@ Object.assign(ui, {
                 </details>
 
                 <div class="flex flex-wrap items-center gap-2 pt-1">
-                    ${this.renderDocTemplateBtn(def.key) || `<span class="min-h-[44px] inline-flex items-center px-3 py-1.5 text-xs bg-slate-900/70 text-slate-400 border border-slate-800 rounded font-mono">📄 Sin plantilla aún</span>`}
+                    ${this.renderDocTemplateBtn(def.key) || `<span class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 text-xs bg-slate-900/70 text-slate-400 border border-slate-800 rounded font-mono">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Sin plantilla aún</span></span>`}
                     ${rubricQuickBtnHtml}
                     ${(() => { const safeMyDocUrl = this.sanitizeDriveUrl(docObj?.driveUrl); return safeMyDocUrl ? `
-                        <a href="${safeMyDocUrl}" data-doc-url="${this.escapeAttr(docObj.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/50 text-cyan-300 border border-cyan-500/40 rounded hover:bg-cyan-900/60 transition-colors">
-                            📄 Abrir mi Doc ↗
+                        <a href="${safeMyDocUrl}" data-doc-url="${this.escapeAttr(docObj.driveUrl)}" onclick="ui.markDocOpened(this.dataset.docUrl)" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 text-xs bg-cyan-950/50 text-cyan-300 border border-cyan-500/40 rounded hover:bg-cyan-900/60 transition-colors">
+                            ${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Abrir mi Doc ↗</span>
                         </a>
                     ` : ''; })()}
                 </div>
@@ -2618,21 +2618,21 @@ Object.assign(ui, {
             : `
             <div class="space-y-5">
                 <div class="space-y-2.5">
-                    <h3 class="text-xs font-orbitron font-bold uppercase tracking-wider text-mars-pink-soft">🔴 Tu turno ahora (${turnDefs.length})</h3>
+                    <h3 class="text-xs font-orbitron font-bold uppercase tracking-wider text-mars-pink-soft flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('red') : ''}<span>Tu turno ahora (${turnDefs.length})</span></h3>
                     ${turnDefs.length === 0
-                        ? `<div class="terminal-border bg-mars-card p-4 rounded-lg text-xs text-mars-green font-bold">🎉 ¡Al día! No tienes entregas pendientes en tu turno ahora mismo.</div>`
+                        ? `<div class="terminal-border bg-mars-card p-4 rounded-lg text-xs text-mars-green font-bold inline-flex items-center gap-1 w-full">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>¡Al día! No tienes entregas pendientes en tu turno ahora mismo.</span></div>`
                         : `<div class="space-y-3">${turnDefs.map(d => renderDeliverableCard(d, 'open')).join('')}</div>`}
                 </div>
 
                 ${waitDefs.length > 0 ? `
                 <div class="space-y-2">
-                    <h3 class="text-xs font-orbitron font-bold uppercase tracking-wider text-slate-400">⏳ Esperando a otros (${waitDefs.length})</h3>
+                    <h3 class="text-xs font-orbitron font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Esperando a otros (${waitDefs.length})</span></h3>
                     <div class="space-y-2">${waitDefs.map(d => renderDeliverableCard(d, 'compact')).join('')}</div>
                 </div>` : ''}
 
                 ${doneDefs.length > 0 ? `
                 <div class="space-y-2">
-                    <h3 class="text-xs font-orbitron font-bold uppercase tracking-wider text-mars-green">✅ Entregadas al profesorado (${doneDefs.length})</h3>
+                    <h3 class="text-xs font-orbitron font-bold uppercase tracking-wider text-mars-green flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>Entregadas al profesorado (${doneDefs.length})</span></h3>
                     <div class="space-y-2">${doneDefs.map(d => renderDeliverableCard(d, 'done_flat')).join('')}</div>
                 </div>` : ''}
             </div>`;
@@ -2643,22 +2643,22 @@ Object.assign(ui, {
             ${this.renderAuxParityPill ? this.renderAuxParityPill(co) : ''}
             <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan rounded-lg space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h2 class="text-base sm:text-lg font-orbitron font-black text-white uppercase tracking-tight">
-                        ${isCEO ? '👑 Supervisión de Entregables' : '📤 Entregables'} · ${phaseFilter === 'ALL' ? 'Todas las fases' : `Fase ${this.escapeHTML(phaseFilter)}`}
+                    <h2 class="text-base sm:text-lg font-orbitron font-black text-white uppercase tracking-tight flex items-center gap-2">
+                        ${isCEO ? `${typeof marsIcon === 'function' ? marsIcon('award', 'w-5 h-5 shrink-0') : ''}<span>Supervisión de Entregables</span>` : `${typeof marsIcon === 'function' ? marsIcon('upload', 'w-5 h-5 shrink-0') : ''}<span>Entregables</span>`} · ${phaseFilter === 'ALL' ? 'Todas las fases' : `Fase ${this.escapeHTML(phaseFilter)}`}
                     </h2>
                     ${summaryPillHtml}
                 </div>
 
                 <div role="tablist" aria-label="Secciones de Entregables y Dossier" class="grid grid-cols-3 gap-1.5 sm:gap-2">
                     <button type="button" role="tab" aria-selected="${activeSection === 'deliverables'}" onclick="ui.setRoleDeliverablesSection('deliverables')" class="min-w-0 min-h-[44px] px-1.5 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase rounded transition-all flex items-center justify-center gap-1 sm:gap-1.5 ${activeSection === 'deliverables' ? 'bg-mars-cyan text-black font-black' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
-                        <span class="truncate">📤 Entregas</span>
+                        ${typeof marsIcon === 'function' ? marsIcon('upload', 'w-4 h-4 shrink-0') : ''}<span class="truncate">Entregas</span>
                         ${(actionRequiredCount > 0) ? `<span class="inline-flex items-center justify-center bg-red-500 text-white text-xs font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0">${actionRequiredCount}</span>` : ''}
                     </button>
-                    <button type="button" role="tab" aria-selected="${activeSection === 'grades'}" onclick="ui.setRoleDeliverablesSection('grades')" class="min-w-0 min-h-[44px] px-1.5 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase rounded transition-all flex items-center justify-center ${activeSection === 'grades' ? 'bg-mars-cyan text-black font-black' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
-                        📊 Notas
+                    <button type="button" role="tab" aria-selected="${activeSection === 'grades'}" onclick="ui.setRoleDeliverablesSection('grades')" class="min-w-0 min-h-[44px] px-1.5 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase rounded transition-all flex items-center justify-center gap-1 ${activeSection === 'grades' ? 'bg-mars-cyan text-black font-black' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
+                        ${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4 shrink-0') : ''}<span>Notas</span>
                     </button>
-                    <button type="button" role="tab" aria-selected="${activeSection === 'cronograma'}" onclick="ui.setRoleDeliverablesSection('cronograma')" class="min-w-0 min-h-[44px] px-1.5 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase rounded transition-all flex items-center justify-center ${activeSection === 'cronograma' ? 'bg-mars-cyan text-black font-black' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
-                        📅 Fechas
+                    <button type="button" role="tab" aria-selected="${activeSection === 'cronograma'}" onclick="ui.setRoleDeliverablesSection('cronograma')" class="min-w-0 min-h-[44px] px-1.5 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase rounded transition-all flex items-center justify-center gap-1 ${activeSection === 'cronograma' ? 'bg-mars-cyan text-black font-black' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
+                        ${typeof marsIcon === 'function' ? marsIcon('calendar', 'w-4 h-4 shrink-0') : ''}<span>Fechas</span>
                     </button>
                 </div>
 
@@ -2966,18 +2966,18 @@ Object.assign(ui, {
 
         let ballBadge = '';
         if (isDelivered) {
-            ballBadge = '<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-emerald-950/50 border border-emerald-500/50 text-emerald-300">🟢 En manos del docente</span>';
+            ballBadge = `<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-emerald-950/50 border border-emerald-500/50 text-emerald-300 inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>En manos del docente</span></span>`;
         } else if (st === 'SUBMITTED_TO_CEO') {
-            ballBadge = '<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-amber-950/50 border border-amber-500/50 text-amber-300">🟡 Turno del CEO</span>';
+            ballBadge = `<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-amber-950/50 border border-amber-500/50 text-amber-300 inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('yellow') : ''}<span>Turno del CEO</span></span>`;
         } else if (st === 'EN_TALLER_OPERARIO') {
-            ballBadge = '<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-slate-900/90 border border-slate-700 text-cyan-300">⚙️ Turno de Taller</span>';
+            ballBadge = `<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-slate-900/90 border border-slate-700 text-cyan-300 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('settings', 'w-4 h-4 shrink-0') : ''}<span>Turno de Taller</span></span>`;
         } else if (st === 'CEO_REVISION' || st === 'DEVUELTO_A_TECNICO') {
-            ballBadge = '<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-amber-950/60 border border-amber-500/60 text-amber-300">🟠 Subsanar</span>';
+            ballBadge = `<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-amber-950/60 border border-amber-500/60 text-amber-300 inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('amber') : ''}<span>Subsanar</span></span>`;
         } else if (isMyTurn) {
-            ballBadge = '<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-400/60 text-cyan-200">🔵 Tu turno</span>';
+            ballBadge = `<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-cyan-950/60 border border-cyan-400/60 text-cyan-200 inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('cyan') : ''}<span>Tu turno</span></span>`;
         } else {
             const roleHuman = (def.key === 'hoja_taller_fyq' && !st) ? 'Técnico' : String(defRole || '').replace('_', ' ');
-            ballBadge = `<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">⏳ Turno de ${this.escapeHTML(roleHuman)}</span>`;
+            ballBadge = `<span class="text-[11px] font-sans font-bold px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Turno de ${this.escapeHTML(roleHuman)}</span></span>`;
         }
 
         let countdownBadge = '';
@@ -2995,13 +2995,13 @@ Object.assign(ui, {
                 const diffH = Math.ceil(diffMs / 3600000);
                 const diffD = Math.ceil(diffMs / 86400000);
                 if (diffMs < 0) {
-                    countdownBadge = '<span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-red-950/70 border border-mars-magenta/60 text-red-300">⛔ Plazo vencido</span>';
+                    countdownBadge = `<span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-red-950/70 border border-mars-magenta/60 text-red-300 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('x-circle', 'w-4 h-4 shrink-0') : ''}<span>Plazo vencido</span></span>`;
                 } else if (diffH <= 48) {
-                    countdownBadge = `<span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-red-950/70 border border-mars-magenta/60 text-red-300">🚨 ¡Últimas ${Math.max(1, diffH)} h!</span>`;
+                    countdownBadge = `<span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-red-950/70 border border-mars-magenta/60 text-red-300 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>¡Últimas ${Math.max(1, diffH)} h!</span></span>`;
                 } else if (diffD <= 7) {
-                    countdownBadge = `<span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-amber-950/60 border border-amber-500/60 text-amber-200">⏱️ Quedan ${diffD} días</span>`;
+                    countdownBadge = `<span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-amber-950/60 border border-amber-500/60 text-amber-200 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Quedan ${diffD} días</span></span>`;
                 } else {
-                    countdownBadge = `<span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">📅 Quedan ${diffD} días</span>`;
+                    countdownBadge = `<span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('calendar', 'w-4 h-4 shrink-0') : ''}<span>Quedan ${diffD} días</span></span>`;
                 }
             }
         }
@@ -4534,9 +4534,9 @@ Object.assign(ui, {
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                     <div>
                         <span class="text-[10px] font-mono uppercase text-mars-cyan font-bold">Torneo por Divisiones // Sin riesgo en caja</span>
-                        <h3 class="text-base sm:text-lg font-orbitron font-black text-white uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('swords', 'w-5 h-5') : ''}<span>Duelos Generales</span></h3>
+                        <h3 class="text-base sm:text-lg font-orbitron font-black text-white uppercase flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('swords', 'w-5 h-5 shrink-0') : ''}<span>Duelos Generales</span></h3>
                     </div>
-                    <span class="px-2.5 py-1 text-xs font-mono font-bold rounded bg-slate-900 border border-mars-cyan/50 text-mars-cyan whitespace-nowrap">⚔️ ×${myDuelWins} · Permanente</span>
+                    <span class="px-2.5 py-1 text-xs font-mono font-bold rounded bg-slate-900 border border-mars-cyan/50 text-mars-cyan whitespace-nowrap inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('swords', 'w-4 h-4 shrink-0') : ''}<span>×${myDuelWins} · Permanente</span></span>
                 </div>
                 <p class="text-xs text-slate-300 leading-relaxed">
                     Próximamente arrancarán las ventanas de duelo en <strong>divisiones de 8 startups</strong> (<strong>División 1</strong> a <strong>División 4</strong>, reparto 100 % por IGE público).
@@ -5071,7 +5071,7 @@ Object.assign(ui, {
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                 <div>
                     <span class="text-[10px] font-mono uppercase text-emerald-400 font-bold">Liga Aeroespacial // Reparto de Cierre</span>
-                    <h3 class="text-sm font-orbitron font-bold text-white uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('coins', 'w-4 h-4') : ''}<span>Dividendos de Clasificación (Tope 100 €v)</span></h3>
+                    <h3 class="text-sm font-orbitron font-bold text-white uppercase flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('coins', 'w-4 h-4 shrink-0') : ''}<span>Dividendos de Clasificación (Tope 100 €v)</span></h3>
                 </div>
                 ${divBadgeHtml}
             </div>
@@ -5135,7 +5135,7 @@ Object.assign(ui, {
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                     <div>
                         <span class="text-[10px] font-mono uppercase text-emerald-400 font-bold">Parrilla Oficial // IGE 0–100</span>
-                        <h3 class="text-base sm:text-lg font-orbitron font-black text-white uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-5 h-5') : ''}<span>Clasificación Liga Aeroespacial</span></h3>
+                        <h3 class="text-base sm:text-lg font-orbitron font-black text-white uppercase flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-5 h-5 shrink-0') : ''}<span>Clasificación Liga Aeroespacial</span></h3>
                         <p class="text-xs text-slate-300">${cardsOn ? 'Pulsa sobre cualquier startup para abrir el Anverso de su Carta Oficial.' : 'Clasificación agregada por Índice Global de Empresa (IGE).'}</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
@@ -5181,7 +5181,7 @@ Object.assign(ui, {
                                     <td class="p-2 md:p-3 text-right font-orbitron font-black text-white whitespace-nowrap">${row.ige.toFixed(1)}${(isOwn && row.igePrivate !== undefined && Number(row.igePrivate).toFixed(1) !== row.ige.toFixed(1)) ? `<span class="block text-[10px] font-mono font-normal text-mars-cyan">Carta: ${Number(row.igePrivate).toFixed(1)}</span>` : ''}</td>
                                     <td class="hidden md:table-cell p-3 text-right font-mono text-mars-cyan">${row.bestE > 0 ? row.bestE.toFixed(2) : '--'}</td>
                                     <td class="hidden md:table-cell p-3 text-right font-mono text-amber-300">${hLabel}</td>
-                                    <td class="p-2 md:p-3 text-right font-mono text-amber-300 whitespace-nowrap">${(row.itemMedalsOn && row.mTotal > 0) ? `🏅 ${row.mCount}/${row.mTotal}` : '<span class="sm:hidden">🏅 Próx.</span><span class="hidden sm:inline">🏅 Próximamente</span>'}</td>
+                                    <td class="p-2 md:p-3 text-right font-mono text-amber-300 whitespace-nowrap">${(row.itemMedalsOn && row.mTotal > 0) ? `<span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('medal', 'w-4 h-4 shrink-0') : ''}<span>${row.mCount}/${row.mTotal}</span></span>` : `<span class="sm:hidden inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('medal', 'w-4 h-4 shrink-0') : ''}<span>Próx.</span></span><span class="hidden sm:inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('medal', 'w-4 h-4 shrink-0') : ''}<span>Próximamente</span></span>`}</td>
                                 </tr>`;
                             }).join('')}
                         </tbody>
@@ -5189,7 +5189,7 @@ Object.assign(ui, {
                 </div>
                 <details class="bg-black/50 border border-slate-800 rounded p-2.5 text-xs">
                     <summary class="min-h-[44px] flex items-center justify-between cursor-pointer text-mars-cyan font-mono font-bold select-none">
-                        <span>📈 ¿Cómo subir nuestro IGE y el nivel de nuestra Carta?</span>
+                        <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('trending-up', 'w-4 h-4 shrink-0') : ''}<span>¿Cómo subir nuestro IGE y el nivel de nuestra Carta?</span></span>
                         <span class="shrink-0">▾</span>
                     </summary>
                     <div class="mt-2 pt-2 border-t border-slate-800 text-slate-300 font-sans space-y-1.5 leading-relaxed">
@@ -5213,17 +5213,17 @@ Object.assign(ui, {
                             <span class="px-2 py-0.5 text-[10px] font-orbitron font-bold uppercase bg-cyan-950/60 border border-cyan-400 text-cyan-300">Estrategia de Equipo</span>
                             <span class="text-xs text-slate-400 font-mono">[STARTUP: ${this.escapeHTML(co.name)}]</span>
                         </div>
-                        <h2 class="text-xl sm:text-2xl font-orbitron font-black text-white uppercase tracking-tight">
-                            🚀 MI STARTUP · Contratos y Sponsors
+                        <h2 class="text-xl sm:text-2xl font-orbitron font-black text-white uppercase tracking-tight flex items-center gap-2">
+                            ${typeof marsIcon === 'function' ? marsIcon('rocket', 'w-5 h-5 shrink-0') : ''}<span>MI STARTUP · Contratos y Sponsors</span>
                         </h2>
                         <p class="text-xs text-slate-300 uppercase mt-0.5">
                             Retos comerciales y patrocinios de Micro-Pitch.
                         </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
-                        ${(cardsOn || medalsOn) ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(state.user.coId)}', true)" class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors">🃏 Mi Carta</button>` : ''}
-                        <span class="text-xs font-mono text-slate-400 bg-black/60 border border-slate-700 px-3 py-2">
-                            ${isCEO ? (state.user?.role === 'AUXILIAR' ? '🤝 Auxiliar · Firma CEO' : '👑 Firma: CEO') : '🤝 Equipo · Firma CEO'}
+                        ${(cardsOn || medalsOn) ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(state.user.coId)}', true)" class="min-h-[44px] px-3.5 py-2 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-orbitron font-bold uppercase rounded transition-colors inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('award', 'w-4 h-4 shrink-0') : ''}<span>Mi Carta</span></button>` : ''}
+                        <span class="text-xs font-mono text-slate-400 bg-black/60 border border-slate-700 px-3 py-2 inline-flex items-center gap-1">
+                            ${isCEO ? (state.user?.role === 'AUXILIAR' ? `${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''}<span>Auxiliar · Firma CEO</span>` : `${typeof marsIcon === 'function' ? marsIcon('award', 'w-4 h-4 shrink-0') : ''}<span>Firma: CEO</span>`) : `${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''}<span>Equipo · Firma CEO</span>`}
                         </span>
                     </div>
                 </div>
@@ -5240,7 +5240,7 @@ Object.assign(ui, {
             <!-- Rendimiento y Estadísticas de Contratos -->
             <details class="border border-slate-800 bg-slate-950/80 rounded mb-3">
                 <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer select-none text-xs font-mono text-slate-200 hover:text-mars-cyan">
-                    <span>📊 Tu resumen de contratos · Impacto neto: <strong class="${netImpact >= 0 ? 'text-mars-green' : 'text-red-300'}">${netImpact >= 0 ? '+' : ''}${netImpact.toFixed(0)} €v</strong></span>
+                    <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4 shrink-0') : ''}<span>Tu resumen de contratos · Impacto neto: <strong class="${netImpact >= 0 ? 'text-mars-green' : 'text-red-300'}">${netImpact >= 0 ? '+' : ''}${netImpact.toFixed(0)} €v</strong></span></span>
                     <span class="text-mars-cyan shrink-0">Ver ▾</span>
                 </summary>
                 <div class="p-3 pt-1 border-t border-slate-800/80">
@@ -5307,8 +5307,8 @@ Object.assign(ui, {
                                     : (isTabFailed
                                         ? 'background-color: var(--mars-inline-err-bg, rgba(255, 0, 85, 0.2)) !important; border: 1px solid var(--mars-inline-err-bd, #ff0055) !important; color: var(--mars-inline-err-fg, #ff0055) !important;'
                                         : 'background-color: var(--mars-inline-cyan-bg, rgba(0, 240, 255, 0.16)) !important; border: 1px solid var(--mars-inline-cyan-bd, #00f0ff) !important; color: var(--mars-inline-cyan-fg, #67e8f9) !important;'));
-                            const icon = isTabCompleted ? '✓' : (isTabFailed ? '✗' : '⏳');
-                            badge = `<span style="${badgeStyle}" class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold">${icon}<span class="hidden sm:inline"> ${this.escapeHTML(cSigned.company)}</span></span>`;
+                            const icon = isTabCompleted ? '✓' : (isTabFailed ? '✗' : (typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''));
+                            badge = `<span style="${badgeStyle}" class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded font-mono font-bold inline-flex items-center gap-1">${icon}<span class="hidden sm:inline">${this.escapeHTML(cSigned.company)}</span></span>`;
                         } else if (showContractAlertBadge && unsignedOpenPhasesView.includes(ph)) {
                             badge = `<span class="ml-1.5 inline-flex items-center justify-center bg-red-500 text-white text-[10px] font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0">1</span>`;
                         }
@@ -5358,7 +5358,7 @@ Object.assign(ui, {
                                 </div>
                             </div>
                             <button type="button" onclick="ui.roleDeliverablesPhase='I'; ui.roleDeliverablesScope='ALL'; ui.navigate('role_deliverables', { section: 'deliverables' });" class="min-h-[44px] px-4 py-2 bg-amber-400 hover:bg-amber-300 text-black font-bold uppercase text-xs rounded font-orbitron shrink-0 transition-all flex items-center gap-1.5 shadow-lg shadow-amber-400/20">
-                                <span>📑 Ir a Entregables ➔</span>
+                                ${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4 shrink-0') : ''}<span>Ir a Entregables →</span>
                             </button>
                         </div>`;
                     }
@@ -5371,8 +5371,8 @@ Object.assign(ui, {
                         const remH = Math.ceil((winCountdownTarget - nowTs) / 3600000);
                         const remD = Math.ceil((winCountdownTarget - nowTs) / 86400000);
                         winCountdownChip = remH <= 48
-                            ? `<span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-red-950/70 border border-mars-magenta/60 text-red-300 rounded shrink-0">🚨 Cierra en ${Math.max(1, remH)} h</span>`
-                            : `<span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-emerald-950/60 border border-emerald-500/50 text-emerald-200 rounded shrink-0">⏱️ Cierra en ${remD} días</span>`;
+                            ? `<span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-red-950/70 border border-mars-magenta/60 text-red-300 rounded shrink-0 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>Cierra en ${Math.max(1, remH)} h</span></span>`
+                            : `<span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-emerald-950/60 border border-emerald-500/50 text-emerald-200 rounded shrink-0 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Cierra en ${remD} días</span></span>`;
                     }
 
                     const showUnsignedGuide = Boolean(!state.user?.admin && !signedForTab && unsignedOpenPhasesView.includes(currentPhaseTab) && !isBlockedByMissingBudget && isOpen);
@@ -5387,12 +5387,12 @@ Object.assign(ui, {
                         return `
                         <div role="status" class="bg-red-950/60 border border-red-500/70 text-red-100 rounded-lg px-3.5 py-3 text-xs font-sans flex flex-wrap items-center justify-between gap-2">
                             <div class="flex items-center gap-2 min-w-0">
-                                <span class="shrink-0 font-bold">🔓</span>
+                                <span class="shrink-0 font-bold inline-flex items-center">${typeof marsIcon === 'function' ? marsIcon('unlock', 'w-4 h-4 shrink-0') : ''}</span>
                                 <span>${guideText}</span>
                             </div>
                             <div class="flex items-center gap-2 shrink-0">
                                 ${winCountdownChip}
-                                ${co.unlockAllContracts ? `<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-400 text-black rounded">🧪 Sandbox</span>` : ''}
+                                ${co.unlockAllContracts ? `<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-amber-400 text-black rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('flask', 'w-4 h-4 shrink-0') : ''}<span>Sandbox</span></span>` : ''}
                             </div>
                         </div>`;
                     }
@@ -5402,13 +5402,13 @@ Object.assign(ui, {
                         <div>
                             <div class="flex items-center gap-2 flex-wrap">
                                 <span class="inline-block w-2.5 h-2.5 rounded-full ${isOpen ? 'bg-emerald-400' : 'bg-amber-400'}"></span>
-                                <h4 class="font-orbitron font-bold text-xs sm:text-sm uppercase ${isOpen ? 'text-emerald-300' : 'text-amber-300'}">
+                                <h4 class="font-orbitron font-bold text-xs sm:text-sm uppercase flex items-center gap-1 ${isOpen ? 'text-emerald-300' : 'text-amber-300'}">
                                     ${isBlockedByMissingBudget
-                                        ? `🔒 Prórroga hasta ${this.escapeHTML(overrideLabel)} · Requiere Presupuesto Inicial`
+                                        ? `${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>Prórroga hasta ${this.escapeHTML(overrideLabel)} · Requiere Presupuesto Inicial</span>`
                                         : (isWithinDates && isOpen
-                                            ? '🔓 Ventana de selección abierta'
+                                            ? `${typeof marsIcon === 'function' ? marsIcon('unlock', 'w-4 h-4 shrink-0') : ''}<span>Ventana de selección abierta</span>`
                                             : (hasActiveOverride
-                                                ? `🔓 Prórroga individual (hasta ${this.escapeHTML(overrideLabel)})`
+                                                ? `${typeof marsIcon === 'function' ? marsIcon('unlock', 'w-4 h-4 shrink-0') : ''}<span>Prórroga individual (hasta ${this.escapeHTML(overrideLabel)})</span>`
                                                 : (isOpen ? 'Ventana de selección abierta' : 'Ventana cerrada')))}
                                 </h4>
                                 ${winCountdownChip}
@@ -5420,8 +5420,8 @@ Object.assign(ui, {
                             </p>
                         </div>
                         ${co.unlockAllContracts ? `
-                            <span class="px-2.5 py-1 text-[10px] font-mono font-bold uppercase bg-amber-400 text-black border border-amber-300 rounded shrink-0">
-                                🧪 Sandbox Pruebas
+                            <span class="px-2.5 py-1 text-[10px] font-mono font-bold uppercase bg-amber-400 text-black border border-amber-300 rounded shrink-0 inline-flex items-center gap-1">
+                                ${typeof marsIcon === 'function' ? marsIcon('flask', 'w-4 h-4 shrink-0') : ''}<span>Sandbox Pruebas</span>
                             </span>
                         ` : ''}
                     </div>`;
@@ -5483,8 +5483,8 @@ Object.assign(ui, {
                         <div style="${headerBorderStyle}" class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3 pb-2">
                             <div>
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <span style="${labelColorStyle}" class="mars-contract-text-glow text-[10px] font-orbitron font-bold uppercase tracking-widest">
-                                        ${isSuccess ? '🏆 CONTRATO OFICIAL COMPLETADO CON ÉXITO' : (isFailed ? '⚠️ CONTRATO OFICIAL RESUELTO CON PENALIZACIÓN' : 'Contrato Oficial Activo')}
+                                    <span style="${labelColorStyle}" class="mars-contract-text-glow text-[10px] font-orbitron font-bold uppercase tracking-widest inline-flex items-center gap-1">
+                                        ${isSuccess ? `${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-4 h-4 shrink-0') : ''}<span>CONTRATO OFICIAL COMPLETADO CON ÉXITO</span>` : (isFailed ? `${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>CONTRATO OFICIAL RESUELTO CON PENALIZACIÓN</span>` : 'Contrato Oficial Activo')}
                                     </span>
                                     ${signedDeptLabel ? `<span class="px-2 py-0.5 text-[10px] font-mono font-bold uppercase bg-black/60 border border-slate-600 text-mars-cyan rounded">Lidera: ${this.escapeHTML(signedDeptLabel)}</span>` : ''}
                                 </div>
@@ -5494,26 +5494,26 @@ Object.assign(ui, {
                             </div>
                             <div class="flex items-center gap-2">
                                 ${isSuccess ? `
-                                    <span style="background-color: var(--mars-inline-ok-solid-bg, #00ff66); color: var(--mars-inline-ok-solid-fg, #000000); font-weight: 900; --mars-glow-size: 15px; --mars-glow-color: rgba(0,255,102,0.6);" class="mars-contract-glow px-3.5 py-1.5 text-xs uppercase font-orbitron rounded">
-                                        ✅ Cumplido (+${signedForTab.reward} €v Asignados)
+                                    <span style="background-color: var(--mars-inline-ok-solid-bg, #00ff66); color: var(--mars-inline-ok-solid-fg, #000000); font-weight: 900; --mars-glow-size: 15px; --mars-glow-color: rgba(0,255,102,0.6);" class="mars-contract-glow px-3.5 py-1.5 text-xs uppercase font-orbitron rounded inline-flex items-center gap-1">
+                                        ${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>Cumplido (+${signedForTab.reward} €v Asignados)</span>
                                     </span>
                                 ` : (isFailed ? `
-                                    <span style="background-color: var(--mars-inline-err-solid-bg, #ff0055); color: #ffffff; font-weight: 900; --mars-glow-size: 15px; --mars-glow-color: rgba(255,0,85,0.6);" class="mars-contract-glow px-3.5 py-1.5 text-xs uppercase font-orbitron rounded">
-                                        ❌ No Cumplido (-${signedForTab.penalty} €v Penalizados)
+                                    <span style="background-color: var(--mars-inline-err-solid-bg, #ff0055); color: #ffffff; font-weight: 900; --mars-glow-size: 15px; --mars-glow-color: rgba(255,0,85,0.6);" class="mars-contract-glow px-3.5 py-1.5 text-xs uppercase font-orbitron rounded inline-flex items-center gap-1">
+                                        ${typeof marsIcon === 'function' ? marsIcon('x-circle', 'w-4 h-4 shrink-0') : ''}<span>No Cumplido (-${signedForTab.penalty} €v Penalizados)</span>
                                     </span>
                                 ` : `
-                                    <span style="background-color: var(--mars-inline-cyan-bg, rgba(0, 240, 255, 0.2)); border: 1px solid var(--mars-inline-cyan-bd, #00f0ff); color: var(--mars-inline-cyan-soft-fg, #cffafe); font-weight: bold;" class="px-3 py-1 text-xs uppercase font-mono rounded">
-                                        ⏳ En Curso • ${liveProg?.mode === 'AUTO' ? 'Seguimiento Automático' : 'Revisión Docente'}
+                                    <span style="background-color: var(--mars-inline-cyan-bg, rgba(0, 240, 255, 0.2)); border: 1px solid var(--mars-inline-cyan-bd, #00f0ff); color: var(--mars-inline-cyan-soft-fg, #cffafe); font-weight: bold;" class="px-3 py-1 text-xs uppercase font-mono rounded inline-flex items-center gap-1">
+                                        ${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>En Curso • ${liveProg?.mode === 'AUTO' ? 'Seguimiento Automático' : 'Revisión Docente'}</span>
                                     </span>
                                 `)}
                             </div>
                         </div>
                         ${liveProg && liveProg.progressText ? `
                         <div class="mb-3 px-3 py-2 bg-black/50 border ${liveProg.needsSubsanacion ? 'border-red-500/80 bg-red-950/35' : 'border-mars-pink/40'} rounded text-xs font-mono flex flex-wrap items-center justify-between gap-2">
-                            <span class="${liveProg.needsSubsanacion ? 'text-red-200' : 'text-mars-pink-soft'}">📊 <strong>Progreso actual:</strong> ${this.escapeHTML(liveProg.progressText)}</span>
+                            <span class="${liveProg.needsSubsanacion ? 'text-red-200' : 'text-mars-pink-soft'} inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4 shrink-0') : ''}<span><strong>Progreso actual:</strong> ${this.escapeHTML(liveProg.progressText)}</span></span>
                             <div class="flex flex-wrap items-center gap-2">
-                                ${liveProg.needsSubsanacion ? `<button type="button" onclick="${!state.user?.admin && this.getEffectiveRole(co) === 'CEO' ? `ui.navigate('dashboard', { anchorId: 'ceo-executive-tray' })` : `ui.navigate('role_deliverables', { section: 'deliverables', phase: '${this.escapeJsArg(currentPhaseTab)}' })`}" class="min-h-[44px] px-3 py-1 bg-red-600 hover:bg-red-500 text-white font-bold text-[11px] uppercase rounded">🔧 Corregir ahora ➔</button>` : ''}
-                                <span class="text-[10px] uppercase px-2 py-0.5 rounded ${liveProg.needsSubsanacion ? 'bg-red-950/70 border border-red-400 text-red-200 font-bold' : 'bg-mars-pink/15 border border-mars-pink/40 text-mars-pink-soft'}">${liveProg.needsSubsanacion ? '🔴 Subsanación solicitada' : (liveProg.met ? '✓ Objetivo alcanzado' : 'En seguimiento')}</span>
+                                ${liveProg.needsSubsanacion ? `<button type="button" onclick="${!state.user?.admin && this.getEffectiveRole(co) === 'CEO' ? `ui.navigate('dashboard', { anchorId: 'ceo-executive-tray' })` : `ui.navigate('role_deliverables', { section: 'deliverables', phase: '${this.escapeJsArg(currentPhaseTab)}' })`}" class="min-h-[44px] px-3 py-1 bg-red-600 hover:bg-red-500 text-white font-bold text-[11px] uppercase rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('wrench', 'w-4 h-4 shrink-0') : ''}<span>Corregir ahora →</span></button>` : ''}
+                                <span class="text-[10px] uppercase px-2 py-0.5 rounded inline-flex items-center gap-1 ${liveProg.needsSubsanacion ? 'bg-red-950/70 border border-red-400 text-red-200 font-bold' : 'bg-mars-pink/15 border border-mars-pink/40 text-mars-pink-soft'}">${liveProg.needsSubsanacion ? `${typeof marsDot === 'function' ? marsDot('red') : ''}<span>Subsanación solicitada</span>` : (liveProg.met ? '✓ Objetivo alcanzado' : 'En seguimiento')}</span>
                             </div>
                         </div>` : ''}
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
@@ -6119,7 +6119,7 @@ Object.assign(ui, {
                             <span class="inline-flex items-center gap-1.5 font-bold ${step.isWaitingTurn ? 'text-slate-300' : 'text-mars-cyan'} uppercase tracking-wider">${hIco(step.isWaitingTurn ? 'clock' : 'zap', 'w-4 h-4')}<span>${step.isWaitingTurn ? 'Estado del equipo' : 'Tu Turno Hoy'} · ${this.escapeHTML(step.missionLabel || 'Misión Activa')}</span></span>
                             ${step.dlBadge ? `<span class="px-2 py-0.5 rounded font-mono font-bold text-[11px] ${step.dlBadge.class}">${this.escapeHTML(step.dlBadge.text)}</span>` : `<span class="text-[11px] font-mono text-slate-400">Fase ${this.escapeHTML(phaseInfo.key)}</span>`}
                         </div>
-                        <h3 class="text-base sm:text-xl font-bold text-white leading-snug font-sans">${step.missionValue}</h3>
+                        <h3 class="text-base sm:text-xl font-bold text-white leading-snug font-sans flex items-center gap-2">${typeof this._formatCompassEmojiSvg === 'function' ? this._formatCompassEmojiSvg(step.missionValue, 'w-5 h-5 shrink-0') : step.missionValue}</h3>
                         ${step.tip ? `<p class="text-xs text-slate-300 font-sans leading-relaxed inline-flex items-start gap-1.5">${hIco('lightbulb', 'w-4 h-4 text-amber-300 mt-0.5')}<span>${this.escapeHTML(step.tip)}</span></p>` : ''}
                     </div>
 
@@ -6135,9 +6135,9 @@ Object.assign(ui, {
                             if (step.directActionView === 'role_deliverables' && step.phase) homeOpts.push(`phase: '${this.escapeJsArg(step.phase)}'`);
                             if (step.anchorId) homeOpts.push(`anchorId: '${this.escapeJsArg(step.anchorId)}'`);
                             const homeOptsArg = homeOpts.length > 0 ? `, { ${homeOpts.join(', ')} }` : '';
-                            return `<button type="button" onclick="ui.roleDeliverablesScope='${this.escapeJsArg(step.directScope || 'MY_ROLE')}'; ui.navigate('${this.escapeJsArg(step.directActionView || 'role_deliverables')}'${homeOptsArg});" class="min-h-[44px] flex-1 px-4 py-2.5 rounded-lg ${step.isWaitingTurn ? 'bg-slate-800 border border-slate-600 text-slate-100 hover:border-mars-cyan hover:text-mars-cyan' : 'bg-mars-cyan text-black hover:bg-white'} font-black text-xs uppercase tracking-wide transition-colors">`;
+                            return `<button type="button" onclick="ui.roleDeliverablesScope='${this.escapeJsArg(step.directScope || 'MY_ROLE')}'; ui.navigate('${this.escapeJsArg(step.directActionView || 'role_deliverables')}'${homeOptsArg});" class="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1 px-4 py-2.5 rounded-lg ${step.isWaitingTurn ? 'bg-slate-800 border border-slate-600 text-slate-100 hover:border-mars-cyan hover:text-mars-cyan' : 'bg-mars-cyan text-black hover:bg-white'} font-black text-xs uppercase tracking-wide transition-colors">`;
                         })()}
-                            ${step.directActionLabel || 'Ir a la tarea ➔'}
+                            ${typeof this._formatCompassEmojiSvg === 'function' ? this._formatCompassEmojiSvg(step.directActionLabel || 'Ir a la tarea →', 'w-4 h-4 shrink-0') : (step.directActionLabel || 'Ir a la tarea ➔')}
                         </button>
                         <button type="button" onclick="ui.openTeamPulseReadOnlyModal('${this.escapeJsArg(co.id)}')" class="min-h-[44px] px-4 py-2.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-200 hover:text-white text-xs font-bold transition-colors shrink-0 inline-flex items-center justify-center gap-1.5">
                             ${hIco('radio', 'w-4 h-4')}<span>Estado del equipo</span>

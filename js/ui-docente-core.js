@@ -1061,7 +1061,7 @@ Object.assign(ui, {
         <div class="space-y-4">
             <div class="terminal-border bg-mars-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                    <h3 class="font-orbitron text-sm sm:text-base font-black text-mars-cyan uppercase tracking-wider inline-flex items-center gap-2">${hIco('home', 'w-4 h-4')}<span>Resumen de Coordinación · Hoy</span></h3>
+                    <h3 class="font-orbitron text-sm sm:text-base font-black text-mars-cyan uppercase tracking-wider flex items-center gap-2">${hIco('home', 'w-4 h-4')}<span>Resumen de Coordinación · Hoy</span></h3>
                     <p class="text-xs text-slate-300 mt-0.5">Vista rápida para actuar sin ruido · Filtro activo: <strong class="text-mars-yellow">${this.escapeHTML(clsLabel)}</strong></p>
                 </div>
                 <button type="button" onclick="ui.modalPhaseDeliverablesReport()" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-cyan/50 hover:border-mars-cyan text-xs font-bold text-mars-cyan hover:text-white rounded-sm shrink-0 inline-flex items-center justify-center gap-1.5">${hIco('file-text', 'w-4 h-4')}<span>Informe de Fase</span></button>
@@ -1324,7 +1324,7 @@ Object.assign(ui, {
             ${resolvedCount > 0 ? `
             <details class="mt-3 border border-slate-800 bg-slate-950/70 rounded">
                 <summary class="min-h-[44px] px-3 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-mars-cyan select-none">
-                    <span>📂 Histórico de Publicaciones Revisadas / Publicadas (${resolvedCount})</span>
+                    <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('folder', 'w-4 h-4 shrink-0') : ''}<span>Histórico de Publicaciones Revisadas / Publicadas (${resolvedCount})</span></span>
                     <span class="text-mars-cyan shrink-0">▼ Ver histórico</span>
                 </summary>
                 <div class="overflow-x-auto max-h-64 overflow-y-auto border-t border-slate-800">
@@ -1459,7 +1459,7 @@ Object.assign(ui, {
             ${resolvedCount > 0 ? `
             <details class="${rows ? 'mt-3' : 'mt-2'} border border-slate-800 bg-slate-950/70 rounded">
                 <summary class="min-h-[44px] px-3 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-amber-300 select-none">
-                    <span>📂 Histórico resuelto (${resolvedCount})</span>
+                    <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('folder', 'w-4 h-4 shrink-0') : ''}<span>Histórico resuelto (${resolvedCount})</span></span>
                     <span class="text-amber-300 shrink-0">▼ Ver histórico</span>
                 </summary>
                 <div class="overflow-x-auto max-h-72 overflow-y-auto border-t border-slate-800">
@@ -1863,7 +1863,7 @@ Object.assign(ui, {
         const aesaHistoryHtml = resolvedCos.length > 0 ? `
             <details class="${pendingCos.length > 0 ? 'mt-4' : ''} border border-slate-800 bg-slate-950/70 rounded">
                 <summary class="min-h-[44px] px-3 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-mars-yellow select-none">
-                    <span>📂 Histórico de Licencias AESA Resueltas (${resolvedCos.length})</span>
+                    <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('folder', 'w-4 h-4 shrink-0') : ''}<span>Histórico de Licencias AESA Resueltas (${resolvedCos.length})</span></span>
                     <span class="text-mars-yellow shrink-0">▼ Ver histórico</span>
                 </summary>
                 <div class="overflow-x-auto max-h-72 overflow-y-auto border-t border-slate-800">
@@ -1877,11 +1877,11 @@ Object.assign(ui, {
                                 const lic = co.launchLicense || {};
                                 const isApp = lic.status === 'APROBADA' || lic.status === 'APROBADA_DOCENTE';
                                 const stCls = isApp ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/50' : 'bg-red-950/70 text-red-300 border-mars-magenta/50';
-                                const stLbl = isApp ? '✅ Aprobada' : '❌ Denegada';
+                                const stLbl = isApp ? `${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>Aprobada</span>` : `${typeof marsIcon === 'function' ? marsIcon('x-circle', 'w-4 h-4 shrink-0') : ''}<span>Denegada</span>`;
                                 const safeDoc14 = lic.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(lic.driveUrl) : encodeURI(String(lic.driveUrl)).replace(/"/g, '&quot;')) : '';
                                 return `<tr class="border-b border-slate-800/70">
                                     <td class="p-2.5 font-bold text-white sticky left-0 bg-slate-950/95 z-10">${this.escapeHTML(co.name)} <span class="text-[10px] text-slate-400">[${this.escapeHTML(co.classGroup || 'A')}]</span></td>
-                                    <td class="p-2.5 font-mono text-[10px]"><span class="px-2 py-0.5 border rounded ${stCls}">${stLbl}</span></td>
+                                    <td class="p-2.5 font-mono text-[10px]"><span class="px-2 py-0.5 border rounded inline-flex items-center gap-1 ${stCls}">${stLbl}</span></td>
                                     <td class="p-2.5 font-mono text-slate-400">${this.escapeHTML(lic.appliedDate || '--')}</td>
                                     <td class="p-2.5">${safeDoc14 ? `<div class="flex items-center gap-1.5"><a href="${safeDoc14}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} DOC_14 ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(lic.driveUrl) : ''}</div>` : '<span class="text-slate-500 italic">--</span>'}</td>
                                     <td class="p-2.5 text-right">${isApp ? `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeJsArg(cid)}')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1 bg-emerald-950 hover:bg-emerald-500 text-emerald-300 hover:text-black border border-emerald-500/50 rounded text-[11px] font-mono font-bold">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} AESA PDF</button>` : '<span class="text-slate-500">--</span>'}</td>
@@ -1897,7 +1897,7 @@ Object.assign(ui, {
             <div class="flex justify-between items-center mb-3 flex-wrap gap-2 border-b border-mars-border pb-2">
                 <div>
                     <h3 class="font-orbitron text-mars-yellow text-sm sm:text-base uppercase tracking-tight font-black flex items-center gap-2">
-                        <span>🚀 Licencias de Lanzamiento AESA (Fase II)</span>
+                        <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('rocket', 'w-4 h-4 shrink-0') : ''}<span>Licencias de Lanzamiento AESA (Fase II)</span></span>
                     </h3>
                     <p class="text-xs text-slate-300 mt-0.5">Startups con solicitud formal DOC_14 tramitada y tasa de 50 €v abonada.</p>
                 </div>
@@ -1923,7 +1923,7 @@ Object.assign(ui, {
                                     const safeLicHref = (lic.driveUrl && this.sanitizeDriveUrl) ? this.sanitizeDriveUrl(lic.driveUrl) : '';
                                     return safeLicHref ? `
                                         <a href="${safeLicHref}" target="_blank" rel="noopener noreferrer" onclick="if (ui.markDocOpened) ui.markDocOpened('${this.escapeJsArg(lic.driveUrl)}');" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/70 transition-colors">
-                                            <span>📄 Abrir Solicitud Oficial DOC_14 en Google Docs ↗</span>
+                                            ${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Abrir Solicitud Oficial DOC_14 en Google Docs ↗</span>
                                         </a>
                                         ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(lic.driveUrl) : ''}
                                     ` : '';
@@ -1932,7 +1932,7 @@ Object.assign(ui, {
                         </div>
                         <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800">
                             <button type="button" onclick="ui.approveLaunchLicense('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-mars-green text-black font-black uppercase text-xs px-4 py-2 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">✓ Validar licencia y desbloquear vuelos</button>
-                            <button type="button" onclick="ui.modalRejectLaunchLicense('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-mars-magenta/20 border border-mars-magenta text-red-300 font-black uppercase text-xs px-4 py-2 hover:bg-white hover:text-black transition-all">❌ Denegar</button>
+                            <button type="button" onclick="ui.modalRejectLaunchLicense('${this.escapeJsArg(cid)}')" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-mars-magenta/20 border border-mars-magenta text-red-300 font-black uppercase text-xs px-4 py-2 hover:bg-white hover:text-black transition-all">${typeof marsIcon === 'function' ? marsIcon('x-circle', 'w-4 h-4 shrink-0') : ''}<span>Denegar</span></button>
                         </div>
                     </div>`;
                 }).join('')}
@@ -2437,28 +2437,28 @@ Object.assign(ui, {
             ING: 'Evaluación presencial/oral continua: Expresión Oral (70%) y Redacciones Escritas (30%), sin entregas en Drive.'
         };
 
-        let ctaHtml = `<span class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-950/60 border border-emerald-500/50 text-emerald-300 text-xs font-bold uppercase rounded">✅ Vas al día en tu asignatura</span>`;
+        let ctaHtml = `<span class="min-h-[44px] inline-flex items-center gap-1 px-3.5 py-2 bg-emerald-950/60 border border-emerald-500/50 text-emerald-300 text-xs font-bold uppercase rounded">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>Vas al día en tu asignatura</span></span>`;
         if (data.evalPendingCount > 0 && data.firstPendingCid) {
-            ctaHtml = `<button type="button" onclick="ui.goToCompanyEval('${this.escapeJsArg(data.firstPendingCid)}')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black hover:bg-white font-black uppercase text-xs tracking-wider rounded transition-colors flex items-center justify-center gap-1.5 shadow-[0_0_12px_rgba(0,240,255,0.25)]">
-                <span>👉 Corregir ahora (${data.evalPendingCount} pendiente${data.evalPendingCount === 1 ? '' : 's'})</span>
+            ctaHtml = `<button type="button" onclick="ui.goToCompanyEval('${this.escapeJsArg(data.firstPendingCid)}')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black hover:bg-white font-black uppercase text-xs tracking-wider rounded transition-colors flex items-center justify-center gap-1 shadow-[0_0_12px_rgba(0,240,255,0.25)]">
+                ${typeof marsIcon === 'function' ? marsIcon('zap', 'w-4 h-4 shrink-0') : ''}<span>Corregir ahora (${data.evalPendingCount} pendiente${data.evalPendingCount === 1 ? '' : 's'})</span>
             </button>`;
         } else if (customsPendingCount > 0) {
-            ctaHtml = `<button type="button" onclick="ui.navigateAdmin('dash', { dashFilter: 'PENDING' })" class="min-h-[44px] px-4 py-2 bg-amber-400 text-black hover:bg-white font-black uppercase text-xs tracking-wider rounded transition-colors flex items-center justify-center gap-1.5">
-                <span>👉 Atender trámites (${customsPendingCount} pendiente${customsPendingCount === 1 ? '' : 's'})</span>
+            ctaHtml = `<button type="button" onclick="ui.navigateAdmin('dash', { dashFilter: 'PENDING' })" class="min-h-[44px] px-4 py-2 bg-amber-400 text-black hover:bg-white font-black uppercase text-xs tracking-wider rounded transition-colors flex items-center justify-center gap-1">
+                ${typeof marsIcon === 'function' ? marsIcon('zap', 'w-4 h-4 shrink-0') : ''}<span>Atender trámites (${customsPendingCount} pendiente${customsPendingCount === 1 ? '' : 's'})</span>
             </button>`;
         }
 
         const rowsHtml = visibleRows.length > 0
             ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2.5">
                 ${visibleRows.map(r => {
-                    let statusBadge = `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-mono">⚪ Sin entregas aún</span>`;
+                    let statusBadge = `<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[11px] font-mono inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('slate') : ''}<span>Sin entregas aún</span></span>`;
                     if (r.pending > 0) {
-                        statusBadge = `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/50 text-[11px] font-mono font-bold">🟠 ${r.pending} por corregir</span>`;
+                        statusBadge = `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/50 text-[11px] font-mono font-bold inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('amber') : ''}<span>${r.pending} por corregir</span></span>`;
                     } else if (r.delivered > 0) {
-                        statusBadge = `<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 text-[11px] font-mono font-bold">🟢 Al día (${r.delivered})</span>`;
+                        statusBadge = `<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 text-[11px] font-mono font-bold inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>Al día (${r.delivered})</span></span>`;
                     }
                     const resubChip = r.resubmitted > 0
-                        ? `<span class="px-1.5 py-0.5 rounded bg-cyan-950 text-mars-cyan border border-mars-cyan/50 text-[10px] font-mono font-bold">🔄 ${r.resubmitted} subsanada${r.resubmitted === 1 ? '' : 's'}</span>`
+                        ? `<span class="px-1.5 py-0.5 rounded bg-cyan-950 text-mars-cyan border border-mars-cyan/50 text-[10px] font-mono font-bold inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''}<span>${r.resubmitted} subsanada${r.resubmitted === 1 ? '' : 's'}</span></span>`
                         : '';
                     const phaseTag = r.phase !== data.curPhaseKey
                         ? `<span class="px-1.5 py-0.5 rounded bg-red-950/70 text-red-300 border border-mars-magenta/40 text-[10px] font-mono">Fase ${this.escapeHTML(r.phase)} atrasado</span>`
@@ -2489,7 +2489,7 @@ Object.assign(ui, {
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="font-orbitron text-xs sm:text-sm font-black uppercase text-mars-cyan tracking-wide">🧭 Tu Hoja de Ruta Hoy · ${this.escapeHTML(subName)}</span>
+                        <span class="font-orbitron text-xs sm:text-sm font-black uppercase text-mars-cyan tracking-wide inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('compass', 'w-4 h-4 shrink-0') : ''}<span>Tu Hoja de Ruta Hoy · ${this.escapeHTML(subName)}</span></span>
                         <span class="px-2 py-0.5 rounded bg-cyan-950/80 border border-mars-cyan/40 text-cyan-200 text-[11px] font-mono font-bold">${this.escapeHTML(data.phaseInfo.name || ('Fase ' + data.curPhaseKey))}</span>
                         <span class="text-[11px] font-mono text-slate-400">Filtro: ${this.escapeHTML(clsFilter === 'ALL' ? 'Todas las clases' : ('Clase ' + clsFilter))}</span>
                     </div>

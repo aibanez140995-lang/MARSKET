@@ -1314,11 +1314,11 @@ Object.assign(ui, {
 
         const draftWarning = !fc.published
             ? `<div class="bg-amber-400/15 border border-amber-400 px-3 py-1.5 text-[11px] text-amber-300 font-bold uppercase flex items-center justify-between gap-2 flex-wrap">
-                    <span class="projector-private-only">🔒 Borrador privado (oculto al alumnado hasta publicar)</span>
+                    <span class="projector-private-only inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>Borrador privado (oculto al alumnado hasta publicar)</span></span>
                     <button type="button" onclick="const m=document.getElementById('modal-overlay'); if(m&&m.requestFullscreen){m.requestFullscreen().catch(()=>ui.notify('Tu navegador bloqueó pantalla completa; gira el móvil a horizontal.', 'info'));}else{ui.notify('Tu navegador móvil no permite pantalla completa automática; usa el modo horizontal.', 'info');}" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-black uppercase rounded-sm ml-auto">${typeof marsIcon === 'function' ? marsIcon('eye', 'w-4 h-4 shrink-0') : ''} Pantalla Completa</button>
                </div>`
             : `<div class="bg-mars-green/15 border border-mars-green px-3 py-1.5 text-xs text-mars-green font-bold uppercase flex items-center justify-between gap-2 flex-wrap">
-                    <span>🟢 VEREDICTO OFICIAL PROCLAMADO AL CENTRO (19/05/2027)</span>
+                    <span class="inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>VEREDICTO OFICIAL PROCLAMADO AL CENTRO (19/05/2027)</span></span>
                     <button type="button" onclick="const m=document.getElementById('modal-overlay'); if(m&&m.requestFullscreen){m.requestFullscreen().catch(()=>ui.notify('Tu navegador bloqueó pantalla completa; gira el móvil a horizontal.', 'info'));}else{ui.notify('Tu navegador móvil no permite pantalla completa automática; usa el modo horizontal.', 'info');}" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1 bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-black uppercase rounded-sm">${typeof marsIcon === 'function' ? marsIcon('eye', 'w-4 h-4 shrink-0') : ''} Pantalla Completa</button>
                </div>`;
 
@@ -1351,7 +1351,7 @@ Object.assign(ui, {
                         return `
                         <div class="border-2 border-amber-400 bg-slate-950 p-5 rounded">
                             <div class="flex items-center justify-between gap-2 mb-1">
-                                <span class="text-xs font-mono uppercase tracking-widest text-amber-300 font-black">🎟️ ${this.escapeHTML(w.slot || 'W1')} · ${this.escapeHTML(critLbl)}</span>
+                                <span class="text-xs font-mono uppercase tracking-widest text-amber-300 font-black inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('tag', 'w-4 h-4 shrink-0') : ''}<span>${this.escapeHTML(w.slot || 'W1')} · ${this.escapeHTML(critLbl)}</span></span>
                                 ${ins ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-400 text-amber-300 font-bold">${ins.tier === 'PREMIUM' ? '⭐ Premium' : '🛡️ Estándar'}</span>` : ''}
                             </div>
                             <h3 class="text-lg sm:text-xl font-orbitron font-black text-white uppercase leading-tight">
@@ -1385,7 +1385,7 @@ Object.assign(ui, {
 
             const revealControls = `
             <div class="flex flex-wrap items-center gap-2 bg-slate-900/90 border border-slate-700 p-2.5 rounded">
-                <span class="projector-private-only text-[11px] font-mono text-slate-300 uppercase mr-1">🎬 Suspense Gala:</span>
+                <span class="projector-private-only text-[11px] font-mono text-slate-300 uppercase mr-1 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('video', 'w-4 h-4 shrink-0') : ''}<span>Suspense Gala:</span></span>
                 <button type="button" onclick="ui.openContestProjectorModal('podium', 1)" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=1?'bg-amber-700 text-white':'bg-slate-800 text-amber-300 border border-amber-500/40'}">🥉 Revelar 3º</button>
                 <button type="button" onclick="ui.openContestProjectorModal('podium', 2)" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=2?'bg-slate-300 text-black':'bg-slate-800 text-slate-200 border border-slate-600'}">🥈 Revelar 2º</button>
                 <button type="button" onclick="ui.openContestProjectorModal('podium', 3)" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=3?'bg-amber-400 text-black':'bg-slate-800 text-amber-400 border border-amber-400/60'}">${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-4 h-4 shrink-0') : ''} Revelar 1º Gold</button>
@@ -2118,27 +2118,27 @@ Object.assign(ui, {
                     <div class="bg-slate-950 border border-slate-800 p-3.5 rounded space-y-3">
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
                             <div>
-                                <label for="contest-ins-notice-date" class="block text-[11px] font-mono text-mars-cyan uppercase mb-1">📢 Inicio Aviso (F3+)</label>
+                                <label for="contest-ins-notice-date" class="flex items-center gap-1 text-[11px] font-mono text-mars-cyan uppercase mb-1">${typeof marsIcon === 'function' ? marsIcon('megaphone', 'w-4 h-4 shrink-0') : ''}<span>Inicio Aviso (F3+)</span></label>
                                 <input type="date" id="contest-ins-notice-date" value="${this.escapeAttr(insNorm.noticeOpenDate || '')}"
                                     class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-2.5 py-2 text-base sm:text-xs font-mono">
                             </div>
                             <div>
-                                <label for="contest-ins-purchase-open" class="block text-[11px] font-mono text-mars-green uppercase mb-1">🟢 Apertura Compra (F5)</label>
+                                <label for="contest-ins-purchase-open" class="flex items-center gap-1 text-[11px] font-mono text-mars-green uppercase mb-1">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>Apertura Compra (F5)</span></label>
                                 <input type="datetime-local" id="contest-ins-purchase-open" value="${this.escapeAttr(insNorm.purchaseOpenDate || '')}"
                                     class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-2.5 py-2 text-base sm:text-xs font-mono">
                             </div>
                             <div>
-                                <label for="contest-ins-purchase-close" class="block text-[11px] font-mono text-amber-300 uppercase mb-1">🔒 Cierre Compra (F5)</label>
+                                <label for="contest-ins-purchase-close" class="flex items-center gap-1 text-[11px] font-mono text-amber-300 uppercase mb-1">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>Cierre Compra (F5)</span></label>
                                 <input type="datetime-local" id="contest-ins-purchase-close" value="${this.escapeAttr(insNorm.purchaseCloseDate || '')}"
                                     class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-2.5 py-2 text-base sm:text-xs font-mono">
                             </div>
                             <div>
-                                <label for="contest-ins-price-standard" class="block text-[11px] font-mono text-slate-300 uppercase mb-1">🛡️ Estándar (€v)</label>
+                                <label for="contest-ins-price-standard" class="flex items-center gap-1 text-[11px] font-mono text-slate-300 uppercase mb-1">${typeof marsIcon === 'function' ? marsIcon('shield-check', 'w-4 h-4 shrink-0') : ''}<span>Estándar (€v)</span></label>
                                 <input type="number" id="contest-ins-price-standard" min="50" max="5000" step="10" value="${this.escapeAttr(insNorm.standardPrice)}"
                                     class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-2.5 py-2 text-base sm:text-xs font-mono">
                             </div>
                             <div>
-                                <label for="contest-ins-price-premium" class="block text-[11px] font-mono text-amber-300 uppercase mb-1">⭐ Premium (€v)</label>
+                                <label for="contest-ins-price-premium" class="flex items-center gap-1 text-[11px] font-mono text-amber-300 uppercase mb-1">${typeof marsIcon === 'function' ? marsIcon('star', 'w-4 h-4 shrink-0') : ''}<span>Premium (€v)</span></label>
                                 <input type="number" id="contest-ins-price-premium" min="50" max="10000" step="10" value="${this.escapeAttr(insNorm.premiumPrice)}"
                                     class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-2.5 py-2 text-base sm:text-xs font-mono">
                             </div>
@@ -2177,7 +2177,7 @@ Object.assign(ui, {
                                 return `
                                 <div class="px-2.5 py-1.5 rounded bg-black border ${f.insurance.tier === 'PREMIUM' ? 'border-amber-400/60' : 'border-mars-cyan/60'} flex flex-wrap items-center gap-2 text-xs font-mono w-full sm:w-auto">
                                     <span class="text-white font-bold">${this.escapeHTML(f.co.name)}</span>
-                                    <span class="${f.insurance.tier === 'PREMIUM' ? 'text-amber-300' : 'text-mars-cyan'}">${f.insurance.tier === 'PREMIUM' ? '⭐ Premium' : '🛡️ Estándar'} (${Number(f.insurance.paidEurV || 0).toFixed(0)} €v)</span>
+                                    <span class="${f.insurance.tier === 'PREMIUM' ? 'text-amber-300' : 'text-mars-cyan'} inline-flex items-center gap-1">${f.insurance.tier === 'PREMIUM' ? `${typeof marsIcon === 'function' ? marsIcon('star', 'w-4 h-4 shrink-0') : ''}<span>Premium</span>` : `${typeof marsIcon === 'function' ? marsIcon('shield-check', 'w-4 h-4 shrink-0') : ''}<span>Estándar</span>`} (${Number(f.insurance.paidEurV || 0).toFixed(0)} €v)</span>
                                     ${(!fc.published && !hasL) ? `<button type="button" onclick="ui.confirmRefundContestInsuranceCoord('${this.escapeJsArg(f.cid)}')" class="min-h-[44px] px-2 py-1 rounded bg-slate-900 border border-slate-700 text-red-300 hover:border-red-400 text-[10px] font-bold uppercase">↩️ Reembolsar</button>` : ''}
                                 </div>`;
                             }).join('')}
@@ -2225,7 +2225,7 @@ Object.assign(ui, {
 
                     <!-- Ranking Interno en Vivo por E -->
                     <div class="mt-4 bg-slate-950 border border-slate-800 p-3.5 rounded">
-                        <span class="text-xs font-mono font-bold text-slate-400 uppercase block mb-2">📊 Clasificación Provisional en Vivo (Ordenada por mayor E):</span>
+                        <span class="text-xs font-mono font-bold text-slate-400 uppercase flex items-center gap-1 mb-2">${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4 shrink-0') : ''}<span>Clasificación Provisional en Vivo (Ordenada por mayor E):</span></span>
                         <div class="flex flex-wrap gap-2">
                             ${rankedLaunches.map((item, idx) => {
                                 const hasEff = item.launch && item.launch.efficiency !== null && item.launch.efficiency !== undefined;
@@ -2257,7 +2257,7 @@ Object.assign(ui, {
                 <!-- Podio -->
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                     <div class="bg-slate-950 p-4 rounded border-2" style="border-color: #FFD700;">
-                        <label for="contest-podium-first" class="block text-xs font-black uppercase mb-2" style="color: #FFD700;">🏆 1º · Trofeo «MarsKet Gold»</label>
+                        <label for="contest-podium-first" class="flex items-center gap-1 text-xs font-black uppercase mb-2" style="color: #FFD700;">${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-4 h-4 shrink-0') : ''}<span>1º · Trofeo «MarsKet Gold»</span></label>
                         <select id="contest-podium-first" ${activeFinalists.length === 0 ? 'disabled' : ''}
                             class="min-h-[44px] w-full bg-black border border-slate-700 text-white px-3 py-2 text-base sm:text-xs font-bold outline-none focus:border-mars-yellow">
                             ${finalistOptionsHtml(fc.podium?.first || '', '-- Campeón Absoluto --')}
@@ -2332,7 +2332,7 @@ Object.assign(ui, {
                     <div>
                         <div class="flex items-center gap-2 flex-wrap mb-1">
                             <span class="text-xs font-black uppercase px-2 py-0.5 bg-black border border-mars-green text-mars-green">FASE V // 19/05/2027</span>
-                            <span class="text-xs font-mono text-amber-400 font-bold uppercase">🔒 CANDIDATAS CONFIRMADAS</span>
+                            <span class="text-xs font-mono text-amber-400 font-bold uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>CANDIDATAS CONFIRMADAS</span></span>
                         </div>
                         <h3 class="text-base sm:text-lg font-orbitron font-black text-white uppercase tracking-wider">Finalistas Oficiales del Concurso Final</h3>
                     </div>
@@ -2407,7 +2407,7 @@ Object.assign(ui, {
                 <div>
                     <div class="flex items-center gap-2 flex-wrap mb-1">
                         <span class="text-xs font-black uppercase px-2 py-0.5 bg-black border border-mars-green text-mars-green">FASE V // 19/05/2027</span>
-                        <span class="text-xs font-mono text-mars-green font-bold uppercase">🏆 RESULTADOS OFICIALES PUBLICADOS</span>
+                        <span class="text-xs font-mono text-mars-green font-bold uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-4 h-4 shrink-0') : ''}<span>RESULTADOS OFICIALES PUBLICADOS</span></span>
                     </div>
                     <h3 class="text-base sm:text-xl font-orbitron font-black text-white uppercase tracking-wider">Concurso Final MARS-KET — Podio, Galardones y Vuelos en Directo</h3>
                 </div>
@@ -2536,7 +2536,7 @@ Object.assign(ui, {
             return `
             <div id="contest-insurance-card" class="mt-3 pt-3 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                 <div class="space-y-0.5">
-                    <span class="font-orbitron font-black text-mars-cyan uppercase">🛡️ Seguro Estándar (Doble o Nada) Activo</span>
+                    <span class="font-orbitron font-black text-mars-cyan uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('shield-check', 'w-4 h-4 shrink-0') : ''}<span>Seguro Estándar (Doble o Nada) Activo</span></span>
                     <p class="text-slate-300 font-sans">Abonado: <strong>${Number(ins.paidEurV || stdP).toFixed(0)} €v</strong>. Si activáis Ronda 2 descarta Ronda 1; podéis ampliar a <strong>Premium (Mejor de 2)</strong> pagando solo la diferencia (+${upgDiff.toFixed(0)} €v).</p>
                 </div>
                 ${(isPurchOpen && !hasLaunched) ? (canBuyRole ? `
@@ -2557,7 +2557,7 @@ Object.assign(ui, {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 <div class="bg-slate-950 border border-mars-cyan/50 rounded p-3 flex flex-col justify-between gap-2">
                     <div>
-                        <div class="font-bold text-mars-cyan uppercase">🛡️ Estándar · Doble o Nada (${stdP.toFixed(0)} €v)</div>
+                        <div class="font-bold text-mars-cyan uppercase flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('shield-check', 'w-4 h-4 shrink-0') : ''}<span>Estándar · Doble o Nada (${stdP.toFixed(0)} €v)</span></div>
                         <p class="text-[11px] text-slate-300 font-sans mt-1">Si activas el 2.º lanzamiento en Ronda 2, el 1.º queda descartado irreversiblemente y solo cuenta el 2.º intento.</p>
                     </div>
                     ${canBuyRole ? `
@@ -2583,7 +2583,7 @@ Object.assign(ui, {
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="px-2 py-0.5 rounded bg-mars-green text-black font-mono font-black text-[10px] uppercase">🆕 Ventana Abierta</span>
-                    <span class="font-orbitron font-black text-mars-cyan uppercase">🛡️ Seguro Opcional de 2.º Lanzamiento</span>
+                    <span class="font-orbitron font-black text-mars-cyan uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('shield-check', 'w-4 h-4 shrink-0') : ''}<span>Seguro Opcional de 2.º Lanzamiento</span></span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     ${closeBadge}

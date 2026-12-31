@@ -131,10 +131,10 @@ Object.assign(ui, {
             const isRecord = bestE > 0 && Math.abs(effVal - bestE) < 1e-6;
             const safeVideoUrl = this.sanitizeDriveUrl ? this.sanitizeDriveUrl(f.videoUrl) : '';
             const verBadgeHtml = f.verified
-                ? '<span class="px-1.5 py-0.5 text-[11px] font-bold bg-emerald-950/70 border border-emerald-400 text-emerald-300 rounded uppercase">✅ E Verificada</span>'
+                ? `<span class="px-1.5 py-0.5 text-[11px] font-bold bg-emerald-950/70 border border-emerald-400 text-emerald-300 rounded uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>E Verificada</span></span>`
                 : (safeVideoUrl
-                    ? '<span class="px-1.5 py-0.5 text-[11px] font-mono bg-amber-950/60 border border-amber-500/40 text-amber-300 rounded uppercase">⏳ Pend. profe</span>'
-                    : '<span class="px-1.5 py-0.5 text-[11px] font-mono bg-slate-800 border border-slate-700 text-slate-400 rounded uppercase">ℹ️ Sin vídeo</span>');
+                    ? `<span class="px-1.5 py-0.5 text-[11px] font-mono bg-amber-950/60 border border-amber-500/40 text-amber-300 rounded uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Pend. profe</span></span>`
+                    : `<span class="px-1.5 py-0.5 text-[11px] font-mono bg-slate-800 border border-slate-700 text-slate-400 rounded uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('info', 'w-4 h-4 shrink-0') : ''}<span>Sin vídeo</span></span>`);
             const fid = String(f.id || '');
             const isLockedVerified = Boolean(f.verified && !state.user?.admin);
             const mobileVideoBtn = safeVideoUrl
@@ -145,7 +145,7 @@ Object.assign(ui, {
                 : ((fid && canEditFlights && !isLockedVerified) ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeJsArg(fid)}')" class="w-full min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 text-slate-300 font-bold text-xs uppercase rounded">${typeof marsIcon === 'function' ? marsIcon('video', 'w-4 h-4 shrink-0') : ''} + Vídeo E</button>` : '');
             const editDelMobile = (fid && canEditFlights)
                 ? (isLockedVerified
-                    ? `<div class="pt-1"><span class="inline-flex items-center px-2.5 py-1 text-[11px] font-mono bg-emerald-950/50 border border-emerald-500/40 text-emerald-300 rounded">🔒 Verificado · Inmutable</span></div>`
+                    ? `<div class="pt-1"><span class="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono bg-emerald-950/50 border border-emerald-500/40 text-emerald-300 rounded">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>Verificado · Inmutable</span></span></div>`
                     : `<div class="flex items-center gap-1.5 pt-1">
                         <button type="button" onclick="ui.modalEditFlightTest('${this.escapeJsArg(fid)}')" class="flex-1 min-h-[44px] inline-flex items-center justify-center gap-1 bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow text-xs font-bold uppercase rounded px-2">${typeof marsIcon === 'function' ? marsIcon('file-edit', 'w-4 h-4 shrink-0') : ''} Editar</button>
                         <button type="button" onclick="ui.deleteFlightTest('${this.escapeJsArg(fid)}')" aria-label="Eliminar ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-mars-magenta/40 text-red-300 hover:bg-red-950/50 text-xs font-bold rounded px-2.5">${typeof marsIcon === 'function' ? marsIcon('trash', 'w-4 h-4 shrink-0') : ''}</button>
@@ -157,7 +157,7 @@ Object.assign(ui, {
                     <div class="min-w-0">
                         <div class="flex items-center gap-1.5 flex-wrap">
                             <span class="text-white font-bold uppercase break-words">${this.escapeHTML(f.bottle || 'Prototipo')}</span>
-                            ${isRecord ? '<span class="px-1.5 py-0.5 text-[10px] font-black bg-mars-yellow text-black rounded uppercase">🏆 RÉCORD</span>' : ''}
+                            ${isRecord ? `<span class="px-1.5 py-0.5 text-[10px] font-black bg-mars-yellow text-black rounded uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-4 h-4 shrink-0') : ''}<span>RÉCORD</span></span>` : ''}
                             ${verBadgeHtml}
                         </div>
                         <span class="text-[11px] text-slate-400 font-mono block">${this.escapeHTML(f.date || '--')} · ${naVal}g / ${vinVal}ml (${this.escapeHTML(ratioTxt)})</span>
@@ -179,7 +179,7 @@ Object.assign(ui, {
         const verifiedInPhaseCount = co.flightTests.filter(f => f && f.verified && String(f.phase || 'II').toUpperCase() === activeFlightPhase).length;
         const quotaChipHtml = flightQuota
             ? `<div class="mb-3 px-3 py-1.5 bg-slate-950 border border-cyan-500/30 rounded flex items-center justify-between gap-2 text-[11px] font-mono">
-                <span class="text-cyan-300">🎯 Cupo oficial Liga · Fase ${this.escapeHTML(activeFlightPhase)}</span>
+                <span class="text-cyan-300 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('target', 'w-4 h-4 shrink-0') : ''}<span>Cupo oficial Liga · Fase ${this.escapeHTML(activeFlightPhase)}</span></span>
                 <span class="font-bold text-white">${verifiedInPhaseCount} / ${flightQuota.max} verificados (mín. ${flightQuota.min})</span>
                </div>`
             : '';
@@ -189,9 +189,9 @@ Object.assign(ui, {
             const isRecord = bestE > 0 && Math.abs(effVal - bestE) < 1e-6;
             const safeVideoUrl = this.sanitizeDriveUrl ? this.sanitizeDriveUrl(f.videoUrl) : '';
             const verPill = f.verified
-                ? '<span class="ml-1 px-1.5 py-0.5 text-[11px] font-bold bg-emerald-950/70 border border-emerald-400 text-emerald-300 rounded uppercase">✅ Oficial</span>'
+                ? `<span class="ml-1 px-1.5 py-0.5 text-[11px] font-bold bg-emerald-950/70 border border-emerald-400 text-emerald-300 rounded uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>Oficial</span></span>`
                 : (safeVideoUrl
-                    ? '<span class="ml-1 px-1.5 py-0.5 text-[11px] font-mono bg-amber-950/60 border border-amber-500/40 text-amber-300 rounded">⏳ Pend. profe</span>'
+                    ? `<span class="ml-1 px-1.5 py-0.5 text-[11px] font-mono bg-amber-950/60 border border-amber-500/40 text-amber-300 rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Pend. profe</span></span>`
                     : '<span class="ml-1 px-1.5 py-0.5 text-[11px] font-mono bg-slate-800 border border-slate-700 text-slate-400 rounded">Sin vídeo</span>');
             const fid = String(f.id || '');
             const isLockedVerified = Boolean(f.verified && !state.user?.admin);
@@ -203,7 +203,7 @@ Object.assign(ui, {
                 : ((fid && canEditFlights && !isLockedVerified) ? `<button type="button" onclick="ui.modalAttachFlightVideo('${this.escapeJsArg(fid)}')" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-900 border border-slate-700 text-slate-300 hover:border-mars-cyan hover:text-mars-cyan font-bold text-xs uppercase rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('video', 'w-4 h-4 shrink-0') : ''} + Vídeo E</button>` : `<span class="text-slate-500 text-[11px]">${isLockedVerified ? 'Verificado' : 'Opcional'}</span>`);
             const actionsCellHtml = (fid && canEditFlights)
                 ? (isLockedVerified
-                    ? `<span class="inline-flex items-center px-2 py-1 text-[10px] font-mono bg-emerald-950/50 border border-emerald-500/40 text-emerald-300 rounded">🔒 Inmutable</span>`
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-1 text-[10px] font-mono bg-emerald-950/50 border border-emerald-500/40 text-emerald-300 rounded">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>Inmutable</span></span>`
                     : `<div class="flex items-center gap-1">
                         <button type="button" onclick="ui.modalEditFlightTest('${this.escapeJsArg(fid)}')" title="Editar datos del ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-yellow hover:text-mars-yellow text-xs rounded">${typeof marsIcon === 'function' ? marsIcon('file-edit', 'w-4 h-4 shrink-0') : ''}</button>
                         <button type="button" onclick="ui.deleteFlightTest('${this.escapeJsArg(fid)}')" title="Eliminar ensayo" class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center bg-slate-900 border border-mars-magenta/40 text-red-300 hover:bg-red-950/60 text-xs rounded">${typeof marsIcon === 'function' ? marsIcon('trash', 'w-4 h-4 shrink-0') : ''}</button>
@@ -212,7 +212,7 @@ Object.assign(ui, {
             return `
             <tr class="border-b border-mars-border/40 hover:bg-slate-900/50 ${isRecord ? 'bg-mars-yellow/5' : ''}">
                 <td class="py-2.5 text-slate-300 pr-3">${this.escapeHTML(f.date || '--')}</td>
-                <td class="py-2.5 font-bold text-white pr-3">${this.escapeHTML(f.bottle || 'Prototipo')}${isRecord ? ' <span class="ml-1 px-1.5 py-0.5 text-[10px] font-black bg-mars-yellow text-black rounded uppercase">🏆 RÉCORD</span>' : ''}${verPill}</td>
+                <td class="py-2.5 font-bold text-white pr-3">${this.escapeHTML(f.bottle || 'Prototipo')}${isRecord ? ` <span class="ml-1 px-1.5 py-0.5 text-[10px] font-black bg-mars-yellow text-black rounded uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-4 h-4 shrink-0') : ''}<span>RÉCORD</span></span>` : ''}${verPill}</td>
                 <td class="py-2.5 text-mars-cyan pr-3">${naVal}g / ${vinVal}ml <span class="text-slate-400 text-[10px]">(${this.escapeHTML(ratioTxt)})</span></td>
                 <td class="py-2.5 font-mono text-mars-magenta pr-3">${costVal.toFixed(2)}</td>
                 <td class="py-2.5 font-mono text-mars-green font-bold text-sm sm:text-base pr-3">${h_mm.toFixed(0)}</td>
@@ -260,7 +260,7 @@ Object.assign(ui, {
                 return `
                     <div class="bg-mars-card border border-mars-border rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="text-emerald-400 font-bold uppercase">✅ Licencia AESA activa</span>
+                            <span class="text-emerald-400 font-bold uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>Licencia AESA activa</span></span>
                             ${(license && license.status === 'APROBADA') ? `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeJsArg(state.user?.coId || '')}')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-emerald-400 hover:bg-white text-black font-black uppercase text-xs rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} PDF</button>` : ''}
                             ${safeLicUrl ? `<a href="${safeLicUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1.5 text-emerald-300 underline font-mono text-xs">Expediente ↗</a>` : ''}
                         </div>
@@ -271,7 +271,7 @@ Object.assign(ui, {
                 return `
                     <div class="bg-amber-950/60 border border-amber-500 rounded-lg p-3.5 text-xs space-y-2.5">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-amber-400 font-bold uppercase">⏳ Turno del profesorado · Permiso de Vuelo (AESA)</span>
+                            <span class="text-amber-400 font-bold uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Turno del profesorado · Permiso de Vuelo (AESA)</span></span>
                             ${utilBtnsHtml}
                         </div>
                         ${aesaTracker}
@@ -287,7 +287,7 @@ Object.assign(ui, {
                 return `
                     <div class="bg-red-950/70 border border-red-500 rounded-lg p-3.5 text-xs space-y-2.5">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-red-400 font-bold uppercase">❌ Permiso de Vuelo (AESA) denegado</span>
+                            <span class="text-red-400 font-bold uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('x-circle', 'w-4 h-4 shrink-0') : ''}<span>Permiso de Vuelo (AESA) denegado</span></span>
                             ${utilBtnsHtml}
                         </div>
                         ${aesaTracker}
@@ -306,7 +306,7 @@ Object.assign(ui, {
             return `
                 <div class="bg-red-950/60 border border-red-500 rounded-lg p-3.5 text-xs space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-red-400 font-bold uppercase">🔒 Banco bloqueado · Requiere Licencia AESA</span>
+                        <span class="text-red-400 font-bold uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>Banco bloqueado · Requiere Licencia AESA</span></span>
                         ${utilBtnsHtml}
                     </div>
                     ${aesaTracker}
@@ -334,7 +334,7 @@ Object.assign(ui, {
 
         const bomMissingBannerHtml = (canFlyNow && !hasBomMounted)
             ? `<div class="bg-red-950/40 border border-mars-magenta/60 p-3 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <span class="text-red-300">🔧 <strong>Monta tu cohete antes de volar:</strong> Elige tus piezas en Taller para fijar el coste base del prototipo.</span>
+                <span class="text-red-300 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('wrench', 'w-4 h-4 shrink-0') : ''}<span><strong>Monta tu cohete antes de volar:</strong> Elige tus piezas en Taller para fijar el coste base del prototipo.</span></span>
                 <button type="button" onclick="ui.navigate('tech_workshop', { workshopTab: 'pieces' })" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3.5 py-2 bg-mars-cyan text-black font-black uppercase text-xs rounded hover:bg-white transition-colors shrink-0">${typeof marsIcon === 'function' ? marsIcon('wrench', 'w-4 h-4 shrink-0') : ''} Ir a Taller ➔</button>
                </div>`
             : '';
@@ -353,7 +353,7 @@ Object.assign(ui, {
                     }
                     return `<button type="button" onclick="ui.notify('⛔ Banco bloqueado: Requiere Permiso de Vuelo (AESA) tramitado por el CEO y aprobado por Coordinación.', 'error')" class="w-full min-h-[44px] inline-flex items-center justify-center gap-1 py-3 px-4 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 font-black text-xs sm:text-sm uppercase tracking-wider cursor-not-allowed">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Vuelos bloqueados (requiere Permiso de Vuelo AESA)</button>`;
                 })())
-            : `<div class="bg-slate-950 border border-slate-800 px-3 py-2.5 rounded-lg text-xs font-sans text-slate-300">🔒 Solo el Dpto. Técnico (o su Auxiliar vinculado) puede registrar vuelos.</div>`;
+            : `<div class="bg-slate-950 border border-slate-800 px-3 py-2.5 rounded-lg text-xs font-sans text-slate-300 flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>Solo el Dpto. Técnico (o su Auxiliar vinculado) puede registrar vuelos.</span></div>`;
 
         wrapper.innerHTML = `
         <div class="space-y-4">
@@ -368,18 +368,18 @@ Object.assign(ui, {
             ${bomMissingBannerHtml}
             ${(canFlyNow && hasBomMounted) ? primaryFlightBtnHtml : ''}
 
-            <div class="grid grid-cols-3 gap-2.5 text-center">
-                <div class="terminal-border bg-mars-card p-3 rounded-lg">
-                    <span class="text-xs font-mono text-slate-400 uppercase block">🏆 Mejor E</span>
-                    <span class="font-orbitron font-black text-base sm:text-xl text-mars-yellow tabular-nums">${co.flightTests.length > 0 ? bestE.toFixed(2) : '--'}</span>
+            <div class="grid grid-cols-3 gap-2 sm:gap-2.5 text-center">
+                <div class="terminal-border bg-mars-card p-2 sm:p-3 rounded-lg min-w-0">
+                    <span class="text-[10px] sm:text-xs font-mono text-slate-400 uppercase inline-flex flex-col sm:flex-row items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-4 h-4 shrink-0') : ''}<span>Mejor E</span></span>
+                    <span class="font-orbitron font-black text-base sm:text-xl text-mars-yellow tabular-nums block">${co.flightTests.length > 0 ? bestE.toFixed(2) : '--'}</span>
                 </div>
-                <div class="terminal-border bg-mars-card p-3 rounded-lg">
-                    <span class="text-xs font-mono text-slate-400 uppercase block">🚀 Altura Récord</span>
-                    <span class="font-orbitron font-black text-base sm:text-xl text-mars-green tabular-nums">${co.flightTests.length > 0 ? `${maxHeightMm.toFixed(0)} mm` : '--'}</span>
+                <div class="terminal-border bg-mars-card p-2 sm:p-3 rounded-lg min-w-0">
+                    <span class="text-[10px] sm:text-xs font-mono text-slate-400 uppercase inline-flex flex-col sm:flex-row items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('rocket', 'w-4 h-4 shrink-0') : ''}<span>Altura Récord</span></span>
+                    <span class="font-orbitron font-black text-base sm:text-xl text-mars-green tabular-nums block">${co.flightTests.length > 0 ? `${maxHeightMm.toFixed(0)} mm` : '--'}</span>
                 </div>
-                <div class="terminal-border bg-mars-card p-3 rounded-lg">
-                    <span class="text-xs font-mono text-slate-400 uppercase block">🎯 Verificados</span>
-                    <span class="font-orbitron font-black text-base sm:text-xl text-mars-cyan tabular-nums">${verifiedCounterLabel}</span>
+                <div class="terminal-border bg-mars-card p-2 sm:p-3 rounded-lg min-w-0">
+                    <span class="text-[10px] sm:text-xs font-mono text-slate-400 uppercase inline-flex flex-col sm:flex-row items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('target', 'w-4 h-4 shrink-0') : ''}<span>Verificados</span></span>
+                    <span class="font-orbitron font-black text-base sm:text-xl text-mars-cyan tabular-nums block">${verifiedCounterLabel}</span>
                 </div>
             </div>
 
@@ -427,20 +427,20 @@ Object.assign(ui, {
             ? `<div class="p-5 bg-slate-900/50 border border-slate-800 text-center rounded"><span class="text-xs font-mono uppercase text-slate-400 italic">No hay solicitudes de material especial registradas. Si tu diseño requiere componentes fuera de catálogo, pulsa [+ Solicitar Material I+D].</span></div>`
             : `<div class="space-y-3">
                 ${allMyCustom.map(item => {
-                    let stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-amber-950/40 border border-amber-500 text-amber-400">🟡 PENDIENTE VISADO CEO</span>';
+                    let stBadge = `<span class="px-2 py-0.5 text-xs font-black uppercase bg-amber-950/40 border border-amber-500 text-amber-400 inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('yellow') : ''}<span>PENDIENTE VISADO CEO</span></span>`;
                     let approvedItemsHtml = '';
                     const appItems = Array.isArray(item.approvedItems) ? item.approvedItems : [];
                     if (item.status === 'PENDIENTE_COORDINACION' || item.status === 'PENDIENTE') {
-                        stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-cyan-950/40 border border-cyan-500 text-cyan-400">🟠 EN EVALUACIÓN COORDINACIÓN</span>';
+                        stBadge = `<span class="px-2 py-0.5 text-xs font-black uppercase bg-cyan-950/40 border border-cyan-500 text-cyan-400 inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('amber') : ''}<span>EN EVALUACIÓN COORDINACIÓN</span></span>`;
                     } else if (item.status === 'DEVUELTO_CEO' || item.status === 'RECHAZADO_CEO') {
                         stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-red-950/40 border border-mars-magenta/60 text-red-300">↩ DEVUELTO POR CEO</span>';
                     } else if (item.status === 'APROBADA') {
                         if (appItems.length > 1) {
-                            stBadge = `<span class="px-2 py-0.5 text-xs font-black uppercase bg-emerald-950/40 border border-emerald-500 text-emerald-400">🟢 APROBADA (${appItems.length} piezas)</span>`;
+                            stBadge = `<span class="px-2 py-0.5 text-xs font-black uppercase bg-emerald-950/40 border border-emerald-500 text-emerald-400 inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>APROBADA (${appItems.length} piezas)</span></span>`;
                             approvedItemsHtml = `<ul class="mt-2 space-y-1 bg-black/50 border border-emerald-500/30 rounded p-2.5 text-xs text-slate-200 font-sans">${appItems.map(it => `<li class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 border-b border-slate-800/70 last:border-b-0 pb-1 last:pb-0"><span class="font-bold text-white break-words">${this.escapeHTML(String(it.name || '').replace(/^\[ESP\]\s*/i, '') || 'Componente I+D')}</span><span class="font-mono text-mars-green"><span class="whitespace-nowrap">${Number(it.price || 0).toFixed(2)} €v / ${this.escapeHTML(it.unit || 'Especial')}</span> <span class="text-slate-400 break-words">· ${this.escapeHTML(it.category || 'Externo')} · ${this.escapeHTML(it.origin || 'I+D Local')}</span></span></li>`).join('')}</ul>`;
                         } else {
                             const singlePrice = appItems.length === 1 ? appItems[0].price : item.price;
-                            stBadge = `<span class="px-2 py-0.5 text-xs font-black uppercase bg-emerald-950/40 border border-emerald-500 text-emerald-400">🟢 APROBADA (${singlePrice !== undefined && singlePrice !== null ? Number(singlePrice).toFixed(2) + ' €v' : 'En Catálogo'})</span>`;
+                            stBadge = `<span class="px-2 py-0.5 text-xs font-black uppercase bg-emerald-950/40 border border-emerald-500 text-emerald-400 inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>APROBADA (${singlePrice !== undefined && singlePrice !== null ? Number(singlePrice).toFixed(2) + ' €v' : 'En Catálogo'})</span></span>`;
                         }
                     } else if (item.status === 'DENEGADA') {
                         stBadge = '<span class="px-2 py-0.5 text-xs font-black uppercase bg-red-950/40 border border-red-500 text-red-400">🔴 DENEGADA</span>';

@@ -443,23 +443,23 @@ Object.assign(ui, {
                         <div class="bg-slate-900 border ${isPending ? 'border-mars-yellow/60' : 'border-mars-border'} p-4 text-xs mb-3">
                             <div class="flex items-center gap-2 mb-2 flex-wrap">
                                 ${isB2B
-                                    ? `<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-amber-950 text-mars-yellow border border-amber-500/50">🤝 2.ª mano entre equipos</span>`
-                                    : `<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-cyan-950 text-mars-cyan border border-mars-cyan/40">🚀 Catálogo oficial · I+D</span>`
+                                    ? `<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-amber-950 text-mars-yellow border border-amber-500/50 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''}<span>2.ª mano entre equipos</span></span>`
+                                    : `<span class="text-[11px] font-black uppercase px-2 py-0.5 bg-cyan-950 text-mars-cyan border border-mars-cyan/40 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('rocket', 'w-4 h-4 shrink-0') : ''}<span>Catálogo oficial · I+D</span></span>`
                                 }
-                                ${order.partialApproval ? `<span class="text-[11px] font-mono text-amber-400 bg-amber-950/40 border border-amber-500/50 px-2 py-0.5 rounded">⚠️ Aprobación Parcial</span>` : ''}
+                                ${order.partialApproval ? `<span class="text-[11px] font-mono text-amber-400 bg-amber-950/40 border border-amber-500/50 px-2 py-0.5 rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>Aprobación Parcial</span></span>` : ''}
                             </div>
                             ${trackerHtml}
                             <div class="flex justify-between items-start border-b border-slate-800 pb-2 mb-2 flex-wrap gap-2">
                                 <div>
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <span class="text-xs font-black uppercase px-2 py-0.5 border ${stBadge}">${this.escapeHTML(stLabel)}</span>
-                                    ${(isApproved && order.partialExecuted) ? `<span class="text-[10px] font-mono font-bold uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-500/60 text-amber-300 rounded">🟡 Recepción Parcial en Curso</span>` : ''}
+                                    <span class="text-xs font-black uppercase px-2 py-0.5 border inline-flex items-center gap-1 ${stBadge}">${typeof this._formatCompassEmojiSvg === 'function' ? this._formatCompassEmojiSvg(this.escapeHTML(stLabel), 'w-4 h-4 shrink-0') : this.escapeHTML(stLabel)}</span>
+                                    ${(isApproved && order.partialExecuted) ? `<span class="text-[10px] font-mono font-bold uppercase px-2 py-0.5 bg-amber-950/60 border border-amber-500/60 text-amber-300 rounded inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('yellow') : ''}<span>Recepción Parcial en Curso</span></span>` : ''}
                                     ${(!isB2B && isPending && Number(order.priceLockUntil || 0) > 0) ? (() => {
                                         const isExpired = Date.now() > Number(order.priceLockUntil);
                                         const untilLabel = new Date(Number(order.priceLockUntil)).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
                                         return isExpired
-                                            ? `<span class="text-[10px] font-mono font-bold uppercase px-2 py-0.5 bg-red-950/70 border border-mars-magenta/60 text-red-300 rounded">⚠️ Bloqueo 72h caducado (se actualizará al aprobar)</span>`
-                                            : `<span class="text-[10px] font-mono font-bold uppercase px-2 py-0.5 bg-cyan-950/70 border border-cyan-500/60 text-cyan-200 rounded">🔒 Precio congelado hasta ${this.escapeHTML(untilLabel)}</span>`;
+                                            ? `<span class="text-[10px] font-mono font-bold uppercase px-2 py-0.5 bg-red-950/70 border border-mars-magenta/60 text-red-300 rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>Bloqueo 72h caducado (se actualizará al aprobar)</span></span>`
+                                            : `<span class="text-[10px] font-mono font-bold uppercase px-2 py-0.5 bg-cyan-950/70 border border-cyan-500/60 text-cyan-200 rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>Precio congelado hasta ${this.escapeHTML(untilLabel)}</span></span>`;
                                     })() : ''}
                                 </div>
                                     <h4 class="text-white font-orbitron font-bold uppercase text-xs sm:text-sm mt-1.5">${isB2B ? 'Orden B2B #' : 'Orden #'}${this.escapeHTML(order.id)}</h4>
@@ -475,7 +475,7 @@ Object.assign(ui, {
                             </div>
                             <div class="mb-2 flex flex-wrap gap-2">
                                 ${(order.partialReason)
-                                    ? `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-amber-950/40 text-amber-300 border border-amber-500/40 rounded font-sans">⚠️ Aprobación parcial: ${this.escapeHTML(order.partialReason)}</span>`
+                                    ? `<span class="inline-flex items-center gap-1 px-3 py-1.5 text-xs bg-amber-950/40 text-amber-300 border border-amber-500/40 rounded font-sans">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>Aprobación parcial: ${this.escapeHTML(order.partialReason)}</span></span>`
                                     : ''
                                 }
                                 ${(order.driveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(order.driveUrl)))
@@ -494,7 +494,7 @@ Object.assign(ui, {
                             ${(order.items && order.items.length > 0 && typeof this.renderShoppingExportBar === 'function') ? `
                             <details class="mb-2 border border-slate-800/80 bg-black/40 rounded">
                                 <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer select-none text-xs font-mono text-cyan-300 hover:text-white">
-                                    <span>📊 Exportar tabla para Economía (Sheets / CSV)</span>
+                                    <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4 shrink-0') : ''}<span>Exportar tabla para Economía (Sheets / CSV)</span></span>
                                     <span class="shrink-0">▾</span>
                                 </summary>
                                 <div class="p-2 pt-0">
@@ -885,7 +885,7 @@ Object.assign(ui, {
             const myTurnItems = sliceItems.filter(inferNeedsAction);
             const otherItems = sliceItems.filter(it => !inferNeedsAction(it));
             if (myTurnItems.length > 0) {
-                ordersListHtml += `<div class="text-xs font-bold uppercase text-mars-yellow mb-2">👉 Requieren tu acción (${myTurnItems.length})</div>` + myTurnItems.map(it => it.html).join('');
+                ordersListHtml += `<div class="text-xs font-bold uppercase text-mars-yellow mb-2 flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('zap', 'w-4 h-4 shrink-0') : ''}<span>Requieren tu acción (${myTurnItems.length})</span></div>` + myTurnItems.map(it => it.html).join('');
             }
             if (otherItems.length > 0) {
                 const waitUnlockStrip = (!state.user?.admin && !state.user?.isVip) ? `
@@ -896,7 +896,7 @@ Object.assign(ui, {
                         <button type="button" onclick="ui.modalReportInactivity()" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-red-950/60 border border-red-500/50 text-red-200 hover:bg-red-800 font-bold text-xs uppercase rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} ¿Compañero ausente? Buzón Confidencial</button>
                     </div>
                 </div>` : '';
-                ordersListHtml += `<div class="text-xs font-bold uppercase text-slate-300 ${myTurnItems.length > 0 ? 'mt-4 ' : ''}mb-2">⏳ Esperando a otro departamento (${otherItems.length})</div>` + otherItems.map(it => it.html).join('') + waitUnlockStrip;
+                ordersListHtml += `<div class="text-xs font-bold uppercase text-slate-300 ${myTurnItems.length > 0 ? 'mt-4 ' : ''}mb-2 flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Esperando a otro departamento (${otherItems.length})</span></div>` + otherItems.map(it => it.html).join('') + waitUnlockStrip;
             }
         } else {
             ordersListHtml = sliceItems.map(it => it.html).join('');
@@ -1762,7 +1762,7 @@ Object.assign(ui, {
             </div>` : `
             <div class="mb-4 p-3.5 bg-red-950/50 border border-mars-magenta/70 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs font-sans">
                 <div>
-                    <span class="font-bold text-red-200 uppercase block">🚨 Empresa en Números Rojos (Saldo real ≤ 0 €v)</span>
+                    <span class="font-bold text-red-200 uppercase flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>Empresa en Números Rojos (Saldo real ≤ 0 €v)</span></span>
                     <span class="text-xs text-red-100">Los gastos están bloqueados hasta conseguir nuevos ingresos mediante Contratos, Patrocinios o ventas de 2.ª mano.</span>
                     ${ballLineHtml}
                 </div>
@@ -1773,7 +1773,7 @@ Object.assign(ui, {
             </div>`) : (totalPendingFinCount > 0 ? '' : (hasPendingEcoDeliverable ? `
             <div class="mb-4 p-3.5 bg-cyan-950/30 border border-mars-cyan/50 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <div>
-                    <span class="font-bold text-mars-cyan uppercase block">📋 Sin compras pendientes · Tienes entregables de Economía en curso</span>
+                    <span class="font-bold text-mars-cyan uppercase flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4 shrink-0') : ''}<span>Sin compras pendientes · Tienes entregables de Economía en curso</span></span>
                     <span class="text-xs text-slate-300 font-sans">Revisa el entregable de esta fase en Entregables &amp; Dossier o controla el Historial inferior.</span>
                     ${ballLineHtml}
                 </div>
@@ -1781,7 +1781,7 @@ Object.assign(ui, {
             </div>` : (waitingCeoEcoDeliverable ? `
             <div class="mb-4 p-3.5 bg-amber-950/30 border border-amber-500/50 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <div>
-                    <span class="font-bold text-amber-300 uppercase block">⏳ ${this.escapeHTML(waitingCeoEcoDeliverable.shortName || waitingCeoEcoDeliverable.name)} enviado · Turno del CEO</span>
+                    <span class="font-bold text-amber-300 uppercase flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>${this.escapeHTML(waitingCeoEcoDeliverable.shortName || waitingCeoEcoDeliverable.name)} enviado · Turno del CEO</span></span>
                     <span class="text-xs text-slate-300 font-sans">${waitingCeoEcoDeliverable.key === 'budgetInitial' ? 'El CEO debe visarlo para desbloquear los Contratos de Fase I. ' : 'El CEO debe visarlo para entregarlo al docente de Economía. '}Si hay bloqueo prolongado, puedes reportarlo confidencialmente al Claustro.</span>
                     ${ballLineHtml}
                 </div>
@@ -1792,7 +1792,7 @@ Object.assign(ui, {
             </div>` : (activeFinTab === 'approve' ? '' : `
             <div class="mb-4 p-3.5 bg-emerald-950/30 border border-emerald-500/40 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <div>
-                    <span class="font-bold text-emerald-300 uppercase block">🟢 Todo al día en Finanzas (0 solicitudes pendientes)</span>
+                    <span class="font-bold text-emerald-300 uppercase flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>Todo al día en Finanzas (0 solicitudes pendientes)</span></span>
                     <span class="text-xs text-slate-300 font-sans">Cuando Técnico o Marketing envíen compras o packs de campaña, aparecerán aquí para tu visto bueno.</span>
                     ${ballLineHtml}
                 </div>
@@ -1800,7 +1800,7 @@ Object.assign(ui, {
             </div>`))))) : (totalPendingFinCount > 0 ? `
             <div class="mb-4 p-3.5 bg-slate-900/90 border border-amber-500/50 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs">
                 <div>
-                    <span class="font-bold text-mars-yellow uppercase block">⏳ Turno de Finanzas: ${totalPendingFinCount} solicitud(es) pendiente(s) de autorización</span>
+                    <span class="font-bold text-mars-yellow uppercase flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Turno de Finanzas: ${totalPendingFinCount} solicitud(es) pendiente(s) de autorización</span></span>
                     <span class="text-xs text-slate-300 font-sans">Finanzas (o su Auxiliar vinculado) debe autorizarlas. Si el titular ha faltado hoy, el CEO puede solicitar vincular al Socio Auxiliar (requiere validación docente).</span>
                 </div>
                 <div class="flex flex-wrap gap-2 shrink-0">
@@ -1809,7 +1809,7 @@ Object.assign(ui, {
                 </div>
             </div>` : `
             <div class="mb-4 p-3.5 bg-emerald-950/25 border border-emerald-500/35 rounded text-xs font-sans text-slate-200">
-                <span class="font-bold text-emerald-300 uppercase block">🟢 Sin autorizaciones pendientes en Finanzas</span>
+                <span class="font-bold text-emerald-300 uppercase flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>Sin autorizaciones pendientes en Finanzas</span></span>
                 ${ballLineHtml}
             </div>`));
 
@@ -1839,8 +1839,8 @@ Object.assign(ui, {
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3 border-b border-slate-800 pb-2">
                     <div class="flex items-center gap-2">
                         <span class="w-2.5 h-2.5 rounded-full bg-mars-yellow"></span>
-                        <h3 class="font-orbitron text-mars-yellow font-bold text-xs sm:text-sm uppercase tracking-tight">
-                            ⚡ Bandeja de Autorización Presupuestaria (${totalPendingFinCount} pendientes)
+                        <h3 class="font-orbitron text-mars-yellow font-bold text-xs sm:text-sm uppercase tracking-tight flex items-center gap-1">
+                            ${typeof marsIcon === 'function' ? marsIcon('zap', 'w-4 h-4 shrink-0') : ''}<span>Bandeja de Autorización Presupuestaria (${totalPendingFinCount} pendientes)</span>
                         </h3>
                     </div>
                     ${pendingSumPillHtml}
@@ -1856,13 +1856,13 @@ Object.assign(ui, {
                         let brentLockBadgeHtml = '';
                         if (!isB2BBuy && lockUntilTs > 0) {
                             if (pricing.expired) {
-                                brentLockBadgeHtml = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-amber-950/70 border border-amber-400/60 text-amber-300 rounded">⏱️ Bloqueo 72h caducado (antes ${pricing.lockedTotal.toFixed(2)} €v)</span>`;
+                                brentLockBadgeHtml = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-amber-950/70 border border-amber-400/60 text-amber-300 rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Bloqueo 72h caducado (antes ${pricing.lockedTotal.toFixed(2)} €v)</span></span>`;
                             } else {
                                 const remMs = Math.max(0, lockUntilTs - Date.now());
                                 const remH = Math.floor(remMs / 3600000);
                                 const remM = Math.floor((remMs % 3600000) / 60000);
                                 const untilLabel = new Date(lockUntilTs).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-                                brentLockBadgeHtml = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-cyan-950/70 border border-cyan-500/60 text-cyan-200 rounded">🔒 Precio Brent congelado · quedan ${remH}h ${remM}m (hasta ${this.escapeHTML(untilLabel)})</span>`;
+                                brentLockBadgeHtml = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold bg-cyan-950/70 border border-cyan-500/60 text-cyan-200 rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>Precio Brent congelado · quedan ${remH}h ${remM}m (hasta ${this.escapeHTML(untilLabel)})</span></span>`;
                             }
                         }
                         return `

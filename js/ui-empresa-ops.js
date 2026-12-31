@@ -223,7 +223,7 @@ Object.assign(ui, {
         const executedSummaryHtml = executedOrders.length > 0 ? `
         <details class="mt-4 pt-3 border-t border-slate-800">
             <summary class="min-h-[44px] cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-200 hover:text-mars-cyan select-none">
-                <span>✅ Ver historial de recepciones completadas en taller (${executedOrders.length})</span>
+                <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>Ver historial de recepciones completadas en taller (${executedOrders.length})</span></span>
                 <span class="text-mars-cyan shrink-0">▼ Ver</span>
             </summary>
             <div class="mt-2 space-y-2 max-h-56 overflow-y-auto pr-1">
@@ -301,7 +301,7 @@ Object.assign(ui, {
                         <span class="text-xs font-bold uppercase text-amber-400 bg-amber-950/40 border border-amber-500/40 px-2.5 py-1 tracking-wider">[CANAL I+D ⇄ TALLER // FYQ 10%]</span>
                         <h3 class="text-white font-orbitron mt-2 uppercase text-sm sm:text-base font-bold">Hoja de Taller: BOM e Histórico de Montaje</h3>
                     </div>
-                    <span class="text-xs font-mono font-bold text-amber-400 bg-amber-950/40 border border-amber-500 px-2.5 py-1 rounded">⚠️ DEVUELTO A TÉCNICO</span>
+                    <span class="text-xs font-mono font-bold text-amber-400 bg-amber-950/40 border border-amber-500 px-2.5 py-1 rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>DEVUELTO A TÉCNICO</span></span>
                 </div>
                 ${ui.renderWorkflowTracker(['I+D (BOM)', 'Taller (Montaje)', 'CEO (Aval · Fase III)', 'Docente FyQ'], 0)}
                 <div class="bg-amber-950/40 border border-amber-500/50 p-2.5 my-2 text-xs text-amber-300 font-sans">
@@ -310,7 +310,7 @@ Object.assign(ui, {
                 ${currentHoja.returnDriveUrl ? `
                 <div class="my-2">
                     <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(currentHoja.returnDriveUrl) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-2 px-3 py-2 text-xs bg-amber-950/60 text-amber-300 border border-amber-400 rounded hover:bg-amber-900/60 transition-colors font-bold uppercase">
-                        <span>📄 Abrir Registro de Incidencias en Google Docs ↗</span>
+                        ${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Abrir Registro de Incidencias en Google Docs ↗</span>
                     </a>
                 </div>` : ''}
                 <p class="text-xs text-slate-300 font-sans">Esperando que Técnico subsane el diseño en Google Docs y envíe la siguiente iteración a Taller.</p>
@@ -331,7 +331,7 @@ Object.assign(ui, {
                         <span class="text-xs font-bold uppercase text-cyan-400 bg-cyan-950/40 border border-cyan-500/40 px-2.5 py-1 tracking-wider">[PASO 2/4: EN TALLER FÍSICO // FYQ 10%]</span>
                         <h3 class="text-white font-orbitron mt-2 uppercase text-sm sm:text-base font-bold">Hoja de Taller: BOM e Histórico de Montaje</h3>
                     </div>
-                    <span class="text-xs font-mono font-bold text-cyan-300 bg-cyan-950/60 border border-cyan-500 px-2.5 py-1 rounded">⚙️ EN TALLER (OPERARIO)</span>
+                    <span class="text-xs font-mono font-bold text-cyan-300 bg-cyan-950/60 border border-cyan-500 px-2.5 py-1 rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('settings', 'w-4 h-4 shrink-0') : ''}<span>EN TALLER (OPERARIO)</span></span>
                 </div>
                 ${ui.renderWorkflowTracker(['I+D (BOM)', 'Taller (Montaje)', 'CEO (Aval · Fase III)', 'Docente FyQ'], 1)}
                 <p class="text-xs text-slate-300 font-sans mb-3">Revisa el montaje físico del cohete respecto al BOM documentado por Técnico. Cada validación o incidencia queda guardada en el histórico para elaborar la entrega final en Fase III.</p>
@@ -356,7 +356,7 @@ Object.assign(ui, {
                     return `
                 <div class="mb-4 bg-black/60 border border-slate-800 p-3 rounded">
                     <div class="flex justify-between items-center gap-2 mb-2">
-                        <span class="text-[11px] font-mono font-bold text-mars-cyan uppercase">🔩 Lista de Piezas del Cohete (BOM · Solo Lectura):</span>
+                        <span class="text-[11px] font-mono font-bold text-mars-cyan uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('wrench', 'w-4 h-4 shrink-0') : ''}<span>Lista de Piezas del Cohete (BOM · Solo Lectura):</span></span>
                         <span class="text-xs font-mono font-black text-mars-green">${bomSum.toFixed(2)} €v</span>
                     </div>
                     <ul class="space-y-1 text-xs font-mono">
@@ -366,12 +366,12 @@ Object.assign(ui, {
                 })()}
                 <div class="mb-4">
                     <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(hojaUrl) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/60 transition-colors">
-                        <span>📄 Inspeccionar Hoja de Taller y BOM en Docs ↗</span>
+                        ${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Inspeccionar Hoja de Taller y BOM en Docs ↗</span>
                     </a>
                 </div>
                 ${isOperario ? `
                 <div class="flex flex-col sm:flex-row gap-3 pt-2 border-t border-slate-800">
-                    <button type="button" onclick="ui.opsValidateHojaTaller()" class="min-h-[44px] flex-1 bg-mars-green text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">${isHojaLocked ? '✅ Validar montaje' : '✅ Validar y remitir al CEO'}</button>
+                    <button type="button" onclick="ui.opsValidateHojaTaller()" class="min-h-[44px] flex-1 bg-mars-green text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)] inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>${isHojaLocked ? 'Validar montaje' : 'Validar y remitir al CEO'}</span></button>
                     <button type="button" onclick="ui.modalTallerReturnReason()" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2.5 hover:bg-mars-magenta hover:text-white transition-all">↩ Devolver a Técnico</button>
                 </div>` : `
                 <div class="p-3 bg-slate-950 border border-slate-800 text-center text-xs text-slate-400 font-sans">🔒 Turno de Operaciones e IA (o su Auxiliar vinculado).</div>`}
@@ -386,7 +386,7 @@ Object.assign(ui, {
                         <span class="text-xs font-bold uppercase text-mars-pink-soft bg-mars-pink/15 border border-mars-pink/60 px-2.5 py-1 tracking-wider">[PASO 3/4: VISADO CEO // FYQ 10%]</span>
                         <h3 class="text-white font-orbitron mt-2 uppercase text-sm sm:text-base font-bold">Hoja de Taller: BOM e Histórico de Montaje</h3>
                     </div>
-                    <span class="text-xs font-mono font-bold text-mars-pink-soft bg-mars-pink/15 border border-mars-pink/60 px-2.5 py-1 rounded">⏳ REMITIDO AL CEO</span>
+                    <span class="text-xs font-mono font-bold text-mars-pink-soft bg-mars-pink/15 border border-mars-pink/60 px-2.5 py-1 rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>REMITIDO AL CEO</span></span>
                 </div>
                 ${ui.renderWorkflowTracker(['I+D (BOM)', 'Taller (Montaje)', 'CEO (Aval · Fase III)', 'Docente FyQ'], 2)}
                 <p class="text-xs text-slate-300 font-sans mb-2">Has validado el ensamble físico en taller. El entregable está pendiente de visado formal por el CEO hacia el profesor de FyQ.</p>
@@ -416,7 +416,7 @@ Object.assign(ui, {
                         <span class="text-xs font-bold uppercase text-mars-magenta bg-mars-magenta/20 border border-mars-magenta px-2.5 py-1 tracking-wider">[${isTeacherRetHoja ? 'SUBSANACIÓN DOCENTE FYQ' : 'REVISIÓN REQUERIDA POR CEO'}]</span>
                         <h3 class="text-white font-orbitron mt-2 uppercase text-sm sm:text-base font-bold">Hoja de Taller: BOM e Histórico de Montaje</h3>
                     </div>
-                    <span class="text-xs font-mono font-bold text-mars-magenta bg-mars-magenta/20 border border-mars-magenta px-2.5 py-1 rounded">⚠️ ${retOriginTitle}</span>
+                    <span class="text-xs font-mono font-bold text-mars-magenta bg-mars-magenta/20 border border-mars-magenta px-2.5 py-1 rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>${retOriginTitle}</span></span>
                 </div>
                 ${ui.renderWorkflowTracker(['I+D (BOM)', 'Taller (Montaje)', 'CEO (Aval · Fase III)', 'Docente FyQ'], 2)}
                 <div class="bg-red-950/40 border border-red-500/50 p-2.5 my-2 text-xs text-red-300 font-sans">
@@ -426,7 +426,7 @@ Object.assign(ui, {
                 <p class="text-xs text-slate-300 font-sans mb-3">${retOriginMsg}</p>
                 ${isOperario ? `
                 <div class="flex flex-col sm:flex-row gap-3 pt-2 border-t border-slate-800">
-                    <button type="button" onclick="ui.opsValidateHojaTaller()" class="min-h-[44px] flex-1 bg-mars-green text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)]">${isHojaLocked ? '✅ Validar montaje' : '✅ Validar y remitir al CEO'}</button>
+                    <button type="button" onclick="ui.opsValidateHojaTaller()" class="min-h-[44px] flex-1 bg-mars-green text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)] inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>${isHojaLocked ? 'Validar montaje' : 'Validar y remitir al CEO'}</span></button>
                     <button type="button" onclick="ui.modalTallerReturnReason()" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2.5 hover:bg-mars-magenta hover:text-white transition-all">↩ Devolver a Técnico</button>
                     <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(hojaUrl) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/60 transition-colors"><span>Ver Documento Drive ↗</span></a>
                 </div>` : `
@@ -681,7 +681,7 @@ Object.assign(ui, {
         } else if (!isOps && pendingPrompts.length > 0) {
             pendingHtml = `
             <div class="bg-amber-950/30 border border-amber-500/50 p-3.5 rounded mb-6 text-xs">
-                <p class="text-amber-300 font-bold uppercase font-mono mb-1.5">⏳ Reportes de IA en cola de auditoría por Operaciones (${pendingPrompts.length})</p>
+                <p class="text-amber-300 font-bold uppercase font-mono mb-1.5 flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Reportes de IA en cola de auditoría por Operaciones (${pendingPrompts.length})</span></p>
                 <div class="space-y-1 text-slate-200 font-mono text-[11px]">
                     ${pendingPrompts.map(p => `<div>• ${this.escapeHTML(p.tool || 'IA')} — <span class="text-mars-cyan">${this.escapeHTML(fmtAiAuthor(p))}</span> (${this.escapeHTML(p.date || '')})</div>`).join('')}
                 </div>
@@ -691,7 +691,7 @@ Object.assign(ui, {
         const rejectedAiHtml = rejectedPrompts.length > 0 ? `
             <div class="bg-red-950/40 border border-mars-magenta/70 p-4 rounded mb-6 text-xs space-y-2.5">
                 <div class="flex flex-wrap justify-between items-center gap-2">
-                    <span class="text-mars-magenta font-bold uppercase font-mono">❌ Fichas de Prompt IA Devueltas para Subsanar (${rejectedPrompts.length})</span>
+                    <span class="text-mars-magenta font-bold uppercase font-mono inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('x-circle', 'w-4 h-4 shrink-0') : ''}<span>Fichas de Prompt IA Devueltas para Subsanar (${rejectedPrompts.length})</span></span>
                     ${!state.user?.admin ? `<button type="button" onclick="ui.modalReportAI()" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-amber-400 text-black px-3 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">[ ${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''} Registrar Enlace Corregido ]</button>` : ''}
                 </div>
                 <div class="space-y-2">
@@ -727,20 +727,20 @@ Object.assign(ui, {
         const bitacoraDoc = (co.deliverables || {})[bitacoraDocKey];
         const bitacoraStatus = (typeof bitacoraDoc === 'object' && bitacoraDoc) ? bitacoraDoc.status : (typeof bitacoraDoc === 'string' && bitacoraDoc ? 'DELIVERED_TO_TEACHER' : 'PENDING');
         
-        let bitacoraBadge = '<span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-800 text-amber-400 border border-amber-500/40">⏳ PENDIENTE</span>';
+        let bitacoraBadge = `<span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-800 text-amber-400 border border-amber-500/40 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>PENDIENTE</span></span>`;
         if (bitacoraStatus === 'SUBMITTED_TO_CEO') {
-            bitacoraBadge = '<span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-400">🟡 EN REVISIÓN CEO</span>';
+            bitacoraBadge = `<span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-400 inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('yellow') : ''}<span>EN REVISIÓN CEO</span></span>`;
         } else if (bitacoraStatus === 'DELIVERED_TO_TEACHER') {
-            bitacoraBadge = '<span style="background-color: rgba(0, 255, 102, 0.15); border: 1px solid #00ff66; color: #00ff66;" class="text-xs font-mono font-bold px-2 py-0.5 rounded">🟢 ENTREGADO A DOCENTE</span>';
+            bitacoraBadge = `<span style="background-color: rgba(0, 255, 102, 0.15); border: 1px solid #00ff66; color: #00ff66;" class="text-xs font-mono font-bold px-2 py-0.5 rounded inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>ENTREGADO A DOCENTE</span></span>`;
         } else if (bitacoraStatus === 'CEO_REVISION' || bitacoraStatus === 'RETURNED_BY_CEO' || bitacoraStatus === 'RETURNED_BY_TEACHER') {
-            bitacoraBadge = '<span style="background-color: rgba(255, 0, 85, 0.15); border: 1px solid #ff0055; color: #ff0055;" class="text-xs font-mono font-bold px-2 py-0.5 rounded">🔴 SUBSANAR</span>';
+            bitacoraBadge = `<span style="background-color: rgba(255, 0, 85, 0.15); border: 1px solid #ff0055; color: #ff0055;" class="text-xs font-mono font-bold px-2 py-0.5 rounded inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('red') : ''}<span>SUBSANAR</span></span>`;
         } else if (bitacoraStatus === 'REVIEWED' || bitacoraStatus === 'ACCEPTED') {
             bitacoraBadge = '<span style="background-color: #00ff66; color: #000; font-weight: 900;" class="text-xs font-mono px-2 py-0.5 rounded">✓ CALIFICADO</span>';
         }
 
         const bitacoraReturnHtml = (bitacoraStatus === 'CEO_REVISION' || bitacoraStatus === 'RETURNED_BY_CEO' || bitacoraStatus === 'RETURNED_BY_TEACHER') && bitacoraDoc ? `
             <div class="mb-3 bg-red-950/30 border border-mars-magenta/40 p-3 text-xs">
-                <p class="font-bold text-red-300 uppercase mb-1">⚠️ Bitácora devuelta para subsanar:</p>
+                <p class="font-bold text-red-300 uppercase mb-1 flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>Bitácora devuelta para subsanar:</span></p>
                 <p class="text-slate-200">${this.escapeHTML(bitacoraDoc.returnReason || 'Revisar las observaciones antes de reenviar.')}</p>
                 ${(bitacoraDoc.returnDriveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(bitacoraDoc.returnDriveUrl))) ? `
                     <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(bitacoraDoc.returnDriveUrl) : encodeURI(bitacoraDoc.returnDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 bg-slate-900 border border-mars-magenta/40 text-red-300 hover:border-mars-magenta/60 rounded font-mono text-xs">

@@ -26,7 +26,8 @@ Object.assign(ui, {
         const safeTotal = Number(total) || 0;
         const toggleBtn = document.getElementById('btn-cart-toggle');
         if (toggleBtn) {
-            toggleBtn.innerHTML = `<span class="sm:hidden">🛒 ${safeCount} (${safeTotal.toFixed(0)}€)</span><span class="hidden sm:inline">🛒 Carrito (${safeCount} · ${safeTotal.toFixed(2)} €v)</span>`;
+            const cartIco = typeof marsIcon === 'function' ? marsIcon('shopping-cart', 'w-4 h-4 shrink-0') : '';
+            toggleBtn.innerHTML = `<span class="sm:hidden inline-flex items-center gap-1">${cartIco}<span>${safeCount} (${safeTotal.toFixed(0)}€)</span></span><span class="hidden sm:inline-flex items-center gap-1">${cartIco}<span>Carrito (${safeCount} · ${safeTotal.toFixed(2)} €v)</span></span>`;
         }
         const draftBanner = document.getElementById('market-cart-draft-banner');
         if (draftBanner) {
@@ -85,19 +86,19 @@ Object.assign(ui, {
             <div class="flex items-center gap-1.5 shrink-0">
                 ${canBuy ? `
                 <button type="button" id="btn-cart-toggle" onclick="ui.modalCheckout()" class="min-h-[44px] bg-mars-cyan text-black px-2.5 sm:px-3.5 py-1.5 font-black uppercase text-[11px] sm:text-xs rounded-sm shadow-[0_0_12px_rgba(0,240,255,0.35)] hover:bg-white transition-all whitespace-nowrap">
-                    <span class="sm:hidden">🛒 ${cartArrMkt.length} (${cartTotalEurV.toFixed(0)}€)</span><span class="hidden sm:inline">🛒 Carrito (${cartArrMkt.length} · ${cartTotalEurV.toFixed(2)} €v)</span>
+                    <span class="sm:hidden inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('shopping-cart', 'w-4 h-4 shrink-0') : ''}<span>${cartArrMkt.length} (${cartTotalEurV.toFixed(0)}€)</span></span><span class="hidden sm:inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('shopping-cart', 'w-4 h-4 shrink-0') : ''}<span>Carrito (${cartArrMkt.length} · ${cartTotalEurV.toFixed(2)} €v)</span></span>
                 </button>` : `
-                <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black px-2.5 sm:px-3 py-1.5 font-bold uppercase text-[11px] sm:text-xs rounded-sm transition-all whitespace-nowrap">
-                    📡 Mis Órdenes (${pendingOrdersMktCount})
+                <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] inline-flex items-center gap-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black px-2.5 sm:px-3 py-1.5 font-bold uppercase text-[11px] sm:text-xs rounded-sm transition-all whitespace-nowrap">
+                    ${typeof marsIcon === 'function' ? marsIcon('radio', 'w-4 h-4 shrink-0') : ''}<span>Mis Órdenes (${pendingOrdersMktCount})</span>
                 </button>`}
             </div>
         </div>
         <div id="market-cart-draft-banner" class="${(canBuy && cartArrMkt.length > 0) ? '' : 'hidden '}mb-2 w-full bg-cyan-950/50 border border-mars-cyan/60 px-3 py-2 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-sans">
-            <span id="market-cart-draft-text" class="text-cyan-100 font-semibold">📝 Tienes ${cartArrMkt.length} partida(s) en borrador (${cartTotalEurV.toFixed(2)} €v, sin cobro todavía)</span>
+            <span id="market-cart-draft-text" class="text-cyan-100 font-semibold">Tienes ${cartArrMkt.length} partida(s) en borrador (${cartTotalEurV.toFixed(2)} €v, sin cobro todavía)</span>
             <button type="button" onclick="ui.modalCheckout()" class="min-h-[44px] inline-flex items-center justify-center gap-1 shrink-0 px-3.5 py-1.5 bg-mars-cyan text-black hover:bg-white font-black uppercase text-xs rounded transition-colors whitespace-nowrap">${typeof marsIcon === 'function' ? marsIcon('upload', 'w-4 h-4 shrink-0') : ''} Enviar a Finanzas ➔</button>
         </div>
         <div id="market-cart-over-budget" class="${(canBuy && cartTotalEurV > 0 && cartTotalEurV > freeBalMkt) ? '' : 'hidden '}mb-2 w-full text-xs font-sans text-amber-200 bg-amber-950/50 border border-amber-500/50 px-3 py-2 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span id="market-cart-over-budget-text">⚠️ Tu carrito (${cartTotalEurV.toFixed(2)} €v) supera el Saldo Libre Real (${freeBalMkt.toFixed(2)} €v). Ajusta cantidades antes de enviarlo a Finanzas.</span>
+            <span id="market-cart-over-budget-text" class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>Tu carrito (${cartTotalEurV.toFixed(2)} €v) supera el Saldo Libre Real (${freeBalMkt.toFixed(2)} €v). Ajusta cantidades antes de enviarlo a Finanzas.</span></span>
             <div class="flex flex-wrap gap-1.5 shrink-0">
                 <button type="button" onclick="ui.navigate('contracts', { subTab: 'contracts' })" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-amber-400 text-black hover:bg-white font-black uppercase text-[11px] rounded">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''} Contratos</button>
                 <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px] rounded">${typeof marsIcon === 'function' ? marsIcon('radio', 'w-4 h-4 shrink-0') : ''} Ver pedidos</button>
@@ -289,13 +290,13 @@ Object.assign(ui, {
                     const ownNote = myOffers.length > 0 ? ' · + tu anuncio' : '';
                     b2bStripHtml = `
                     <button type="button" onclick="ui.modalCatalogB2BOffers('${this.escapeJsArg(item.id)}')" class="mt-2 w-full min-h-[44px] px-2.5 py-2 bg-amber-950/50 border border-mars-yellow/60 text-mars-yellow hover:bg-mars-yellow hover:text-black text-[11px] font-bold rounded-sm transition-colors flex items-center justify-between gap-1.5 text-left">
-                        <span>♻️ 2.ª mano (${otherOffers.length}) · desde ${minUnit.toFixed(2).replace('.', ',')} €v/ud${saveTxt}${ownNote}</span>
+                        <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''}<span>2.ª mano (${otherOffers.length}) · desde ${minUnit.toFixed(2).replace('.', ',')} €v/ud${saveTxt}${ownNote}</span></span>
                         <span class="shrink-0 font-black">▸</span>
                     </button>`;
                 } else if (myOffers.length > 0) {
                     b2bStripHtml = `
                     <button type="button" onclick="ui.modalCatalogB2BOffers('${this.escapeJsArg(item.id)}')" class="mt-2 w-full min-h-[44px] px-2.5 py-2 bg-slate-800/80 border border-slate-600 text-slate-200 hover:border-mars-yellow text-[11px] font-bold rounded-sm transition-colors flex items-center justify-between gap-1.5 text-left">
-                        <span>🏷️ Tu anuncio en venta (${myOffers.length})</span>
+                        <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('tag', 'w-4 h-4 shrink-0') : ''}<span>Tu anuncio en venta (${myOffers.length})</span></span>
                         <span class="shrink-0">▸</span>
                     </button>`;
                 }
@@ -310,7 +311,7 @@ Object.assign(ui, {
                         <div class="flex justify-between items-start mb-2 border-b border-slate-800 pb-2 gap-2">
                             <h4 class="text-white font-bold text-xs sm:text-sm uppercase leading-snug break-words min-w-0 flex-1">${this.escapeHTML(item.name)}</h4>
                             <div class="text-right shrink-0">
-                                ${priceChangedByBrent ? `<span class="text-[11px] font-mono text-amber-300 block">🛢️ Brent · <span class="text-slate-400 line-through">${baseCatPrice.toFixed(2)} €v</span></span>` : ''}
+                                ${priceChangedByBrent ? `<span class="text-[11px] font-mono text-amber-300 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('fuel', 'w-4 h-4 shrink-0') : ''}<span>Brent · <span class="text-slate-400 line-through">${baseCatPrice.toFixed(2)} €v</span></span></span>` : ''}
                                 <span class="text-mars-green font-mono font-bold text-sm whitespace-nowrap">${effCatPrice.toFixed(2)} €v</span>
                             </div>
                         </div>

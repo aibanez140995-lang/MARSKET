@@ -334,12 +334,12 @@ test('T9-02b [C1-02 & 3.2a/b]: ⚡ ELEVADO POR PLAZO en 5 vistas, semáforo 3-Ch
 
     const roleHost = { innerHTML: '', appendChild(n) { this.innerHTML += n.innerHTML || ''; } };
     ui.viewRoleDeliverables(roleHost);
-    assert.equal(roleHost.innerHTML.includes('⚡ ELEVADO POR PLAZO'), true);
-    assert.equal(roleHost.innerHTML.includes('🟢 En manos del docente'), true);
+    assert.equal(roleHost.innerHTML.includes('ELEVADO POR PLAZO'), true);
+    assert.equal(roleHost.innerHTML.includes('En manos del docente'), true);
 
     ui.dossierShowAll = true;
     const cronoHtml = ui.renderCronogramaSection('CO-A');
-    assert.equal(cronoHtml.includes('⚡ ELEVADO POR PLAZO'), true);
+    assert.equal(cronoHtml.includes('ELEVADO POR PLAZO'), true);
 
     const ballHtml = ui.renderDeliverableBallAndCountdown(
         { key: 'technicalReport', role: 'TECNICO' },
@@ -347,8 +347,8 @@ test('T9-02b [C1-02 & 3.2a/b]: ⚡ ELEVADO POR PLAZO en 5 vistas, semáforo 3-Ch
         new Date(Date.now() + 24 * 3600 * 1000).toISOString().slice(0, 10),
         state.data.companies['CO-A']
     );
-    assert.equal(ballHtml.includes('🔵 Tu turno'), true);
-    assert.equal(ballHtml.includes('🚨 ¡Últimas'), true);
+    assert.equal(ballHtml.includes('Tu turno'), true);
+    assert.equal(ballHtml.includes('¡Últimas'), true);
 
     const chkUrl = { className: '', textContent: '' };
     const chkTpl = { className: '', textContent: '' };
@@ -508,7 +508,7 @@ test('T9-03a [DOC_11]: submitBrandProposalToCEO preserva pendingLogo CDMON, rend
     state.user = { role: 'COORD_FYQ', admin: true };
     ui.dashFilter = 'ALL';
     const adminHtml = ui.renderAdminDash();
-    assert.equal(adminHtml.includes('↩️ Devuelto por CEO'), true);
+    assert.equal(adminHtml.includes('↩ Devuelto por CEO'), true);
 });
 
 test('T9-03b [DOC_15 / Órbita.]: CEO Prensa muestra En revisión por Redacción, openMyStartupArticleInOrbita abre Órbita y Quién es quién filtra y destaca TU STARTUP', () => {

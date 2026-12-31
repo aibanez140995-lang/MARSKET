@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.93) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.94) ---
 
-const APP_VERSION = "2.1.93";
+const APP_VERSION = "2.1.94";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1989,6 +1989,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.94",
+      date: "2026-12-31",
+      title: "Limpieza integral de iconos vectoriales, puntos de estado unificados y cabeceras más limpias en toda la app",
+      highlights: [
+        { type: "PANTALLAS DE ALUMNADO Y BOLSA", text: "Se sustituyen los emojis restantes en botones, pestañas, alertas, brújula de tareas, Entregables, Contratos, Liga, Duelos, Taller del Cohete, Banco de Vuelos, Compras, Finanzas, Marca y Bolsa Escolar por iconos vectoriales nítidos y puntos de color uniformes." },
+        { type: "ESTADOS MÁS CLAROS EN MODO DÍA Y MÓVIL", text: "Los semáforos y estados de pedidos, entregas, permisos y aprobaciones estrenan puntos de estado de alto contraste adaptados tanto al Modo Noche como al Modo Día, y se ajustan los indicadores del Banco de Vuelos para leerse sin cortes en móviles pequeños." },
+        { type: "CLAUSTRO Y COORDINACIÓN", text: "Evaluación, Concurso Final, Fases y Plazos, Catálogo I+D, Duelos, Brent y gestión de startups completan la renovación visual y corrigen varios títulos que aparecían pegados a sus etiquetas superiores, manteniendo intactos los documentos listos para imprimir." }
+      ]
+    },
     {
       version: "2.1.93",
       date: "2026-12-31",

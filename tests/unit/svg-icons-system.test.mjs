@@ -535,3 +535,120 @@ test('v2.1.92 Sub-bloque E: migración SVG de ui-docente-management', () => {
     assert.equal(mgmt.includes('🎯 Elegir Desafíos'), true, 'Debe preservar botón Elegir Desafíos');
     assert.equal(mgmt.includes('🌐 Todas'), true, 'Debe preservar filtro Todas en Duelos');
 });
+
+test('v2.1.94 Sub-bloque A: 84 iconos (x-circle, info), marsDot, 6 cabeceras flex y vistas clave de ui-core/ui-empresa-core', () => {
+    const ctx = createMarsketContext();
+    assert.equal(Object.keys(ctx.MARSKET_ICONS).length, 84, 'Debe haber 84 iconos en MARSKET_ICONS');
+    assert.equal(typeof ctx.MARSKET_ICONS['x-circle'], 'string');
+    assert.equal(typeof ctx.MARSKET_ICONS.info, 'string');
+    assert.equal(typeof ctx.marsDot, 'function');
+    assert.match(ctx.marsDot('green'), /bg-mars-green/);
+    assert.match(ctx.marsDot('red'), /bg-mars-magenta/);
+    assert.match(ctx.marsDot('yellow'), /bg-mars-yellow/);
+    assert.match(ctx.marsDot('cyan'), /bg-mars-cyan/);
+    assert.match(ctx.marsDot('invalid'), /bg-slate-400/);
+
+    const core = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-core.js'), 'utf8');
+    const emp = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-core.js'), 'utf8');
+    const docCore = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-docente-core.js'), 'utf8');
+
+    // Pastilla Brent sin emojis
+    assert.equal(core.includes('🛢️ Energía (Brent)'), false);
+    assert.equal(core.includes("marsIcon('fuel'"), true);
+    assert.equal(core.includes("marsIcon('info'"), true);
+    assert.equal(core.includes('_formatCompassEmojiSvg'), true);
+
+    // Ninguna cabecera h1-h4 debe usar inline-flex (evita que se pegue al span superior)
+    for (const [name, src] of [['ui-core.js', core], ['ui-empresa-core.js', emp], ['ui-docente-core.js', docCore]]) {
+        assert.equal(/<h[1-4][^>]*inline-flex/.test(src), false, `${name} no debe tener <h1-h4> con inline-flex`);
+    }
+
+    // Emojis clave de las 5 capturas migrados en ui-empresa-core.js
+    for (const forbidden of [
+        '📍 FASE ACTUAL //',
+        '👥 Equipos:',
+        '🚀 Permiso de Vuelo (AESA)',
+        '📰 Prensa CEO',
+        '🔴 Tu turno ahora',
+        '🔵 Tu turno',
+        '📊 Tu resumen de contratos',
+        '🔓 Ventana de selección abierta',
+        '📈 ¿Cómo subir nuestro IGE'
+    ]) {
+        assert.equal(emp.includes(forbidden), false, `ui-empresa-core.js no debe contener "${forbidden}"`);
+    }
+});
+
+test('v2.1.94 Sub-bloque B: migración SVG/marsDot en Tech, Market, Ops, Finance, Gov/Brand y Bolsa', () => {
+    const tech = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-tech.js'), 'utf8');
+    const mkt = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-market.js'), 'utf8');
+    const ops = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-ops.js'), 'utf8');
+    const fin = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-finance.js'), 'utf8');
+    const gov = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-gov-brand.js'), 'utf8');
+    const stk = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-stock-market.js'), 'utf8');
+
+    for (const f of ['✅ E Verificada', '🏆 RÉCORD', '✅ Licencia AESA activa', '🏆 Mejor E', '🚀 Altura Récord', '🎯 Verificados']) {
+        assert.equal(tech.includes(f), false, `ui-empresa-tech.js no debe contener "${f}"`);
+    }
+    for (const f of ['🛒 Carrito (', '♻️ 2.ª mano (', '🏷️ Tu anuncio en venta', '🛢️ Brent']) {
+        assert.equal(mkt.includes(f), false, `ui-empresa-market.js no debe contener "${f}"`);
+    }
+    for (const f of ['⚠️ DEVUELTO A TÉCNICO', '⚙️ EN TALLER (OPERARIO)', '⏳ REMITIDO AL CEO', '🟡 EN REVISIÓN CEO']) {
+        assert.equal(ops.includes(f), false, `ui-empresa-ops.js no debe contener "${f}"`);
+    }
+    for (const f of ['🚀 Catálogo oficial · I+D', '⚠️ Bloqueo 72h caducado', '📊 Exportar tabla para Economía (Sheets / CSV)', '👉 Requieren tu acción', '⏳ Esperando a otro departamento', '🚨 Empresa en Números Rojos']) {
+        assert.equal(fin.includes(f), false, `ui-empresa-finance.js no debe contener "${f}"`);
+    }
+    for (const f of ['⏳ Cambio de nombre en revisión', '🔒 BLOQUEADA', '👉 TURNO CEO · LISTA', '📦 1ª COMPRA EN OPS']) {
+        assert.equal(gov.includes(f), false, `ui-empresa-gov-brand.js no debe contener "${f}"`);
+    }
+    for (const f of ['💼 Invitado Claustro', '⏳ Órdenes pendientes', 'En ranking ✅']) {
+        assert.equal(stk.includes(f), false, `ui-stock-market.js no debe contener "${f}"`);
+    }
+    // Preservados
+    assert.equal(gov.includes('👉 Te toca votar'), true, 'Debe preservar 👉 Te toca votar');
+});
+
+test('v2.1.94 Sub-bloque C: migración SVG/marsDot en ui-docente-core, ui-docente-eval y ui-docente-contest', () => {
+    const docCore = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-docente-core.js'), 'utf8');
+    const docEval = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-docente-eval.js'), 'utf8');
+    const docContest = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-docente-contest.js'), 'utf8');
+
+    for (const f of ['📂 Histórico resuelto', '🚀 Licencias de Lanzamiento AESA (Fase II)', '🧭 Tu Hoja de Ruta Hoy', '👉 Corregir ahora']) {
+        assert.equal(docCore.includes(f), false, `ui-docente-core.js no debe contener "${f}"`);
+    }
+    for (const f of ['🤖 Bitácora IA (DOC_4)', '🎯 Corregir con Visor', '✏️ Rúbrica', '👁️ Ver corrección', '🟢 Nota:', '🟡 Entregado sin nota']) {
+        assert.equal(docEval.includes(f), false, `ui-docente-eval.js no debe contener "${f}"`);
+    }
+    for (const f of ['🔒 Borrador privado', '🟢 VEREDICTO OFICIAL PROCLAMADO', '🎬 Suspense Gala:', '🔒 CANDIDATAS CONFIRMADAS', '🏆 RESULTADOS OFICIALES PUBLICADOS', '🛡️ Seguro Opcional de 2.º Lanzamiento']) {
+        assert.equal(docContest.includes(f), false, `ui-docente-contest.js no debe contener "${f}"`);
+    }
+});
+
+test('v2.1.94 Sub-bloque D: migración SVG/marsDot en ui-docente-management (Coordinación)', () => {
+    const mgmt = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-docente-management.js'), 'utf8');
+
+    for (const f of [
+        '📂 Histórico de Solicitudes I+D',
+        '📂 Histórico de Alertas Archivadas',
+        '📂 Histórico de Cambios de Denominación',
+        '📂 Histórico de Traspasos B2B Resueltos',
+        '⏳ AESA Pend.',
+        '🔒 Sin AESA',
+        '🤝 B2B',
+        '📊 Desglose de las 5 Barras Departamentales',
+        '⚖️ Penalizaciones (tope',
+        '🟢 Compra Abierta',
+        '📢 Aviso F3 Activo',
+        '🟢 Promoción (A–F)',
+        '🤖 Sanciones Automáticas Art. 12',
+        '⚡ Emitir sanción directa:'
+    ]) {
+        assert.equal(mgmt.includes(f), false, `ui-docente-management.js no debe contener "${f}"`);
+    }
+    // Preservados
+    assert.equal(mgmt.includes('🔐 Verificador Drive'), true);
+    assert.equal(mgmt.includes('<span>📄 Plantilla y Rúbrica</span>'), true);
+    assert.equal(mgmt.includes('🎯 Elegir Desafíos'), true);
+    assert.equal(mgmt.includes('🌐 Todas'), true);
+});

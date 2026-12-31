@@ -127,7 +127,7 @@ test('BLK2-CEO: Sala de Mando en 3 zonas limpias (sin duplicados en cabecera, 3 
     // Zona 3: 2 tarjetas (Permiso de Vuelo AESA + Prensa CEO con details integrado)
     assert.equal(html.includes('grid-cols-1 md:grid-cols-2'), true);
     assert.equal(html.includes('🤝 Contrato F-'), false);
-    assert.equal(html.includes('🚀 Permiso de Vuelo (AESA)'), true);
+    assert.equal(html.includes('Permiso de Vuelo (AESA)'), true);
     const pressDetailsMatches = html.match(/id="ceo-press-compact-details"/g) || [];
     assert.equal(pressDetailsMatches.length, 1);
 
