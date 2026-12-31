@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v3.0.2) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v3.0.3) ---
 
-const APP_VERSION = "3.0.2";
+const APP_VERSION = "3.0.3";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1989,6 +1989,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "3.0.3",
+      date: "2026-12-31",
+      title: "MARS-KET 3.0 (Sub-bloque 2A) — Nuevo Menú Lateral, Barra Móvil y Sin Modo Solar",
+      highlights: [
+        { type: "MENÚ ESCRITORIO", text: "Nuevo menú lateral flotante que se puede plegar para el alumnado en ordenador, con acceso rápido a tu departamento, Entregables, Contratos, Órbita., Órdenes, Asamblea y Mi Chuleta." },
+        { type: "MÓVIL 360px", text: "Nueva barra fija en la parte inferior con 5 botones cómodos para el pulgar (Inicio, Mi Dpto., Entregas, Contratos y Más) y cabecera ajustada de borde a borde." },
+        { type: "DISEÑO LIMPIO", text: "Se elimina el Modo Solar para simplificar el uso a Noche, Día y Modo Calma, y se estrena el logotipo MARS-KET 3.0 en el interior de la plataforma manteniendo intactos tu Carta Oficial y el Estado del equipo." }
+      ]
+    },
     {
       version: "3.0.2",
       date: "2026-12-31",

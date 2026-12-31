@@ -9,11 +9,11 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="MARS-KET 3.0">
-    <link rel="manifest" href="manifest.json?v=3.0.2">
-    <link rel="icon" type="image/jpeg" href="logo.jpg?v=3.0.2">
-    <link rel="shortcut icon" href="logo.jpg?v=3.0.2">
-    <link rel="apple-touch-icon" href="logo.jpg?v=3.0.2">
-    <link rel="apple-touch-icon-precomposed" href="logo.jpg?v=3.0.2">
+    <link rel="manifest" href="manifest.json?v=3.0.3">
+    <link rel="icon" type="image/jpeg" href="logo.jpg?v=3.0.3">
+    <link rel="shortcut icon" href="logo.jpg?v=3.0.3">
+    <link rel="apple-touch-icon" href="logo.jpg?v=3.0.3">
+    <link rel="apple-touch-icon-precomposed" href="logo.jpg?v=3.0.3">
     
     <!-- Script de Precarga de Zoom y Modo Calma (Zero-Shift / Cero Parpadeo) -->
     <script>
@@ -30,17 +30,13 @@
                     document.documentElement.setAttribute('data-theme', 'day');
                     var mt = document.querySelector('meta[name="theme-color"]');
                     if (mt) mt.setAttribute('content', '#f1f5f9');
-                } else if (localStorage.getItem('marsket_theme') === 'solar') {
-                    document.documentElement.setAttribute('data-theme', 'solar');
-                    var mt2 = document.querySelector('meta[name="theme-color"]');
-                    if (mt2) mt2.setAttribute('content', '#ffffff');
                 }
             } catch(e){}
         })();
     </script>
 
     <!-- Tailwind CSS (Compilado localmente v1.1.03 - Bloque T) -->
-    <link rel="stylesheet" href="css/tailwind.css?v=3.0.2">
+    <link rel="stylesheet" href="css/tailwind.css?v=3.0.3">
     <style>
         :root {
             color-scheme: dark;
@@ -57,7 +53,7 @@
                 grid-template-columns: repeat(6, minmax(0, 1fr));
             }
         }
-        /* Visor Split-Screen de Corrección (v3.0.2) — CSS Grid nativo */
+        /* Visor Split-Screen de Corrección (v3.0.3) — CSS Grid nativo */
         #rubric-grader-overlay {
             position: fixed;
             inset: 0;
@@ -669,8 +665,8 @@
             box-shadow: 0 0 15px rgba(0, 240, 255, 0.6) !important;
         }
     </style>
-    <link rel="stylesheet" href="css/theme-day.css?v=3.0.2">
-    <link rel="stylesheet" href="css/v3-hyperion.css?v=3.0.2">
+    <link rel="stylesheet" href="css/theme-day.css?v=3.0.3">
+    <link rel="stylesheet" href="css/v3-hyperion.css?v=3.0.3">
 </head>
 <body class="min-h-screen flex flex-col justify-between overflow-x-clip selection:bg-mars-cyan selection:text-black">
 
@@ -680,17 +676,17 @@
     <!-- CONTENEDOR PRINCIPAL -->
     <div id="app-container" class="hidden max-w-7xl mx-auto w-full min-w-0 overflow-x-clip p-2 sm:px-4 sm:pb-4 sm:pt-0 flex-grow flex flex-col">
         
-        <!-- HEADER HUD COMPACTO (v3.0.2: Iconos SVG vectoriales en HUD, navegación y sub-pestañas) -->
+        <!-- HEADER HUD COMPACTO (v3.0.3: Iconos SVG vectoriales en HUD, navegación y sub-pestañas) -->
         <header id="hud-header" class="hidden relative terminal-border bg-mars-card/95 backdrop-blur-md px-2.5 py-2 sm:px-3.5 sm:py-2.5 mb-2.5 sm:mb-3 border-b-2 border-b-mars-cyan sm:sticky sm:top-0 z-40">
             <!-- Fila 1: Logo/Startup, Saldo, IA, Menú (Alumnos) | Utilidades Clásicas (Docente/VIP) -->
             <div id="hud-top-row" class="flex flex-wrap justify-between items-center gap-1.5 sm:gap-2">
                 <div id="hud-brand-block" class="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                    <img id="hud-marsket-logo" src="logo.png" alt="MARS-KET 2.0" width="32" height="32" onerror="this.onerror=null;this.src='logo.png';" class="w-7 h-7 sm:w-8 sm:h-8 object-contain drop-shadow-[0_0_8px_rgba(0,240,255,0.65)] shrink-0">
+                    <img id="hud-marsket-logo" src="assets/logo-marsket-3.jpg" alt="MARS-KET 3.0" width="32" height="32" onerror="this.onerror=null;this.src='logo.png';" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg object-cover shrink-0">
                     <div class="min-w-0 flex items-baseline gap-1.5">
                         <h1 class="font-orbitron font-black text-xs sm:text-base text-white tracking-wider leading-none flex items-center gap-1 whitespace-nowrap">
-                            MARS-KET <span class="text-mars-cyan">2.0</span>
+                            MARS-KET <span class="text-mars-cyan">3.0</span>
                         </h1>
-                        <span id="hud-version" class="text-[11px] text-slate-400 font-mono tracking-wider hidden sm:inline">v3.0.2</span>
+                        <span id="hud-version" class="text-[11px] text-slate-400 font-mono tracking-wider hidden sm:inline">v3.0.3</span>
                     </div>
                 </div>
                 <div id="hud-student-chip" class="hidden items-center gap-2 min-w-0 flex-1"></div>
@@ -751,17 +747,23 @@
             </div>
         </header>
 
-        <!-- NAVEGACIÓN DINÁMICA POR ROL CON PISTA DE SCROLL -->
-        <div class="relative mb-3">
-            <nav id="hud-nav" aria-label="Navegación principal por departamento" onscroll="if(ui.updateNavScrollHint) ui.updateNavScrollHint()" class="hidden overflow-x-auto scrollbar-hide border-b border-mars-border/70 bg-mars-card/50 pr-12 sm:pr-0">
-                <div id="nav-container" role="tablist" style="visibility: hidden;" class="flex items-stretch gap-0 min-w-max sm:min-w-0 sm:w-full"></div>
-            </nav>
-            <button type="button" id="hud-nav-scroll-hint" onclick="document.getElementById('hud-nav')?.scrollBy({left:180,behavior:'smooth'})" aria-label="Ver más pestañas a la derecha" class="hidden absolute right-0 top-0 bottom-0 min-w-[44px] px-2 bg-gradient-to-l from-[#07090E] via-[#07090E]/90 to-transparent text-mars-cyan font-black text-base flex items-center justify-end z-10">›</button>
-            <div id="student-nav-more-popover" role="menu" aria-label="Más herramientas de departamento" class="hidden absolute right-0 top-full mt-1.5 w-64 sm:w-72 bg-slate-950 border border-mars-pink/55 shadow-2xl z-40 p-1.5 space-y-1"></div>
+        <!-- SHELL PRINCIPAL 3.0 (Panel lateral flotante en escritorio para alumnos) -->
+        <div id="v3-app-shell" class="flex-grow flex flex-col">
+            <!-- NAVEGACIÓN DINÁMICA POR ROL CON PISTA DE SCROLL -->
+            <div class="v3-nav-column relative mb-3">
+                <nav id="hud-nav" aria-label="Navegación principal por departamento" onscroll="if(ui.updateNavScrollHint) ui.updateNavScrollHint()" class="hidden overflow-x-auto scrollbar-hide border-b border-mars-border/70 bg-mars-card/50 pr-12 sm:pr-0">
+                    <div id="nav-container" role="tablist" style="visibility: hidden;" class="flex items-stretch gap-0 min-w-max sm:min-w-0 sm:w-full"></div>
+                </nav>
+                <button type="button" id="hud-nav-scroll-hint" onclick="document.getElementById('hud-nav')?.scrollBy({left:180,behavior:'smooth'})" aria-label="Ver más pestañas a la derecha" class="hidden absolute right-0 top-0 bottom-0 min-w-[44px] px-2 bg-gradient-to-l from-[#07090E] via-[#07090E]/90 to-transparent text-mars-cyan font-black text-base flex items-center justify-end z-10">›</button>
+                <div id="student-nav-more-popover" role="menu" aria-label="Más herramientas de departamento" class="hidden absolute right-0 top-full mt-1.5 w-64 sm:w-72 bg-slate-950 border border-mars-pink/55 shadow-2xl z-40 p-1.5 space-y-1"></div>
+            </div>
+
+            <!-- VIEWPORT PRINCIPAL DINÁMICO -->
+            <main id="viewport" class="w-full min-w-0 overflow-x-clip flex-grow flex flex-col justify-start"></main>
         </div>
 
-        <!-- VIEWPORT PRINCIPAL DINÁMICO -->
-        <main id="viewport" class="w-full min-w-0 overflow-x-clip flex-grow flex flex-col justify-start"></main>
+        <!-- BARRA INFERIOR FIJA MÓVIL (5 destinos, solo alumnos < 640px) -->
+        <nav id="v3-mobile-bottom-bar" aria-label="Navegación móvil" class="hidden"></nav>
 
     </div>
 
@@ -769,16 +771,16 @@
     <footer id="hud-footer" class="hidden border-t border-mars-cyan/30 bg-gradient-to-b from-[#05070f]/95 via-black/90 to-[#030408] py-6 sm:py-8 px-4 text-center relative overflow-hidden backdrop-blur-md shadow-[0_-4px_20px_rgba(0,240,255,0.06)]">
         <div class="max-w-4xl mx-auto flex flex-col items-center justify-center">
             <!-- Isotipo Oficial Centrado -->
-            <img src="logo.png" alt="Logo Institucional MARS-KET 2.0" width="80" height="80"
+            <img src="assets/logo-marsket-3.jpg" alt="Logo Institucional MARS-KET 3.0" width="80" height="80"
                 onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
-                class="w-16 h-16 sm:w-20 sm:h-20 object-contain mx-auto mb-3 sm:mb-4 drop-shadow-[0_0_15px_rgba(0,240,255,0.65)] hover:drop-shadow-[0_0_24px_rgba(0,240,255,0.95)] hover:scale-105 transition-all duration-300 cursor-pointer select-none"
+                class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover mx-auto mb-3 sm:mb-4 transition-all duration-300 cursor-pointer select-none"
                 onerror="this.onerror=null;this.src='logo.png';">
 
             <!-- Capa 1: Marca y Versión -->
             <div class="font-orbitron font-black text-xs sm:text-sm tracking-[0.2em] text-white uppercase mb-1.5 flex items-center justify-center gap-2">
-                <span>MARS-KET <span class="text-mars-cyan">2.0</span></span>
+                <span>MARS-KET <span class="text-mars-cyan">3.0</span></span>
                 <span class="text-slate-600 font-mono">|</span>
-                <span id="footer-version" class="text-slate-400 font-mono text-[11px] sm:text-xs tracking-widest font-normal">v3.0.2</span>
+                <span id="footer-version" class="text-slate-400 font-mono text-[11px] sm:text-xs tracking-widest font-normal">v3.0.3</span>
             </div>
 
             <!-- Capa 2: Descriptor Institucional y Académico -->
@@ -804,7 +806,7 @@
         </div>
     </div>
 
-    <!-- VISOR SPLIT-SCREEN DE CORRECCIÓN Y RÚBRICAS INTERACTIVAS (v3.0.2) -->
+    <!-- VISOR SPLIT-SCREEN DE CORRECCIÓN Y RÚBRICAS INTERACTIVAS (v3.0.3) -->
     <div id="rubric-grader-overlay" role="dialog" aria-modal="true" aria-labelledby="rubric-grader-title" class="fixed inset-0 bg-slate-950/95 backdrop-blur-md z-[55] hidden flex flex-col">
     </div>
 
@@ -867,26 +869,26 @@
     <div id="credentials-print-area" data-preserve-theme="true" class="hidden"></div>
 
     <!-- SCRIPTS ORDENADOS DEL SISTEMA -->
-    <script src="js/lexicon-data.js?v=3.0.2"></script>
-    <script src="js/icons.js?v=3.0.2"></script>
-    <script src="js/config.js?v=3.0.2"></script>
-    <script src="js/state.js?v=3.0.2"></script>
-    <script src="js/gamification.js?v=3.0.2"></script>
-    <script src="js/auth.js?v=3.0.2"></script>
-    <script src="js/ui-core.js?v=3.0.2"></script>
-    <script src="js/ui-empresa-core.js?v=3.0.2"></script>
-    <script src="js/ui-orbita.js?v=3.0.2"></script>
-    <script src="js/ui-print-newspaper.js?v=3.0.2"></script>
-    <script src="js/ui-empresa-market.js?v=3.0.2"></script>
-    <script src="js/ui-empresa-tech.js?v=3.0.2"></script>
-    <script src="js/ui-empresa-finance.js?v=3.0.2"></script>
-    <script src="js/ui-empresa-ops.js?v=3.0.2"></script>
-    <script src="js/ui-empresa-gov-brand.js?v=3.0.2"></script>
-    <script src="js/ui-stock-market.js?v=3.0.2"></script>
-    <script src="js/ui-docente-core.js?v=3.0.2"></script>
-    <script src="js/ui-docente-eval.js?v=3.0.2"></script>
-    <script src="js/ui-docente-management.js?v=3.0.2"></script>
-    <script src="js/ui-docente-contest.js?v=3.0.2"></script>
+    <script src="js/lexicon-data.js?v=3.0.3"></script>
+    <script src="js/icons.js?v=3.0.3"></script>
+    <script src="js/config.js?v=3.0.3"></script>
+    <script src="js/state.js?v=3.0.3"></script>
+    <script src="js/gamification.js?v=3.0.3"></script>
+    <script src="js/auth.js?v=3.0.3"></script>
+    <script src="js/ui-core.js?v=3.0.3"></script>
+    <script src="js/ui-empresa-core.js?v=3.0.3"></script>
+    <script src="js/ui-orbita.js?v=3.0.3"></script>
+    <script src="js/ui-print-newspaper.js?v=3.0.3"></script>
+    <script src="js/ui-empresa-market.js?v=3.0.3"></script>
+    <script src="js/ui-empresa-tech.js?v=3.0.3"></script>
+    <script src="js/ui-empresa-finance.js?v=3.0.3"></script>
+    <script src="js/ui-empresa-ops.js?v=3.0.3"></script>
+    <script src="js/ui-empresa-gov-brand.js?v=3.0.3"></script>
+    <script src="js/ui-stock-market.js?v=3.0.3"></script>
+    <script src="js/ui-docente-core.js?v=3.0.3"></script>
+    <script src="js/ui-docente-eval.js?v=3.0.3"></script>
+    <script src="js/ui-docente-management.js?v=3.0.3"></script>
+    <script src="js/ui-docente-contest.js?v=3.0.3"></script>
 
     <script>
         window.addEventListener('DOMContentLoaded', () => {

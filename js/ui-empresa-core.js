@@ -79,7 +79,7 @@ Object.assign(ui, {
         `;
 
         const rgpdClauseHtml = `
-            <footer id="login-rgpd-footer" class="mt-7 pt-4 border-t text-center" style="border-color: var(--v3-border);">
+            <footer id="login-rgpd-footer" class="mt-6 pt-4 border-t text-center" style="border-color: var(--v3-border);">
                 <button type="button" id="btn-open-rgpd-modal" onclick="ui.openRgpdModal()" class="min-h-[44px] min-w-[44px] px-4 py-2 rounded-full text-xs font-semibold transition-colors inline-flex items-center justify-center gap-2" style="color: var(--v3-ink-muted); background: var(--v3-surface-soft); border: 1px solid var(--v3-border);">
                     ${typeof marsIcon === 'function' ? marsIcon('shield-check', 'w-4 h-4') : ''}
                     <span class="v3-calm-case">PRIVACIDAD DEL CENTRO</span>
@@ -109,9 +109,6 @@ Object.assign(ui, {
                         </button>
                         <button type="button" id="login-btn-theme" data-v3-tone="day" onclick="ui.setThemeMode('day')" aria-pressed="${currentTone === 'day' ? 'true' : 'false'}" title="Marfil Cupertino (Modo Día)">
                             ${icon('sun', 'w-3.5 h-3.5')}<span>Día</span>
-                        </button>
-                        <button type="button" data-v3-tone="solar" onclick="ui.setThemeMode('solar')" aria-pressed="${currentTone === 'solar' ? 'true' : 'false'}" title="Patio Solar (alto contraste bajo el sol)">
-                            ${icon('sun', 'w-3.5 h-3.5')}<span>Solar</span>
                         </button>
                     </div>
                 </div>
@@ -157,16 +154,16 @@ Object.assign(ui, {
                             </button>
                         </section>
 
-                        <div class="v3-access-grid w-full max-w-md mt-3 sm:mt-4" style="max-width: 28.5rem;">
-                            <button type="button" id="login-tile-orbita" onclick="ui.openPortadaOrbitaGuest()" class="v3-magnetic-card v3-magnetic-tile rounded-xl p-3 sm:p-3.5 min-h-[44px] flex items-center gap-2.5 sm:gap-3 cursor-pointer" style="touch-action: manipulation; border-radius: 1rem;">
-                                <span class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0" style="background: var(--v3-accent-soft); color: var(--v3-accent);">${newsSvg}</span>
+                        <div class="v3-access-grid w-full max-w-md mt-3" style="max-width: 28.5rem;">
+                            <button type="button" id="login-tile-orbita" onclick="ui.openPortadaOrbitaGuest()" class="v3-magnetic-card v3-magnetic-tile rounded-xl p-3 sm:p-4 min-h-[44px] flex items-center gap-2.5 sm:gap-3 cursor-pointer" style="touch-action: manipulation; border-radius: 1rem;">
+                                <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background: var(--v3-accent-soft); color: var(--v3-accent);">${newsSvg}</span>
                                 <span class="min-w-0 flex-1">
                                     <span class="block text-sm font-semibold leading-snug font-orbita-serif italic truncate" style="color: var(--v3-ink);">Órbita.</span>
                                     <span class="block text-xs leading-snug truncate" style="color: var(--v3-ink-muted);">Prensa y Liga</span>
                                 </span>
                             </button>
-                            <button type="button" id="login-tile-bolsa" onclick="ui.focusPortadaStockGuest()" class="v3-magnetic-card v3-magnetic-tile rounded-xl p-3 sm:p-3.5 min-h-[44px] flex items-center gap-2.5 sm:gap-3 cursor-pointer" style="touch-action: manipulation; border-radius: 1rem;">
-                                <span class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0" style="background: var(--v3-coral-soft); color: var(--v3-coral);">${marketSvg}</span>
+                            <button type="button" id="login-tile-bolsa" onclick="ui.focusPortadaStockGuest()" class="v3-magnetic-card v3-magnetic-tile rounded-xl p-3 sm:p-4 min-h-[44px] flex items-center gap-2.5 sm:gap-3 cursor-pointer" style="touch-action: manipulation; border-radius: 1rem;">
+                                <span class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background: var(--v3-coral-soft); color: var(--v3-coral);">${marketSvg}</span>
                                 <span class="min-w-0 flex-1">
                                     <span class="block text-sm font-semibold leading-snug truncate" style="color: var(--v3-ink);">Bolsa</span>
                                     <span class="block text-xs leading-snug truncate" style="color: var(--v3-ink-muted);">PROF-XXXX</span>
@@ -6160,7 +6157,7 @@ Object.assign(ui, {
         wrapper.innerHTML = `
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4">
                 <!-- TARJETA VIVA DE STARTUP -->
-                <section class="order-2 lg:order-2 lg:col-span-5 terminal-border bg-mars-card rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+                <section class="v3-surface-card order-2 lg:order-2 lg:col-span-5 terminal-border bg-mars-card rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
                     <div class="flex items-center gap-3 min-w-0">
                         ${this.renderCompanyLogoHtml(co, 'w-14 h-14 sm:w-16 sm:h-16')}
                         <div class="min-w-0 flex-1">
@@ -6195,7 +6192,7 @@ Object.assign(ui, {
                 </section>
 
                 <!-- PANEL TU TURNO HOY -->
-                <section class="order-1 lg:order-1 lg:col-span-7 bg-mars-card border ${step.isWaitingTurn ? 'border-slate-700' : 'border-mars-cyan/45 glow-cyan'} rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+                <section class="v3-surface-card order-1 lg:order-1 lg:col-span-7 bg-mars-card border ${step.isWaitingTurn ? 'border-slate-700' : 'border-mars-cyan/45 glow-cyan'} rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
                     <div class="space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                             <span class="inline-flex items-center gap-1.5 font-bold ${step.isWaitingTurn ? 'text-slate-300' : 'text-mars-cyan'} uppercase tracking-wider">${hIco(step.isWaitingTurn ? 'clock' : 'zap', 'w-4 h-4')}<span>${step.isWaitingTurn ? 'Estado del equipo' : 'Tu Turno Hoy'} · ${this.escapeHTML(step.missionLabel || 'Misión Activa')}</span></span>
@@ -6268,7 +6265,7 @@ Object.assign(ui, {
             })()}
                 <div class="${tools.length <= 2 ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2' : (tools.length === 3 ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : (tools.length === 4 ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5'))} gap-2.5">
                     ${tools.map((t, idx) => `
-                    <button type="button" onclick="${t.action}" class="min-h-[64px] ${(tools.length % 2 === 1 && idx === tools.length - 1) ? 'sm:col-span-2 lg:col-span-1 ' : ''}bg-mars-card border border-slate-800 hover:border-mars-cyan rounded-xl p-3.5 text-left transition-all flex flex-col justify-between gap-1.5 group">
+                    <button type="button" onclick="${t.action}" class="v3-surface-card min-h-[64px] ${(tools.length % 2 === 1 && idx === tools.length - 1) ? 'sm:col-span-2 lg:col-span-1 ' : ''}bg-mars-card border border-slate-800 hover:border-mars-cyan rounded-xl p-3.5 text-left transition-all flex flex-col justify-between gap-1.5 group">
                         <div class="flex items-center justify-between gap-2 w-full">
                             ${(t.iconKey && typeof marsIcon === 'function') ? `<span class="text-cyan-300 group-hover:text-mars-cyan transition-colors">${marsIcon(t.iconKey, 'w-5 h-5')}</span>` : `<span class="text-lg leading-none">${t.icon || ''}</span>`}
                             <span class="inline-flex items-center gap-1.5">

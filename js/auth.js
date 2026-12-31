@@ -783,8 +783,8 @@ const auth = (function() {
                         : `<span id="${t.badge}" class="hidden bg-mars-pink text-white text-xs font-black px-1.5 py-0.5 rounded-full">0</span>`)
                     : '';
                 return `
-                <button type="button" role="tab" data-tab-id="${t.id}" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ${resetLeaguePrefix}ui.navigate('${t.id}')" class="nav-tab relative min-h-[44px] ${t.id === 'contracts' ? 'pl-3.5 sm:pl-4 pr-7' : 'px-3.5 sm:px-4'} py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center gap-1.5">
-                    ${navIco(t.icon)}<span>${t.label}</span>
+                <button type="button" role="tab" data-tab-id="${t.id}" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ${resetLeaguePrefix}ui.navigate('${t.id}')" class="nav-tab relative min-h-[44px] ${t.id === 'contracts' ? 'pl-3.5 sm:pl-4 pr-7' : 'px-3.5 sm:px-4'} py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center gap-1.5" title="${t.label}">
+                    ${navIco(t.icon)}<span class="v3-side-text truncate">${t.label}</span>
                     ${badgeHtml}
                 </button>`;
             }).join('');
@@ -794,14 +794,14 @@ const auth = (function() {
             const duelsOnlyOn = Boolean(coNav && typeof gamification !== 'undefined' && gamification.isFeatureEnabled && gamification.isFeatureEnabled('duels', state.data?.config, coNav, state.user.coId));
             const leagueTabOn = leagueOnlyOn || duelsOnlyOn;
             const leagueTabHtml = `
-                <button type="button" role="tab" id="nav-tab-league" data-tab-id="league" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.openStudentLeagueView()" class="nav-tab relative min-h-[44px] px-3.5 sm:px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center gap-1.5 ${leagueTabOn ? '' : 'hidden'}">
-                    ${navIco(leagueOnlyOn ? 'trophy' : 'swords')}<span>${leagueOnlyOn ? 'Liga' : 'Duelos'}</span>
+                <button type="button" role="tab" id="nav-tab-league" data-tab-id="league" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.openStudentLeagueView()" class="nav-tab relative min-h-[44px] px-3.5 sm:px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-200 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center gap-1.5 ${leagueTabOn ? '' : 'hidden'}" title="${leagueOnlyOn ? 'Liga' : 'Duelos'}">
+                    ${navIco(leagueOnlyOn ? 'trophy' : 'swords')}<span class="v3-side-text">${leagueOnlyOn ? 'Liga' : 'Duelos'}</span>
                 </button>`;
 
             const stockTabOn = Boolean(coNav && typeof ui !== 'undefined' && typeof ui.isStudentStockShortcutActive === 'function' && ui.isStudentStockShortcutActive(coNav, state.user.coId));
             const stockTabHtml = `
-                <button type="button" role="tab" id="nav-tab-stock" data-tab-id="stock" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.navigate('stock')" class="nav-tab relative min-h-[44px] px-3.5 sm:px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-amber-300 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center gap-1.5 ${stockTabOn ? '' : 'hidden'}">
-                    ${navIco('trending-up')}<span>Bolsa</span>
+                <button type="button" role="tab" id="nav-tab-stock" data-tab-id="stock" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.navigate('stock')" class="nav-tab relative min-h-[44px] px-3.5 sm:px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-amber-300 hover:text-white whitespace-nowrap flex items-center sm:flex-1 sm:justify-center gap-1.5 ${stockTabOn ? '' : 'hidden'}" title="Bolsa">
+                    ${navIco('trending-up')}<span class="v3-side-text">Bolsa</span>
                 </button>`;
 
             const moreBtnHtml = `
@@ -811,11 +811,43 @@ const auth = (function() {
                     <span aria-hidden="true" class="text-[10px] opacity-80">▾</span>
                 </button>`;
 
-            nav.innerHTML = primaryHtml + leagueTabHtml + stockTabHtml + moreBtnHtml;
+            const sidebarHeaderHtml = `
+                <div id="v3-sidebar-header" class="hidden lg:flex items-center justify-between px-2 pb-1 mb-1">
+                    <span class="v3-side-text text-[11px] font-semibold uppercase tracking-wider text-slate-400">Principal</span>
+                    <button type="button" id="v3-btn-collapse-sidebar" onclick="if(ui.toggleV3Sidebar) ui.toggleV3Sidebar()" aria-label="Contraer o expandir menú" title="Contraer o expandir menú" class="min-h-[44px] min-w-[44px] rounded-lg flex items-center justify-center text-slate-400 hover:text-white">
+                        ${navIco('chevron-left')}
+                    </button>
+                </div>`;
+
+            const sidebarSecHtml = `
+                <div id="v3-sidebar-sec-links" class="hidden lg:flex flex-col gap-1 mt-2 pt-2 border-t border-slate-800">
+                    <div class="v3-side-text px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Empresa</div>
+                    <button type="button" data-v3-sec-tab="news" onclick="ui.navigate('news')" title="Órbita." class="v3-sec-btn min-h-[44px] px-3 py-2 text-xs font-semibold flex items-center gap-2 text-left">
+                        ${navIco('newspaper')}<span class="v3-side-text truncate flex-1">Órbita.</span>
+                    </button>
+                    <button type="button" data-v3-sec-tab="orders" onclick="ui.navigate('orders')" title="Seguimiento de Órdenes" class="v3-sec-btn min-h-[44px] px-3 py-2 text-xs font-semibold flex items-center gap-2 text-left">
+                        ${navIco('radio')}<span class="v3-side-text truncate flex-1">Órdenes</span>
+                        <span data-v3-sec-dot="orders" class="hidden w-2 h-2 rounded-full bg-red-500 shrink-0" aria-hidden="true"></span>
+                    </button>
+                    <button type="button" data-v3-sec-tab="resolutions" onclick="ui.navigate('resolutions')" title="Trámites y Asamblea" class="v3-sec-btn min-h-[44px] px-3 py-2 text-xs font-semibold flex items-center gap-2 text-left">
+                        ${navIco('scale')}<span class="v3-side-text truncate flex-1">Asamblea</span>
+                        <span data-v3-sec-dot="resolutions" class="hidden w-2 h-2 rounded-full bg-red-500 shrink-0" aria-hidden="true"></span>
+                    </button>
+                    <button type="button" onclick="if(ui.showGuide) ui.showGuide()" title="Mi Chuleta (Guía)" class="v3-sec-btn mt-1 min-h-[44px] px-3 py-2 text-xs font-semibold flex items-center gap-2 text-left text-mars-cyan border border-slate-700">
+                        ${navIco('help-circle')}<span class="v3-side-text truncate flex-1">Mi Chuleta (Guía)</span>
+                    </button>
+                </div>`;
+
+            nav.innerHTML = sidebarHeaderHtml + primaryHtml + leagueTabHtml + stockTabHtml + moreBtnHtml + sidebarSecHtml;
 
             if (popover) {
                 popover.classList.add('hidden');
                 const moreItems = ['news', 'orders', 'resolutions'];
+                const mobileExtraHtml = `
+                    ${leagueTabOn ? `<button type="button" role="menuitem" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.openStudentLeagueView()" class="sm:hidden w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-slate-200 hover:bg-slate-800 hover:text-white flex items-center justify-between gap-2 transition-colors"><span class="inline-flex items-center gap-2">${navIco(leagueOnlyOn ? 'trophy' : 'swords')}<span>${leagueOnlyOn ? 'Liga' : 'Duelos'}</span></span></button>` : ''}
+                    ${stockTabOn ? `<button type="button" role="menuitem" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.navigate('stock')" class="sm:hidden w-full min-h-[44px] px-3 py-2 text-left text-xs font-bold text-amber-300 hover:bg-slate-800 hover:text-white flex items-center justify-between gap-2 transition-colors"><span class="inline-flex items-center gap-2">${navIco('trending-up')}<span>Bolsa</span></span></button>` : ''}
+                `;
+                const mobileGuideHtml = `<button type="button" role="menuitem" onclick="if(ui.closeStudentNavMore) ui.closeStudentNavMore(); if(ui.showGuide) ui.showGuide()" class="sm:hidden w-full min-h-[44px] px-3 py-2 border-t border-slate-800 text-left text-xs font-bold text-mars-cyan hover:bg-slate-800 flex items-center gap-2 transition-colors">${navIco('help-circle')}<span>Mi Chuleta (Guía)</span></button>`;
                 popover.innerHTML = moreItems.map(tid => {
                     const t = tabDefs[tid];
                     if (!t) return '';
@@ -824,7 +856,26 @@ const auth = (function() {
                         <span class="inline-flex items-center gap-2">${navIco(t.icon)}<span>${t.label}</span></span>
                         ${t.badge ? `<span id="${t.badge}" class="hidden bg-mars-pink text-white text-[10px] font-black px-2 py-0.5 rounded-full">0</span>` : ''}
                     </button>`;
-                }).join('');
+                }).join('') + mobileExtraHtml + mobileGuideHtml;
+            }
+
+            const mobBar = typeof document !== 'undefined' ? document.getElementById('v3-mobile-bottom-bar') : null;
+            if (mobBar) {
+                const safePrimary = (typeof ui !== 'undefined' && typeof ui.escapeJsArg === 'function') ? ui.escapeJsArg(primaryTid) : primaryTid;
+                const mobItems = [
+                    { id: 'home', short: 'Inicio', icon: 'home', onclick: "if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.navigate('home')", dot: '' },
+                    { id: primaryTid, short: 'Mi Dpto.', icon: tabDefs[primaryTid]?.icon || 'award', onclick: `if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.navigate('${safePrimary}')`, dot: primaryTid },
+                    { id: 'role_deliverables', short: 'Entregas', icon: 'upload', onclick: "if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.navigate('role_deliverables')", dot: 'role_deliverables' },
+                    { id: 'contracts', short: 'Contratos', icon: 'file-signature', onclick: "if(ui.closeStudentNavMore) ui.closeStudentNavMore(); ui.contractsSubTab='contracts'; ui.contractsPhaseTab=null; ui.navigate('contracts')", dot: 'contracts' },
+                    { id: '__more__', short: 'Más', icon: 'more-horizontal', onclick: "if(ui.toggleStudentNavMore) ui.toggleStudentNavMore()", dot: 'more' }
+                ];
+                mobBar.innerHTML = mobItems.map(m => `
+                    <button type="button" data-v3-mob-tab="${m.id}" onclick="${m.onclick}" class="v3-mob-tab">
+                        ${navIco(m.icon)}
+                        <span class="leading-none truncate max-w-full">${m.short}</span>
+                        ${m.dot ? `<span data-v3-mobile-dot="${m.dot}" class="hidden absolute top-1.5 right-3 w-2 h-2 rounded-full bg-red-500" aria-hidden="true"></span>` : ''}
+                    </button>
+                `).join('');
             }
         },
 
@@ -837,6 +888,15 @@ const auth = (function() {
             _lastNavSignature = null;
             const popoverOut = typeof document !== 'undefined' ? document.getElementById('student-nav-more-popover') : null;
             if (popoverOut) popoverOut.classList.add('hidden');
+            const mobBarOut = typeof document !== 'undefined' ? document.getElementById('v3-mobile-bottom-bar') : null;
+            if (mobBarOut) {
+                mobBarOut.classList.remove('v3-mobile-bar-active');
+                mobBarOut.classList.add('hidden');
+                mobBarOut.innerHTML = '';
+            }
+            if (typeof document !== 'undefined' && document.body && document.body.classList) {
+                document.body.classList.remove('v3-has-mobile-bar');
+            }
             if (typeof ui !== 'undefined') {
                 if (typeof ui.closeStudentGearMenu === 'function') ui.closeStudentGearMenu();
                 const gearPop = typeof document !== 'undefined' ? document.getElementById('hud-student-gear-popover') : null;

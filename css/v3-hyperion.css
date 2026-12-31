@@ -2,15 +2,17 @@
    MARS-KET 3.0 — Base Visual HYPERION PRIME + Luz Magnética al Cursor
    Hoja cargada DESPUÉS de </style> y css/theme-day.css (solo @media screen).
    Zonas inmunes ([data-preserve-theme="true"]) y @media print intactos.
+   Sin Modo Solar (solo Noche / Día + Calma).
    ============================================================================ */
 
 @media screen {
-    /* -------------------- 1. ZAFIRO & TITANIO (NOCHE · default) -------------------- */
-    .v3-portada {
+    /* -------------------- 1. TOKENS GLOBALES HYPERION -------------------- */
+    body {
         --v3-bg: #080a10;
-        --v3-surface: rgba(18, 24, 38, 0.72);
-        --v3-surface-elev: rgba(25, 34, 54, 0.86);
-        --v3-surface-soft: rgba(255, 255, 255, 0.05);
+        --v3-surface: rgba(18, 24, 38, 0.76);
+        --v3-surface-elev: rgba(25, 34, 54, 0.90);
+        --v3-surface-soft: rgba(255, 255, 255, 0.055);
+        --v3-drawer-bg: rgba(12, 17, 29, 0.96);
         --v3-input-bg: rgba(8, 12, 22, 0.78);
         --v3-ink: #f4f7fc;
         --v3-ink-muted: #9aa7bd;
@@ -38,6 +40,62 @@
         --v3-dot-grid: rgba(148, 163, 184, 0.11);
         --v3-logo-bg: #080a10;
         --v3-logo-border: rgba(255, 255, 255, 0.16);
+        background-color: var(--v3-bg);
+        background-image:
+            radial-gradient(900px 520px at 14% -8%, rgba(37, 99, 235, 0.18), transparent 62%),
+            radial-gradient(720px 460px at 88% 8%, rgba(255, 85, 51, 0.09), transparent 58%);
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI Variable", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    html[data-theme="day"] body {
+        --v3-bg: #f5f5f7;
+        --v3-surface: rgba(255, 255, 255, 0.94);
+        --v3-surface-elev: #ffffff;
+        --v3-surface-soft: rgba(15, 23, 42, 0.045);
+        --v3-drawer-bg: rgba(255, 255, 255, 0.98);
+        --v3-input-bg: #f8fafc;
+        --v3-ink: #1d1d1f;
+        --v3-ink-muted: #4b5563;
+        --v3-ink-soft: #64748b;
+        --v3-border: rgba(15, 23, 42, 0.11);
+        --v3-border-strong: rgba(15, 23, 42, 0.20);
+        --v3-specular: rgba(255, 255, 255, 0.98);
+        --v3-accent: #0b63e5;
+        --v3-accent-deep: #1d4ed8;
+        --v3-accent-ink: #ffffff;
+        --v3-accent-soft: rgba(37, 99, 235, 0.10);
+        --v3-coral: #c83214;
+        --v3-coral-soft: rgba(225, 68, 36, 0.10);
+        --v3-gold: #925606;
+        --v3-gold-soft: rgba(234, 179, 8, 0.16);
+        --v3-ok: #15803d;
+        --v3-ok-soft: rgba(34, 197, 94, 0.12);
+        --v3-btn-grad: linear-gradient(135deg, #1d4ed8 0%, #0284c7 100%);
+        --v3-hero-shadow: 0 24px 60px -26px rgba(15, 23, 42, 0.18), 0 1px 0 0 rgba(255, 255, 255, 0.92) inset;
+        --v3-card-shadow: 0 10px 26px -14px rgba(15, 23, 42, 0.12);
+        --v3-spot-color: rgba(37, 99, 235, 0.13);
+        --v3-spot-alt: rgba(225, 68, 36, 0.08);
+        --v3-spot-border: rgba(37, 99, 235, 0.55);
+        --v3-blur: blur(18px) saturate(130%);
+        --v3-dot-grid: rgba(15, 23, 42, 0.06);
+        --v3-logo-bg: #080a10;
+        --v3-logo-border: rgba(15, 23, 42, 0.14);
+        background-color: var(--v3-bg);
+        background-image:
+            radial-gradient(880px 480px at 14% -6%, rgba(37, 99, 235, 0.07), transparent 60%),
+            radial-gradient(680px 420px at 88% 8%, rgba(255, 85, 51, 0.045), transparent 58%);
+    }
+
+    html[data-focus-mode="calm"] body {
+        background-image: none !important;
+        --v3-specular: var(--v3-border);
+        --v3-spot-color: transparent;
+        --v3-spot-alt: transparent;
+        --v3-spot-border: transparent;
+    }
+
+    /* -------------------- 2. PORTADA 3.0 -------------------- */
+    .v3-portada {
         position: relative;
         width: 100%;
         min-height: 100%;
@@ -51,131 +109,24 @@
             radial-gradient(900px 520px at 14% -8%, rgba(37, 99, 235, 0.25), transparent 62%),
             radial-gradient(720px 460px at 88% 8%, rgba(255, 85, 51, 0.13), transparent 58%),
             radial-gradient(640px 420px at 50% 108%, rgba(56, 189, 248, 0.12), transparent 60%);
-        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI Variable", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    html[data-theme="day"] .v3-portada {
+        background-image:
+            radial-gradient(880px 480px at 14% -6%, rgba(37, 99, 235, 0.09), transparent 60%),
+            radial-gradient(680px 420px at 88% 8%, rgba(255, 85, 51, 0.06), transparent 58%);
     }
 
     #login-screen.v3-portada-host {
         padding: 0 !important;
         background-color: #080a10 !important;
     }
-
-    /* -------------------- 2. MARFIL CUPERTINO (DÍA) -------------------- */
     html[data-theme="day"] #login-screen.v3-portada-host {
         background-color: #f5f5f7 !important;
     }
-    html[data-theme="day"] .v3-portada {
-        --v3-bg: #f5f5f7;
-        --v3-surface: rgba(255, 255, 255, 0.94);
-        --v3-surface-elev: #ffffff;
-        --v3-surface-soft: rgba(15, 23, 42, 0.045);
-        --v3-input-bg: #f8fafc;
-        --v3-ink: #1d1d1f;
-        --v3-ink-muted: #525866;
-        --v3-ink-soft: #64748b;
-        --v3-border: rgba(15, 23, 42, 0.11);
-        --v3-border-strong: rgba(15, 23, 42, 0.20);
-        --v3-specular: rgba(255, 255, 255, 0.98);
-        --v3-accent: #0b63e5;
-        --v3-accent-deep: #1d4ed8;
-        --v3-accent-ink: #ffffff;
-        --v3-accent-soft: rgba(37, 99, 235, 0.10);
-        --v3-coral: #d93f1f;
-        --v3-coral-soft: rgba(225, 68, 36, 0.10);
-        --v3-gold: #a16207;
-        --v3-gold-soft: rgba(234, 179, 8, 0.16);
-        --v3-ok: #15803d;
-        --v3-ok-soft: rgba(34, 197, 94, 0.12);
-        --v3-btn-grad: linear-gradient(135deg, #1d4ed8 0%, #0284c7 100%);
-        --v3-hero-shadow: 0 24px 60px -26px rgba(15, 23, 42, 0.18), 0 1px 0 0 rgba(255, 255, 255, 0.92) inset;
-        --v3-card-shadow: 0 10px 26px -14px rgba(15, 23, 42, 0.12);
-        --v3-spot-color: rgba(37, 99, 235, 0.13);
-        --v3-spot-alt: rgba(225, 68, 36, 0.08);
-        --v3-spot-border: rgba(37, 99, 235, 0.55);
-        --v3-blur: blur(18px) saturate(130%);
-        --v3-dot-grid: rgba(15, 23, 42, 0.075);
-        --v3-logo-bg: #080a10;
-        --v3-logo-border: rgba(15, 23, 42, 0.14);
-        background-image:
-            radial-gradient(880px 480px at 14% -6%, rgba(37, 99, 235, 0.09), transparent 60%),
-            radial-gradient(680px 420px at 88% 8%, rgba(255, 85, 51, 0.06), transparent 58%);
-    }
 
-    /* -------------------- 3. PATIO SOLAR (ALTO CONTRASTE) -------------------- */
-    html[data-theme="solar"] {
-        color-scheme: light;
-    }
-    html[data-theme="solar"] #login-screen.v3-portada-host {
-        background-color: #ffffff !important;
-    }
-    html[data-theme="solar"] .v3-portada {
-        --v3-bg: #ffffff;
-        --v3-surface: #ffffff;
-        --v3-surface-elev: #ffffff;
-        --v3-surface-soft: #f1f5f9;
-        --v3-input-bg: #ffffff;
-        --v3-ink: #000000;
-        --v3-ink-muted: #111827;
-        --v3-ink-soft: #1f2937;
-        --v3-border: #0b4fd6;
-        --v3-border-strong: #000000;
-        --v3-specular: #0b4fd6;
-        --v3-accent: #0b4fd6;
-        --v3-accent-deep: #0b4fd6;
-        --v3-accent-ink: #ffffff;
-        --v3-accent-soft: #dbeafe;
-        --v3-coral: #c81e1e;
-        --v3-coral-soft: #fee2e2;
-        --v3-gold: #78350f;
-        --v3-gold-soft: #fef3c7;
-        --v3-ok: #14532d;
-        --v3-ok-soft: #dcfce7;
-        --v3-btn-grad: #0b4fd6;
-        --v3-hero-shadow: none;
-        --v3-card-shadow: none;
-        --v3-spot-color: transparent;
-        --v3-spot-alt: transparent;
-        --v3-spot-border: transparent;
-        --v3-blur: none;
-        --v3-dot-grid: transparent;
-        --v3-logo-bg: #080a10;
-        --v3-logo-border: #000000;
-        background-image: none;
-    }
-    html[data-theme="solar"] .v3-magnetic-card {
-        border-width: 2px !important;
-        border-color: #0b4fd6 !important;
-        box-shadow: none !important;
-        backdrop-filter: none !important;
-        -webkit-backdrop-filter: none !important;
-    }
-    html[data-theme="solar"] .v3-magnetic-card::before,
-    html[data-theme="solar"] .v3-magnetic-card::after,
-    html[data-theme="solar"] .v3-dot-backdrop,
-    html[data-theme="solar"] .v3-logo-halo {
-        display: none !important;
-    }
-    html[data-theme="solar"] .v3-seg,
-    html[data-theme="solar"] .v3-pill-btn,
-    html[data-theme="solar"] .v3-primary-btn,
-    html[data-theme="solar"] .v3-input,
-    html[data-theme="solar"] .v3-key,
-    html[data-theme="solar"] .v3-logo-frame {
-        border-width: 2px !important;
-        border-color: #000000 !important;
-        box-shadow: none !important;
-    }
-    html[data-theme="solar"] .v3-seg button[aria-pressed="true"] {
-        background: #0b4fd6 !important;
-        color: #ffffff !important;
-    }
-
-    /* -------------------- 4. MODO CALMA (TDAH / DISLEXIA) -------------------- */
+    /* -------------------- 3. MODO CALMA -------------------- */
     html[data-focus-mode="calm"] .v3-portada {
         background-image: none !important;
-        --v3-specular: var(--v3-border);
-        --v3-spot-color: transparent;
-        --v3-spot-alt: transparent;
-        --v3-spot-border: transparent;
     }
     html[data-focus-mode="calm"] .v3-dot-backdrop,
     html[data-focus-mode="calm"] .v3-magnetic-card::before,
@@ -192,6 +143,233 @@
     html[data-focus-mode="calm"] .v3-calm-case {
         text-transform: none !important;
         letter-spacing: 0.01em !important;
+    }
+
+    /* -------------------- 4. HUD & SHELL ALUMNO 3.0 -------------------- */
+    #hud-header[data-hud-mode="student"] {
+        background: var(--v3-surface);
+        border: 1px solid var(--v3-border);
+        border-top-color: var(--v3-specular);
+        border-radius: 16px;
+        backdrop-filter: var(--v3-blur);
+        -webkit-backdrop-filter: var(--v3-blur);
+        box-shadow: var(--v3-card-shadow);
+    }
+    #hud-header[data-hud-mode="student"]::before,
+    #hud-header[data-hud-mode="student"]::after {
+        display: none !important;
+    }
+    #hud-footer {
+        background: var(--v3-drawer-bg);
+        border-top: 1px solid var(--v3-border);
+        box-shadow: none;
+    }
+
+    /* Superficie HYPERION para tarjetas del Inicio alumno */
+    .v3-surface-card {
+        background: var(--v3-surface);
+        border: 1px solid var(--v3-border);
+        border-top-color: var(--v3-specular);
+        border-radius: 18px;
+        backdrop-filter: var(--v3-blur);
+        -webkit-backdrop-filter: var(--v3-blur);
+        box-shadow: var(--v3-card-shadow);
+    }
+    .v3-surface-card::before,
+    .v3-surface-card::after {
+        display: none !important;
+    }
+
+    /* Escritorio (>= 1024px): Panel Lateral Flotante Colapsable a la izquierda */
+    @media (min-width: 1024px) {
+        #v3-app-shell.v3-student-shell {
+            display: flex;
+            flex-direction: row;
+            align-items: flex-start;
+            gap: 16px;
+        }
+        #v3-app-shell.v3-student-shell > .v3-nav-column {
+            width: 236px;
+            flex-shrink: 0;
+            position: sticky;
+            top: calc(var(--hud-h, 64px) + 12px);
+            z-index: 30;
+            margin-bottom: 0;
+            transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        #v3-app-shell.v3-student-shell > .v3-nav-column.v3-sidebar-collapsed {
+            width: 72px;
+        }
+        #v3-app-shell.v3-student-shell > .v3-nav-column.v3-sidebar-collapsed .v3-side-text,
+        #v3-app-shell.v3-student-shell > .v3-nav-column.v3-sidebar-collapsed .v3-side-hide-collapsed {
+            display: none !important;
+        }
+        #v3-app-shell.v3-student-shell > .v3-nav-column.v3-sidebar-collapsed .nav-tab,
+        #v3-app-shell.v3-student-shell > .v3-nav-column.v3-sidebar-collapsed .v3-sec-btn {
+            justify-content: center !important;
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+        }
+        #v3-app-shell.v3-student-shell > .v3-nav-column.v3-sidebar-collapsed #v3-sidebar-header {
+            justify-content: center;
+            padding-left: 0;
+            padding-right: 0;
+        }
+        #v3-app-shell.v3-student-shell > .v3-nav-column.v3-sidebar-collapsed #v3-btn-collapse-sidebar svg {
+            transform: rotate(180deg);
+        }
+        #v3-app-shell.v3-student-shell #hud-nav {
+            background: var(--v3-surface);
+            border: 1px solid var(--v3-border);
+            border-top-color: var(--v3-specular);
+            border-radius: 18px;
+            padding: 8px;
+            overflow: visible;
+            backdrop-filter: var(--v3-blur);
+            -webkit-backdrop-filter: var(--v3-blur);
+            box-shadow: var(--v3-card-shadow);
+        }
+        #v3-app-shell.v3-student-shell #nav-container {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 4px;
+            width: 100%;
+            min-width: 0;
+        }
+        #v3-app-shell.v3-student-shell .nav-tab {
+            width: 100%;
+            justify-content: flex-start;
+            border-radius: 12px;
+            border: 1px solid transparent;
+            border-bottom: 1px solid transparent !important;
+            padding: 8px 12px;
+            text-transform: none;
+            letter-spacing: 0.01em;
+            font-weight: 600;
+            color: var(--v3-ink-muted);
+            background: transparent;
+            text-shadow: none !important;
+        }
+        #v3-app-shell.v3-student-shell .nav-tab:hover {
+            color: var(--v3-ink);
+            background: var(--v3-surface-soft);
+        }
+        #v3-app-shell.v3-student-shell .nav-tab.tab-active {
+            color: var(--v3-ink) !important;
+            background: var(--v3-accent-soft) !important;
+            border-color: var(--v3-accent) !important;
+            border-bottom-color: var(--v3-accent) !important;
+            text-shadow: none !important;
+        }
+        #v3-app-shell.v3-student-shell .v3-sec-btn {
+            color: var(--v3-ink-muted);
+            border: 1px solid transparent;
+            border-radius: 12px;
+        }
+        #v3-app-shell.v3-student-shell .v3-sec-btn:hover {
+            color: var(--v3-ink);
+            background: var(--v3-surface-soft);
+        }
+        #v3-app-shell.v3-student-shell .v3-sec-btn.v3-active {
+            color: var(--v3-ink);
+            background: var(--v3-accent-soft);
+            border-color: var(--v3-accent);
+        }
+        #v3-app-shell.v3-student-shell #nav-btn-student-more,
+        #v3-app-shell.v3-student-shell #hud-nav-scroll-hint {
+            display: none !important;
+        }
+        #v3-app-shell.v3-student-shell #viewport {
+            flex: 1 1 0%;
+            min-width: 0;
+        }
+    }
+
+    /* Móvil (< 640px): HUD borde a borde + Barra inferior fija 5 destinos */
+    @media (max-width: 639px) {
+        #hud-header[data-hud-mode="student"] {
+            border-radius: 0;
+            border-left: 0;
+            border-right: 0;
+            border-top: 0;
+            margin-left: -0.5rem;
+            margin-right: -0.5rem;
+            margin-top: -0.5rem;
+            padding-left: 0.75rem;
+            padding-right: 0.75rem;
+            box-shadow: none;
+            background: var(--v3-drawer-bg);
+        }
+        #v3-app-shell.v3-student-shell > .v3-nav-column {
+            margin-bottom: 0;
+        }
+        #v3-app-shell.v3-student-shell #hud-nav,
+        #v3-app-shell.v3-student-shell #hud-nav-scroll-hint {
+            display: none !important;
+        }
+        #v3-mobile-bottom-bar.v3-mobile-bar-active {
+            display: grid !important;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 2px;
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 38;
+            background: var(--v3-drawer-bg);
+            border-top: 1px solid var(--v3-border-strong);
+            padding: 6px 4px max(8px, env(safe-area-inset-bottom, 8px)) 4px;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+        #v3-mobile-bottom-bar .v3-mob-tab {
+            position: relative;
+            min-height: 48px;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--v3-ink-muted);
+            background: transparent;
+            border: 0;
+            padding: 4px 2px;
+        }
+        #v3-mobile-bottom-bar .v3-mob-tab.v3-active {
+            color: var(--v3-accent);
+            background: var(--v3-accent-soft);
+        }
+        body.v3-has-mobile-bar #app-container {
+            padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+        }
+        body.v3-has-mobile-bar #hud-toast-container {
+            bottom: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+        }
+        #v3-app-shell.v3-student-shell #student-nav-more-popover {
+            position: fixed;
+            left: 10px;
+            right: 10px;
+            bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+            top: auto;
+            width: auto;
+            border-radius: 18px;
+            background: var(--v3-drawer-bg);
+            border-color: var(--v3-border-strong);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
+            max-height: 68dvh;
+            overflow-y: auto;
+            z-index: 48;
+        }
+    }
+
+    @media (min-width: 640px) {
+        #v3-mobile-bottom-bar {
+            display: none !important;
+        }
     }
 
     /* -------------------- 5. COMPONENTES PORTADA 3.0 -------------------- */
@@ -265,9 +443,14 @@
     .v3-magnetic-tile:hover {
         transform: translateY(-2px);
     }
-    html[data-focus-mode="calm"] .v3-magnetic-tile:hover,
-    html[data-theme="solar"] .v3-magnetic-tile:hover {
+    html[data-focus-mode="calm"] .v3-magnetic-tile:hover {
         transform: none;
+    }
+    @media (hover: none), (pointer: coarse) {
+        .v3-magnetic-card::before,
+        .v3-magnetic-card::after {
+            display: none !important;
+        }
     }
 
     /* Logo Propuesta 1 · Titanio Orbital */
@@ -299,7 +482,7 @@
         50% { opacity: 0.82; transform: scale(1.05); }
     }
 
-    /* Selector segmentado Noche / Día / Solar */
+    /* Selector segmentado Noche / Día */
     .v3-seg {
         display: inline-flex;
         align-items: center;
@@ -312,7 +495,7 @@
     .v3-seg button {
         min-height: 44px;
         min-width: 44px;
-        padding: 0 10px;
+        padding: 0 12px;
         border-radius: 999px;
         font-size: 12px;
         font-weight: 600;
@@ -426,11 +609,11 @@
         }
         .v3-seg {
             width: 100%;
-            max-width: 320px;
+            max-width: 240px;
         }
         .v3-seg button {
             flex: 1 1 0%;
-            padding: 0 6px;
+            padding: 0 8px;
             font-size: 12px;
         }
         .v3-access-grid {
@@ -451,34 +634,6 @@
     .v3-portada .pin-dot.filled {
         background: var(--v3-accent);
         border-color: var(--v3-accent);
-    }
-
-    /* En Paso 2 el botón de "Acceso Autorizado" mantiene estilo limpio */
-    .v3-portada #login-box.border-mars-green {
-        border-color: var(--v3-ok) !important;
-        box-shadow: 0 0 24px var(--v3-ok-soft) !important;
-    }
-    html[data-theme="solar"] .v3-portada #login-box.border-mars-green {
-        box-shadow: none !important;
-        border-width: 2px !important;
-    }
-    .v3-portada #login-title.text-mars-green {
-        color: var(--v3-ok) !important;
-    }
-    /* Asegura que las reglas táctiles globales no deformen botones de bloque */
-    .v3-portada .v3-magnetic-tile {
-        display: flex !important;
-        align-items: center !important;
-        justify-content: flex-start !important;
-        text-align: left !important;
-    }
-    .v3-portada .v3-logo-trigger {
-        display: inline-flex !important;
-        flex-direction: column !important;
-        align-items: center !important;
-        justify-content: center !important;
-        background: transparent !important;
-        border: 0 !important;
-        padding: 0 !important;
+        box-shadow: 0 0 12px var(--v3-spot-color);
     }
 }

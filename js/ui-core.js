@@ -2526,12 +2526,12 @@ const ui = {
     getThemeMode() {
         if (typeof document !== 'undefined' && document.documentElement && typeof document.documentElement.getAttribute === 'function') {
             const attr = document.documentElement.getAttribute('data-theme');
-            if (attr === 'day' || attr === 'solar') return attr;
+            if (attr === 'day') return 'day';
         }
         try {
             if (typeof localStorage !== 'undefined') {
                 const stored = localStorage.getItem('marsket_theme');
-                if (stored === 'day' || stored === 'solar') return stored;
+                if (stored === 'day') return 'day';
             }
         } catch (e) {}
         return 'night';
@@ -2542,13 +2542,12 @@ const ui = {
     },
 
     setThemeMode(mode) {
-        const clean = mode === 'day' ? 'day' : (mode === 'solar' ? 'solar' : 'night');
+        const clean = mode === 'day' ? 'day' : 'night';
         this.applyThemeMode(clean);
         if (typeof this.notify === 'function') {
             const msgs = {
                 night: 'Modo Noche activado: Zafiro & Titanio.',
-                day: 'Modo Día activado: Marfil Cupertino.',
-                solar: 'Modo Patio Solar activado: máximo contraste bajo el sol.'
+                day: 'Modo Día activado: Marfil Cupertino.'
             };
             this.notify(msgs[clean], 'info');
         }
@@ -2567,17 +2566,17 @@ const ui = {
 
     applyThemeMode(mode) {
         if (typeof document === 'undefined') return;
-        const target = mode === 'day' ? 'day' : (mode === 'solar' ? 'solar' : 'night');
+        const target = mode === 'day' ? 'day' : 'night';
         if (document.documentElement) {
-            if ((target === 'day' || target === 'solar') && typeof document.documentElement.setAttribute === 'function') {
-                document.documentElement.setAttribute('data-theme', target);
+            if (target === 'day' && typeof document.documentElement.setAttribute === 'function') {
+                document.documentElement.setAttribute('data-theme', 'day');
             } else if (target === 'night' && typeof document.documentElement.removeAttribute === 'function') {
                 document.documentElement.removeAttribute('data-theme');
             }
         }
         const metaTheme = typeof document.querySelector === 'function' ? document.querySelector('meta[name="theme-color"]') : null;
         if (metaTheme && typeof metaTheme.setAttribute === 'function') {
-            metaTheme.setAttribute('content', target === 'day' ? '#f1f5f9' : (target === 'solar' ? '#ffffff' : '#05070f'));
+            metaTheme.setAttribute('content', target === 'day' ? '#f1f5f9' : '#05070f');
         }
         try {
             if (typeof localStorage !== 'undefined') {
@@ -2590,6 +2589,11 @@ const ui = {
     initMagneticSpotlight(rootEl) {
         const scope = rootEl || (typeof document !== 'undefined' ? document : null);
         if (!scope || typeof scope.querySelectorAll !== 'function') return;
+        if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+            try {
+                if (window.matchMedia('(pointer: coarse)').matches) return;
+            } catch (e) {}
+        }
         const cards = scope.querySelectorAll('.v3-magnetic-card');
         if (!cards || !cards.length) return;
         cards.forEach((card) => {
@@ -2597,8 +2601,7 @@ const ui = {
             card.dataset.magneticBound = '1';
             card.addEventListener('pointermove', (e) => {
                 const isCalm = typeof this.isFocusCalmMode === 'function' && this.isFocusCalmMode();
-                const isSolar = typeof this.getThemeMode === 'function' && this.getThemeMode() === 'solar';
-                if (isCalm || isSolar) {
+                if (isCalm) {
                     card.style.setProperty('--spot-o', '0');
                     return;
                 }
@@ -2614,7 +2617,7 @@ const ui = {
     },
 
     updateThemeButtonUI(mode) {
-        const normMode = mode === 'day' ? 'day' : (mode === 'solar' ? 'solar' : 'night');
+        const normMode = mode === 'day' ? 'day' : 'night';
         const isDay = normMode === 'day';
         const btn = typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('hud-btn-theme') : null;
         const hideInCompactHud = Boolean(state.user && !state.user.isVip && !state.user.isStockGuest);
@@ -2782,7 +2785,7 @@ const ui = {
         const metaTheme = typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector('meta[name="theme-color"]') : null;
         if (metaTheme && typeof metaTheme.setAttribute === 'function') {
             const curTheme = typeof this.getThemeMode === 'function' ? this.getThemeMode() : (this.isDayMode() ? 'day' : 'night');
-            metaTheme.setAttribute('content', curTheme === 'day' ? '#f1f5f9' : (curTheme === 'solar' ? '#ffffff' : '#05070f'));
+            metaTheme.setAttribute('content', curTheme === 'day' ? '#f1f5f9' : '#05070f');
         }
 
         // Al cargar, si history.state?.layer existe, haz replaceState limpio
@@ -6135,6 +6138,34 @@ const ui = {
                 elEngineering.classList.add('hidden');
             }
         }
+
+        // Sincroniza puntos de aviso de la barra móvil 3.0 y bloque secundario del sidebar sin duplicar IDs #badge-*
+        if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+            const badgeVisible = (id) => {
+                const b = document.getElementById(id);
+                return Boolean(b && b.classList && !b.classList.contains('hidden'));
+            };
+            const dotMap = {
+                dashboard: badgeVisible('badge-dashboard'),
+                finance: badgeVisible('badge-finance'),
+                engineering: badgeVisible('badge-engineering'),
+                brand: badgeVisible('badge-brand'),
+                cart: badgeVisible('badge-cart'),
+                role_deliverables: badgeVisible('badge-deliverables'),
+                contracts: badgeVisible('badge-contracts'),
+                orders: badgeVisible('badge-orders'),
+                resolutions: badgeVisible('badge-resolutions'),
+                more: badgeVisible('badge-student-more')
+            };
+            document.querySelectorAll('[data-v3-mobile-dot]').forEach(dot => {
+                const key = dot.getAttribute('data-v3-mobile-dot') || '';
+                if (dot.classList) dot.classList.toggle('hidden', !dotMap[key]);
+            });
+            document.querySelectorAll('[data-v3-sec-dot]').forEach(dot => {
+                const key = dot.getAttribute('data-v3-sec-dot') || '';
+                if (dot.classList) dot.classList.toggle('hidden', !dotMap[key]);
+            });
+        }
     },
 
     isValidDriveUrl(url) {
@@ -6545,7 +6576,8 @@ const ui = {
                 leagueNavTab.classList.toggle('hidden', !canOpenLeague);
                 if (canOpenLeague) {
                     const icoLeague = typeof marsIcon === 'function' ? marsIcon(canOpenLeagueOnly ? 'trophy' : 'swords', 'w-4 h-4') : '';
-                    leagueNavTab.innerHTML = `${icoLeague}<span>${canOpenLeagueOnly ? 'Liga' : 'Duelos'}</span>`;
+                    leagueNavTab.title = canOpenLeagueOnly ? 'Liga' : 'Duelos';
+                    leagueNavTab.innerHTML = `${icoLeague}<span class="v3-side-text">${canOpenLeagueOnly ? 'Liga' : 'Duelos'}</span>`;
                 }
             }
             const stockNavTab = document.getElementById('nav-tab-stock');
@@ -6682,6 +6714,20 @@ const ui = {
             btn.classList.toggle('text-slate-200', !isItemActive);
             btn.classList.toggle('hover:text-white', !isItemActive);
         });
+        document.querySelectorAll('#v3-mobile-bottom-bar [data-v3-mob-tab]').forEach(btn => {
+            const tId = btn.getAttribute('data-v3-mob-tab') || '';
+            const isActive = tId === '__more__'
+                ? ['news', 'orders', 'resolutions', 'stock'].includes(this.current) || isLeagueTabActive
+                : (tId === 'contracts' ? (this.current === 'contracts' && !isLeagueTabActive) : tId === this.current);
+            if (btn.classList) btn.classList.toggle('v3-active', isActive);
+        });
+        document.querySelectorAll('#v3-sidebar-sec-links [data-v3-sec-tab]').forEach(btn => {
+            const isSecActive = btn.getAttribute('data-v3-sec-tab') === this.current;
+            if (btn.classList) btn.classList.toggle('v3-active', isSecActive);
+        });
+        if (typeof this.syncV3StudentShellState === 'function') {
+            this.syncV3StudentShellState();
+        }
 
         const activeTabEl = document.querySelector(`.nav-tab[data-tab-id="${isLeagueTabActive ? 'league' : this.current}"]`);
         const navContainer = document.getElementById('hud-nav');
@@ -6811,6 +6857,43 @@ const ui = {
         }
     },
 
+    toggleV3Sidebar() {
+        if (typeof document === 'undefined') return;
+        const col = document.querySelector ? document.querySelector('.v3-nav-column') : null;
+        if (!col || !col.classList) return;
+        const collapsed = col.classList.toggle('v3-sidebar-collapsed');
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem('marsket_v3_sidebar', collapsed ? '1' : '0');
+            }
+        } catch (e) {}
+    },
+
+    syncV3StudentShellState() {
+        if (typeof document === 'undefined') return;
+        const isStudent = Boolean(state.user && !state.user.admin && !state.user.isVip && !state.user.isStockGuest);
+        const shell = document.getElementById('v3-app-shell');
+        const mobBar = document.getElementById('v3-mobile-bottom-bar');
+        const navCol = document.querySelector ? document.querySelector('.v3-nav-column') : null;
+        if (shell && shell.classList) shell.classList.toggle('v3-student-shell', isStudent);
+        if (mobBar && mobBar.classList) {
+            mobBar.classList.toggle('v3-mobile-bar-active', isStudent);
+            mobBar.classList.toggle('hidden', !isStudent);
+        }
+        if (document.body && document.body.classList) {
+            document.body.classList.toggle('v3-has-mobile-bar', isStudent);
+        }
+        if (navCol && navCol.classList) {
+            let wantCollapsed = false;
+            if (isStudent) {
+                try {
+                    wantCollapsed = typeof localStorage !== 'undefined' && localStorage.getItem('marsket_v3_sidebar') === '1';
+                } catch (e) {}
+            }
+            navCol.classList.toggle('v3-sidebar-collapsed', wantCollapsed);
+        }
+    },
+
     setHUDVisibility(isLoggedIn) {
         const hdr = document.getElementById('hud-header');
         const nav = document.getElementById('hud-nav');
@@ -6824,6 +6907,7 @@ const ui = {
             if (hdr) hdr.classList.remove('hidden');
             if (nav) nav.classList.toggle('hidden', isAdminHud);
             if (ftr) ftr.classList.remove('hidden');
+            this.syncV3StudentShellState();
             const isVip = !!(state.user && (state.user.isVip || state.user.isStockGuest));
             const btnChangelog = document.getElementById('hud-btn-changelog');
             const btnSuggs = document.getElementById('hud-btn-suggs');
@@ -6841,6 +6925,7 @@ const ui = {
             }
             if (navContainer) navContainer.style.visibility = 'visible';
         } else {
+            this.syncV3StudentShellState();
             if (ftr) ftr.classList.add('hidden');
             if (hdr) {
                 hdr.classList.add('hidden');
