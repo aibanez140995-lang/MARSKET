@@ -191,6 +191,7 @@ function runDeploy() {
     const FTP_USER = process.env.FTP_USER;
     const FTP_PASS = process.env.FTP_PASS;
     const FTP_TLS = isFtpTlsEnabled(process.env.FTP_TLS);
+    const FTP_REMOTE_DIR = (process.env.FTP_REMOTE_DIR || BASE_REMOTE).trim();
 
     if (!FTP_HOST || !FTP_USER || !FTP_PASS) {
         console.error('[DEPLOY] Faltan variables de entorno FTP_HOST, FTP_USER o FTP_PASS.');
@@ -205,7 +206,7 @@ function runDeploy() {
         process.exit(1);
     }
 
-    console.log(`[DEPLOY] Iniciando despliegue hacia CDMON (${FTP_HOST}) [TLS=${FTP_TLS ? 'FTPS --ssl-reqd' : 'FTP estándar'}]...`);
+    console.log(`[DEPLOY] Iniciando despliegue hacia CDMON (${FTP_HOST}${FTP_REMOTE_DIR}) [TLS=${FTP_TLS ? 'FTPS --ssl-reqd' : 'FTP estándar'}]...`);
     let successCount = 0;
     let failCount = 0;
 
@@ -221,7 +222,8 @@ function runDeploy() {
             ftpHost: FTP_HOST,
             ftpUser: FTP_USER,
             ftpPass: FTP_PASS,
-            ftpTls: FTP_TLS
+            ftpTls: FTP_TLS,
+            baseRemote: FTP_REMOTE_DIR
         });
         const maxAttempts = 3;
         let uploaded = false;
