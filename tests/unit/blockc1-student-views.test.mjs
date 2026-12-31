@@ -77,6 +77,7 @@ test('C1-03, C1-04, C1-05, C1-06, C1-07, C1-08 y C1-10 (ui-empresa-core.js): pre
         }
     };
     state.user = { admin: false, coId: 'CO-01', role: 'CEO' };
+    ui.openDrawer = (_title, html) => { modalHtml = html; };
     ui.openTeamPulseReadOnlyModal('CO-01');
     assert.ok(!modalHtml.includes('Fase undefined'), 'No debe imprimir Fase undefined');
     assert.ok(modalHtml.includes('Fase I'), 'Debe imprimir Fase I');

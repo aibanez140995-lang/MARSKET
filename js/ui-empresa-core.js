@@ -6055,9 +6055,16 @@ Object.assign(ui, {
             </div>
         </div>`;
         const pulseActions = (!state.user?.admin && !state.user?.isVip)
-            ? `<button type="button" onclick="ui.closeModal(); ui.modalReportInactivity();" class="min-h-[44px] px-4 py-2 bg-red-950/60 border border-red-500/60 text-red-200 hover:bg-red-800 hover:text-white text-xs font-bold uppercase rounded transition-colors">⚠️ ¿Bloqueo prolongado? Avisar al profesorado</button>`
+            ? `<button type="button" onclick="ui.closeDrawer(); ui.closeModal(); ui.modalReportInactivity();" class="min-h-[44px] w-full px-4 py-2 bg-red-950/60 border border-red-500/60 text-red-200 hover:bg-red-800 hover:text-white text-xs font-bold uppercase rounded transition-colors">⚠️ ¿Bloqueo prolongado? Avisar al profesorado</button>`
             : '';
-        this.showModal('📡 Estado del Equipo', html, pulseActions);
+        if (typeof this.openDrawer === 'function') {
+            const drawerBody = pulseActions
+                ? `${html}<div class="pt-3 mt-3 border-t border-slate-800">${pulseActions}</div>`
+                : html;
+            this.openDrawer('📡 Estado del Equipo', drawerBody);
+        } else {
+            this.showModal('📡 Estado del Equipo', html, pulseActions);
+        }
     },
 
     viewStudentHome(el) {
@@ -6157,7 +6164,7 @@ Object.assign(ui, {
         wrapper.innerHTML = `
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4">
                 <!-- TARJETA VIVA DE STARTUP -->
-                <section class="v3-surface-card order-2 lg:order-2 lg:col-span-5 terminal-border bg-mars-card rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+                <section class="v3-surface-card v3-magnetic-card order-2 lg:order-2 lg:col-span-5 terminal-border bg-mars-card rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
                     <div class="flex items-center gap-3 min-w-0">
                         ${this.renderCompanyLogoHtml(co, 'w-14 h-14 sm:w-16 sm:h-16')}
                         <div class="min-w-0 flex-1">
@@ -6192,7 +6199,7 @@ Object.assign(ui, {
                 </section>
 
                 <!-- PANEL TU TURNO HOY -->
-                <section class="v3-surface-card order-1 lg:order-1 lg:col-span-7 bg-mars-card border ${step.isWaitingTurn ? 'border-slate-700' : 'border-mars-cyan/45 glow-cyan'} rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+                <section class="v3-surface-card v3-magnetic-card order-1 lg:order-1 lg:col-span-7 bg-mars-card border ${step.isWaitingTurn ? 'border-slate-700' : 'border-mars-cyan/45 glow-cyan'} rounded-xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
                     <div class="space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                             <span class="inline-flex items-center gap-1.5 font-bold ${step.isWaitingTurn ? 'text-slate-300' : 'text-mars-cyan'} uppercase tracking-wider">${hIco(step.isWaitingTurn ? 'clock' : 'zap', 'w-4 h-4')}<span>${step.isWaitingTurn ? 'Estado del equipo' : 'Tu Turno Hoy'} · ${this.escapeHTML(step.missionLabel || 'Misión Activa')}</span></span>
@@ -6265,7 +6272,7 @@ Object.assign(ui, {
             })()}
                 <div class="${tools.length <= 2 ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2' : (tools.length === 3 ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : (tools.length === 4 ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5'))} gap-2.5">
                     ${tools.map((t, idx) => `
-                    <button type="button" onclick="${t.action}" class="v3-surface-card min-h-[64px] ${(tools.length % 2 === 1 && idx === tools.length - 1) ? 'sm:col-span-2 lg:col-span-1 ' : ''}bg-mars-card border border-slate-800 hover:border-mars-cyan rounded-xl p-3.5 text-left transition-all flex flex-col justify-between gap-1.5 group">
+                    <button type="button" onclick="${t.action}" class="v3-surface-card v3-magnetic-card min-h-[64px] ${(tools.length % 2 === 1 && idx === tools.length - 1) ? 'sm:col-span-2 lg:col-span-1 ' : ''}bg-mars-card border border-slate-800 hover:border-mars-cyan rounded-xl p-3.5 text-left transition-all flex flex-col justify-between gap-1.5 group">
                         <div class="flex items-center justify-between gap-2 w-full">
                             ${(t.iconKey && typeof marsIcon === 'function') ? `<span class="text-cyan-300 group-hover:text-mars-cyan transition-colors">${marsIcon(t.iconKey, 'w-5 h-5')}</span>` : `<span class="text-lg leading-none">${t.icon || ''}</span>`}
                             <span class="inline-flex items-center gap-1.5">

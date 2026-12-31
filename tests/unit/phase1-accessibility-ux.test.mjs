@@ -34,11 +34,11 @@ test('Phase 1 UX: openTeamPulseReadOnlyModal includes CEO row and confidential i
     const src = read('js/ui-empresa-core.js');
     const fnStart = src.indexOf('openTeamPulseReadOnlyModal(coId) {');
     assert.ok(fnStart >= 0, 'openTeamPulseReadOnlyModal should exist');
-    const snippet = src.slice(fnStart, fnStart + 4500);
+    const snippet = src.slice(fnStart, fnStart + 5000);
     assert.match(snippet, /name:\s*'Dirección General \(CEO\)'/);
     assert.match(snippet, /getCeoPendingSummary/);
     assert.match(snippet, /getOpenContractWindowPhases/);
-    assert.match(snippet, /ui\.closeModal\(\); ui\.modalReportInactivity\(\);/);
+    assert.match(snippet, /ui\.closeDrawer\(\); ui\.closeModal\(\); ui\.modalReportInactivity\(\);/);
 });
 
 test('Phase 1 UX: earlierPhasesPending normalizes OPERACIONES_IA and hoja_taller_fyq', () => {

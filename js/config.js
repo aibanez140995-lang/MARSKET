@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v3.0.3) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v3.0.4) ---
 
-const APP_VERSION = "3.0.3";
+const APP_VERSION = "3.0.4";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1989,6 +1989,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "3.0.4",
+      date: "2026-12-31",
+      title: "MARS-KET 3.0 (Bloque 2 completo) — Cápsula de Fases, Luz Magnética y Cajón de Cristal",
+      highlights: [
+        { type: "CÁPSULA DE FASES", text: "Nueva barra superior compacta con el avance de la fase actual, la ruta interactiva de las 5 fases del curso y tus avisos reunidos en un solo sitio sin duplicados." },
+        { type: "LUZ MAGNÉTICA", text: "Las tarjetas principales del Inicio ahora reaccionan suavemente al mover el ratón en ordenador (se desactiva en móvil y en Modo Calma)." },
+        { type: "CAJÓN DE CRISTAL", text: "El Estado del equipo y las inspecciones rápidas se abren en un panel lateral limpio a la derecha en ordenador y como hoja inferior en móvil, sin tapar tu pantalla de trabajo." }
+      ]
+    },
     {
       version: "3.0.3",
       date: "2026-12-31",

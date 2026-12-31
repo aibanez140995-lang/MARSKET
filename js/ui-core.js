@@ -1664,6 +1664,7 @@ const ui = {
         this._drawerHandleEl = handle;
         this._drawerHeaderEl = headerBar;
         this._boundTouchStart = (e) => {
+            if (typeof window !== 'undefined' && window.innerWidth >= 768) return;
             this._isDraggingDrawer = true;
             this._touchStartY = e.touches[0].clientY;
             this._lastDeltaY = 0;
@@ -6237,6 +6238,115 @@ const ui = {
         </div>`;
     },
 
+    renderDynamicCapsule2(co, alertsHubHtml = '') {
+        if (!state.user || state.user.admin || state.user.isVip || state.user.isStockGuest || !co) return '';
+        const phaseInfo = (typeof this.getCurrentPhaseInfo === 'function')
+            ? this.getCurrentPhaseInfo(co)
+            : { key: 'I', name: 'Fase I', endDate: '2026-12-15' };
+        const sched = (typeof this.getOfficialPhaseSchedule === 'function')
+            ? this.getOfficialPhaseSchedule()
+            : {};
+        const defs = (typeof DELIVERABLES_DEF !== 'undefined' && Array.isArray(DELIVERABLES_DEF)) ? DELIVERABLES_DEF : [];
+        const phaseDocs = defs.filter(d => (this.getDeliverablePhase ? this.getDeliverablePhase(d.key) : d.phase) === phaseInfo.key);
+        const phaseDone = phaseDocs.filter(d => ['DELIVERED_TO_TEACHER', 'DOCENTE_REVIEW_DELIVERABLE', 'REVIEWED', 'ACCEPTED', 'GRADED', 'APPROVED'].includes(String(co.deliverables?.[d.key]?.status || '').toUpperCase())).length;
+        const pct = phaseDocs.length > 0 ? Math.round((phaseDone / phaseDocs.length) * 100) : 0;
+
+        const orderKeys = ['I', 'II', 'III', 'IV', 'V'];
+        const curIdx = Math.max(0, orderKeys.indexOf(String(phaseInfo.key || 'I').toUpperCase()));
+        const rawSel = String(this._v3CapsulePhase || phaseInfo.key || 'I').toUpperCase();
+        const selectedKey = orderKeys.includes(rawSel) ? rawSel : phaseInfo.key;
+        const phasesDef = (typeof PROJECT_PHASES_DEF !== 'undefined' && PROJECT_PHASES_DEF) ? PROJECT_PHASES_DEF : {};
+        const fmtIso = (iso) => {
+            if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(String(iso))) return '';
+            const [y, m, d] = String(iso).split('-');
+            return `${d}/${m}/${y}`;
+        };
+        const selDef = phasesDef[selectedKey] || {};
+        const selName = selDef.name || `Fase ${selectedKey}`;
+        const selEnd = fmtIso(sched[selectedKey]?.end);
+        const selDetail = selEnd ? `${selName} · Cierre ${selEnd}` : selName;
+
+        const alertsStr = typeof alertsHubHtml === 'string' ? alertsHubHtml.trim() : '';
+        const hasAlerts = Boolean(alertsStr);
+        const hasUrgent = hasAlerts && alertsStr.includes('border-red-500/80');
+        const isOpen = Boolean(this._v3CapsuleOpen || hasUrgent);
+        const dotCls = hasUrgent ? 'is-urgent' : (hasAlerts ? 'is-info' : 'is-ok');
+        const summaryExtra = hasUrgent ? ' · Avisos urgentes' : (hasAlerts ? ' · Con avisos' : '');
+        const chevSvg = typeof marsIcon === 'function' ? marsIcon('chevron-left', 'w-4 h-4') : '▾';
+
+        const pillsHtml = orderKeys.map((k, idx) => {
+            const cls = [
+                'v3-phase-pill',
+                idx < curIdx ? 'is-done' : '',
+                idx === curIdx ? 'is-active' : '',
+                k === selectedKey ? 'is-selected' : ''
+            ].filter(Boolean).join(' ');
+            const safeK = this.escapeJsArg(k);
+            return `<button type="button" data-v3-cap-phase="${k}" onclick="ui.selectV3CapsulePhase('${safeK}')" class="${cls}">F-${k}</button>`;
+        }).join('');
+
+        return `
+        <div class="v3-capsule-wrap">
+            <div id="v3-dynamic-capsule" class="v3-capsule">
+                <button type="button" onclick="ui.toggleV3Capsule()" aria-expanded="${isOpen ? 'true' : 'false'}" aria-controls="v3-capsule-panel" class="v3-capsule-toggle w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 text-left">
+                    <span class="flex items-center gap-2 min-w-0">
+                        <span class="v3-capsule-dot ${dotCls}" aria-hidden="true">${hasUrgent ? '<span class="v3-capsule-pulse"></span>' : ''}</span>
+                        <span class="text-xs font-semibold truncate text-slate-100">Fase ${this.escapeHTML(phaseInfo.key)} · ${pct}%${summaryExtra}</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1 shrink-0 text-xs font-semibold text-mars-cyan">
+                        <span id="v3-capsule-action-lbl">${isOpen ? 'Ocultar' : 'Ver ruta'}</span>
+                        <span class="v3-capsule-chev" aria-hidden="true">${chevSvg}</span>
+                    </span>
+                </button>
+                <div id="v3-capsule-panel" class="${isOpen ? '' : 'hidden'} px-3 pb-3 pt-2 border-t border-slate-800 space-y-2.5">
+                    <div class="space-y-1.5">
+                        <div class="flex flex-wrap items-center justify-between gap-1 text-xs">
+                            <span class="font-semibold text-slate-400">Ruta del curso</span>
+                            <span id="v3-capsule-phase-detail" class="font-semibold text-slate-200">${this.escapeHTML(selDetail)}</span>
+                        </div>
+                        <div class="v3-phase-grid">${pillsHtml}</div>
+                    </div>
+                    ${hasAlerts ? `<div class="pt-1">${alertsStr}</div>` : ''}
+                </div>
+            </div>
+        </div>`;
+    },
+
+    toggleV3Capsule() {
+        this._v3CapsuleOpen = !this._v3CapsuleOpen;
+        if (typeof document === 'undefined') return;
+        const panel = document.getElementById('v3-capsule-panel');
+        const lbl = document.getElementById('v3-capsule-action-lbl');
+        const btn = document.querySelector ? document.querySelector('#v3-dynamic-capsule .v3-capsule-toggle') : null;
+        if (panel && panel.classList) panel.classList.toggle('hidden', !this._v3CapsuleOpen);
+        if (lbl) lbl.innerText = this._v3CapsuleOpen ? 'Ocultar' : 'Ver ruta';
+        if (btn && typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', this._v3CapsuleOpen ? 'true' : 'false');
+    },
+
+    selectV3CapsulePhase(phaseKey) {
+        const key = String(phaseKey || '').toUpperCase();
+        if (!['I', 'II', 'III', 'IV', 'V'].includes(key)) return;
+        this._v3CapsulePhase = key;
+        if (typeof document === 'undefined') return;
+        const sched = (typeof this.getOfficialPhaseSchedule === 'function') ? this.getOfficialPhaseSchedule() : {};
+        const phasesDef = (typeof PROJECT_PHASES_DEF !== 'undefined' && PROJECT_PHASES_DEF) ? PROJECT_PHASES_DEF : {};
+        const fmtIso = (iso) => {
+            if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(String(iso))) return '';
+            const [y, m, d] = String(iso).split('-');
+            return `${d}/${m}/${y}`;
+        };
+        const selDef = phasesDef[key] || {};
+        const selName = selDef.name || `Fase ${key}`;
+        const selEnd = fmtIso(sched[key]?.end);
+        const detailEl = document.getElementById('v3-capsule-phase-detail');
+        if (detailEl) detailEl.innerText = selEnd ? `${selName} · Cierre ${selEnd}` : selName;
+        if (typeof document.querySelectorAll === 'function') {
+            document.querySelectorAll('[data-v3-cap-phase]').forEach(btn => {
+                if (btn.classList) btn.classList.toggle('is-selected', btn.getAttribute('data-v3-cap-phase') === key);
+            });
+        }
+    },
+
     renderUnifiedAlertsBar(co) {
         if (!state.user || state.user.admin || state.user.isVip || !co) return '';
         const notifsHtml = this.renderNotifications ? this.renderNotifications() : '';
@@ -7130,7 +7240,10 @@ const ui = {
             ? this.renderBankruptcyAlertBanner(co)
             : '';
         const alertsHub = (state.user.admin || state.user.isVip || state.user.isStockGuest) ? '' : (this.renderUnifiedAlertsBar ? this.renderUnifiedAlertsBar(co) : '');
-        const topContext = compass + bankruptBanner + alertsHub;
+        const capsule2 = (!state.user.admin && !state.user.isVip && !state.user.isStockGuest && co && typeof this.renderDynamicCapsule2 === 'function')
+            ? this.renderDynamicCapsule2(co, alertsHub)
+            : alertsHub;
+        const topContext = capsule2 + compass + bankruptBanner;
         
         try {
             switch(this.current) {
@@ -7167,6 +7280,9 @@ const ui = {
         this.updateHUD();
         this.updateNavScrollHint();
         this.syncHudStickyOffset();
+        if (typeof this.initMagneticSpotlight === 'function') {
+            this.initMagneticSpotlight(vp);
+        }
 
         if (activeId) {
             const restoredEl = document.getElementById(activeId);
