@@ -2748,7 +2748,7 @@ Object.assign(ui, {
             </div>`;
 
         const wrapper = document.createElement('div');
-        wrapper.className = 'space-y-4';
+        wrapper.className = 'v3-b3b-surface space-y-4';
         wrapper.innerHTML = `
             ${this.renderAuxParityPill ? this.renderAuxParityPill(co) : ''}
             <div class="v3-surface-card terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan rounded-lg space-y-3">
@@ -5151,6 +5151,7 @@ Object.assign(ui, {
         `;
 
         const wrapper = document.createElement('div');
+        wrapper.className = 'v3-b3b-surface';
         const subTabsHtml = `
         <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 sm:gap-2 border-b border-mars-border pb-3">
             <button type="button" onclick="ui.setContractsSubTab('contracts')" class="relative min-h-[44px] ${showContractAlertBadge ? 'pl-2 sm:pl-4 pr-7' : 'px-2 sm:px-4'} py-2 text-[10px] sm:text-xs font-orbitron font-bold uppercase rounded transition-colors flex items-center justify-center text-center leading-tight ${activeSubTab === 'contracts' ? 'bg-mars-cyan text-black' : 'bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan'}">

@@ -912,4 +912,251 @@
         transition: none !important;
         transform: none !important;
     }
+
+    /* -------------------- 7. BLOQUE 3B: MODAL 3.0, CARTA 3D, INTRO Y CONTRATOS/ÓRDENES/ASAMBLEA -------------------- */
+
+    /* Evitar que el puntito .terminal-border se cuele sobre tarjetas redondeadas .v3-magnetic-card */
+    .v3-magnetic-card.terminal-border::before,
+    .v3-magnetic-card.terminal-border::after {
+        width: auto;
+        height: auto;
+        border: 0;
+    }
+
+    /* Marco Modal 3.0 HYPERION (sustituye esquinas cuadradas 2.0) */
+    #modal-overlay {
+        background: rgba(2, 6, 23, 0.68);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+    }
+    html[data-theme="day"] #modal-overlay {
+        background: rgba(15, 23, 42, 0.42);
+    }
+    #modal-overlay > div {
+        background: var(--v3-drawer-bg);
+        border: 1px solid var(--v3-border-strong);
+        border-top-color: var(--v3-specular);
+        border-radius: 22px;
+        box-shadow: inset 0 1px 0 0 var(--v3-specular), 0 32px 80px -24px rgba(0, 0, 0, 0.78);
+        backdrop-filter: var(--v3-blur);
+        -webkit-backdrop-filter: var(--v3-blur);
+    }
+    #modal-overlay > div::before,
+    #modal-overlay > div::after {
+        display: none !important;
+    }
+    #modal-overlay #modal-title {
+        font-family: inherit;
+        letter-spacing: 0.02em;
+    }
+    #modal-overlay #modal-actions > button {
+        border-radius: 12px;
+    }
+
+    /* Carta Oficial 3D interactiva (clic, botón y flechas ← / →) */
+    .v3-card3d-scene {
+        perspective: 1100px;
+        user-select: none;
+        touch-action: manipulation;
+    }
+    .v3-card3d-rotor {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 3 / 4;
+        transform-style: preserve-3d;
+        transform: rotateX(var(--rx, 0deg)) rotateY(calc(var(--ry, 0deg) + var(--flip, 0deg)));
+        transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+        will-change: transform;
+    }
+    .v3-card3d-rotor.is-tilting {
+        transition: transform 0.12s ease-out;
+    }
+    .v3-card3d-rotor.is-flipped {
+        --flip: 180deg;
+    }
+    .v3-card3d-face {
+        position: absolute;
+        inset: 0;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        border-radius: 14px;
+    }
+    .v3-card3d-back {
+        transform: rotateY(180deg);
+    }
+    .v3-card3d-glare {
+        position: absolute;
+        inset: 0;
+        border-radius: 14px;
+        pointer-events: none;
+        opacity: var(--go, 0);
+        transition: opacity 0.22s ease;
+        background: radial-gradient(
+            240px circle at var(--gx, 50%) var(--gy, 50%),
+            rgba(255, 255, 255, 0.22),
+            rgba(56, 189, 248, 0.14) 38%,
+            transparent 72%
+        );
+        mix-blend-mode: screen;
+        z-index: 5;
+    }
+    html[data-focus-mode="calm"] .v3-card3d-rotor {
+        transition: none !important;
+        transform: none !important;
+    }
+    html[data-focus-mode="calm"] .v3-card3d-glare {
+        display: none !important;
+    }
+    html[data-focus-mode="calm"] .v3-card3d-rotor:not(.is-flipped) .v3-card3d-back,
+    html[data-focus-mode="calm"] .v3-card3d-rotor.is-flipped .v3-card3d-front {
+        display: none;
+    }
+    html[data-focus-mode="calm"] .v3-card3d-rotor.is-flipped .v3-card3d-back {
+        transform: none;
+    }
+    @media (hover: none), (pointer: coarse) {
+        .v3-card3d-glare {
+            display: none !important;
+        }
+    }
+
+    /* Intro Cinematográfica Espacial de Bienvenida (0 MB, 2.5 s) */
+    #v3-welcome-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 80;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background:
+            radial-gradient(640px 420px at 50% 42%, rgba(56, 189, 248, 0.22), transparent 65%),
+            radial-gradient(500px 360px at 80% 15%, rgba(255, 85, 51, 0.14), transparent 60%),
+            #05070e;
+        color: #f4f7fc;
+        opacity: 1;
+        transition: opacity 0.42s ease;
+        text-align: center;
+    }
+    #v3-welcome-splash.hidden {
+        display: none !important;
+    }
+    #v3-welcome-splash.is-leaving {
+        opacity: 0;
+        pointer-events: none;
+    }
+    .v3-splash-stage {
+        position: relative;
+        width: 148px;
+        height: 148px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 20px;
+    }
+    .v3-orbit-ring-1,
+    .v3-orbit-ring-2 {
+        position: absolute;
+        inset: 0;
+        border-radius: 999px;
+        border: 1.5px solid rgba(56, 189, 248, 0.45);
+        animation: v3OrbitSpin 3.6s linear infinite;
+    }
+    .v3-orbit-ring-1::after {
+        content: "";
+        position: absolute;
+        top: -4px;
+        left: 50%;
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: #38bdf8;
+        box-shadow: 0 0 12px #38bdf8;
+        transform: translateX(-50%);
+    }
+    .v3-orbit-ring-2 {
+        inset: 14px;
+        border-color: rgba(255, 85, 51, 0.38);
+        border-style: dashed;
+        animation: v3OrbitSpinRev 5.2s linear infinite;
+    }
+    .v3-splash-logo {
+        width: 82px;
+        height: 82px;
+        border-radius: 22px;
+        object-fit: cover;
+        border: 1.5px solid rgba(255, 255, 255, 0.25);
+        box-shadow: 0 0 36px rgba(56, 189, 248, 0.4);
+        animation: v3SplashPop 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .v3-splash-bar {
+        width: 220px;
+        max-width: 75vw;
+        height: 4px;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.22);
+        overflow: hidden;
+        margin-top: 18px;
+    }
+    .v3-splash-bar-fill {
+        height: 100%;
+        width: 0;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #2563eb, #38bdf8, #ff5533);
+        animation: v3SplashLoad 2.4s ease-out forwards;
+    }
+    @keyframes v3OrbitSpin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+    @keyframes v3OrbitSpinRev {
+        from { transform: rotate(360deg); }
+        to { transform: rotate(0deg); }
+    }
+    @keyframes v3SplashPop {
+        from { opacity: 0; transform: scale(0.84); }
+        to { opacity: 1; transform: scale(1); }
+    }
+    @keyframes v3SplashLoad {
+        from { width: 0%; }
+        to { width: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .v3-orbit-ring-1,
+        .v3-orbit-ring-2,
+        .v3-splash-logo,
+        .v3-splash-bar-fill {
+            animation: none !important;
+        }
+        .v3-card3d-rotor {
+            transition: none !important;
+            transform: none !important;
+        }
+        .v3-card3d-glare {
+            display: none !important;
+        }
+        .v3-card3d-rotor:not(.is-flipped) .v3-card3d-back,
+        .v3-card3d-rotor.is-flipped .v3-card3d-front {
+            display: none;
+        }
+        .v3-card3d-rotor.is-flipped .v3-card3d-back {
+            transform: none;
+        }
+    }
+
+    /* Superficie HYPERION para Contratos, Órdenes y Asamblea */
+    .v3-b3b-surface .terminal-border {
+        background: var(--v3-surface);
+        border-color: var(--v3-border);
+        border-top-color: var(--v3-specular);
+        border-radius: 16px;
+        box-shadow: var(--v3-card-shadow);
+        backdrop-filter: var(--v3-blur);
+        -webkit-backdrop-filter: var(--v3-blur);
+    }
+    .v3-b3b-surface .terminal-border::before,
+    .v3-b3b-surface .terminal-border::after {
+        display: none !important;
+    }
 }

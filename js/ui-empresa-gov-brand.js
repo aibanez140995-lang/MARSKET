@@ -220,6 +220,7 @@ Object.assign(ui, {
         const isCEO = this.getEffectiveRole(co) === 'CEO';
         
         const wrapper = document.createElement('div');
+        wrapper.className = 'v3-b3b-surface';
         
         let headerActions = `
         <div class="flex flex-wrap gap-2">

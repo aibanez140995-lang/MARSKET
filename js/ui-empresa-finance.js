@@ -312,6 +312,7 @@ Object.assign(ui, {
         const isMarketing = effectiveRole === 'MARKETING' || state.user.admin || state.user.isCoordinator;
 
         const wrapper = document.createElement('div');
+        wrapper.className = 'v3-b3b-surface';
 
         const grossCosts = state.getCompanyGrossOperatingCosts ? state.getCompanyGrossOperatingCosts(co) : 0;
         const sponsorAmt = state.getCompanySponsorAmount ? state.getCompanySponsorAmount(co) : 0;

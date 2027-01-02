@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v3.0.6) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v3.0.7) ---
 
-const APP_VERSION = "3.0.6";
+const APP_VERSION = "3.0.7";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1989,6 +1989,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "3.0.7",
+      date: "2027-01-02",
+      title: "MARS-KET 3.0 (Bloque 3B) — Modal 3.0, Carta Oficial 3D, Bienvenida espacial y Contratos/Órdenes/Asamblea",
+      highlights: [
+        { type: "CARTA OFICIAL 3D Y MODAL 3.0", text: "Las ventanas emergentes estrenan el marco de cristal redondeado 3.0 sin las esquinas antiguas. Además, la Carta Oficial ahora se inclina en 3D con reflejo metálico al mover el ratón y gira entre anverso y vitrina de medallas al hacer clic o pulsar las flechas ← / →." },
+        { type: "BIENVENIDA ESPACIAL", text: "Al iniciar sesión en un perfil aparece una breve animación orbital personalizada de 2,5 segundos con el nombre del equipo y el puesto (sin gastar datos de Wi-Fi, con botón Saltar y desactivada en Modo Calma)." },
+        { type: "CONTRATOS, ÓRDENES Y ASAMBLEA", text: "Estas tres pantallas adoptan la estética limpia de cristal 3.0 en Modo Noche, Modo Día y Modo Calma, y se corrige el pequeño puntito de esquina en las tarjetas redondeadas de Inicio." }
+      ]
+    },
     {
       version: "3.0.6",
       date: "2027-01-02",

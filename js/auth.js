@@ -158,6 +158,14 @@ const auth = (function() {
         if (typeof ui.playLoginAnimation === 'function') {
             ui.playLoginAnimation(roleName);
         }
+        try {
+            if (typeof ui !== 'undefined' && typeof ui.playWelcomeIntro === 'function') {
+                ui.playWelcomeIntro({
+                    title: entityName || 'MARS-KET 3.0',
+                    roleLabel: roleName || ''
+                });
+            }
+        } catch (_e) {}
 
         if (!userObj.isVip && !userObj.isStockGuest) {
             telemetry.startSession(entityName, roleName);

@@ -8454,6 +8454,11 @@ const ui = {
         this.stockRankTab = 'class';
         this._v3CapsuleOpen = false;
         this._v3CapsulePhase = null;
+        if (this._card3dKeyHandler && typeof document !== 'undefined') {
+            document.removeEventListener('keydown', this._card3dKeyHandler);
+            this._card3dKeyHandler = null;
+        }
+        if (typeof this.dismissWelcomeIntro === 'function') this.dismissWelcomeIntro(true);
         this.clearSensitiveDomOnExit();
         if (typeof this.closeLayer === 'function') this.closeLayer('rubric_grader', true);
     },
@@ -8516,6 +8521,10 @@ const ui = {
         }
         const elOverlay = document.getElementById('modal-overlay');
         if(elOverlay) elOverlay.classList.add('hidden');
+        if (this._card3dKeyHandler && typeof document !== 'undefined') {
+            document.removeEventListener('keydown', this._card3dKeyHandler);
+            this._card3dKeyHandler = null;
+        }
         this._pendingCredentialsPrintHtml = null;
         const printArea = document.getElementById('credentials-print-area');
         if (printArea) printArea.innerHTML = '';
@@ -8932,10 +8941,19 @@ const ui = {
 
         const html = `
         <div class="space-y-1.5 pb-1">
-            <div id="company-card-stage" data-preserve-theme="true" ${canSeeBack ? 'onclick="ui.toggleCompanyCardFlip()" title="Pulsa sobre la carta para girar"' : ''} style="width: ${cardWidthExpr};" class="mx-auto ${canSeeBack ? 'cursor-pointer' : ''}">
-                <div id="company-card-front" class="${this._cardModalFlipped ? 'hidden' : ''}">${frontHtml}</div>
-                ${canSeeBack ? `<div id="company-card-back" class="${this._cardModalFlipped ? '' : 'hidden'}">${backHtml}</div>` : ''}
+            <div id="company-card-stage" data-preserve-theme="true" ${canSeeBack ? 'onclick="ui.toggleCompanyCardFlip()" title="Pulsa o usa ← / → para girar en 3D"' : ''} style="width: ${cardWidthExpr};" class="v3-card3d-scene mx-auto ${canSeeBack ? 'cursor-pointer' : ''}">
+                <div id="company-card-rotor" class="v3-card3d-rotor ${this._cardModalFlipped ? 'is-flipped' : ''}">
+                    <div id="company-card-front" class="v3-card3d-face v3-card3d-front">
+                        ${frontHtml}
+                        <div class="v3-card3d-glare" aria-hidden="true"></div>
+                    </div>
+                    ${canSeeBack ? `<div id="company-card-back" class="v3-card3d-face v3-card3d-back">
+                        ${backHtml}
+                        <div class="v3-card3d-glare" aria-hidden="true"></div>
+                    </div>` : ''}
+                </div>
             </div>
+            ${canSeeBack ? `<div class="text-center text-[11px] text-slate-400 font-sans">Mueve el ratón para inclinar · Clic o flechas <strong>← / →</strong> para girar en 3D</div>` : ''}
             ${tierProgressHtml ? `<div style="width: ${bannerWidthExpr};" class="mx-auto">${tierProgressHtml}</div>` : ''}
             ${blocked ? `
             <div style="width: ${bannerWidthExpr};" class="mx-auto px-2.5 py-1.5 bg-amber-950/50 border border-amber-500/50 rounded text-[11px] leading-tight text-amber-200 font-mono text-center">
@@ -8963,6 +8981,122 @@ const ui = {
             : '';
 
         this.showModal(`🃏 Carta Oficial // ${co.name || co.id}`, html, actions, 'max-w-2xl');
+        this.initCompanyCard3D(canSeeBack);
+    },
+
+    initCompanyCard3D(canFlip = false) {
+        if (typeof document === 'undefined') return;
+        const scene = document.getElementById('company-card-stage');
+        const rotor = document.getElementById('company-card-rotor');
+        if (this._card3dKeyHandler) {
+            document.removeEventListener('keydown', this._card3dKeyHandler);
+            this._card3dKeyHandler = null;
+        }
+        if (!scene || !rotor) return;
+
+        if (canFlip) {
+            this._card3dKeyHandler = (e) => {
+                const ov = document.getElementById('modal-overlay');
+                if (!ov || ov.classList.contains('hidden')) return;
+                const tag = (e.target && e.target.tagName) ? String(e.target.tagName).toUpperCase() : '';
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+                if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    this.toggleCompanyCardFlip();
+                }
+            };
+            document.addEventListener('keydown', this._card3dKeyHandler);
+        }
+
+        const isCoarse = (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+            ? Boolean(window.matchMedia('(pointer: coarse)').matches)
+            : false;
+        const isReduced = (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+            ? Boolean(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+            : false;
+        if (isCoarse || isReduced || scene.dataset.card3dBound === '1') return;
+        scene.dataset.card3dBound = '1';
+
+        scene.addEventListener('pointermove', (e) => {
+            if (typeof this.isFocusCalmMode === 'function' && this.isFocusCalmMode()) return;
+            const r = scene.getBoundingClientRect();
+            if (!r.width || !r.height) return;
+            const px = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+            const py = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+            const rx = (0.5 - py) * 20;
+            const ry = (px - 0.5) * 20;
+            rotor.classList.add('is-tilting');
+            rotor.style.setProperty('--rx', rx.toFixed(2) + 'deg');
+            rotor.style.setProperty('--ry', ry.toFixed(2) + 'deg');
+            scene.style.setProperty('--gx', (px * 100).toFixed(1) + '%');
+            scene.style.setProperty('--gy', (py * 100).toFixed(1) + '%');
+            scene.style.setProperty('--go', '1');
+        });
+        scene.addEventListener('pointerleave', () => {
+            rotor.classList.remove('is-tilting');
+            rotor.style.setProperty('--rx', '0deg');
+            rotor.style.setProperty('--ry', '0deg');
+            scene.style.setProperty('--go', '0');
+        });
+    },
+
+    playWelcomeIntro(meta = {}) {
+        if (typeof document === 'undefined') return;
+        if (typeof this.isFocusCalmMode === 'function' && this.isFocusCalmMode()) return;
+        if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+            try {
+                if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            } catch (_e) {}
+        }
+        try {
+            if (typeof sessionStorage !== 'undefined') {
+                if (sessionStorage.getItem('marsket_v3_welcome_played') === '1') return;
+                sessionStorage.setItem('marsket_v3_welcome_played', '1');
+            }
+        } catch (_e) {}
+        const el = document.getElementById('v3-welcome-splash');
+        if (!el) return;
+        const safeTitle = this.escapeHTML(String(meta.title || 'MARS-KET 3.0').trim() || 'MARS-KET 3.0');
+        const safeRole = this.escapeHTML(String(meta.roleLabel || '').replace(/_/g, ' ').trim());
+        el.innerHTML = `
+            <div class="v3-splash-stage">
+                <div class="v3-orbit-ring-1" aria-hidden="true"></div>
+                <div class="v3-orbit-ring-2" aria-hidden="true"></div>
+                <img src="assets/logo-marsket-3.jpg" alt="MARS-KET 3.0" onerror="this.onerror=null;this.src='logo.png';" class="v3-splash-logo">
+            </div>
+            <div class="text-xs font-bold uppercase tracking-[0.22em] text-sky-400">Bienvenido a MARS-KET 3.0</div>
+            <h2 class="text-xl sm:text-2xl font-black text-white mt-1.5 max-w-md truncate">${safeTitle}</h2>
+            ${safeRole ? `<div class="text-xs sm:text-sm text-slate-300 mt-1">Puesto activo: <strong class="text-sky-300">${safeRole}</strong></div>` : ''}
+            <div class="v3-splash-bar" aria-hidden="true"><div class="v3-splash-bar-fill"></div></div>
+            <button type="button" onclick="ui.dismissWelcomeIntro()" class="min-h-[44px] mt-6 px-5 rounded-xl bg-slate-900/90 border border-slate-600 text-slate-200 hover:border-sky-400 hover:text-white text-xs font-bold uppercase tracking-wider transition-colors">Saltar</button>
+        `;
+        el.classList.remove('hidden', 'is-leaving');
+        if (this._welcomeIntroTimer) clearTimeout(this._welcomeIntroTimer);
+        this._welcomeIntroTimer = setTimeout(() => {
+            this.dismissWelcomeIntro();
+        }, 2500);
+    },
+
+    dismissWelcomeIntro(immediate = false) {
+        if (this._welcomeIntroTimer) {
+            clearTimeout(this._welcomeIntroTimer);
+            this._welcomeIntroTimer = null;
+        }
+        if (typeof document === 'undefined') return;
+        const el = document.getElementById('v3-welcome-splash');
+        if (!el || el.classList.contains('hidden')) return;
+        if (immediate) {
+            el.classList.add('hidden');
+            el.classList.remove('is-leaving');
+            el.innerHTML = '';
+            return;
+        }
+        el.classList.add('is-leaving');
+        setTimeout(() => {
+            el.classList.add('hidden');
+            el.classList.remove('is-leaving');
+            el.innerHTML = '';
+        }, 420);
     },
 
     openStudentIgeBreakdownModal(cid) {
@@ -9048,12 +9182,18 @@ const ui = {
 
     toggleCompanyCardFlip() {
         if (!this._cardModalAllowBack) return;
+        const rotorEl = document.getElementById('company-card-rotor');
         const frontEl = document.getElementById('company-card-front');
         const backEl = document.getElementById('company-card-back');
-        if (!frontEl || !backEl) return;
+        if (!rotorEl && (!frontEl || !backEl)) return;
         this._cardModalFlipped = !this._cardModalFlipped;
-        frontEl.classList.toggle('hidden', this._cardModalFlipped);
-        backEl.classList.toggle('hidden', !this._cardModalFlipped);
+        if (rotorEl) {
+            rotorEl.classList.remove('is-tilting');
+            rotorEl.classList.toggle('is-flipped', this._cardModalFlipped);
+        } else if (frontEl && backEl) {
+            frontEl.classList.toggle('hidden', this._cardModalFlipped);
+            backEl.classList.toggle('hidden', !this._cardModalFlipped);
+        }
     },
 
     openMedalDetailModal(cid, achCode) {
