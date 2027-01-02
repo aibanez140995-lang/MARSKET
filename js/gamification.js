@@ -323,7 +323,7 @@ const gamification = {
                 frontImg: 'assets/cards/card-t4-front.webp',
                 backImg: 'assets/cards/card-t4-back.webp',
                 accentHex: '#ff2a55',
-                badgeClass: 'bg-rose-950/80 border-rose-500 text-rose-200'
+                badgeClass: 'bg-mars-pink/20 border-mars-pink text-mars-pink-soft'
             };
         }
         if (t === 3) {

@@ -142,6 +142,7 @@ const state = {
     _activePushPromise: null, _pushDirty: false, _warnedStorageQuota: false,
     consecutiveNetworkFailures: 0, isOfflineContained: false, _listenersAttached: false,
     _hasWarnedCloudNetwork: false,
+    _hasWarnedServerError: false,
     _clockInterval: null,
     _activeFetchPromise: null,
     _offlineConfirmTimer: null,
@@ -184,6 +185,86 @@ const state = {
         }
         curr[keys[keys.length - 1]] = value;
         return true;
+    },
+
+    async fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+        if (typeof fetch !== 'function') throw new Error('FETCH_UNAVAILABLE');
+        const opts = (options && typeof options === 'object') ? { ...options } : {};
+        if (typeof AbortController === 'undefined' || opts.signal || !(timeoutMs > 0)) {
+            return await fetch(url, opts);
+        }
+        const ctrl = new AbortController();
+        const tId = setTimeout(() => ctrl.abort(), timeoutMs);
+        opts.signal = ctrl.signal;
+        try {
+            return await fetch(url, opts);
+        } finally {
+            clearTimeout(tId);
+        }
+    },
+
+    async safeJson(res, fallback = null) {
+        if (!res || typeof res.json !== 'function') return fallback;
+        try {
+            return await res.json();
+        } catch (_) {
+            return fallback;
+        }
+    },
+
+    formatNetworkError(err, fallback = 'No se pudo completar la operación. Comprueba tu conexión e inténtalo de nuevo.') {
+        const name = String(err?.name || '');
+        const msg = String(err?.message || '');
+        if (name === 'AbortError' || /aborted|timeout/i.test(msg)) {
+            return 'La petición tardó demasiado en responder. Comprueba tu conexión e inténtalo de nuevo.';
+        }
+        if (name === 'TypeError' || /failed to fetch|networkerror|load failed|fetch failed/i.test(msg)) {
+            return 'No se pudo conectar con el servidor. Comprueba tu conexión a internet e inténtalo de nuevo.';
+        }
+        if (/unexpected token|json|syntaxerror/i.test(msg)) {
+            return 'El servidor devolvió una respuesta inesperada. Inténtalo de nuevo en unos segundos.';
+        }
+        return fallback;
+    },
+
+    _handleHttpAuthFailure(res, expectedEpoch = null, guestOnlyMsg = null) {
+        if (!res || res.status !== 401 || !this.user) return false;
+        if (expectedEpoch !== null && (Number(this._sessionEpoch) || 0) !== expectedEpoch) return false;
+        if (this.user.isStockGuest && guestOnlyMsg) {
+            this.revokeSession(guestOnlyMsg);
+            return true;
+        }
+        this.revokeSession('Sesión expirada o revocada por el servidor. Vuelve a iniciar sesión.');
+        return true;
+    },
+
+    pushToCloudKeepalive() {
+        if (!this.user || this.user.isVip || this.user.isStockGuest || this.isOfflineContained) return false;
+        if (typeof fetch !== 'function') return false;
+        try {
+            const payload = this._buildPushPayload();
+            const body = JSON.stringify(payload);
+            if (!body || body.length > 60000) {
+                this.pushToCloud(false);
+                return false;
+            }
+            const token = this.getAuthToken(this.user, this.data)
+                || this.user?.authToken
+                || (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('marsket_token') || '') : '');
+            if (!token) return false;
+            fetch('/api/state', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Marsket-Auth': token
+                },
+                body,
+                keepalive: true
+            }).catch(() => {});
+            return true;
+        } catch (_) {
+            return false;
+        }
     },
 
     calculateBalance(co) {
@@ -3745,6 +3826,17 @@ const state = {
             clearTimeout(this._offlineConfirmTimer);
             this._offlineConfirmTimer = null;
         }
+        if (this._visPollTimer) {
+            clearTimeout(this._visPollTimer);
+            this._visPollTimer = null;
+        }
+        if (this._onlineSyncTimer) {
+            clearTimeout(this._onlineSyncTimer);
+            this._onlineSyncTimer = null;
+        }
+        if (this._uploadedMediaUrlCache instanceof Map) {
+            this._uploadedMediaUrlCache.clear();
+        }
         this._pushDirty = false;
         this._hasUnsyncedChanges = false;
         this._pushGen = 0;
@@ -3805,6 +3897,7 @@ const state = {
         try { localStorage.removeItem(this.storageKey); } catch(e) {}
         try { localStorage.removeItem(this.sessionKey); } catch(e) {}
         try { sessionStorage.removeItem(this.sessionKey); } catch(e) {}
+        try { sessionStorage.removeItem('marsket_nav_ctx'); } catch(e) {}
         try { sessionStorage.clear(); } catch(e) {}
         if (typeof ui !== 'undefined' && typeof ui.setHUDVisibility === 'function') {
             ui.setHUDVisibility(false);
@@ -3881,7 +3974,7 @@ const state = {
             if (extra.auxRoleDept !== undefined) patchBody.auxRoleDept = extra.auxRoleDept;
             if (extra.auxRoleRequest) patchBody.auxRoleRequest = co.auxRoleRequest;
             if (extra.skipAuthStamp) patchBody.skipAuthStamp = true;
-            const res = await fetch('/api/admin/credentials', {
+            const res = await this.fetchWithTimeout('/api/admin/credentials', {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
@@ -3949,7 +4042,7 @@ const state = {
         const prevVer = Number(this.data.version) || 0;
         try {
             const token = this.getAuthToken(this.user, this.data);
-            const res = await fetch('/api/admin/credentials', {
+            const res = await this.fetchWithTimeout('/api/admin/credentials', {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
@@ -4014,7 +4107,7 @@ const state = {
         let ok = false;
         try {
             const token = this.getAuthToken(this.user, this.data);
-            const res = await fetch('/api/admin/credentials', {
+            const res = await this.fetchWithTimeout('/api/admin/credentials', {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
@@ -4094,7 +4187,7 @@ const state = {
         let ok = false;
         try {
             const token = this.getAuthToken(this.user, this.data);
-            const res = await fetch('/api/admin/credentials', {
+            const res = await this.fetchWithTimeout('/api/admin/credentials', {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
@@ -4144,13 +4237,13 @@ const state = {
         if (!token) return false;
 
         try {
-            const res = await fetch('/api/admin/credentials', {
+            const res = await this.fetchWithTimeout('/api/admin/credentials', {
                 method: 'GET',
                 headers: {
                     'Content-Type': 'application/json',
                     'X-Marsket-Auth': token
                 }
-            });
+            }, 15000);
             if (!res.ok) return false;
             const creds = await res.json().catch(() => null);
             if (!creds || typeof creds !== 'object') return false;
@@ -4287,8 +4380,16 @@ const state = {
                     if (typeof ui !== 'undefined') ui.current = 'stock';
                 } else if (this.user.isVip) {
                     if (typeof ui !== 'undefined') ui.current = 'news';
-                } else if (this.user.admin && this.user.role && this.user.role.startsWith('COORD')) {
-                    await this.fetchAdminCredentials().catch(() => {});
+                }
+                if (typeof ui !== 'undefined' && typeof ui._restoreNavContext === 'function') {
+                    ui._restoreNavContext(this.user);
+                }
+                if (typeof ui !== 'undefined' && typeof ui._buildNavSnapshot === 'function' && typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function') {
+                    const baseSnap = ui._buildNavSnapshot();
+                    if (baseSnap) {
+                        ui._lastNavSig = JSON.stringify(baseSnap);
+                        try { window.history.replaceState({ marsNav: baseSnap }, document.title); } catch (_) {}
+                    }
                 }
                 if (typeof ui !== 'undefined' && typeof ui.setHUDVisibility === 'function') {
                     ui.setHUDVisibility(true);
@@ -4315,6 +4416,7 @@ const state = {
         
         if (this._clockInterval) clearInterval(this._clockInterval);
         this._clockInterval = setInterval(() => {
+          if (!this.user) return;
           const el = document.getElementById('hud-clock');
           if (el) el.innerText = 'TIME: ' + new Date().toLocaleTimeString();
         }, 1000);
@@ -4356,29 +4458,26 @@ const state = {
                 window.addEventListener('offline', () => {
                     this.isCloudOnline = false;
                     try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch(e) {}
-                    if (!this.user) return;
+                    if (!this.user) {
+                        const offNotice = document.getElementById('login-offline-notice');
+                        if (offNotice) offNotice.classList.remove('hidden');
+                        return;
+                    }
                     if (this._offlineConfirmTimer) clearTimeout(this._offlineConfirmTimer);
                     // Margen de 4 s para tolerar microcortes de Wi-Fi en Chromebooks antes de bloquear escrituras
                     this._offlineConfirmTimer = setTimeout(async () => {
                         this._offlineConfirmTimer = null;
                         if (!this.user) return;
                         try {
-                            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-                            const tId = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
-                            try {
-                                const probe = await fetch('/api/state?action=fast_version', {
-                                    cache: 'no-store',
-                                    signal: ctrl ? ctrl.signal : undefined
-                                });
-                                if (probe.ok) {
-                                    this.isCloudOnline = true;
-                                    this.consecutiveNetworkFailures = 0;
-                                    if (this.isOfflineContained) this.setOfflineContainment(false);
-                                    try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch(e) {}
-                                    return;
-                                }
-                            } finally {
-                                if (tId) clearTimeout(tId);
+                            const probe = await this.fetchWithTimeout('/api/state?action=fast_version', {
+                                cache: 'no-store'
+                            }, 4500);
+                            if (probe.ok) {
+                                this.isCloudOnline = true;
+                                this.consecutiveNetworkFailures = 0;
+                                if (this.isOfflineContained) this.setOfflineContainment(false);
+                                try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch(e) {}
+                                return;
                             }
                         } catch(e) {}
                         this.consecutiveNetworkFailures = Math.max(this.consecutiveNetworkFailures, 1);
@@ -4393,6 +4492,8 @@ const state = {
                         this._offlineConfirmTimer = null;
                     }
                     this.consecutiveNetworkFailures = 0;
+                    const offNotice = document.getElementById('login-offline-notice');
+                    if (offNotice) offNotice.classList.add('hidden');
                     if (this._onlineSyncTimer) clearTimeout(this._onlineSyncTimer);
                     const onlineJitter = 1000 + Math.floor(Math.random() * 3500);
                     this._onlineSyncTimer = setTimeout(async () => {
@@ -4412,7 +4513,7 @@ const state = {
                         clearTimeout(this.syncTimer);
                         this.syncTimer = null;
                         this.saveLocalOnly();
-                        this.pushToCloud(false);
+                        this.pushToCloudKeepalive();
                     }
                 });
 
@@ -4450,7 +4551,7 @@ const state = {
             }
         } catch(e) {}
         if (this.user && this.user.admin && this.user.role && this.user.role.startsWith('COORD')) {
-            await this.fetchAdminCredentials().catch(() => {});
+            this.fetchAdminCredentials().catch(() => {});
         }
     },
 
@@ -4485,7 +4586,7 @@ const state = {
         }
 
         try {
-            const res = await fetch(endpoint, { method: 'GET', headers, cache: 'no-store' });
+            const res = await this.fetchWithTimeout(endpoint, { method: 'GET', headers, cache: 'no-store' }, 8000);
             
             // HTTP 304 Not Modified: 0 bytes consumidos, sincronización confirmada
             if (res.status === 304) {
@@ -4496,7 +4597,8 @@ const state = {
             }
 
             if (res.ok) {
-                const info = await res.json();
+                const info = await this.safeJson(res, null);
+                if (!info || typeof info !== 'object') return false;
                 const etag = res.headers.get('ETag') || info.etag;
                 this.lastCompanyETag = etag;
                 this.isCloudOnline = true;
@@ -4530,8 +4632,16 @@ const state = {
                     await this.fetchFromCloud(true);
                 }
                 return true;
-            } else {
+            } else if (res.status === 401 || res.status === 403) {
                 return await this.fetchFromCloud();
+            } else {
+                // Evitar amplificar peticiones en 5xx / 429: no lanzar fetchFromCloud inmediatamente
+                this.isCloudOnline = false;
+                this.consecutiveNetworkFailures++;
+                if (this.consecutiveNetworkFailures >= 3) {
+                    this.setOfflineContainment(true);
+                }
+                return false;
             }
         } catch (e) {
             this.consecutiveNetworkFailures++;
@@ -4573,7 +4683,7 @@ const state = {
             this.isSyncing = true;
             try { if(this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch(e) {}
 
-            const res = await fetch(endpoint, {
+            const res = await this.fetchWithTimeout(endpoint, {
                 method: 'POST',
                 headers,
                 body: JSON.stringify({ action: actionName, payload })
@@ -4641,7 +4751,7 @@ const state = {
                     const payload = buildPayloadFn(co);
                     const headers = { 'Content-Type': 'application/json', 'X-Marsket-Auth': enqueuedToken };
                     if (enqueuedToken) headers['Authorization'] = `Bearer ${enqueuedToken}`;
-                    const res = await fetch(`/api/company/${encodeURIComponent(cid)}/action`, {
+                    const res = await this.fetchWithTimeout(`/api/company/${encodeURIComponent(cid)}/action`, {
                         method: 'POST',
                         headers,
                         body: JSON.stringify({ action: actionName, payload })
@@ -4759,7 +4869,7 @@ const state = {
             if (tok) headers['Authorization'] = `Bearer ${tok}`;
         }
         try {
-            const res = await fetch(`/api/company/${encodeURIComponent(cid)}/action`, {
+            const res = await this.fetchWithTimeout(`/api/company/${encodeURIComponent(cid)}/action`, {
                 method: 'POST',
                 headers,
                 body: JSON.stringify({ action: 'MARK_MEDALS_SEEN', payload: { items: cleanItems } })
@@ -4799,7 +4909,7 @@ const state = {
             this.isSyncing = true;
             try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
 
-            const res = await fetch(endpoint, {
+            const res = await this.fetchWithTimeout(endpoint, {
                 method: 'POST',
                 headers,
                 body: JSON.stringify({ action: actionName, payload })
@@ -4864,7 +4974,7 @@ const state = {
             this.isSyncing = true;
             try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
 
-            const res = await fetch(endpoint, {
+            const res = await this.fetchWithTimeout(endpoint, {
                 method: 'POST',
                 headers,
                 body: JSON.stringify({ action: actionName, payload })
@@ -6193,7 +6303,7 @@ const state = {
             const tId = ctrl ? setTimeout(() => ctrl.abort(), 6000) : null;
             let probeOk = false;
             try {
-                const res = await fetch('/api/state?action=fast_version&_t=' + Date.now(), {
+                const res = await this.fetchWithTimeout('/api/state?action=fast_version&_t=' + Date.now(), {
                     cache: 'no-store',
                     signal: ctrl ? ctrl.signal : undefined
                 });
@@ -6267,7 +6377,7 @@ const state = {
             if (this.lastETag && !force) {
                 reqHeaders['If-None-Match'] = this.lastETag;
             }
-            const res = await fetch('/api/state', {
+            const res = await this.fetchWithTimeout('/api/state', {
                 cache: 'no-store',
                 headers: reqHeaders,
                 signal: controller ? controller.signal : undefined
@@ -6384,6 +6494,7 @@ const state = {
                     }
                     this.saveLocalOnly();
                     this.isCloudOnline = true;
+                    this._hasWarnedServerError = false;
 
                     const sessionValid = this.verifySessionIntegrity(this.data);
                     if (sessionValid && this.isOfflineContained) {
@@ -6393,6 +6504,7 @@ const state = {
                     shouldRender = sessionValid && hasDataChanged;
                 } else if(json && json.status === 'empty') {
                     this.isCloudOnline = true;
+                    this._hasWarnedServerError = false;
                     if (this.verifySessionIntegrity(this.data) && this.isOfflineContained) {
                         this.setOfflineContainment(false);
                     }
@@ -6400,13 +6512,21 @@ const state = {
                 }
             } else {
                 this.isCloudOnline = false;
-                this.consecutiveNetworkFailures = 0;
                 if ((res.status === 401 || res.status === 403) && this.user && (Number(this._sessionEpoch) || 0) === fetchEpoch) {
+                    this.consecutiveNetworkFailures = 0;
                     this.revokeSession('Sesión expirada o revocada por el servidor. Vuelve a iniciar sesión.');
                     return false;
                 }
-                console.error(`Error HTTP inesperado en fetchFromCloud (${res.status}):`, res.statusText);
-                if (this.user && typeof navigator !== 'undefined' && navigator.onLine === false) {
+                if (res.status >= 500 || res.status === 429) {
+                    this.consecutiveNetworkFailures++;
+                    if (this.user && !this._hasWarnedServerError && typeof ui !== 'undefined' && typeof ui.notify === 'function') {
+                        this._hasWarnedServerError = true;
+                        ui.notify('El servidor está temporalmente saturado. Reintentaremos sincronizar automáticamente.', 'warning');
+                    }
+                } else {
+                    console.error(`Error HTTP inesperado en fetchFromCloud (${res.status}):`, res.statusText);
+                }
+                if (this.user && (typeof navigator !== 'undefined' && navigator.onLine === false)) {
                     this.setOfflineContainment(true);
                 }
             }
@@ -6444,11 +6564,23 @@ const state = {
                 const isEditingInput = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT');
                 const modalEl = typeof document !== 'undefined' ? document.getElementById('modal-overlay') : null;
                 const isModalOpen = modalEl && !modalEl.classList.contains('hidden');
+                const drawerEl = typeof document !== 'undefined' ? document.getElementById('hud-drawer-overlay') : null;
+                const isDrawerOpen = drawerEl && !drawerEl.classList.contains('hidden');
+                const onbEl = typeof document !== 'undefined' ? document.getElementById('onboarding-overlay') : null;
+                const isOnbOpen = onbEl && !onbEl.classList.contains('hidden');
                 const graderEl = typeof document !== 'undefined' ? document.getElementById('rubric-grader-overlay') : null;
                 const isGraderOpen = graderEl && !graderEl.classList.contains('hidden');
+                const isCoordDrawerOpen = Boolean(ui.coordMobileDrawerOpen);
+                const vpEl = typeof document !== 'undefined' ? document.getElementById('viewport') : null;
+                const hasDirtyViewportField = Boolean(vpEl && typeof vpEl.querySelectorAll === 'function' && Array.from(vpEl.querySelectorAll('input, textarea, select')).some((el) => {
+                    if (!el || el.type === 'hidden') return false;
+                    if (el.type === 'checkbox' || el.type === 'radio') return el.checked !== el.defaultChecked;
+                    if (el.tagName === 'SELECT') return false;
+                    return el.value !== el.defaultValue;
+                }));
                 const isReadingOrbita = (ui.current === 'news' || (ui.current === 'admin' && ui.adminTab === 'orbita')) && Boolean(ui.activeFullArticleReader);
                 const hasUnsavedEvalDraft = Boolean(typeof ui.hasUnsavedEvalDraft === 'function' && ui.hasUnsavedEvalDraft());
-                if (!isEditingInput && !isModalOpen && !isGraderOpen && !isReadingOrbita && !hasUnsavedEvalDraft) {
+                if (!isEditingInput && !isModalOpen && !isDrawerOpen && !isOnbOpen && !isGraderOpen && !isCoordDrawerOpen && !hasDirtyViewportField && !isReadingOrbita && !hasUnsavedEvalDraft) {
                     const savedScrollY = typeof window !== 'undefined' ? window.scrollY : 0;
                     ui.render();
                     if (typeof window !== 'undefined') {
@@ -6547,13 +6679,14 @@ const state = {
         const tokenHdr = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('marsket_token') || '') : '');
         if (!tokenHdr) return { ok: false, error: 'Sesión no válida.' };
         try {
-            const res = await fetch('/api/peer-eval/submit', {
+            const res = await this.fetchWithTimeout('/api/peer-eval/submit', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': tokenHdr },
                 body: JSON.stringify({ phase, ratings, mvpRole })
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok || !data.ok) {
+                this._handleHttpAuthFailure(res);
                 return { ok: false, status: res.status, error: data.message || data.error || 'No se pudo enviar la coevaluación.' };
             }
             if (this.user?.coId && this.data?.companies?.[this.user.coId] && Array.isArray(data.submittedPhases)) {
@@ -6571,15 +6704,13 @@ const state = {
         if (!tokenHdr) return { ok: false, error: 'Sesión no válida.' };
         try {
             const qs = scope ? `?scope=${encodeURIComponent(String(scope))}` : '';
-            const res = await fetch(`/api/stock/overview${qs}`, {
+            const res = await this.fetchWithTimeout(`/api/stock/overview${qs}`, {
                 method: 'GET',
                 headers: { 'X-Marsket-Auth': tokenHdr }
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok || !data.ok) {
-                if (res.status === 401 && this.user?.isStockGuest) {
-                    this.revokeSession('Tu acceso invitado de Bolsa ha sido revocado o ha expirado.');
-                }
+                this._handleHttpAuthFailure(res, null, 'Tu acceso invitado de Bolsa ha sido revocado o ha expirado.');
                 return { ok: false, status: res.status, error: data.message || data.error || 'No se pudo cargar la Bolsa.' };
             }
             if (this.user && !this.user.admin && this.user.coId && this.data?.companies?.[this.user.coId] && data.me) {
@@ -6603,16 +6734,14 @@ const state = {
         const tokenHdr = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('marsket_token') || '') : '');
         if (!tokenHdr) return { ok: false, error: 'Sesión no válida.' };
         try {
-            const res = await fetch('/api/stock/toggle', {
+            const res = await this.fetchWithTimeout('/api/stock/toggle', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': tokenHdr },
                 body: JSON.stringify(payload || {})
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok || !data.ok) {
-                if (res.status === 401 && this.user?.isStockGuest) {
-                    this.revokeSession('Tu acceso invitado de Bolsa ha sido revocado o ha expirado.');
-                }
+                this._handleHttpAuthFailure(res, null, 'Tu acceso invitado de Bolsa ha sido revocado o ha expirado.');
                 return { ok: false, status: res.status, error: data.message || data.error || 'No se pudo actualizar el Modo Avanzado.' };
             }
             if (this.user && !this.user.admin && this.user.coId && this.data?.companies?.[this.user.coId]) {
@@ -6634,16 +6763,14 @@ const state = {
         const tokenHdr = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('marsket_token') || '') : '');
         if (!tokenHdr) return { ok: false, error: 'Sesión no válida.' };
         try {
-            const res = await fetch('/api/stock/order', {
+            const res = await this.fetchWithTimeout('/api/stock/order', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': tokenHdr },
                 body: JSON.stringify(payload || {})
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok || !data.ok) {
-                if (res.status === 401 && this.user?.isStockGuest) {
-                    this.revokeSession('Tu acceso invitado de Bolsa ha sido revocado o ha expirado.');
-                }
+                this._handleHttpAuthFailure(res, null, 'Tu acceso invitado de Bolsa ha sido revocado o ha expirado.');
                 return { ok: false, status: res.status, code: data.error || '', maxOrderUsd: data.maxOrderUsd, error: data.message || data.error || 'No se pudo enviar la orden.' };
             }
             this.lastETag = null;
@@ -6658,16 +6785,14 @@ const state = {
         if (!tokenHdr) return { ok: false, error: 'Sesión no válida.' };
         try {
             const body = scope ? { orderId, scope } : { orderId };
-            const res = await fetch('/api/stock/cancel-order', {
+            const res = await this.fetchWithTimeout('/api/stock/cancel-order', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': tokenHdr },
                 body: JSON.stringify(body)
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok || !data.ok) {
-                if (res.status === 401 && this.user?.isStockGuest) {
-                    this.revokeSession('Tu acceso invitado de Bolsa ha sido revocado o ha expirado.');
-                }
+                this._handleHttpAuthFailure(res, null, 'Tu acceso invitado de Bolsa ha sido revocado o ha expirado.');
                 return { ok: false, status: res.status, error: data.message || data.error || 'No se pudo cancelar la orden.' };
             }
             this.lastETag = null;
@@ -6682,7 +6807,7 @@ const state = {
         const tokenHdr = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('marsket_token') || '') : '');
         if (!tokenHdr) return { ok: false, error: 'Sesión docente no válida.' };
         try {
-            const res = await fetch('/api/admin/stock-market', {
+            const res = await this.fetchWithTimeout('/api/admin/stock-market', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': tokenHdr },
                 body: JSON.stringify({ action: String(action || ''), ...(payload || {}) })
@@ -6707,12 +6832,13 @@ const state = {
         if (!tokenHdr) return { ok: false, error: 'Sesión docente no válida.' };
         try {
             const q = encodeURIComponent(String(phase || 'I'));
-            const res = await fetch(`/api/peer-eval/report?phase=${q}`, {
+            const res = await this.fetchWithTimeout(`/api/peer-eval/report?phase=${q}`, {
                 cache: 'no-store',
                 headers: { 'Cache-Control': 'no-cache', 'X-Marsket-Auth': tokenHdr }
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok || !data.ok) {
+                this._handleHttpAuthFailure(res);
                 return { ok: false, status: res.status, error: data.message || data.error || 'No se pudo cargar el Mapa de Calor.' };
             }
             return { ok: true, report: data, data };
@@ -6725,13 +6851,14 @@ const state = {
         const tokenHdr = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? (sessionStorage.getItem('marsket_token') || '') : '');
         if (!tokenHdr) return { ok: false, error: 'Sesión de Coordinación no válida.' };
         try {
-            const res = await fetch('/api/peer-eval/reopen', {
+            const res = await this.fetchWithTimeout('/api/peer-eval/reopen', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': tokenHdr },
                 body: JSON.stringify({ companyId, phase, raterRole })
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok || !data.ok) {
+                this._handleHttpAuthFailure(res);
                 return { ok: false, status: res.status, error: data.message || data.error || 'No se pudo reabrir el envío.' };
             }
             return { ok: true, data };
@@ -7020,7 +7147,7 @@ const state = {
         const timeoutId = controller ? setTimeout(() => controller.abort(), 20000) : null;
         let res;
         try {
-            res = await fetch('/api/state', {
+            res = await this.fetchWithTimeout('/api/state', {
                 method: 'POST',
                 headers,
                 body: JSON.stringify(payload),
@@ -7123,7 +7250,7 @@ const state = {
             const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
             const tId = ctrl ? setTimeout(() => ctrl.abort(), 15000) : null;
             try {
-                const res = await fetch('/api/media/upload', {
+                const res = await this.fetchWithTimeout('/api/media/upload', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
                     body: JSON.stringify({ dataUrl }),
@@ -7158,6 +7285,10 @@ const state = {
 
     async pushToCloud(debounced = false) {
         if (this.user?.isVip || this.user?.isStockGuest) return false;
+        if (this.isOfflineContained) {
+            this._markUnsyncedDirty(true);
+            return false;
+        }
         if (!this.verifySessionIntegrity(this.data)) {
             return false;
         }
@@ -7388,7 +7519,7 @@ const state = {
                 }
 
                 const token = this.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
-                const res = await fetch('/api/orbita/save', {
+                const res = await this.fetchWithTimeout('/api/orbita/save', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
                     body: JSON.stringify(body)
@@ -7431,7 +7562,9 @@ const state = {
                 return { ok: false, error: errDetail };
             } catch (err) {
                 console.warn('[OrbitaSave] Error guardando en servidor:', err);
-                const errMsg = (err && err.message) ? err.message : 'Error de red';
+                const errMsg = typeof this.formatNetworkError === 'function'
+                    ? this.formatNetworkError(err, 'No se pudo guardar en el servidor. Comprueba tu conexión.')
+                    : 'No se pudo guardar en el servidor. Comprueba tu conexión.';
                 this._markUnsyncedDirty(true);
                 return { ok: false, error: errMsg };
             } finally {
@@ -7459,7 +7592,7 @@ const state = {
             if (opts && opts.medalsMinPhase) bodyPayload.medalsMinPhase = String(opts.medalsMinPhase).toUpperCase();
             if (opts && opts.welcomeModalMode) bodyPayload.welcomeModalMode = String(opts.welcomeModalMode).toLowerCase();
             if (opts && opts.recalculate) bodyPayload.recalculate = true;
-            const res = await fetch('/api/config/feature-flags', {
+            const res = await this.fetchWithTimeout('/api/config/feature-flags', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
                 body: JSON.stringify(bodyPayload)
@@ -7511,7 +7644,7 @@ const state = {
         try {
             this.isSyncing = true;
             try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
-            const res = await fetch('/api/config/tech-benchmarks', {
+            const res = await this.fetchWithTimeout('/api/config/tech-benchmarks', {
                 method: 'POST',
                 headers,
                 body: JSON.stringify(payload || {})
@@ -7553,7 +7686,7 @@ const state = {
         try {
             this.isSyncing = true;
             try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
-            const res = await fetch('/api/admin/duels', {
+            const res = await this.fetchWithTimeout('/api/admin/duels', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-Marsket-Auth': token },
                 body: JSON.stringify(payload || {})
@@ -7612,7 +7745,7 @@ const state = {
         try {
             this.isSyncing = true;
             try { if (this.user && typeof ui !== 'undefined' && ui.updateHUD) ui.updateHUD(); } catch (e) {}
-            const res = await fetch('/api/config/update', {
+            const res = await this.fetchWithTimeout('/api/config/update', {
                 method: 'POST',
                 headers,
                 body: JSON.stringify({ patch })
@@ -7659,7 +7792,7 @@ const state = {
             if (expectedUpdatedAt !== null && expectedUpdatedAt !== undefined && Number.isFinite(Number(expectedUpdatedAt))) {
                 reqBody.expectedUpdatedAt = Number(expectedUpdatedAt);
             }
-            const res = await fetch('/api/contest/save', {
+            const res = await this.fetchWithTimeout('/api/contest/save', {
                 method: 'POST',
                 headers,
                 body: JSON.stringify(reqBody)

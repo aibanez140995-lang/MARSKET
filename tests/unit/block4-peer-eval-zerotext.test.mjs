@@ -150,7 +150,7 @@ test('Bloque 4 — Clases Tailwind usadas en nuevos bloques existen exactamente 
         '.col-span-full',
         '.w-20',
         '.min-w-\\[200px\\]',
-        '.max-h-\\[70vh\\]',
+        '.max-h-\\[70dvh\\]',
         '.sticky',
         '.ring-1',
         '.ring-red-500\\/60',

@@ -515,23 +515,23 @@ Object.assign(ui, {
             bodyHtml = `
             <div class="space-y-2.5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-1.5">
-                        ${isStudent ? `<button type="button" onclick="ui.setStockRankTab('class')" class="shrink-0 min-h-[44px] px-3 rounded-lg text-xs font-bold border transition-colors ${rankTab === 'class' ? 'bg-mars-cyan border-mars-cyan text-black' : 'bg-slate-900 border-slate-700 text-slate-200'}">Mi Clase (${myClass === 'TEST' ? 'TEST' : `4º ${this.escapeHTML(myClass)}`})</button>` : ''}
-                        <button type="button" onclick="ui.setStockRankTab('faculty')" class="shrink-0 min-h-[44px] inline-flex items-center justify-center gap-1 px-3 rounded-lg text-xs font-bold border transition-colors ${rankTab === 'faculty' ? 'bg-mars-pink border-mars-pink text-white' : 'bg-slate-900 border-slate-700 text-slate-200'}">${typeof marsIcon === 'function' ? marsIcon('graduation-cap', 'w-4 h-4 shrink-0') : ''} Claustro</button>
-                        <button type="button" onclick="ui.setStockRankTab('global')" class="shrink-0 min-h-[44px] px-3 rounded-lg text-xs font-bold border transition-colors ${rankTab === 'global' ? 'bg-mars-cyan border-mars-cyan text-black' : 'bg-slate-900 border-slate-700 text-slate-200'}">${isStudent ? 'Global (A–F)' : 'Global Alumnos'}</button>
-                        <button type="button" onclick="ui.setStockRankTab('top10')" class="shrink-0 min-h-[44px] inline-flex items-center justify-center gap-1 px-3 rounded-lg text-xs font-bold border transition-colors ${rankTab === 'top10' ? 'bg-amber-400 border-amber-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-200'}">${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-4 h-4 shrink-0') : ''} Top 10</button>
+                    <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-1.5" role="tablist" aria-label="Clasificaciones de la Bolsa">
+                        ${isStudent ? `<button type="button" role="tab" aria-selected="${rankTab === 'class'}" onclick="ui.setStockRankTab('class')" class="shrink-0 min-h-[44px] px-3 rounded-lg text-xs font-bold border transition-colors ${rankTab === 'class' ? 'bg-mars-cyan border-mars-cyan text-black' : 'bg-slate-900 border-slate-700 text-slate-200'}">Mi Clase (${myClass === 'TEST' ? 'TEST' : `4º ${this.escapeHTML(myClass)}`})</button>` : ''}
+                        <button type="button" role="tab" aria-selected="${rankTab === 'faculty'}" onclick="ui.setStockRankTab('faculty')" class="shrink-0 min-h-[44px] inline-flex items-center justify-center gap-1 px-3 rounded-lg text-xs font-bold border transition-colors ${rankTab === 'faculty' ? 'bg-mars-pink border-mars-pink text-white' : 'bg-slate-900 border-slate-700 text-slate-200'}">${typeof marsIcon === 'function' ? marsIcon('graduation-cap', 'w-4 h-4 shrink-0') : ''} Claustro</button>
+                        <button type="button" role="tab" aria-selected="${rankTab === 'global'}" onclick="ui.setStockRankTab('global')" class="shrink-0 min-h-[44px] px-3 rounded-lg text-xs font-bold border transition-colors ${rankTab === 'global' ? 'bg-mars-cyan border-mars-cyan text-black' : 'bg-slate-900 border-slate-700 text-slate-200'}">${isStudent ? 'Global (A–F)' : 'Global Alumnos'}</button>
+                        <button type="button" role="tab" aria-selected="${rankTab === 'top10'}" onclick="ui.setStockRankTab('top10')" class="shrink-0 min-h-[44px] inline-flex items-center justify-center gap-1 px-3 rounded-lg text-xs font-bold border transition-colors ${rankTab === 'top10' ? 'bg-amber-400 border-amber-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-200'}">${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-4 h-4 shrink-0') : ''} Top 10</button>
                     </div>
                     <span class="text-xs text-slate-400 font-sans">Sin nombres reales (solo empresa y rol)</span>
                 </div>
-                <div class="bg-slate-950 border border-slate-800 rounded-xl overflow-x-auto">
-                    <table class="w-full text-left border-collapse text-xs sm:text-sm min-w-[420px]">
-                        <thead class="sticky top-0 bg-slate-900 border-b border-slate-700 text-xs text-slate-300 font-mono uppercase">
+                <div class="bg-slate-950 border border-slate-800 rounded-xl overflow-x-auto max-h-[65dvh] overflow-y-auto">
+                    <table class="w-full text-left border-separate border-spacing-0 text-xs sm:text-sm min-w-[420px]">
+                        <thead class="sticky top-0 z-10 bg-slate-900 text-xs text-slate-300 font-mono uppercase">
                             <tr>
-                                <th class="py-2.5 px-3">#</th>
-                                <th class="py-2.5 px-3">Inversor</th>
-                                <th class="py-2.5 px-3">Grupo</th>
-                                <th class="py-2.5 px-3 text-right">Patrimonio</th>
-                                <th class="py-2.5 px-3 text-right">Rent.</th>
+                                <th class="py-2.5 px-3 border-b border-slate-700">#</th>
+                                <th class="py-2.5 px-3 border-b border-slate-700">Inversor</th>
+                                <th class="py-2.5 px-3 border-b border-slate-700">Grupo</th>
+                                <th class="py-2.5 px-3 text-right border-b border-slate-700">Patrimonio</th>
+                                <th class="py-2.5 px-3 text-right border-b border-slate-700">Rent.</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-800">
@@ -540,11 +540,11 @@ Object.assign(ui, {
                                 const rPct = Number(r.returnPct || 0);
                                 return `
                                 <tr class="${r.isMe ? 'bg-cyan-950/40 font-bold' : ''}">
-                                    <td class="py-2.5 px-3 font-mono text-slate-300">#${rankTab === 'class' ? (i + 1) : Number(r.rank || (i + 1))}</td>
-                                    <td class="py-2.5 px-3 text-white">${this.escapeHTML(r.label || 'Inversor')}${r.isMe ? ' <span class="text-mars-cyan text-xs">(Tú)</span>' : ''}</td>
-                                    <td class="py-2.5 px-3 text-slate-400 font-mono">${this.escapeHTML(r.classGroup === 'CLAUSTRO' ? 'Claustro' : (r.classGroup === 'TEST' ? 'TEST' : `4º ${r.classGroup || ''}`))}</td>
-                                    <td class="py-2.5 px-3 text-right font-mono text-white tabular-nums">${this.escapeHTML(this.formatStockUsd(r.netWorthUsd))}</td>
-                                    <td class="py-2.5 px-3 text-right font-mono font-bold tabular-nums ${rPct >= 0 ? 'text-emerald-300' : 'text-red-300'}">${this.escapeHTML(this.formatStockPct(rPct))}</td>
+                                    <td class="py-2.5 px-3 font-mono text-slate-300 border-b border-slate-800">#${rankTab === 'class' ? (i + 1) : Number(r.rank || (i + 1))}</td>
+                                    <td class="py-2.5 px-3 text-white border-b border-slate-800">${this.escapeHTML(r.label || 'Inversor')}${r.isMe ? ' <span class="text-mars-cyan text-xs">(Tú)</span>' : ''}</td>
+                                    <td class="py-2.5 px-3 text-slate-400 font-mono border-b border-slate-800">${this.escapeHTML(r.classGroup === 'CLAUSTRO' ? 'Claustro' : (r.classGroup === 'TEST' ? 'TEST' : `4º ${r.classGroup || ''}`))}</td>
+                                    <td class="py-2.5 px-3 text-right font-mono text-white tabular-nums border-b border-slate-800">${this.escapeHTML(this.formatStockUsd(r.netWorthUsd))}</td>
+                                    <td class="py-2.5 px-3 text-right font-mono font-bold tabular-nums border-b border-slate-800 ${rPct >= 0 ? 'text-emerald-300' : 'text-red-300'}">${this.escapeHTML(this.formatStockPct(rPct))}</td>
                                 </tr>`;
                             }).join('')}
                         </tbody>
@@ -601,9 +601,9 @@ Object.assign(ui, {
             ${eligBannerHtml}
 
             <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-2" role="tablist" aria-label="Secciones de la Bolsa">
-                <button type="button" onclick="ui.setStockSubTab('market')" class="shrink-0 min-h-[44px] px-4 py-2 rounded-lg text-xs sm:text-sm font-bold border transition-colors inline-flex items-center justify-center gap-1.5 ${subTab === 'market' ? 'bg-mars-cyan border-mars-cyan text-black' : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-mars-cyan'}">${typeof marsIcon === 'function' ? marsIcon('trending-up', 'w-4 h-4') : ''}<span>Parqué (${stocks.length})</span></button>
-                <button type="button" onclick="ui.setStockSubTab('portfolio')" class="shrink-0 min-h-[44px] px-4 py-2 rounded-lg text-xs sm:text-sm font-bold border transition-colors inline-flex items-center justify-center gap-1.5 ${subTab === 'portfolio' ? 'bg-mars-cyan border-mars-cyan text-black' : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-mars-cyan'}">${typeof marsIcon === 'function' ? marsIcon('briefcase', 'w-4 h-4') : ''}<span>Mi Cartera (${pendingOrders.length} pend.)</span></button>
-                <button type="button" onclick="ui.setStockSubTab('ranking')" class="shrink-0 min-h-[44px] px-4 py-2 rounded-lg text-xs sm:text-sm font-bold border transition-colors inline-flex items-center justify-center gap-1.5 ${subTab === 'ranking' ? 'bg-mars-cyan border-mars-cyan text-black' : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-mars-cyan'}">${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-4 h-4') : ''}<span>Ranking</span></button>
+                <button type="button" role="tab" aria-selected="${subTab === 'market'}" onclick="ui.setStockSubTab('market')" class="shrink-0 min-h-[44px] px-4 py-2 rounded-lg text-xs sm:text-sm font-bold border transition-colors inline-flex items-center justify-center gap-1.5 ${subTab === 'market' ? 'bg-mars-cyan border-mars-cyan text-black' : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-mars-cyan'}">${typeof marsIcon === 'function' ? marsIcon('trending-up', 'w-4 h-4') : ''}<span>Parqué (${stocks.length})</span></button>
+                <button type="button" role="tab" aria-selected="${subTab === 'portfolio'}" onclick="ui.setStockSubTab('portfolio')" class="shrink-0 min-h-[44px] px-4 py-2 rounded-lg text-xs sm:text-sm font-bold border transition-colors inline-flex items-center justify-center gap-1.5 ${subTab === 'portfolio' ? 'bg-mars-cyan border-mars-cyan text-black' : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-mars-cyan'}">${typeof marsIcon === 'function' ? marsIcon('briefcase', 'w-4 h-4') : ''}<span>Mi Cartera (${pendingOrders.length} pend.)</span></button>
+                <button type="button" role="tab" aria-selected="${subTab === 'ranking'}" onclick="ui.setStockSubTab('ranking')" class="shrink-0 min-h-[44px] px-4 py-2 rounded-lg text-xs sm:text-sm font-bold border transition-colors inline-flex items-center justify-center gap-1.5 ${subTab === 'ranking' ? 'bg-mars-cyan border-mars-cyan text-black' : 'bg-slate-900 border-slate-700 text-slate-200 hover:border-mars-cyan'}">${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-4 h-4') : ''}<span>Ranking</span></button>
             </div>
 
             <section class="terminal-border bg-mars-card rounded-xl p-3.5 sm:p-4">
@@ -806,27 +806,36 @@ Object.assign(ui, {
             const inp = document.getElementById('stock-order-qty-input');
             payload.qty = Math.floor(Number(inp ? inp.value : 0));
         }
-        if (this.acquireActionLock && !this.acquireActionLock('stock-order', 800)) return;
-        const res = await state.placeStockOrder(payload);
-        if (!res || !res.ok) {
-            return this.notify(res?.error || 'No se pudo enviar la orden.', 'error');
+        if (this.acquireActionLock && !this.acquireActionLock('stock-order', 15000)) return;
+        try {
+            const res = await state.placeStockOrder(payload);
+            if (!res || !res.ok) {
+                return this.notify(res?.error || 'No se pudo enviar la orden.', 'error');
+            }
+            this.closeModal();
+            this.notify(`✅ Orden enviada para el próximo cierre (${res.data?.nextCutoff?.labelEs || 'L/X/V 08:00'}).`, 'success');
+            this.stockSubTab = 'portfolio';
+            await this.loadStockMarketOverview(true);
+        } finally {
+            if (typeof this.releaseActionLock === 'function') this.releaseActionLock('stock-order');
         }
-        this.closeModal();
-        this.notify(`✅ Orden enviada para el próximo cierre (${res.data?.nextCutoff?.labelEs || 'L/X/V 08:00'}).`, 'success');
-        this.stockSubTab = 'portfolio';
-        await this.loadStockMarketOverview(true);
     },
 
     async handleCancelStockOrder(orderId) {
         if (!orderId) return;
-        if (this.acquireActionLock && !this.acquireActionLock('stock-cancel-' + orderId, 600)) return;
-        const adminScope = state.user?.admin ? (this._stockOverviewCache?.scope || this._stockAdminScope || null) : null;
-        const res = await state.cancelStockOrder(orderId, adminScope);
-        if (!res || !res.ok) {
-            return this.notify(res?.error || 'No se pudo cancelar la orden.', 'error');
+        const lockKey = 'stock-cancel-' + orderId;
+        if (this.acquireActionLock && !this.acquireActionLock(lockKey, 15000)) return;
+        try {
+            const adminScope = state.user?.admin ? (this._stockOverviewCache?.scope || this._stockAdminScope || null) : null;
+            const res = await state.cancelStockOrder(orderId, adminScope);
+            if (!res || !res.ok) {
+                return this.notify(res?.error || 'No se pudo cancelar la orden.', 'error');
+            }
+            this.notify('Orden pendiente cancelada.', 'info');
+            await this.loadStockMarketOverview(true);
+        } finally {
+            if (typeof this.releaseActionLock === 'function') this.releaseActionLock(lockKey);
         }
-        this.notify('Orden pendiente cancelada.', 'info');
-        await this.loadStockMarketOverview(true);
     },
 
     renderStockMarketAdminPanel() {

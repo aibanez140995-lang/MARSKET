@@ -13,6 +13,14 @@ const auth = (function() {
     let _serverCompanyMeta = null;
     let _internalExecutionGuard = false;
     let _lastNavSignature = null;
+    const _authInFlight = new Set();
+
+    function _authFetch(url, options = {}, timeoutMs = 12000) {
+        if (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function') {
+            return state.fetchWithTimeout(url, options, timeoutMs);
+        }
+        return fetch(url, options);
+    }
 
     async function _generateAuthProof(role, coId, exp, credential) {
         const payload = `${role || ''}|${coId || ''}|${exp || 0}|${credential || ''}|${AUTH_PROOF_SALT}`;
@@ -213,6 +221,13 @@ const auth = (function() {
             }
 
             ui.render();
+            if (typeof ui._saveNavContext === 'function') {
+                const initSnap = ui._saveNavContext();
+                if (initSnap && typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function') {
+                    ui._lastNavSig = JSON.stringify(initSnap);
+                    try { window.history.replaceState({ marsNav: initSnap }, document.title); } catch (_) {}
+                }
+            }
 
             if (loginScreen) {
                 loginScreen.style.opacity = '0';
@@ -273,6 +288,7 @@ const auth = (function() {
         },
 
         async verifyMasterCode(rawOverride) {
+            if (_authInFlight.has('verify_master')) return false;
             const inputEl = document.getElementById('teacher-master-code-input');
             const inputCode = typeof rawOverride === 'string'
                 ? rawOverride.trim()
@@ -282,15 +298,17 @@ const auth = (function() {
                 return ui.notify("❌ CÓDIGO DE AUTORIZACIÓN REQUERIDO.", "error");
             }
 
+            _authInFlight.add('verify_master');
+            try {
             // 1. Verificación centralizada en servidor CDMON (Zero-Trust, sin exponer literales en cliente)
             try {
-                const res = await fetch('/api/state', {
+                const res = await _authFetch('/api/state', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ action: 'verify_teacher_master', code: inputCode })
-                });
+                }, 12000);
                 if (res.ok) {
-                    const json = await res.json();
+                    const json = await res.json().catch(() => ({}));
                     if (json.verified) {
                         ui.closeModal();
                         this.activateTeacherLogin();
@@ -326,15 +344,21 @@ const auth = (function() {
             }
             ui.notify("❌ AUTORIZACIÓN DENEGADA // CREDENCIAL DE MISIÓN NO VÁLIDA.", "error");
             return false;
+            } finally {
+                _authInFlight.delete('verify_master');
+            }
         },
 
         async validateCompanyCode() {
+            if (_authInFlight.has('validate_company')) return;
             const input = document.getElementById('login-company-code');
             if (!input) return;
             const cleanVal = typeof ui !== 'undefined' && ui.cleanInput ? ui.cleanInput(input.value) : input.value.trim();
             const code = cleanVal.replace(/\s+/g, '').toUpperCase();
             if (!code) return ui.notify("Introduce el Código de Acceso de tu Startup (ej: AST-1010).", "warning");
 
+            _authInFlight.add('validate_company');
+            try {
             // 1. Validación centralizada en servidor (Zero-Trust; VIP-0000 directo)
             let matchedCoId = null;
             let networkFailed = false;
@@ -348,13 +372,13 @@ const auth = (function() {
                 for (let attempt = 0; attempt < 2 && !matchedCoId; attempt++) {
                     networkFailed = false;
                     try {
-                        const res = await fetch('/api/state', {
+                        const res = await _authFetch('/api/state', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ action: 'validate_company_code', code })
-                        });
+                        }, 12000);
                         if (res.ok) {
-                            const data = await res.json();
+                            const data = await res.json().catch(() => ({}));
                             if (data && data.matchedCoId) {
                                 matchedCoId = data.matchedCoId;
                                 _serverCompanyMeta = data.companyMeta;
@@ -405,6 +429,9 @@ const auth = (function() {
             _verifiedCoId = matchedCoId;
             state.pin = '';
             ui.render();
+            } finally {
+                _authInFlight.delete('validate_company');
+            }
         },
 
         activateTeacherLogin() {
@@ -513,9 +540,14 @@ const auth = (function() {
                 if (i < state.pin.length) d.classList.add('bg-mars-cyan', 'shadow-[0_0_8px_#00f0ff]');
                 else d.classList.remove('bg-mars-cyan', 'shadow-[0_0_8px_#00f0ff]');
             });
+            const pinStatus = document.getElementById('login-pin-status');
+            if (pinStatus) {
+                pinStatus.textContent = `${state.pin.length} de 4 dígitos introducidos`;
+            }
         },
 
         async verify() {
+            if (_authInFlight.has('verify_login')) return;
             if (!state.pin || state.pin.length !== 4) {
                 ui.notify("🔢 Introduce las 4 cifras de tu PIN para entrar.", "warning");
                 return;
@@ -533,6 +565,8 @@ const auth = (function() {
             }
             const pinAttempt = state.pin;
 
+            _authInFlight.add('verify_login');
+            try {
             if (_verifiedCoId === 'admin') {
                 let teacherOk = false;
                 let serverToken = null;
@@ -544,13 +578,13 @@ const auth = (function() {
                 for (let attempt = 0; attempt < 2; attempt++) {
                     teacherNetErr = false;
                     try {
-                        const res = await fetch('/api/state', {
+                        const res = await _authFetch('/api/state', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ action: 'verify_teacher_login', role, pin: pinAttempt })
-                        });
+                        }, 12000);
                         if (res.ok) {
-                            const json = await res.json();
+                            const json = await res.json().catch(() => ({}));
                             teacherOk = !!json.verified;
                             if (json.token) serverToken = json.token;
                             if (json.pinStamp !== undefined && json.pinStamp !== null) serverPinStamp = json.pinStamp;
@@ -608,13 +642,13 @@ const auth = (function() {
                 for (let attempt = 0; attempt < 2; attempt++) {
                     studentNetErr = false;
                     try {
-                        const res = await fetch('/api/state', {
+                        const res = await _authFetch('/api/state', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ action: 'verify_student_login', coId: _verifiedCoId, role, pin: pinAttempt })
-                        });
+                        }, 12000);
                         if (res.ok) {
-                            const json = await res.json();
+                            const json = await res.json().catch(() => ({}));
                             studentOk = !!json.verified;
                             if (json.companyName) coName = json.companyName;
                             if (json.token) serverToken = json.token;
@@ -690,6 +724,9 @@ const auth = (function() {
                     ui.notify("❌ PIN de departamento incorrecto.", "error");
                     this.clear();
                 }
+            }
+            } finally {
+                _authInFlight.delete('verify_login');
             }
         },
 
@@ -911,6 +948,7 @@ const auth = (function() {
                 }
             }
             // WP1: Purga total inmediata de sesiones y almacenamiento en cliente (preservando epoch de reset y catálogo)
+            try { sessionStorage.removeItem('marsket_nav_ctx'); } catch(e) {}
             try { sessionStorage.clear(); } catch(e) {}
             try {
                 const savedEpoch = localStorage.getItem('marsket_reset_epoch');

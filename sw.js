@@ -1,37 +1,37 @@
-// sw.js — MARS-KET 2.0 Service Worker (Caché estática versionada v2.1.95, excluyendo /api/*)
-const CACHE_NAME = 'marsket-cache-v2.1.95';
+// sw.js — MARS-KET 2.0 Service Worker (Caché estática versionada v2.1.96, excluyendo /api/*)
+const CACHE_NAME = 'marsket-cache-v2.1.96';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './logo.png',
-  './logo.jpg?v=2.1.95',
-  './manifest.json?v=2.1.95',
-  './css/tailwind.css?v=2.1.95',
-  './css/theme-day.css?v=2.1.95',
+  './logo.jpg?v=2.1.96',
+  './manifest.json?v=2.1.96',
+  './css/tailwind.css?v=2.1.96',
+  './css/theme-day.css?v=2.1.96',
   './css/fonts/newsreader-latin-400-normal.woff2',
   './css/fonts/newsreader-latin-700-normal.woff2',
   './css/fonts/newsreader-latin-400-italic.woff2',
   './css/fonts/orbitron.woff2',
-  './js/lexicon-data.js?v=2.1.95',
-  './js/icons.js?v=2.1.95',
-  './js/config.js?v=2.1.95',
-  './js/state.js?v=2.1.95',
-  './js/gamification.js?v=2.1.95',
-  './js/auth.js?v=2.1.95',
-  './js/ui-core.js?v=2.1.95',
-  './js/ui-empresa-core.js?v=2.1.95',
-  './js/ui-orbita.js?v=2.1.95',
-  './js/ui-print-newspaper.js?v=2.1.95',
-  './js/ui-empresa-market.js?v=2.1.95',
-  './js/ui-empresa-tech.js?v=2.1.95',
-  './js/ui-empresa-finance.js?v=2.1.95',
-  './js/ui-empresa-ops.js?v=2.1.95',
-  './js/ui-empresa-gov-brand.js?v=2.1.95',
-  './js/ui-stock-market.js?v=2.1.95',
-  './js/ui-docente-core.js?v=2.1.95',
-  './js/ui-docente-eval.js?v=2.1.95',
-  './js/ui-docente-management.js?v=2.1.95',
-  './js/ui-docente-contest.js?v=2.1.95'
+  './js/lexicon-data.js?v=2.1.96',
+  './js/icons.js?v=2.1.96',
+  './js/config.js?v=2.1.96',
+  './js/state.js?v=2.1.96',
+  './js/gamification.js?v=2.1.96',
+  './js/auth.js?v=2.1.96',
+  './js/ui-core.js?v=2.1.96',
+  './js/ui-empresa-core.js?v=2.1.96',
+  './js/ui-orbita.js?v=2.1.96',
+  './js/ui-print-newspaper.js?v=2.1.96',
+  './js/ui-empresa-market.js?v=2.1.96',
+  './js/ui-empresa-tech.js?v=2.1.96',
+  './js/ui-empresa-finance.js?v=2.1.96',
+  './js/ui-empresa-ops.js?v=2.1.96',
+  './js/ui-empresa-gov-brand.js?v=2.1.96',
+  './js/ui-stock-market.js?v=2.1.96',
+  './js/ui-docente-core.js?v=2.1.96',
+  './js/ui-docente-eval.js?v=2.1.96',
+  './js/ui-docente-management.js?v=2.1.96',
+  './js/ui-docente-contest.js?v=2.1.96'
 ].map((path) => new URL(path, self.registration.scope).toString());
 
 self.addEventListener('install', (event) => {
@@ -62,6 +62,12 @@ self.addEventListener('activate', (event) => {
       )
     ).then(() => self.clients.claim())
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event && event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('fetch', (event) => {

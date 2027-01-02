@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.95) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.96) ---
 
-const APP_VERSION = "2.1.95";
+const APP_VERSION = "2.1.96";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1989,6 +1989,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.96",
+      date: "2027-01-02",
+      title: "Gran mejora de diseño, legibilidad, impresión, accesibilidad, velocidad y limpieza final de iconos",
+      highlights: [
+        { type: "DISEÑO, BARRAS FIJAS E IMPRESIÓN", text: "La barra superior y las cabeceras de tablas fijas vuelven a funcionar correctamente al desplazarse, se mejora la legibilidad y el contraste en Modo Día (incluidos botones al pasar el ratón) y ahora imprimir una página muestra un folio blanco limpio con mejoras en los documentos PDF." },
+        { type: "VENTANAS, NAVEGACIÓN Y TECLADO", text: "Al abrir una ventana o panel se bloquea el fondo para evitar pulsaciones accidentales, se avisa antes de cerrar formularios con cambios sin guardar, el botón Atrás del navegador navega dentro de la app sin sacarte, recargar con F5 recupera tu pantalla respetando cada usuario y se mejora el uso completo con teclado y lectores de pantalla." },
+        { type: "RED, VELOCIDAD E ICONOS", text: "La aplicación arranca más rápido con carga optimizada, protege frente a dobles clics con conexión lenta, permite consultar datos en modo solo lectura si se corta internet, avisa de nuevas versiones sin interrumpir correcciones ni entregas y completa la limpieza de iconos vectoriales en toda la plataforma." }
+      ]
+    },
     {
       version: "2.1.95",
       date: "2027-01-02",

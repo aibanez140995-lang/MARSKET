@@ -372,8 +372,8 @@ Object.assign(ui, {
         const bodyHtml = `
         <div class="space-y-3">
             <p class="text-xs text-slate-300 font-sans">Salta directamente a la evaluación, evidencias IA o carta de cualquier startup sin perder tiempo buscando en tablas.</p>
-            <div class="sticky top-0 z-10 bg-mars-card/95 backdrop-blur-sm pb-2 pt-0.5">
-                <input type="search" id="teacher-quick-lookup-input" oninput="ui.filterQuickCompanyLookup(this.value)" placeholder="🔍 Nombre, clase (A-F) o código..." class="min-h-[44px] w-full bg-black border border-mars-cyan/60 px-3 py-2 text-sm text-white font-mono outline-none focus:border-mars-cyan rounded">
+            <div class="sticky top-0 z-10 bg-mars-card pb-2 pt-0.5">
+                <input aria-label="Buscar startup por nombre, clase o código" type="search" id="teacher-quick-lookup-input" oninput="ui.filterQuickCompanyLookup(this.value)" placeholder="🔍 Nombre, clase (A-F) o código..." class="min-h-[44px] w-full bg-black border border-mars-cyan/60 px-3 py-2 text-sm text-white font-mono outline-none focus:border-mars-cyan rounded">
             </div>
             <div id="teacher-quick-lookup-list" class="space-y-2 pr-1">
                 ${rowsHtml}
@@ -727,11 +727,13 @@ Object.assign(ui, {
             activeCoordItemIcon = docIco(activeItemObj.iconKey, 'w-4 h-4');
             this.adminMode = ['home', 'dash', 'eval', 'contracts', 'hr', 'peer_eval', 'inbox'].includes(currentTab) ? 'aula' : 'coord';
 
-            const renderBadgeSpan = (it, isActive) => {
+            const renderBadgeSpan = (it, isActive, isMobileDrawer = false) => {
                 const count = Number(it.badge || 0);
                 const isInboxBadge = it.id === 'inbox';
                 if (count <= 0) {
-                    return isInboxBadge ? `<span id="tab-badge-inbox" class="hidden"></span>` : '';
+                    return isInboxBadge
+                        ? (isMobileDrawer ? `<span data-tab-badge="inbox" class="hidden"></span>` : `<span id="tab-badge-inbox" class="hidden"></span>`)
+                        : '';
                 }
                 let cls = 'bg-slate-800 text-slate-200';
                 if (isActive) {
@@ -745,41 +747,41 @@ Object.assign(ui, {
                 } else if (it.tone === 'cyan') {
                     cls = 'bg-mars-cyan text-black';
                 }
-                const idAttr = isInboxBadge ? ` id="tab-badge-inbox"` : '';
+                const idAttr = isInboxBadge ? (isMobileDrawer ? ` data-tab-badge="inbox"` : ` id="tab-badge-inbox"`) : '';
                 const titleAttr = it.badgeTitle ? ` title="${this.escapeAttr(it.badgeTitle)}"` : '';
                 return `<span${idAttr}${titleAttr} class="${cls} px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black shrink-0">${count}</span>`;
             };
 
-            const renderNavItem = (it, collapsedMode) => {
+            const renderNavItem = (it, collapsedMode, isMobileDrawer = false) => {
                 const isActive = currentTab === it.id;
                 const activeCls = isActive
                     ? 'bg-mars-cyan text-black border-mars-cyan font-black shadow-[0_0_10px_rgba(0,240,255,0.25)]'
                     : 'bg-transparent text-slate-300 border-transparent hover:bg-slate-800/80 hover:text-white font-semibold';
                 if (collapsedMode) {
                     const dotColor = it.tone === 'error' ? 'bg-mars-magenta' : (it.tone === 'success' ? 'bg-mars-green' : 'bg-amber-400');
-                    return `<button type="button" role="tab" aria-selected="${isActive}" title="${this.escapeAttr(it.label)}"
+                    return `<button type="button" aria-current="${isActive ? 'page' : 'false'}" aria-label="${this.escapeAttr(it.label)}" title="${this.escapeAttr(it.label)}"
                         onclick="ui.selectCoordTab('${this.escapeJsArg(it.id)}')"
                         class="relative w-full min-h-[44px] flex items-center justify-center rounded-sm border transition-all ${activeCls}">
                         <span class="shrink-0 inline-flex items-center">${docIco(it.iconKey, 'w-4 h-4')}</span>
                         ${it.badge > 0 ? `<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${isActive ? 'bg-black' : dotColor}"></span>` : ''}
                     </button>`;
                 }
-                return `<button type="button" role="tab" aria-selected="${isActive}"
+                return `<button type="button" aria-current="${isActive ? 'page' : 'false'}"
                     onclick="ui.selectCoordTab('${this.escapeJsArg(it.id)}')"
                     class="w-full min-h-[44px] px-2.5 py-1.5 rounded-sm border text-left text-xs flex items-center justify-between gap-2 transition-all ${activeCls}">
                     <span class="flex items-center gap-2 min-w-0">
                         <span class="shrink-0 inline-flex items-center">${docIco(it.iconKey, 'w-4 h-4')}</span>
                         <span class="truncate">${this.escapeHTML(it.label)}</span>
                     </span>
-                    ${renderBadgeSpan(it, isActive)}
+                    ${renderBadgeSpan(it, isActive, isMobileDrawer)}
                 </button>`;
             };
 
-            const buildNavTree = (collapsedMode) => {
+            const buildNavTree = (collapsedMode, isMobileDrawer = false) => {
                 const pinnedHtml = `
                 <div class="space-y-1">
                     ${!collapsedMode ? `<div class="px-2 pt-0.5 text-[10px] font-mono font-bold uppercase tracking-widest text-mars-cyan inline-flex items-center gap-1.5">${docIco('star', 'w-4 h-4')}<span>Uso Diario</span></div>` : ''}
-                    ${coordPinnedItems.map(it => renderNavItem(it, collapsedMode)).join('')}
+                    ${coordPinnedItems.map(it => renderNavItem(it, collapsedMode, isMobileDrawer)).join('')}
                 </div>`;
 
                 const groupsHtml = coordAccordionGroups.map(g => {
@@ -787,7 +789,7 @@ Object.assign(ui, {
                     const isOpen = Boolean(openGroups[g.key]) || hasActive;
                     if (collapsedMode) {
                         return `<div class="border-t border-mars-border/70 pt-1.5 space-y-1">
-                            ${g.items.map(it => renderNavItem(it, true)).join('')}
+                            ${g.items.map(it => renderNavItem(it, true, isMobileDrawer)).join('')}
                         </div>`;
                     }
                     return `<div class="border border-mars-border/80 rounded-sm overflow-hidden bg-slate-950/50">
@@ -800,7 +802,7 @@ Object.assign(ui, {
                                 <span class="text-slate-400 text-[11px]">${isOpen ? '▾' : '▸'}</span>
                             </span>
                         </button>
-                        ${isOpen ? `<div class="p-1.5 space-y-1 border-t border-mars-border/60 bg-black/40">${g.items.map(it => renderNavItem(it, false)).join('')}</div>` : ''}
+                        ${isOpen ? `<div class="p-1.5 space-y-1 border-t border-mars-border/60 bg-black/40">${g.items.map(it => renderNavItem(it, false, isMobileDrawer)).join('')}</div>` : ''}
                     </div>`;
                 }).join('');
 
@@ -810,15 +812,15 @@ Object.assign(ui, {
             const totalDrawerBadge = customsPendingCount + activeSuggsCount + pendingHrAll + duelsPendingCount;
 
             coordSidebarHtml = `
-            <aside aria-label="Menú lateral de Coordinación" class="hidden lg:flex lg:flex-col sticky sticky-below-hud shrink-0 bg-mars-card border border-mars-border rounded-sm p-2.5 space-y-2.5 max-h-[calc(100vh-var(--hud-h,76px)-1.5rem)] overflow-y-auto transition-all duration-150 ${isCollapsed ? 'w-16' : 'w-64'}">
+            <aside aria-label="Menú lateral de Coordinación" class="hidden lg:flex lg:flex-col sticky sticky-below-hud shrink-0 bg-mars-card border border-mars-border rounded-sm p-2.5 space-y-2.5 max-h-[calc(100dvh-var(--hud-h,76px)-1.5rem)] overflow-y-auto z-20 transition-all duration-150 ${isCollapsed ? 'w-16' : 'w-64'}">
                 <div class="flex items-center ${isCollapsed ? 'justify-center' : 'justify-between'} pb-2 border-b border-mars-border">
                     ${!isCollapsed ? '<span class="font-orbitron text-[11px] font-black uppercase tracking-widest text-slate-300">Coordinación</span>' : ''}
                     <button type="button" onclick="ui.toggleCoordSidebar()" aria-label="${isCollapsed ? 'Expandir menú lateral' : 'Colapsar menú lateral'}" title="${isCollapsed ? 'Expandir menú lateral' : 'Colapsar menú a iconos'}" class="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-sm border border-mars-border bg-slate-900 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan text-xs font-mono font-black transition-colors">
                         ${isCollapsed ? '»' : '«'}
                     </button>
                 </div>
-                <nav role="tablist" aria-label="Secciones de Coordinación" class="space-y-2">
-                    ${buildNavTree(isCollapsed)}
+                <nav aria-label="Secciones de Coordinación" class="space-y-2">
+                    ${buildNavTree(isCollapsed, false)}
                 </nav>
             </aside>`;
 
@@ -846,14 +848,14 @@ Object.assign(ui, {
 
             if (this.coordMobileDrawerOpen) {
                 coordMobileDrawerHtml = `
-                <div class="fixed inset-0 z-50 lg:hidden flex" role="dialog" aria-modal="true" aria-label="Menú de Coordinación">
+                <div id="coord-mobile-drawer" class="fixed inset-0 z-50 lg:hidden flex" role="dialog" aria-modal="true" aria-label="Menú de Coordinación">
                     <div class="w-72 max-w-[85vw] bg-slate-950 border-r border-mars-border h-full overflow-y-auto overscroll-contain p-3 flex flex-col gap-3 shadow-2xl">
                         <div class="flex items-center justify-between pb-2.5 border-b border-mars-border">
                             <span class="font-orbitron text-xs font-black uppercase tracking-widest text-mars-cyan">Coordinación</span>
                             <button type="button" onclick="ui.closeCoordMobileDrawer()" aria-label="Cerrar menú" class="min-h-[44px] min-w-[44px] px-2.5 border border-mars-border bg-slate-900 text-slate-200 hover:text-white rounded-sm text-xs font-bold">✕</button>
                         </div>
-                        <nav role="tablist" aria-label="Menú móvil de Coordinación" class="space-y-2 pb-6">
-                            ${buildNavTree(false)}
+                        <nav aria-label="Menú móvil de Coordinación" class="space-y-2 pb-6">
+                            ${buildNavTree(false, true)}
                         </nav>
                     </div>
                     <div onclick="ui.closeCoordMobileDrawer()" class="flex-1 bg-black/75 backdrop-blur-sm"></div>
@@ -1033,7 +1035,7 @@ Object.assign(ui, {
             }
         } catch (err) {
             console.error("Error renderizando pestaña docente:", err);
-            subContainer.innerHTML = `<div class="bg-red-900/50 border border-red-500 p-4 text-white text-xs">Error de renderizado en pestaña ${this.escapeHTML(currentTab)}: ${this.escapeHTML(err.message)}</div>`;
+            subContainer.innerHTML = `<div class="bg-red-900/50 border border-red-500 p-4 text-white text-xs">No se pudo mostrar la pestaña ${this.escapeHTML(currentTab)}. Recarga la página o cambia de sección e inténtalo de nuevo.</div>`;
         }
     },
 
@@ -1650,7 +1652,7 @@ Object.assign(ui, {
         if (isCoord && typeof fetch === 'function' && typeof state.getAuthToken === 'function') {
             try {
                 const token = state.getAuthToken(state.user, state.data);
-                const res = await fetch('/api/state?action=get_backup&type=live', {
+                const res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)('/api/state?action=get_backup&type=live', {
                     method: 'GET',
                     headers: { 'X-Marsket-Auth': token },
                     cache: 'no-store'
@@ -1680,7 +1682,7 @@ Object.assign(ui, {
             async () => {
                 try {
                     const token = state.getAuthToken(state.user, state.data);
-                    const res = await fetch('/api/state', {
+                    const res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)('/api/state', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
@@ -1725,7 +1727,7 @@ Object.assign(ui, {
                         candidateData.resetEpoch = Math.max(liveEpoch, Number(parsedData.resetEpoch) || 0) + 1;
                         
                         const token = state.getAuthToken(state.user, state.data);
-                        const res = await fetch('/api/state', {
+                        const res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)('/api/state', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -1746,7 +1748,11 @@ Object.assign(ui, {
                         this.notify("Restauración completada. El servidor CDMON y el almacenamiento local han vuelto al estado del backup.", "success");
                         location.reload(true);
                     } catch(err) {
-                        this.notify("Error al leer o restaurar el archivo JSON: " + err.message, "error");
+                        console.error("Error al leer o restaurar el archivo JSON:", err);
+                        const friendly = (typeof state !== 'undefined' && typeof state.formatNetworkError === 'function')
+                            ? state.formatNetworkError(err, 'No se pudo leer o restaurar el archivo JSON. Comprueba que sea un backup válido.')
+                            : 'No se pudo leer o restaurar el archivo JSON. Comprueba que sea un backup válido.';
+                        this.notify(friendly, "error");
                     }
                 };
                 reader.readAsText(fileInput.files[0]);
@@ -1803,7 +1809,7 @@ Object.assign(ui, {
         this.notify("Enviando orden de reset de fábrica al servidor CDMON...", "info");
         try {
             const token = state.getAuthToken(state.user, state.data);
-            const res = await fetch('/api/admin/reset', {
+            const res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)('/api/admin/reset', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1839,7 +1845,10 @@ Object.assign(ui, {
             this.render();
         } catch (err) {
             console.error("Error durante el factory reset:", err);
-            this.notify("Error al ejecutar el reset: " + err.message, "error");
+            const friendly = (typeof state !== 'undefined' && typeof state.formatNetworkError === 'function')
+                ? state.formatNetworkError(err, 'No se pudo ejecutar el reset en el servidor. Comprueba tu conexión e inténtalo de nuevo.')
+                : 'No se pudo ejecutar el reset en el servidor. Comprueba tu conexión e inténtalo de nuevo.';
+            this.notify(friendly, "error");
         }
     },
 
@@ -1880,7 +1889,7 @@ Object.assign(ui, {
                                 const stLbl = isApp ? `${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>Aprobada</span>` : `${typeof marsIcon === 'function' ? marsIcon('x-circle', 'w-4 h-4 shrink-0') : ''}<span>Denegada</span>`;
                                 const safeDoc14 = lic.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(lic.driveUrl) : encodeURI(String(lic.driveUrl)).replace(/"/g, '&quot;')) : '';
                                 return `<tr class="border-b border-slate-800/70">
-                                    <td class="p-2.5 font-bold text-white sticky left-0 bg-slate-950/95 z-10">${this.escapeHTML(co.name)} <span class="text-[10px] text-slate-400">[${this.escapeHTML(co.classGroup || 'A')}]</span></td>
+                                    <td class="p-2.5 font-bold text-white sticky left-0 bg-slate-950 z-10">${this.escapeHTML(co.name)} <span class="text-[10px] text-slate-400">[${this.escapeHTML(co.classGroup || 'A')}]</span></td>
                                     <td class="p-2.5 font-mono text-[10px]"><span class="px-2 py-0.5 border rounded inline-flex items-center gap-1 ${stCls}">${stLbl}</span></td>
                                     <td class="p-2.5 font-mono text-slate-400">${this.escapeHTML(lic.appliedDate || '--')}</td>
                                     <td class="p-2.5">${safeDoc14 ? `<div class="flex items-center gap-1.5"><a href="${safeDoc14}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} DOC_14 ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(lic.driveUrl) : ''}</div>` : '<span class="text-slate-500 italic">--</span>'}</td>
@@ -1990,7 +1999,8 @@ Object.assign(ui, {
 <title>Licencia de Vuelo AESA — ${this.escapeHTML(co.name || coId)}</title>
 <style>
   @page { size: A4 portrait; margin: 10mm; }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  tr, .startup-box, .sign-grid { break-inside: avoid; page-break-inside: avoid; }
   body { margin: 0; padding: 16px; background: #f1f5f9; color: #0f172a; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   .no-print { max-width: 190mm; margin: 0 auto 12px auto; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: #0f172a; color: #fff; border-radius: 6px; font-size: 12px; }
   .no-print button { background: #10b981; color: #000; border: none; padding: 8px 14px; font-weight: 800; text-transform: uppercase; cursor: pointer; border-radius: 4px; font-size: 12px; }
@@ -2032,7 +2042,7 @@ Object.assign(ui, {
         <div>
           <div class="hdr">
             <div class="hdr-left">
-              <img src="${this.escapeAttr(marsketLogoSrc)}" alt="MARS-KET 2.0" class="mars-logo">
+              <img src="${this.escapeAttr(marsketLogoSrc)}" alt="MARS-KET 2.0" onerror="this.onerror=null;this.style.display='none';" class="mars-logo">
               <div>
                 <div style="font-family:monospace;font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#475569;">Agencia Espacial Escolar (AEE)</div>
                 <div style="font-size:17px;font-weight:900;text-transform:uppercase;color:#020617;">MARS-KET 2.0 · Autoridad de Vuelo</div>
@@ -2054,7 +2064,7 @@ Object.assign(ui, {
           <div class="startup-box">
             <div class="startup-left">
               ${coLogoSrc
-                ? `<img src="${this.escapeAttr(coLogoSrc)}" alt="${this.escapeAttr(co.name || '')}" class="co-logo">`
+                ? `<img src="${this.escapeAttr(coLogoSrc)}" alt="${this.escapeAttr(co.name || '')}" onerror="this.onerror=null;this.style.display='none';" class="co-logo">`
                 : `<div class="co-logo-empty">${this.escapeHTML((co.name || 'ST').slice(0, 2).toUpperCase())}</div>`}
               <div>
                 <div style="font-family:monospace;font-size:10px;text-transform:uppercase;color:#64748b;">Operador Aeroespacial Autorizado</div>
@@ -2681,7 +2691,8 @@ Object.assign(ui, {
 <title>${this.escapeHTML(docTitle)}</title>
 <style>
   @page { size: A4 portrait; margin: 11mm; }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  tr, .cheat-box { break-inside: avoid; page-break-inside: avoid; }
   body { margin: 0; padding: 14px; background: #f1f5f9; color: #0f172a; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   .no-print { max-width: 188mm; margin: 0 auto 12px auto; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: #0f172a; color: #fff; border-radius: 6px; font-size: 12px; }
   .no-print button { background: #10b981; color: #000; border: none; padding: 8px 14px; font-weight: 800; text-transform: uppercase; cursor: pointer; border-radius: 4px; font-size: 12px; }

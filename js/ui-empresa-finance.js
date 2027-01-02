@@ -1061,24 +1061,24 @@ Object.assign(ui, {
                 <span class="text-slate-400">Saldo Libre Real disponible:</span>
                 <span class="${freeBalCart <= 0 ? 'text-red-300 font-bold' : 'text-mars-green font-bold'}">${freeBalCart.toFixed(2)} €v</span>
             </div>
-            <p id="cart-free-balance-warning" class="${total > freeBalCart ? '' : 'hidden '}text-[11px] text-amber-300 font-sans pt-1">⚠️ El pedido supera tu Saldo Libre Real. Finanzas deberá recortar partidas o esperar nuevos ingresos.</p>
+            <p id="cart-free-balance-warning" class="${total > freeBalCart ? '' : 'hidden '}text-[11px] text-amber-300 font-sans pt-1"><span class="inline-flex items-start gap-1.5">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-3.5 h-3.5 shrink-0 mt-0.5') : ''}<span>El pedido supera tu Saldo Libre Real. Finanzas deberá recortar partidas o esperar nuevos ingresos.</span></span></p>
         </div>
         ${maxPendingB2CReached ? `
         <div class="mb-4 p-3 bg-amber-950/50 border border-amber-500 text-amber-200 text-xs font-sans rounded space-y-1">
-            <p class="font-bold uppercase text-amber-300">⏳ Límite de 2 pedidos B2C pendientes en Finanzas</p>
+            <p class="font-bold uppercase text-amber-300 flex items-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Límite de 2 pedidos B2C pendientes en Finanzas</span></p>
             <p>Ya tenéis <strong>${pendingB2CCount}</strong> pedidos B2C esperando revisión de Finanzas. Pedid a Finanzas que resuelva alguno antes de enviar otro nuevo.</p>
         </div>` : ''}
         <details class="bg-slate-950/80 border border-slate-800 rounded mb-4">
             <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer select-none text-xs font-sans text-cyan-300 hover:text-white font-semibold">
-                <span>📊 Exportar tabla para Economía (opcional)</span>
+                <span class="inline-flex items-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4 shrink-0') : ''}<span>Exportar tabla para Economía (opcional)</span></span>
                 <span class="shrink-0">▾</span>
             </summary>
             <div class="px-3 pb-2.5 pt-1 border-t border-slate-800/80">
                 ${this.renderShoppingExportBar(null, true)}
             </div>
         </details>
-        <p class="text-xs text-emerald-300 bg-emerald-950/30 border border-emerald-500/30 p-2.5 rounded font-sans">
-            ✅ <strong>Envío directo a Finanzas:</strong> Al confirmar, el pedido pasa directamente a Finanzas para validar el presupuesto sin necesidad de crear documento.
+        <p class="text-xs text-emerald-300 bg-emerald-950/30 border border-emerald-500/30 p-2.5 rounded font-sans flex items-start gap-1.5">
+            ${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0 mt-0.5') : ''}<span><strong>Envío directo a Finanzas:</strong> Al confirmar, el pedido pasa directamente a Finanzas para validar el presupuesto sin necesidad de crear documento.</span>
         </p>
         `;
         
@@ -1091,7 +1091,7 @@ Object.assign(ui, {
               </div>`
             : (maxPendingB2CReached
                 ? `<div class="flex flex-col sm:flex-row gap-2 w-full">
-                    <button type="button" id="btn-transmit-cart" disabled class="min-h-[44px] flex-1 bg-slate-800 border border-amber-500/50 text-amber-300 px-5 py-2.5 text-xs font-black uppercase cursor-not-allowed">⏳ Límite de 2 pedidos pendientes en Finanzas</button>
+                    <button type="button" id="btn-transmit-cart" disabled class="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 bg-slate-800 border border-amber-500/50 text-amber-300 px-5 py-2.5 text-xs font-black uppercase cursor-not-allowed">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Límite de 2 pedidos pendientes en Finanzas</span></button>
                     <button type="button" onclick="ui.closeModal(); ui.navigate('orders');" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-4 py-2.5 bg-mars-cyan text-black hover:bg-white font-black uppercase text-xs rounded">${typeof marsIcon === 'function' ? marsIcon('radio', 'w-4 h-4 shrink-0') : ''} Ver pedidos pendientes</button>
                    </div>`
                 : `<button type="button" id="btn-transmit-cart" onclick="ui.confirmCart(${total})" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-mars-cyan text-black px-5 py-2.5 text-xs font-black uppercase tracking-wider hover:bg-white transition-all w-full sm:w-auto">${typeof marsIcon === 'function' ? marsIcon('upload', 'w-4 h-4 shrink-0') : ''} Enviar pedido a Finanzas</button>`);
@@ -1194,21 +1194,27 @@ Object.assign(ui, {
                 'Sí, Autorizar Orden'
             );
         }
-        if (this.acquireActionLock && !this.acquireActionLock('fin-approve-order-' + order.id, 1500)) return;
+        const lockKey = 'fin-approve-order-' + order.id;
+        if (this.acquireActionLock && !this.acquireActionLock(lockKey, 15000)) return;
 
         if (typeof state.executeAction === 'function') {
-            const res = await state.executeAction('APPROVE_B2C_ORDER', { orderId: order.id });
-            if (res && res.success) {
-                const updOrd = state.data.companies?.[state.user.coId]?.orders?.find(o => String(o.id) === String(order.id));
-                const repricedMsg = updOrd?.repricedOnExpiry ? ` (bloqueo 72h caducado: actualizado a ${Number(updOrd.total).toFixed(2)} €v)` : '';
-                this.financeSubTab = 'approve';
-                this.notify(`✅ Orden #${order.id} aprobada${repricedMsg}. Pasa a Logística de Despliegue Físico.`, "success");
-                this.render();
-            } else {
-                this.notify("❌ " + (res?.message || res?.error || "Error al aprobar orden."), "error");
+            try {
+                const res = await state.executeAction('APPROVE_B2C_ORDER', { orderId: order.id });
+                if (res && res.success) {
+                    const updOrd = state.data.companies?.[state.user.coId]?.orders?.find(o => String(o.id) === String(order.id));
+                    const repricedMsg = updOrd?.repricedOnExpiry ? ` (bloqueo 72h caducado: actualizado a ${Number(updOrd.total).toFixed(2)} €v)` : '';
+                    this.financeSubTab = 'approve';
+                    this.notify(`✅ Orden #${order.id} aprobada${repricedMsg}. Pasa a Logística de Despliegue Físico.`, "success");
+                    this.render();
+                } else {
+                    this.notify("❌ " + (res?.message || res?.error || "Error al aprobar orden."), "error");
+                }
+            } finally {
+                if (typeof this.releaseActionLock === 'function') this.releaseActionLock(lockKey);
             }
             return;
         }
+        if (typeof this.releaseActionLock === 'function') this.releaseActionLock(lockKey);
     },
 
     async approveMktCamp(campId, skipLowBalanceConfirm = false) {
@@ -2230,7 +2236,7 @@ Object.assign(ui, {
                     <p class="text-[11px] text-slate-300 font-sans leading-relaxed">
                         Has desmarcado una o más partidas. Selecciona el motivo financiero para informar a I+D y Operaciones:
                     </p>
-                    <select id="order-partial-reason" class="w-full min-h-[44px] bg-slate-900 border border-amber-400 p-2.5 text-base sm:text-xs text-white outline-none focus:border-white">
+                    <select aria-label="Motivo de aprobación parcial de la orden" id="order-partial-reason" class="w-full min-h-[44px] bg-slate-900 border border-amber-400 p-2.5 text-base sm:text-xs text-white outline-none focus:border-white">
                         <option value="Ajuste de presupuesto disponible o prioridad de tesorería">Ajuste de presupuesto disponible o prioridad de tesorería</option>
                         <option value="Materiales cubiertos con stock existente en taller o B2B">Materiales cubiertos con stock existente en taller o B2B</option>
                         <option value="Partidas no prioritarias en esta fase del prototipo">Partidas no prioritarias en esta fase del prototipo</option>

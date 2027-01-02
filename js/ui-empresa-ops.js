@@ -374,8 +374,8 @@ Object.assign(ui, {
                     <button type="button" onclick="ui.opsValidateHojaTaller()" class="min-h-[44px] flex-1 bg-mars-green text-black font-black uppercase text-xs px-4 py-2.5 hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,102,0.3)] inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>${isHojaLocked ? 'Validar montaje' : 'Validar y remitir al CEO'}</span></button>
                     <button type="button" onclick="ui.modalTallerReturnReason()" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2.5 hover:bg-mars-magenta hover:text-white transition-all">↩ Devolver a Técnico</button>
                 </div>` : `
-                <div class="p-3 bg-slate-950 border border-slate-800 text-center text-xs text-slate-400 font-sans">🔒 Turno de Operaciones e IA (o su Auxiliar vinculado).</div>`}
-                ${isHojaLocked ? `<p class="text-[11px] text-cyan-300 font-sans mt-2">🔒 La elevación oficial al CEO y al profesor de FyQ se habilitará en <strong>Fase III (15/02/2027)</strong>.</p>` : ''}
+                <div class="p-3 bg-slate-950 border border-slate-800 text-xs text-slate-400 font-sans flex items-center justify-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>Turno de Operaciones e IA (o su Auxiliar vinculado).</span></div>`}
+                ${isHojaLocked ? `<p class="text-[11px] text-cyan-300 font-sans mt-2 flex items-start gap-1.5">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-3.5 h-3.5 shrink-0 mt-0.5') : ''}<span>La elevación oficial al CEO y al profesor de FyQ se habilitará en <strong>Fase III (15/02/2027)</strong>.</span></p>` : ''}
                 ${historyTimelineHtml}
             </div>`;
         } else if (hojaStatus === 'SUBMITTED_TO_CEO') {
@@ -430,7 +430,7 @@ Object.assign(ui, {
                     <button type="button" onclick="ui.modalTallerReturnReason()" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-mars-magenta font-black uppercase text-xs px-4 py-2.5 hover:bg-mars-magenta hover:text-white transition-all">↩ Devolver a Técnico</button>
                     <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(hojaUrl) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs bg-cyan-950/60 text-cyan-300 border border-cyan-500/50 rounded font-mono hover:bg-cyan-900/60 transition-colors"><span>Ver Documento Drive ↗</span></a>
                 </div>` : `
-                <div class="p-3 bg-slate-950 border border-slate-800 text-center text-xs text-slate-400 font-sans">🔒 Turno de Operaciones e IA (o su Auxiliar vinculado).</div>`}
+                <div class="p-3 bg-slate-950 border border-slate-800 text-xs text-slate-400 font-sans flex items-center justify-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>Turno de Operaciones e IA (o su Auxiliar vinculado).</span></div>`}
                 ${historyTimelineHtml}
             </div>`;
         } else if (hojaStatus === 'DELIVERED_TO_TEACHER') {
@@ -610,29 +610,35 @@ Object.assign(ui, {
             );
         }
 
-        if (this.acquireActionLock && !this.acquireActionLock('exec-order-' + order.id, 1500)) return;
+        const lockKey = 'exec-order-' + order.id;
+        if (this.acquireActionLock && !this.acquireActionLock(lockKey, 15000)) return;
 
         if (typeof state.executeAction === 'function') {
-            const res = await state.executeAction('EXECUTE_PHYSICAL_ORDER', {
-                orderId: order.id,
-                executedIndices: checkedEntries.map(e => e.idx),
-                itemDetails: checkedEntries
-            });
-            if (res && (res.success || res.ok)) {
-                if (this._opsReceiptDrafts) delete this._opsReceiptDrafts[String(order.id)];
-                const remainingPendingAfter = uncheckedPendingCount;
-                telemetry.log("EJECUCIÓN LOGÍSTICA", `Orden ${isB2B ? 'B2B ' : ''}#${order.id} (${remainingPendingAfter === 0 ? 'completada' : `parcial, quedan ${remainingPendingAfter}`}) por ${chargeNowEurV.toFixed(2)}€v`);
-                if (remainingPendingAfter === 0) {
-                    this.notify(`✅ Orden #${order.id} completada. Todos los componentes han pasado a Taller & BOM.`, "success");
+            try {
+                const res = await state.executeAction('EXECUTE_PHYSICAL_ORDER', {
+                    orderId: order.id,
+                    executedIndices: checkedEntries.map(e => e.idx),
+                    itemDetails: checkedEntries
+                });
+                if (res && (res.success || res.ok)) {
+                    if (this._opsReceiptDrafts) delete this._opsReceiptDrafts[String(order.id)];
+                    const remainingPendingAfter = uncheckedPendingCount;
+                    telemetry.log("EJECUCIÓN LOGÍSTICA", `Orden ${isB2B ? 'B2B ' : ''}#${order.id} (${remainingPendingAfter === 0 ? 'completada' : `parcial, quedan ${remainingPendingAfter}`}) por ${chargeNowEurV.toFixed(2)}€v`);
+                    if (remainingPendingAfter === 0) {
+                        this.notify(`✅ Orden #${order.id} completada. Todos los componentes han pasado a Taller & BOM.`, "success");
+                    } else {
+                        this.notify(`✅ Registradas ${checkedEntries.length} partida(s). Quedan ${remainingPendingAfter} pendiente(s) en esta misma orden hasta que las compréis.`, "success");
+                    }
+                    this.render();
                 } else {
-                    this.notify(`✅ Registradas ${checkedEntries.length} partida(s). Quedan ${remainingPendingAfter} pendiente(s) en esta misma orden hasta que las compréis.`, "success");
+                    this.notify("❌ " + (res?.message || res?.error || "No se pudo registrar la recepción en el servidor."), "error");
                 }
-                this.render();
-            } else {
-                this.notify("❌ " + (res?.message || res?.error || "No se pudo registrar la recepción en el servidor."), "error");
+            } finally {
+                if (typeof this.releaseActionLock === 'function') this.releaseActionLock(lockKey);
             }
             return;
         }
+        if (typeof this.releaseActionLock === 'function') this.releaseActionLock(lockKey);
     },
 
     viewAILog(el) {

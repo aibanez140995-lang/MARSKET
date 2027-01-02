@@ -73,13 +73,13 @@ Object.assign(ui, {
             const auxPinTxt = (req.pin && req.pin !== 'PROTECTED') ? ` con el PIN propuesto <strong>${this.escapeHTML(req.pin)}</strong>` : '';
             statusBanner = `
             <div class="bg-mars-yellow/15 border border-mars-yellow p-3 mb-4 text-xs">
-                <span class="text-mars-yellow font-black uppercase block mb-1">⏳ Solicitud Pendiente en Coordinación</span>
+                <span class="text-mars-yellow font-black uppercase flex items-center gap-1.5 mb-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Solicitud Pendiente en Coordinación</span></span>
                 <p class="text-slate-200">Has solicitado vincular el Rol Auxiliar a <strong>${this.escapeHTML(deptDisplay(req.dept))}</strong>${auxPinTxt}. Coordinación debe autorizarlo para que sea operativo.</p>
             </div>`;
         } else if (req.status === 'RECHAZADO') {
             statusBanner = `
             <div class="bg-mars-magenta/15 border border-mars-magenta p-3 mb-4 text-xs">
-                <span class="text-mars-magenta font-black uppercase block mb-1">❌ Solicitud Denegada por Coordinación</span>
+                <span class="text-mars-magenta font-black uppercase flex items-center gap-1.5 mb-1">${typeof marsIcon === 'function' ? marsIcon('x-circle', 'w-4 h-4 shrink-0') : ''}<span>Solicitud Denegada por Coordinación</span></span>
                 <p class="text-slate-200">La última solicitud de Rol Auxiliar fue rechazada. Puedes enviar una nueva propuesta corregida.</p>
             </div>`;
         } else if (isAuxActive) {
@@ -87,7 +87,7 @@ Object.assign(ui, {
             <div class="bg-mars-green/15 border border-mars-green p-3 mb-4 text-xs space-y-1.5">
                 <span class="text-mars-green font-black uppercase block">✓ Socio Auxiliar Activo y Autorizado</span>
                 <p class="text-slate-200">PIN Operativo: <strong class="text-white font-mono">${this.escapeHTML(currentPin)}</strong> | Vinculado a: <strong class="text-mars-cyan">${this.escapeHTML(currentDept)}</strong></p>
-                <p class="text-[11px] text-slate-300 font-sans pt-1 border-t border-emerald-500/30">✅ El Socio Auxiliar ya está activo. Cualquier cambio de departamento o consulta de PIN debe solicitarse directamente a <strong>Coordinación Docente</strong> en el aula.</p>
+                <p class="text-[11px] text-slate-300 font-sans pt-1 border-t border-emerald-500/30 flex items-start gap-1.5">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-3.5 h-3.5 shrink-0 mt-0.5') : ''}<span>El Socio Auxiliar ya está activo. Cualquier cambio de departamento o consulta de PIN debe solicitarse directamente a <strong>Coordinación Docente</strong> en el aula.</span></p>
             </div>`;
         }
         
@@ -157,7 +157,7 @@ Object.assign(ui, {
         const token = state.getAuthToken(state.user, state.data);
         if (token) {
             try {
-                const actRes = await fetch(`/api/company/${encodeURIComponent(coId)}/action`, {
+                const actRes = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)(`/api/company/${encodeURIComponent(coId)}/action`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -419,7 +419,7 @@ Object.assign(ui, {
         const regulatoryFrameworkHtml = `
             <div class="mt-4 pt-3 border-t border-slate-800">
                 <details class="group cursor-pointer">
-                    <summary class="min-h-[44px] flex items-center justify-between text-xs font-mono font-bold uppercase text-mars-cyan hover:text-white transition-colors py-2 outline-none select-none">
+                    <summary class="min-h-[44px] flex items-center justify-between text-xs font-mono font-bold uppercase text-mars-cyan hover:text-white transition-colors py-2 select-none">
                         <span class="flex items-center gap-2">
                             <span>📖</span>
                             <span>Ver normas y sanciones posibles</span>
@@ -647,7 +647,7 @@ Object.assign(ui, {
                                     actions += `<button type="button" onclick="ui.resolveMotion('${this.escapeJsArg(m.id)}')" class="mt-3 min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow px-4 py-2.5 text-xs font-bold uppercase w-full hover:bg-mars-yellow hover:text-black transition-colors rounded-sm">Cerrar con los votos actuales</button>`;
                                     if (state.user?.role === 'AUXILIAR') actions += `<p class="text-[11px] text-slate-300 font-sans mt-1">Actuando en apoyo a CEO · en empate decide el CEO titular.</p>`;
                                 } else if (myVote) {
-                                    actions += `<p class="text-[11px] text-amber-300 font-sans mt-2">⏳ ${total >= totalRoles ? 'Todos han votado · Turno del CEO para cerrar la votación.' : 'Esperando al resto de socios y al cierre del CEO.'}</p>`;
+                                    actions += `<p class="text-[11px] text-amber-300 font-sans mt-2 flex items-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-3.5 h-3.5 shrink-0') : ''}<span>${total >= totalRoles ? 'Todos han votado · Turno del CEO para cerrar la votación.' : 'Esperando al resto de socios y al cierre del CEO.'}</span></p>`;
                                 }
                                 actions += `<details class="mt-2 bg-black/50 border border-slate-800 p-2 rounded text-xs">
                                     <summary class="min-h-[44px] flex items-center gap-2 cursor-pointer text-amber-300 font-mono font-bold select-none">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''} ¿Compañero ausente o votación atascada?</summary>
@@ -691,7 +691,7 @@ Object.assign(ui, {
                                     const fmtR = (rk) => this.escapeHTML(this.getDeptDisplayName ? this.getDeptDisplayName(rk) : rk);
                                     return `<div class="mt-2 pt-2 border-t border-slate-800/80 text-[11px] font-sans flex flex-col gap-0.5">
                                         <span class="text-emerald-300"><strong>✓ Votaron:</strong> ${votedKeys.length ? votedKeys.map(fmtR).join(', ') : 'Nadie todavía'}</span>
-                                        <span class="text-amber-300"><strong>⏳ Faltan por votar:</strong> ${missingKeys.length ? missingKeys.map(fmtR).join(', ') : 'Todos han votado'}</span>
+                                        <span class="text-amber-300 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-3.5 h-3.5 shrink-0') : ''}<span><strong>Faltan por votar:</strong> ${missingKeys.length ? missingKeys.map(fmtR).join(', ') : 'Todos han votado'}</span></span>
                                     </div>`;
                                 })() : ''}
                                 ${actions}
@@ -936,7 +936,7 @@ Object.assign(ui, {
                 </div>
                 <div>
                     <label class="text-slate-400 uppercase font-bold block mb-1">Nombre actual de la empresa</label>
-                    <input type="text" value="${this.escapeAttr(co.name)}" disabled class="w-full min-h-[44px] bg-black/60 border border-slate-700 p-2.5 text-white font-bold opacity-75">
+                    <input aria-label="Nombre actual de la empresa" type="text" value="${this.escapeAttr(co.name)}" disabled class="w-full min-h-[44px] bg-black/60 border border-slate-700 p-2.5 text-white font-bold opacity-75">
                 </div>
                 <div>
                     <label for="statutory-name-reason" class="text-mars-yellow uppercase font-bold block mb-1">1. Motivo del cambio de nombre</label>
@@ -1480,7 +1480,9 @@ Object.assign(ui, {
                     false
                 );
             }
-            if (this.acquireActionLock && !this.acquireActionLock('vote-motion-' + id, 1200)) return;
+            const lockKey = 'vote-motion-' + id;
+            if (this.acquireActionLock && !this.acquireActionLock(lockKey, 15000)) return;
+            try {
             const prevVotes = { ...(m.votes || {}) };
             const prevUpd = m.updatedAt;
             const prevCoUpd = co.updatedAt;
@@ -1514,6 +1516,9 @@ Object.assign(ui, {
             state.saveLocalOnly();
             this.render();
             this.notify("✅ Voto registrado.", "success");
+            } finally {
+                if (typeof this.releaseActionLock === 'function') this.releaseActionLock(lockKey);
+            }
         }
     },
 

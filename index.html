@@ -7,13 +7,14 @@
     <title>MARS-KET 2.0 | Advanced Aerospace Learning Management System</title>
     <meta name="theme-color" content="#05070f">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="MARS-KET 2.0">
-    <link rel="manifest" href="manifest.json?v=2.1.95">
-    <link rel="icon" type="image/jpeg" href="logo.jpg?v=2.1.95">
-    <link rel="shortcut icon" href="logo.jpg?v=2.1.95">
-    <link rel="apple-touch-icon" href="logo.jpg?v=2.1.95">
-    <link rel="apple-touch-icon-precomposed" href="logo.jpg?v=2.1.95">
+    <link rel="manifest" href="manifest.json?v=2.1.96">
+    <link rel="icon" type="image/jpeg" href="logo.jpg?v=2.1.96">
+    <link rel="shortcut icon" href="logo.jpg?v=2.1.96">
+    <link rel="apple-touch-icon" href="logo.jpg?v=2.1.96">
+    <link rel="apple-touch-icon-precomposed" href="logo.jpg?v=2.1.96">
     
     <!-- Script de Precarga de Zoom y Modo Calma (Zero-Shift / Cero Parpadeo) -->
     <script>
@@ -35,12 +36,15 @@
         })();
     </script>
 
+    <!-- Preload tipografía principal Orbitron -->
+    <link rel="preload" href="css/fonts/orbitron.woff2" as="font" type="font/woff2" crossorigin>
     <!-- Tailwind CSS (Compilado localmente v1.1.03 - Bloque T) -->
-    <link rel="stylesheet" href="css/tailwind.css?v=2.1.95">
+    <link rel="stylesheet" href="css/tailwind.css?v=2.1.96">
     <style>
         :root {
             color-scheme: dark;
             --hud-h: 0px;
+            --mars-zoom: 1;
         }
         .sticky-below-hud { top: 0px; }
         .sticky-below-hud-gap { top: 0px; }
@@ -53,7 +57,7 @@
                 grid-template-columns: repeat(6, minmax(0, 1fr));
             }
         }
-        /* Visor Split-Screen de Corrección (v2.1.95) — CSS Grid nativo */
+        /* Visor Split-Screen de Corrección (v2.1.96) — CSS Grid nativo */
         #rubric-grader-overlay {
             position: fixed;
             inset: 0;
@@ -62,9 +66,18 @@
             display: flex;
             flex-direction: column;
             padding-top: env(safe-area-inset-top, 0px);
+            padding-bottom: env(safe-area-inset-bottom, 0px);
         }
         #modal-overlay {
             z-index: 65;
+            padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+            padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+            padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+        }
+        @media (min-width: 640px) {
+            #hud-header {
+                top: env(safe-area-inset-top, 0px);
+            }
         }
         #hud-toast-container {
             top: auto;
@@ -166,6 +179,7 @@
             background-color: #05070f;
             color: #e2e8f0;
             font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            min-height: 100dvh;
             overflow-x: clip;
             padding-top: env(safe-area-inset-top, 0px);
             padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -191,54 +205,54 @@
             font-family: 'Orbitron', 'Cascadia Mono', 'Consolas', sans-serif !important;
         }
 
-        /* 2. Suelo Tipográfico Inteligente y Legibilidad Enriquecida */
-        .text-\[9px\] {
-            font-size: 11px !important;
-            line-height: 1.35 !important;
+        /* 2. Suelo Tipográfico Inteligente y Legibilidad Enriquecida (sin !important para respetar sm:/md:/lg:text-*) */
+        @media (max-width: 639.98px) {
+            .text-\[9px\] { font-size: calc(11px * var(--mars-zoom)); line-height: 1.35; }
+            .text-\[10px\] { font-size: calc(11.5px * var(--mars-zoom)); line-height: 1.4; }
+            .text-\[11px\] { font-size: calc(12px * var(--mars-zoom)); line-height: 1.45; }
         }
-        .text-\[10px\] {
-            font-size: 11.5px !important;
-            line-height: 1.4 !important;
+        @media (min-width: 640px) and (max-width: 767.98px) {
+            .text-\[9px\]:not([class*="sm:text-"]) { font-size: calc(11px * var(--mars-zoom)); line-height: 1.35; }
+            .text-\[10px\]:not([class*="sm:text-"]) { font-size: calc(11.5px * var(--mars-zoom)); line-height: 1.4; }
+            .text-\[11px\]:not([class*="sm:text-"]) { font-size: calc(12px * var(--mars-zoom)); line-height: 1.45; }
         }
-        .text-\[11px\] {
-            font-size: 12px !important;
-            line-height: 1.45 !important;
+        @media (min-width: 768px) and (max-width: 1023.98px) {
+            .text-\[9px\]:not([class*="sm:text-"]):not([class*="md:text-"]) { font-size: calc(11px * var(--mars-zoom)); line-height: 1.35; }
+            .text-\[10px\]:not([class*="sm:text-"]):not([class*="md:text-"]) { font-size: calc(11.5px * var(--mars-zoom)); line-height: 1.4; }
+            .text-\[11px\]:not([class*="sm:text-"]):not([class*="md:text-"]) { font-size: calc(12px * var(--mars-zoom)); line-height: 1.45; }
         }
-        .text-xs {
-            font-size: 0.8125rem !important; /* 13px base en vez de 12px (+8.3%) */
-            line-height: 1.35rem !important;
+        @media (min-width: 1024px) {
+            .text-\[9px\]:not([class*="sm:text-"]):not([class*="md:text-"]):not([class*="lg:text-"]) { font-size: calc(11px * var(--mars-zoom)); line-height: 1.35; }
+            .text-\[10px\]:not([class*="sm:text-"]):not([class*="md:text-"]):not([class*="lg:text-"]) { font-size: calc(11.5px * var(--mars-zoom)); line-height: 1.4; }
+            .text-\[11px\]:not([class*="sm:text-"]):not([class*="md:text-"]):not([class*="lg:text-"]) { font-size: calc(12px * var(--mars-zoom)); line-height: 1.45; }
         }
 
-        /* Contraste enriquecido sobre fondo cósmico */
-        .text-slate-400 {
-            color: #cbd5e1 !important; /* Gris plata nítido WCAG AAA */
+        /* Contraste enriquecido sobre fondo cósmico sin pisar hover:text-* */
+        .text-slate-400:not(:hover),
+        .text-slate-400:hover:not([class*="hover:text-"]) {
+            color: #cbd5e1;
         }
-        .text-slate-500 {
-            color: #94a3b8 !important;
+        .text-slate-500:not(:hover),
+        .text-slate-500:hover:not([class*="hover:text-"]) {
+            color: #94a3b8;
         }
 
         /* 3. Escalas de Zoom de Accesibilidad Dinámica (Normal: 100% / Grande: 110% / Extra: 120%) */
         html[data-text-zoom="large"] {
             font-size: 110%;
+            --mars-zoom: 1.1;
         }
-        html[data-text-zoom="large"] .text-\[9px\] { font-size: 12.1px !important; }
-        html[data-text-zoom="large"] .text-\[10px\] { font-size: 12.65px !important; }
-        html[data-text-zoom="large"] .text-\[11px\] { font-size: 13.5px !important; }
-        html[data-text-zoom="large"] .text-xs { font-size: 0.89375rem !important; }
-
         html[data-text-zoom="xlarge"] {
             font-size: 120%;
+            --mars-zoom: 1.2;
         }
-        html[data-text-zoom="xlarge"] .text-\[9px\] { font-size: 13.2px !important; }
-        html[data-text-zoom="xlarge"] .text-\[10px\] { font-size: 13.8px !important; }
-        html[data-text-zoom="xlarge"] .text-\[11px\] { font-size: 14.5px !important; }
-        html[data-text-zoom="xlarge"] .text-xs { font-size: 0.975rem !important; }
 
         /* 4. Modo Calma (TDAH / Dislexia / Baja Estimulación Visual) */
         html[data-focus-mode="calm"] .login-laser-beam {
             display: none !important;
             animation: none !important;
         }
+        html[data-focus-mode="calm"] .fade-in,
         html[data-focus-mode="calm"] .animate-pulse,
         html[data-focus-mode="calm"] .animate-ping,
         html[data-focus-mode="calm"] .animate-bounce,
@@ -248,6 +262,12 @@
         html[data-focus-mode="calm"] .drawer-slide-up,
         html[data-focus-mode="calm"] .input-lopd-error {
             animation: none !important;
+        }
+        html[data-focus-mode="calm"] [class*="drop-shadow-[0_0_"] {
+            filter: none !important;
+        }
+        html[data-focus-mode="calm"] .hover\:scale-105:hover {
+            transform: none !important;
         }
         .mars-tier-glow {
             box-shadow: 0 0 var(--mars-glow-size, 10px) var(--mars-glow-color, transparent);
@@ -278,9 +298,11 @@
         html[data-focus-mode="calm"] .text-slate-400 {
             color: #e2e8f0 !important;
         }
+        :where(.terminal-border) {
+            position: relative;
+        }
         .terminal-border {
             border: 1px solid #1e293b;
-            position: relative;
             box-shadow: inset 0 1px 0 0 rgba(0, 240, 255, 0.08);
         }
         .terminal-border::before {
@@ -391,8 +413,8 @@
             position: fixed;
             inset: 0;
             width: 100%;
+            height: 100vh;
             height: 100dvh;
-            min-height: 100vh;
             overflow-y: auto;
             overflow-x: clip;
             display: flex;
@@ -410,6 +432,9 @@
             background-size: 28px 28px;
             background-position: center center;
             transition: opacity 200ms ease;
+        }
+        #login-screen.hidden {
+            display: none !important;
         }
 
         /* Scanline Láser de fondo completo (Efecto CRT inmersivo R2) */
@@ -457,9 +482,6 @@
             margin-left: auto;
             margin-right: auto;
         }
-        .max-w-md {
-            max-width: 28rem !important;
-        }
 
         /* Enfoque nítido Cyberpunk sin doble borde (borde + anillo) */
         input:focus-visible,
@@ -494,21 +516,21 @@
             [role="tab"],
             select,
             summary,
-            input:not([type="hidden"]),
+            input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
             a:not(p a):not(li a):not(td a),
             .flex > button:not(.print-a4-mini-btn),
             .flex > [role="button"],
             .flex > [role="tab"],
             .flex > select,
             .flex > summary,
-            .flex > input:not([type="hidden"]),
+            .flex > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
             .flex > a:not(p a):not(li a):not(td a),
             .grid > button:not(.orbita-cal-day):not(.company-card-medal-btn):not(.print-a4-mini-btn),
             .grid > [role="button"],
             .grid > [role="tab"],
             .grid > select,
             .grid > summary,
-            .grid > input:not([type="hidden"]),
+            .grid > input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]),
             .grid > a:not(p a):not(li a):not(td a) {
                 min-height: 44px;
                 min-width: 44px;
@@ -517,7 +539,6 @@
             button:not(.hidden):not(.justify-start):not(.items-start):not(.print-a4-mini-btn),
             [role="button"]:not(.hidden):not(.justify-start):not(.items-start),
             [role="tab"]:not(.hidden),
-            summary:not(.hidden),
             a:not(.hidden):not(p a):not(li a):not(td a) {
                 display: inline-flex;
                 align-items: center;
@@ -610,17 +631,70 @@
                 margin: 10mm;
             }
             body {
-                background: #07090E !important;
-                color: #fff !important;
+                background: #ffffff !important;
+                background-image: none !important;
+                color: #0f172a !important;
                 margin: 0 !important;
                 padding: 0 !important;
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
             }
-            body > *:not(#credentials-print-area) {
+            #login-screen,
+            #hud-header,
+            #hud-nav,
+            #hud-nav-scroll-hint,
+            #hud-footer,
+            #hud-toast-container,
+            #hud-drawer-overlay,
+            #hud-offline-containment,
+            #modal-overlay,
+            #onboarding-overlay,
+            #rubric-grader-overlay,
+            #credentials-print-area,
+            aside,
+            .no-print {
                 display: none !important;
             }
-            #credentials-print-area {
+            #app-container {
+                display: block !important;
+                max-width: none !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+            #viewport {
+                overflow: visible !important;
+            }
+            .overflow-y-auto,
+            .table-responsive-container {
+                max-height: none !important;
+                overflow: visible !important;
+            }
+            .sticky {
+                position: static !important;
+            }
+            .terminal-border,
+            .bg-mars-card,
+            .bg-slate-950,
+            .bg-slate-900,
+            .bg-black {
+                background: #ffffff !important;
+                color: #0f172a !important;
+                border-color: #cbd5e1 !important;
+                box-shadow: none !important;
+            }
+            tr,
+            .terminal-border {
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+            body.printing-credentials {
+                background: #ffffff !important;
+                color: #0f172a !important;
+            }
+            body.printing-credentials > *:not(#credentials-print-area) {
+                display: none !important;
+            }
+            body.printing-credentials #credentials-print-area {
                 display: flex !important;
                 flex-direction: column !important;
                 align-items: center !important;
@@ -632,9 +706,6 @@
                 box-sizing: border-box !important;
                 background-color: transparent !important;
                 color: #fff !important;
-            }
-            .no-print {
-                display: none !important;
             }
             .credential-card-pair {
                 display: flex !important;
@@ -665,9 +736,10 @@
             box-shadow: 0 0 15px rgba(0, 240, 255, 0.6) !important;
         }
     </style>
-    <link rel="stylesheet" href="css/theme-day.css?v=2.1.95">
+    <link rel="stylesheet" href="css/theme-day.css?v=2.1.96">
 </head>
 <body class="min-h-screen flex flex-col justify-between overflow-x-clip selection:bg-mars-cyan selection:text-black">
+    <a href="#viewport" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:bg-mars-cyan focus:text-black focus:font-black focus:text-xs focus:uppercase">Saltar al contenido principal</a>
 
     <!-- CAPA DE ACCESO INMERSIVA / LOGIN SCREEN (v1.1.03) -->
     <div id="login-screen" class="fixed inset-0 z-50 overflow-y-auto overscroll-contain flex items-start justify-center p-3 sm:p-4 bg-mars-bg text-slate-100 transition-opacity duration-200"></div>
@@ -675,46 +747,46 @@
     <!-- CONTENEDOR PRINCIPAL -->
     <div id="app-container" class="hidden max-w-7xl mx-auto w-full min-w-0 overflow-x-clip p-2 sm:px-4 sm:pb-4 sm:pt-0 flex-grow flex flex-col">
         
-        <!-- HEADER HUD COMPACTO (v2.1.95: Iconos SVG vectoriales en HUD, navegación y sub-pestañas) -->
+        <!-- HEADER HUD COMPACTO (v2.1.96: Iconos SVG vectoriales en HUD, navegación y sub-pestañas) -->
         <header id="hud-header" class="hidden relative terminal-border bg-mars-card/95 backdrop-blur-md px-2.5 py-2 sm:px-3.5 sm:py-2.5 mb-2.5 sm:mb-3 border-b-2 border-b-mars-cyan sm:sticky sm:top-0 z-40">
             <!-- Fila 1: Logo/Startup, Saldo, IA, Menú (Alumnos) | Utilidades Clásicas (Docente/VIP) -->
             <div id="hud-top-row" class="flex flex-wrap justify-between items-center gap-1.5 sm:gap-2">
                 <div id="hud-brand-block" class="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                    <img id="hud-marsket-logo" src="logo.png" alt="MARS-KET 2.0" width="32" height="32" onerror="this.onerror=null;this.src='logo.png';" class="w-7 h-7 sm:w-8 sm:h-8 object-contain drop-shadow-[0_0_8px_rgba(0,240,255,0.65)] shrink-0">
+                    <img id="hud-marsket-logo" src="logo.png" alt="MARS-KET 2.0" width="32" height="32" onerror="this.onerror=null;this.style.visibility='hidden';" class="w-7 h-7 sm:w-8 sm:h-8 object-contain drop-shadow-[0_0_8px_rgba(0,240,255,0.65)] shrink-0">
                     <div class="min-w-0 flex items-baseline gap-1.5">
                         <h1 class="font-orbitron font-black text-xs sm:text-base text-white tracking-wider leading-none flex items-center gap-1 whitespace-nowrap">
                             MARS-KET <span class="text-mars-cyan">2.0</span>
                         </h1>
-                        <span id="hud-version" class="text-[11px] text-slate-400 font-mono tracking-wider hidden sm:inline">v2.1.95</span>
+                        <span id="hud-version" class="text-[11px] text-slate-400 font-mono tracking-wider hidden sm:inline">v2.1.96</span>
                     </div>
                 </div>
                 <div id="hud-student-chip" class="hidden items-center gap-2 min-w-0 flex-1"></div>
                 <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 flex-wrap justify-end">
                     <span id="hud-balance" class="hidden text-mars-green font-mono font-bold text-xs sm:text-sm tracking-wider whitespace-nowrap bg-mars-green/10 border border-mars-green/30 px-2 py-1 rounded-sm shrink-0">-- €v</span>
-                    <button type="button" id="hud-btn-ia" onclick="ui.modalReportAI()" title="Declaración y Registro Oficial de Uso de IA" class="hidden min-h-[44px] min-w-[44px] px-2 sm:px-2.5 py-1 bg-cyan-950/50 border border-mars-cyan/70 text-mars-cyan hover:bg-mars-cyan hover:text-black font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shrink-0 active:scale-95">
+                    <button type="button" id="hud-btn-ia" onclick="ui.modalReportAI()" title="Declaración y Registro Oficial de Uso de IA" aria-label="Declaración y registro de uso de IA" class="hidden min-h-[44px] min-w-[44px] px-2 sm:px-2.5 py-1 bg-cyan-950/50 border border-mars-cyan/70 text-mars-cyan hover:bg-mars-cyan hover:text-black font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shrink-0 active:scale-95">
                         <svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><path d="M8 16h.01M16 16h.01"/></svg>
                         <span class="hidden sm:inline">IA</span>
                     </button>
-                    <button type="button" id="hud-btn-gear" onclick="ui.toggleStudentGearMenu()" aria-haspopup="menu" aria-expanded="false" title="Opciones, Modo Día/Noche, Calma, Chuleta, Novedades y Salir" class="hidden relative min-h-[44px] min-w-[44px] px-2.5 py-1 bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-200 hover:text-mars-cyan font-mono font-bold text-sm items-center justify-center gap-1 transition-all rounded-sm shrink-0 active:scale-95">
+                    <button type="button" id="hud-btn-gear" onclick="ui.toggleStudentGearMenu()" aria-haspopup="menu" aria-expanded="false" aria-label="Menú de opciones y sesión" title="Opciones, Modo Día/Noche, Calma, Chuleta, Novedades y Salir" class="hidden relative min-h-[44px] min-w-[44px] px-2.5 py-1 bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-200 hover:text-mars-cyan font-mono font-bold text-sm items-center justify-center gap-1 transition-all rounded-sm shrink-0 active:scale-95">
                         <svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                         <span class="hidden sm:inline text-[11px] font-bold uppercase">Menú</span><span id="hud-gear-offline-dot" class="hidden absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-amber-400 border border-black" aria-label="Cambios sin subir o sin conexión"></span>
                     </button>
-                    <button type="button" id="hud-btn-calm" onclick="ui.toggleFocusMode()" title="Activar Modo Calma (detiene parpadeos y avisos sonoros)" class="min-h-[44px] min-w-[44px] px-2 py-1 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shadow-sm active:scale-95">
+                    <button type="button" id="hud-btn-calm" onclick="ui.toggleFocusMode()" aria-label="Activar o desactivar Modo Calma" title="Activar Modo Calma (detiene parpadeos y avisos sonoros)" class="min-h-[44px] min-w-[44px] px-2 py-1 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shadow-sm active:scale-95">
                         <span id="hud-calm-label" class="text-xs font-bold inline-flex items-center gap-1"><svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="10.5" r="2.2"/><path d="M10.83 8.63A2.35 2.35 0 1 1 13.17 8.63"/><path d="M13.41 8.81A2.35 2.35 0 1 1 14.13 11.03"/><path d="M14.04 11.32A2.35 2.35 0 1 1 12.15 12.69"/><path d="M11.85 12.69A2.35 2.35 0 1 1 9.96 11.32"/><path d="M9.87 11.03A2.35 2.35 0 1 1 10.59 8.81"/><path d="M12 15.6c0 2.2-.4 4.2-1.2 5.9"/></svg><span class="hidden sm:inline">Calma</span></span>
                     </button>
                     <button type="button" id="hud-btn-theme" onclick="ui.toggleThemeMode()" title="Cambiar a Modo Día (fondo claro de alta legibilidad)" aria-label="Cambiar a Modo Día" class="min-h-[44px] min-w-[44px] px-2 py-1 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shadow-sm active:scale-95">
                         <span id="hud-theme-label" class="text-xs font-bold inline-flex items-center gap-1"><svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="6.34" y2="17.66"/><line x1="17.66" y1="6.34" x2="19.07" y2="4.93"/></svg><span class="hidden sm:inline">Día</span></span>
                     </button>
-                    <button type="button" id="hud-btn-zoom" onclick="ui.toggleTextZoom()" title="Ajustar tamaño de letra para accesibilidad (Normal 100% / Grande 110% / Extra 120%)" class="min-h-[44px] min-w-[44px] px-2 py-1 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shadow-sm active:scale-95">
+                    <button type="button" id="hud-btn-zoom" onclick="ui.toggleTextZoom()" aria-label="Cambiar tamaño de texto" title="Ajustar tamaño de letra para accesibilidad (Normal 100% / Grande 110% / Extra 120%)" class="min-h-[44px] min-w-[44px] px-2 py-1 bg-black/60 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all rounded-sm shadow-sm active:scale-95">
                         <svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
                         <span id="hud-zoom-label" class="hidden md:inline text-xs font-bold">100%</span>
                     </button>
                     <span id="hud-cloud-status" role="status" aria-live="polite" class="min-h-[44px] inline-flex items-center gap-1 text-xs font-bold uppercase tracking-normal px-2 py-1 border border-mars-green/60 text-mars-green bg-mars-green/10 whitespace-nowrap"><svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/><path d="M9 14l2 2 4-4"/></svg><span class="hidden sm:inline">Guardado</span></span>
-                    <button type="button" id="hud-btn-mobile-more" onclick="ui.toggleHudMobileMenu()" aria-expanded="false" aria-controls="hud-action-bar" title="Más opciones (Modo Día/Noche, Calma, Zoom, Guía, Salir)" class="sm:hidden min-h-[44px] min-w-[44px] px-2.5 py-1 bg-slate-900/90 border border-slate-700 hover:border-mars-cyan text-slate-200 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 rounded-sm shrink-0 active:scale-95"><svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="text-[11px] font-bold">Ajustes</span></button>
-                    <button type="button" id="hud-btn-vip-exit" onclick="auth.logout()" title="Cerrar sesión" class="hidden sm:hidden min-h-[44px] min-w-[44px] px-2.5 py-1 bg-slate-900/90 border border-mars-magenta/60 text-mars-magenta hover:bg-mars-magenta hover:text-white font-mono font-bold text-xs uppercase items-center justify-center gap-1 rounded-sm shrink-0 active:scale-95"><svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span>Salir</span></button>
+                    <button type="button" id="hud-btn-mobile-more" onclick="ui.toggleHudMobileMenu()" aria-expanded="false" aria-controls="hud-action-bar" aria-label="Abrir ajustes del menú" title="Más opciones (Modo Día/Noche, Calma, Zoom, Guía, Salir)" class="sm:hidden min-h-[44px] min-w-[44px] px-2.5 py-1 bg-slate-900/90 border border-slate-700 hover:border-mars-cyan text-slate-200 hover:text-mars-cyan font-mono font-bold text-xs uppercase flex items-center justify-center gap-1 rounded-sm shrink-0 active:scale-95"><svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="text-[11px] font-bold">Ajustes</span></button>
+                    <button type="button" id="hud-btn-vip-exit" onclick="auth.logout()" aria-label="Cerrar sesión" title="Cerrar sesión" class="hidden sm:hidden min-h-[44px] min-w-[44px] px-2.5 py-1 bg-slate-900/90 border border-mars-magenta/60 text-mars-magenta hover:bg-mars-magenta hover:text-white font-mono font-bold text-xs uppercase items-center justify-center gap-1 rounded-sm shrink-0 active:scale-95"><svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span>Salir</span></button>
                 </div>
             </div>
-            <div id="hud-student-gear-popover" role="menu" aria-label="Menú de opciones y sesión" class="hidden absolute right-2 top-full mt-1.5 w-64 max-h-[75vh] overflow-y-auto bg-slate-950 border border-mars-cyan/50 rounded-lg shadow-2xl z-50 p-2 space-y-1 text-xs"></div>
+            <div id="hud-student-gear-popover" role="menu" aria-label="Menú de opciones y sesión" class="hidden absolute right-2 top-full mt-1.5 w-64 max-h-[75dvh] overflow-y-auto bg-slate-950 border border-mars-cyan/50 rounded-lg shadow-2xl z-50 p-2 space-y-1 text-xs"></div>
 
             <!-- Fila 2: Información de Startup/Puesto + Utilidades Compactas -->
             <div id="hud-tactical-row" class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 border-t border-mars-border/50 mt-2 pt-2 font-mono">
@@ -765,15 +837,16 @@
         <div class="max-w-4xl mx-auto flex flex-col items-center justify-center">
             <!-- Isotipo Oficial Centrado -->
             <img src="logo.png" alt="Logo Institucional MARS-KET 2.0" width="80" height="80"
+                role="button" tabindex="0" aria-label="Volver arriba"
                 onclick="window.scrollTo({ top: 0, behavior: 'smooth' })"
                 class="w-16 h-16 sm:w-20 sm:h-20 object-contain mx-auto mb-3 sm:mb-4 drop-shadow-[0_0_15px_rgba(0,240,255,0.65)] hover:drop-shadow-[0_0_24px_rgba(0,240,255,0.95)] hover:scale-105 transition-all duration-300 cursor-pointer select-none"
-                onerror="this.onerror=null;this.src='logo.png';">
+                onerror="this.onerror=null;this.style.visibility='hidden';">
 
             <!-- Capa 1: Marca y Versión -->
             <div class="font-orbitron font-black text-xs sm:text-sm tracking-[0.2em] text-white uppercase mb-1.5 flex items-center justify-center gap-2">
                 <span>MARS-KET <span class="text-mars-cyan">2.0</span></span>
                 <span class="text-slate-600 font-mono">|</span>
-                <span id="footer-version" class="text-slate-400 font-mono text-[11px] sm:text-xs tracking-widest font-normal">v2.1.95</span>
+                <span id="footer-version" class="text-slate-400 font-mono text-[11px] sm:text-xs tracking-widest font-normal">v2.1.96</span>
             </div>
 
             <!-- Capa 2: Descriptor Institucional y Académico -->
@@ -788,27 +861,31 @@
     </footer>
 
     <!-- MODAL GLOBAL DE OPERACIONES -->
-    <div id="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title" onclick="if(event.target===this) ui.closeModal()" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[65] flex items-center justify-center p-3 hidden animate-in fade-in duration-200">
+    <div id="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title" onclick="if(event.target===this) ui.requestCloseModal('backdrop')" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-[65] flex items-center justify-center p-3 hidden animate-in fade-in duration-200">
         <div class="terminal-border bg-mars-card max-w-lg w-full p-4 sm:p-6 border-2 border-mars-cyan glow-cyan max-h-[90dvh] flex flex-col">
-            <div class="flex justify-between items-center mb-3 border-b border-mars-border pb-2 gap-2">
-                <h3 id="modal-title" class="font-orbitron font-black text-sm sm:text-base text-mars-cyan uppercase tracking-wider truncate flex-1">AVISO INSTITUCIONAL</h3>
-                <button type="button" onclick="ui.closeModal()" aria-label="Cerrar modal" class="min-h-[44px] min-w-[44px] text-slate-400 hover:text-white font-mono text-base font-bold flex items-center justify-center -mr-2">✕</button>
+            <div class="flex justify-between items-start mb-3 border-b border-mars-border pb-2 gap-2 shrink-0">
+                <h3 id="modal-title" class="font-orbitron font-black text-sm sm:text-base text-mars-cyan uppercase tracking-wider leading-snug break-words flex-1 min-w-0">AVISO INSTITUCIONAL</h3>
+                <button type="button" onclick="ui.requestCloseModal('close_btn')" aria-label="Cerrar modal" class="min-h-[44px] min-w-[44px] shrink-0 text-slate-400 hover:text-white font-mono text-base font-bold flex items-center justify-center -mr-2 -mt-1">✕</button>
             </div>
             <div id="modal-body" class="text-xs sm:text-sm text-slate-200 space-y-3 overflow-y-auto overscroll-contain pr-1 flex-grow font-sans leading-relaxed"></div>
-            <div id="modal-actions" class="flex gap-2 justify-end mt-4 pt-3 border-t border-mars-border flex-wrap"></div>
+            <div id="modal-dirty-guard" role="alert" class="hidden mt-3 p-3 border border-mars-yellow/70 bg-amber-950/40 text-xs text-slate-100 space-y-2 shrink-0"></div>
+            <div id="modal-actions" class="flex gap-2 justify-end mt-4 pt-3 border-t border-mars-border flex-wrap shrink-0"></div>
         </div>
     </div>
 
-    <!-- VISOR SPLIT-SCREEN DE CORRECCIÓN Y RÚBRICAS INTERACTIVAS (v2.1.95) -->
+    <!-- VISOR SPLIT-SCREEN DE CORRECCIÓN Y RÚBRICAS INTERACTIVAS (v2.1.96) -->
     <div id="rubric-grader-overlay" role="dialog" aria-modal="true" aria-labelledby="rubric-grader-title" class="fixed inset-0 bg-slate-950/95 backdrop-blur-md z-[55] hidden flex flex-col">
     </div>
 
     <!-- MODAL DE BIENVENIDA / ONBOARDING -->
     <div id="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title" onclick="if(event.target===this) ui.closeOnboarding()" class="fixed inset-0 bg-black/90 backdrop-blur-md z-50 flex items-center justify-center p-3 hidden animate-in fade-in duration-300">
         <div class="terminal-border bg-mars-card max-w-xl w-full p-5 sm:p-8 border-2 border-mars-yellow glow-cyan max-h-[90dvh] flex flex-col">
-            <h2 id="onboarding-title" class="font-orbitron font-black text-base sm:text-lg text-mars-yellow mb-2 uppercase tracking-widest text-center border-b border-mars-border pb-3">ORDEN GENERAL DE OPERACIONES</h2>
-            <div id="onboarding-body" class="overflow-y-auto overscroll-contain pr-2 my-4 space-y-4"></div>
-            <div class="flex items-center justify-end pt-3 border-t border-mars-border flex-wrap gap-3">
+            <div class="flex items-start justify-between gap-2 border-b border-mars-border pb-3 mb-2 shrink-0">
+                <h2 id="onboarding-title" class="font-orbitron font-black text-base sm:text-lg text-mars-yellow uppercase tracking-widest leading-snug break-words flex-1 min-w-0">ORDEN GENERAL DE OPERACIONES</h2>
+                <button type="button" onclick="ui.closeOnboarding()" aria-label="Cerrar bienvenida" class="min-h-[44px] min-w-[44px] shrink-0 text-slate-400 hover:text-white font-mono text-base font-bold flex items-center justify-center -mr-2 -mt-1">✕</button>
+            </div>
+            <div id="onboarding-body" class="overflow-y-auto overscroll-contain pr-2 my-3 space-y-4 flex-grow"></div>
+            <div class="flex items-center justify-end pt-3 border-t border-mars-border flex-wrap gap-3 shrink-0">
                 <button type="button" onclick="ui.closeOnboarding()" class="min-h-[44px] bg-slate-900 border border-slate-600 text-slate-200 hover:bg-slate-800 hover:text-white font-bold px-5 py-2.5 text-xs uppercase tracking-wider transition-all">Cerrar e ir al Inicio</button>
             </div>
         </div>
@@ -833,6 +910,9 @@
                     <svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
                     <span>Recargar página</span>
                 </button>
+                <button type="button" onclick="ui.dismissOfflineContainmentReadOnly()" class="min-h-[44px] bg-slate-900 border border-slate-500 text-slate-200 font-bold px-5 py-2.5 text-xs uppercase tracking-widest hover:bg-slate-800 transition-all inline-flex items-center justify-center gap-1.5">
+                    <span>Consultar en solo lectura</span>
+                </button>
                 <button type="button" onclick="auth.logout()" class="min-h-[44px] bg-slate-900 border border-mars-magenta/50 text-red-200 font-bold px-5 py-2.5 text-xs uppercase tracking-widest hover:bg-mars-magenta/30 transition-all inline-flex items-center justify-center gap-1.5">
                     <svg viewBox="0 0 24 24" class="inline-block shrink-0 w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
                     <span>Volver al login</span>
@@ -843,7 +923,7 @@
 
     <!-- DRAWER INFERIOR TÁCTIL / BOTTOM-SHEET HUD (v1.0.19 MÓDULO B) -->
     <div id="hud-drawer-overlay" role="dialog" aria-modal="true" aria-labelledby="hud-drawer-title" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 hidden" onclick="if(event.target===this) ui.closeDrawer()">
-        <div id="hud-drawer-sheet" class="terminal-border bg-slate-950/90 backdrop-blur-md w-full max-w-2xl max-h-[85dvh] sm:max-h-[85vh] pb-[max(1.25rem,env(safe-area-inset-bottom))] overscroll-contain will-change-transform flex flex-col border-t-2 sm:border-2 border-mars-cyan shadow-[0_-10px_30px_rgba(0,240,255,0.2)] drawer-slide-up p-4 sm:p-6">
+        <div id="hud-drawer-sheet" class="terminal-border bg-slate-950/90 backdrop-blur-md w-full max-w-2xl max-h-[85dvh] sm:max-h-[85dvh] pb-[max(1.25rem,env(safe-area-inset-bottom))] overscroll-contain will-change-transform flex flex-col border-t-2 sm:border-2 border-mars-cyan shadow-[0_-10px_30px_rgba(0,240,255,0.2)] drawer-slide-up p-4 sm:p-6">
             <div id="hud-drawer-handle-zone" class="w-full flex items-center justify-center py-2 -mt-2 cursor-grab active:cursor-grabbing touch-none select-none min-h-[44px]">
                 <div class="w-12 h-1.5 bg-mars-cyan/40 rounded-full mx-auto sm:hidden" aria-hidden="true"></div>
             </div>
@@ -862,26 +942,26 @@
     <div id="credentials-print-area" data-preserve-theme="true" class="hidden"></div>
 
     <!-- SCRIPTS ORDENADOS DEL SISTEMA -->
-    <script src="js/lexicon-data.js?v=2.1.95"></script>
-    <script src="js/icons.js?v=2.1.95"></script>
-    <script src="js/config.js?v=2.1.95"></script>
-    <script src="js/state.js?v=2.1.95"></script>
-    <script src="js/gamification.js?v=2.1.95"></script>
-    <script src="js/auth.js?v=2.1.95"></script>
-    <script src="js/ui-core.js?v=2.1.95"></script>
-    <script src="js/ui-empresa-core.js?v=2.1.95"></script>
-    <script src="js/ui-orbita.js?v=2.1.95"></script>
-    <script src="js/ui-print-newspaper.js?v=2.1.95"></script>
-    <script src="js/ui-empresa-market.js?v=2.1.95"></script>
-    <script src="js/ui-empresa-tech.js?v=2.1.95"></script>
-    <script src="js/ui-empresa-finance.js?v=2.1.95"></script>
-    <script src="js/ui-empresa-ops.js?v=2.1.95"></script>
-    <script src="js/ui-empresa-gov-brand.js?v=2.1.95"></script>
-    <script src="js/ui-stock-market.js?v=2.1.95"></script>
-    <script src="js/ui-docente-core.js?v=2.1.95"></script>
-    <script src="js/ui-docente-eval.js?v=2.1.95"></script>
-    <script src="js/ui-docente-management.js?v=2.1.95"></script>
-    <script src="js/ui-docente-contest.js?v=2.1.95"></script>
+    <script defer src="js/lexicon-data.js?v=2.1.96"></script>
+    <script defer src="js/icons.js?v=2.1.96"></script>
+    <script defer src="js/config.js?v=2.1.96"></script>
+    <script defer src="js/state.js?v=2.1.96"></script>
+    <script defer src="js/gamification.js?v=2.1.96"></script>
+    <script defer src="js/auth.js?v=2.1.96"></script>
+    <script defer src="js/ui-core.js?v=2.1.96"></script>
+    <script defer src="js/ui-empresa-core.js?v=2.1.96"></script>
+    <script defer src="js/ui-orbita.js?v=2.1.96"></script>
+    <script defer src="js/ui-print-newspaper.js?v=2.1.96"></script>
+    <script defer src="js/ui-empresa-market.js?v=2.1.96"></script>
+    <script defer src="js/ui-empresa-tech.js?v=2.1.96"></script>
+    <script defer src="js/ui-empresa-finance.js?v=2.1.96"></script>
+    <script defer src="js/ui-empresa-ops.js?v=2.1.96"></script>
+    <script defer src="js/ui-empresa-gov-brand.js?v=2.1.96"></script>
+    <script defer src="js/ui-stock-market.js?v=2.1.96"></script>
+    <script defer src="js/ui-docente-core.js?v=2.1.96"></script>
+    <script defer src="js/ui-docente-eval.js?v=2.1.96"></script>
+    <script defer src="js/ui-docente-management.js?v=2.1.96"></script>
+    <script defer src="js/ui-docente-contest.js?v=2.1.96"></script>
 
     <script>
         window.addEventListener('DOMContentLoaded', () => {
@@ -903,23 +983,6 @@
                 Object.freeze(auth);
             }
             if (typeof state !== 'undefined') Object.seal(state);
-            const loginScreenEl = document.getElementById('login-screen');
-            if (loginScreenEl) {
-                new MutationObserver(() => {
-                    const rgpdText = 'Tratamiento de datos con fines exclusivamente educativos. Responsable del Tratamiento: Colegio Miravalles-El Redín. No se ceden datos a terceros.';
-                    const existingClause = loginScreenEl.querySelector('#login-rgpd-clause-text') ||
-                        Array.from(loginScreenEl.querySelectorAll('p')).find(el => (el.textContent || '').includes('Colegio Miravalles-El Redín'));
-                    if (existingClause) return;
-                    const targetParent = loginScreenEl.querySelector('#login-rgpd-footer') || loginScreenEl.querySelector('#login-box');
-                    if (targetParent) {
-                        const p = document.createElement('p');
-                        p.id = 'login-rgpd-clause-text';
-                        p.className = 'text-[10px] text-slate-400 text-center mt-2 tracking-wider font-mono leading-relaxed';
-                        p.textContent = rgpdText;
-                        targetParent.appendChild(p);
-                    }
-                }).observe(loginScreenEl, { childList: true, subtree: true });
-            }
             if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
                 const hadSwController = Boolean(navigator.serviceWorker.controller);
                 navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
@@ -937,9 +1000,18 @@
                         const el = document.getElementById(id);
                         return el && String(el.value || '').trim().length > 0;
                     }) || (typeof state !== 'undefined' && typeof state.pin === 'string' && state.pin.length > 0);
-                    if (isTyping || hasTypedLogin) {
-                        if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
-                            ui.notify('🔄 Nueva versión lista. Recarga la página cuando termines.', 'info');
+                    const hasOpenOverlay = ['modal-overlay', 'rubric-grader-overlay', 'hud-drawer-overlay', 'onboarding-overlay'].some(id => {
+                        const el = document.getElementById(id);
+                        return el && !el.classList.contains('hidden');
+                    });
+                    const hasActiveSession = typeof state !== 'undefined' && Boolean(state.user);
+                    const hasPendingWork = (typeof state !== 'undefined' && Boolean(state._hasUnsyncedChanges || state.syncTimer || state._activePushPromise))
+                        || (typeof ui !== 'undefined' && Boolean(ui._rubricGraderState || ui._modalDirtyPending));
+                    if (isTyping || hasTypedLogin || hasOpenOverlay || hasActiveSession || hasPendingWork) {
+                        if (typeof ui !== 'undefined' && typeof ui.showSwUpdateNotice === 'function') {
+                            ui.showSwUpdateNotice();
+                        } else if (typeof ui !== 'undefined' && typeof ui.notify === 'function') {
+                            ui.notify('Nueva versión lista. Recarga la página cuando termines.', 'info');
                         }
                         return;
                     }

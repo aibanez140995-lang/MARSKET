@@ -725,6 +725,61 @@ test('v2.1.95 Sub-bloque D: migración SVG/marsDot en Docente, Evaluación, Conc
     assert.equal(docMgmt.includes('🌐 Todas'), true);
 });
 
+test('v2.1.96 (prep): título Entregables en un solo span, Próxima apertura si está bloqueada y limpieza emojis Opción B', () => {
+    const ctx = createMarsketContext();
+    const emp = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-core.js'), 'utf8');
+    const core = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-core.js'), 'utf8');
+    const fin = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-finance.js'), 'utf8');
+    const ops = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-ops.js'), 'utf8');
+    const gov = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-gov-brand.js'), 'utf8');
+    const docEval = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-docente-eval.js'), 'utf8');
+
+    // 1. Título flex de Entregables con la fase dentro del mismo <span>
+    assert.equal(emp.includes("<span>${isCEO ? 'Supervisión de Entregables' : 'Entregables'} · ${phaseFilter === 'ALL'"), true);
+
+    // 2. renderDeliverableBallAndCountdown: bloqueada por fecha -> Próxima apertura (no Tu turno)
+    const fakeUi = {
+        getEffectiveRole: () => 'TECNICO',
+        isDeliverableLocked: () => true
+    };
+    const origLocked = ctx.ui.isDeliverableLocked;
+    const origRole = ctx.ui.getEffectiveRole;
+    ctx.ui.getEffectiveRole = fakeUi.getEffectiveRole;
+    ctx.ui.isDeliverableLocked = fakeUi.isDeliverableLocked;
+    const lockedBadge = ctx.ui.renderDeliverableBallAndCountdown(
+        { key: 'informe_tec_final_mat', role: 'TECNICO' },
+        null,
+        '2027-02-15T23:59',
+        {}
+    );
+    assert.match(lockedBadge, /Próxima apertura/);
+    assert.equal(lockedBadge.includes('Tu turno'), false);
+    const returnedBadge = ctx.ui.renderDeliverableBallAndCountdown(
+        { key: 'informe_tec_final_mat', role: 'TECNICO' },
+        { status: 'RETURNED_BY_TEACHER' },
+        '2027-02-15T23:59',
+        {}
+    );
+    assert.match(returnedBadge, /Subsanar/);
+    ctx.ui.isDeliverableLocked = origLocked;
+    ctx.ui.getEffectiveRole = origRole;
+
+    // 3. Limpieza Opción B en los 6 módulos
+    assert.equal(emp.includes('🔒 Se abrirá el '), false);
+    assert.equal(emp.includes('⚠️ Corregir'), false);
+    assert.equal(emp.includes('🟢 En manos del docente'), false);
+    assert.equal(core.includes('<span class="sm:hidden">🔒</span>'), false);
+    assert.equal(fin.includes('⏳ Límite de 2 pedidos B2C pendientes en Finanzas'), false);
+    assert.equal(fin.includes('📊 Exportar tabla para Economía (opcional)'), false);
+    assert.equal(ops.includes('🔒 Turno de Operaciones e IA'), false);
+    assert.equal(gov.includes('⏳ Solicitud Pendiente en Coordinación'), false);
+    assert.equal(gov.includes('❌ Solicitud Denegada por Coordinación'), false);
+    assert.equal(gov.includes('👉 Te toca votar'), true);
+    assert.equal(docEval.includes('⏳ Comprobando '), false);
+    assert.equal(docEval.includes('🔴 Entregables con permisos bloqueados'), false);
+    assert.equal(docEval.includes('🔐 Verificador Drive'), true);
+});
+
 test('v2.1.94 Sub-bloque A: 84 iconos (x-circle, info), marsDot, 6 cabeceras flex y vistas clave de ui-core/ui-empresa-core', () => {
     const ctx = createMarsketContext();
     assert.ok(Object.keys(ctx.MARSKET_ICONS).length >= 84, 'Debe haber al menos 84 iconos en MARSKET_ICONS');

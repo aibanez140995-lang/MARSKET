@@ -181,7 +181,7 @@ test('MB2-#9, #10, #11, #16 y notas MB1: truncado Bolsa, grid Órbita, justify-s
     assert.match(orbita, /openSavedArticleFullReader[\s\S]*?class="justify-start text-left block w-full text-2xl sm:text-4xl font-orbita-serif/, '#11 titular portada justify-start');
 
     const mgmt = fs.readFileSync('js/ui-docente-management.js', 'utf8');
-    assert.match(mgmt, /<table class="w-full text-left border-collapse text-xs" style="min-width: 540px">/, '#16 tabla PROF-XXXX con min-width: 540px inline');
+    assert.match(mgmt, /<table class="w-full text-left border-separate border-spacing-0 text-xs" style="min-width: 540px">/, '#16 tabla PROF-XXXX con min-width: 540px inline');
     const guestBtns = mgmt.match(/handle(?:ToggleStockGuest|ResetStockGuestPin|DeleteStockGuest)[\s\S]*?whitespace-nowrap/g) || [];
     assert.equal(guestBtns.length, 3, '#16 los 3 botones de acción PROF-XXXX deben llevar whitespace-nowrap');
 

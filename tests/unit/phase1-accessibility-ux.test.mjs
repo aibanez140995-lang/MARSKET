@@ -51,7 +51,7 @@ test('Phase 1 UX: renderDeliverableBallAndCountdown shows Turno de for other rol
     const src = read('js/ui-empresa-core.js');
     const fnStart = src.indexOf('renderDeliverableBallAndCountdown(def, docObj, dlDate, co) {');
     assert.ok(fnStart >= 0, 'renderDeliverableBallAndCountdown should exist');
-    const snippet = src.slice(fnStart, fnStart + 3200);
+    const snippet = src.slice(fnStart, fnStart + 4000);
     assert.match(snippet, /Turno de \$\{this\.escapeHTML\(roleHuman\)\}/);
     assert.match(snippet, /def\.key === 'hoja_taller_fyq' && !st/);
 });

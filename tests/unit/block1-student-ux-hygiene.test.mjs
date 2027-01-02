@@ -217,7 +217,7 @@ test('B1-6: Inicio primero Tu Turno Hoy (móvil y escritorio), Puntuación IGE, 
 
 test('B1-7: Clases Tailwind nuevas del Bloque 1 están compiladas en css/tailwind.css', () => {
     const css = read('css/tailwind.css');
-    for (const token of ['.order-1', '.order-2', '.lg\\:order-1', '.lg\\:order-2', '.bg-amber-400', 'max-w-\\[82px\\]', 'hover\\:bg-mars-pink']) {
+    for (const token of ['.order-1', '.order-2', '.lg\\:order-1', '.lg\\:order-2', '.bg-amber-400', 'max-w-\\[135px\\]', 'hover\\:bg-mars-pink']) {
         assert.equal(css.includes(token), true, `Falta clase compilada en tailwind.css: ${token}`);
     }
 });

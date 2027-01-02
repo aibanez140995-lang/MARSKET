@@ -20,7 +20,7 @@ test('Phase 2 UX: universal confirmation summary on Finance approvals and keeps 
     const fin = read('js/ui-empresa-finance.js');
     assert.doesNotMatch(fin, /if \(freeAfter <= 100/);
     const approveOrderIdx = fin.indexOf('async approveOrder(oid, skipLowBalanceConfirm = false)');
-    const approveOrderSnip = fin.slice(approveOrderIdx, approveOrderIdx + 3400);
+    const approveOrderSnip = fin.slice(approveOrderIdx, approveOrderIdx + 3600);
     assert.match(approveOrderSnip, /this\.confirmAction\(/);
     assert.match(approveOrderSnip, /this\.financeSubTab = 'approve';/);
 

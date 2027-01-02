@@ -128,7 +128,7 @@ Object.assign(ui, {
         ${auxMktPillHtml}
         ${(this.marketTab !== 'SPECIAL' || cartArrMkt.length > 0) ? stickyMarketBarHtml : ''}
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6 border-b border-mars-border pb-3">
-            <div role="tablist" aria-label="Mercados de suministro" class="grid grid-cols-${co ? 2 : 1} sm:flex sm:flex-wrap gap-1.5 sm:gap-2 w-full sm:w-auto">
+            <div role="tablist" aria-label="Mercados de suministro" class="grid ${co ? 'grid-cols-2' : 'grid-cols-1'} sm:flex sm:flex-wrap gap-1.5 sm:gap-2 w-full sm:w-auto">
                 <button type="button" role="tab" aria-selected="${this.marketTab==='B2C'}" onclick="ui.setMarketTab('B2C')" class="min-h-[44px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors inline-flex items-center justify-center gap-1 text-center leading-tight ${this.marketTab==='B2C'?'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]':'bg-slate-900 text-slate-200 hover:text-white border border-slate-700'}"><span class="sm:hidden inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('rocket', 'w-4 h-4 shrink-0') : ''} Catálogo</span><span class="hidden sm:inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('rocket', 'w-4 h-4 shrink-0') : ''} Catálogo (Oficial y 2.ª mano)</span></button>
                 ${co ? `<button type="button" role="tab" aria-selected="${this.marketTab==='SPECIAL'}" onclick="ui.setMarketTab('SPECIAL')" class="min-h-[44px] px-3 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase transition-colors inline-flex items-center justify-center gap-1 text-center leading-tight ${this.marketTab==='SPECIAL'?'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]':(returnedSpecialMkt > 0 ? 'bg-amber-950/60 text-amber-300 border border-amber-400' : 'bg-slate-900 text-slate-200 hover:text-white border border-slate-700')}"><span class="sm:hidden inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('radio', 'w-4 h-4 shrink-0') : ''} I+D${specialCountMkt > 0 ? ` (${specialCountMkt})` : ''}</span><span class="hidden sm:inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('radio', 'w-4 h-4 shrink-0') : ''} Especiales I+D${specialCountMkt > 0 ? ` (${specialCountMkt})` : ''}</span></button>` : ''}
             </div>
@@ -318,7 +318,7 @@ Object.assign(ui, {
                         <span data-catalog-cart-badge="${this.escapeHTML(item.id)}" class="${inCartQty > 0 ? '' : 'hidden '}inline-block mb-2 px-2 py-0.5 text-[11px] font-mono font-black bg-mars-cyan/20 border border-mars-cyan text-mars-cyan rounded">En carrito: x${inCartQty}</span>
                         ${hasCatImg ? `
                             <div class="w-full h-28 bg-white/95 p-1.5 border border-slate-700 mb-2.5 overflow-hidden flex items-center justify-center rounded-sm">
-                                <img src="${this.escapeAttr(catImgSrc)}" alt="${this.escapeAttr(item.name)}" loading="lazy" onclick="ui.modalViewNewsImage('${this.escapeJsArg(catImgSrc)}', '${this.escapeJsArg(item.name)}')" class="w-full h-full object-contain cursor-pointer hover:scale-105 transition-transform">
+                                <img src="${this.escapeAttr(catImgSrc)}" alt="${this.escapeAttr(item.name)}" loading="lazy" role="button" tabindex="0" aria-label="Ampliar imagen de ${this.escapeAttr(item.name)}" onclick="ui.modalViewNewsImage('${this.escapeJsArg(catImgSrc)}', '${this.escapeJsArg(item.name)}')" class="w-full h-full object-contain cursor-pointer hover:scale-105 transition-transform">
                             </div>
                         ` : ''}
                         <div class="flex flex-wrap justify-between gap-1 text-xs text-slate-300 uppercase mb-3">
@@ -376,7 +376,7 @@ Object.assign(ui, {
 
         const searchBarHtml = `
         <div class="mb-3 flex items-center gap-2">
-            <input type="text" id="catalog-search-input" value="${this.escapeAttr(this.catalogSearchQuery || '')}" oninput="ui.catalogSearchQuery = this.value; ui.filterCatalog(this.value)" placeholder="🔍 Buscar pieza (ej: bicarbonato, botella, válvula...)" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan/50 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-sans rounded-sm">
+            <input aria-label="Buscar pieza en el catálogo" type="text" id="catalog-search-input" value="${this.escapeAttr(this.catalogSearchQuery || '')}" oninput="ui.catalogSearchQuery = this.value; ui.filterCatalog(this.value)" placeholder="🔍 Buscar pieza (ej: bicarbonato, botella, válvula...)" class="flex-1 min-h-[44px] bg-slate-900 border border-mars-cyan/50 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-sans rounded-sm">
             <button type="button" id="catalog-search-clear" aria-label="Limpiar búsqueda" onclick="ui.catalogSearchQuery=''; const inp=document.getElementById('catalog-search-input'); if(inp){ inp.value=''; inp.focus(); } ui.filterCatalog('');" class="${this.catalogSearchQuery ? '' : 'hidden '}min-h-[44px] w-11 shrink-0 bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-white font-bold rounded-sm">✕</button>
         </div>`;
 
@@ -909,8 +909,9 @@ Object.assign(ui, {
             return this.notify("No puedes adquirir un artículo puesto en venta por tu propia empresa.", "warning");
         }
 
-        if (this.acquireActionLock && !this.acquireActionLock('buy-b2b-' + offerId, 1500)) return;
-
+        const lockKey = 'buy-b2b-' + offerId;
+        if (this.acquireActionLock && !this.acquireActionLock(lockKey, 15000)) return;
+        try {
         const co = state.data.companies[state.user.coId];
         if (!co) return;
         if (this.isCompanyBankrupt && this.isCompanyBankrupt(co)) {
@@ -997,5 +998,8 @@ Object.assign(ui, {
         this.closeModal();
         this.render();
         this.notify(`✅ Orden #${orderNum} enviada a Finanzas. La pieza sigue disponible hasta que Finanzas la autorice.`, "success");
+        } finally {
+            if (typeof this.releaseActionLock === 'function') this.releaseActionLock(lockKey);
+        }
     }
 });

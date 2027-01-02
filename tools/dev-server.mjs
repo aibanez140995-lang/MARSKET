@@ -33,6 +33,32 @@ const MIME_TYPES = {
 };
 
 const LOCAL_CORS_ORIGIN = `http://127.0.0.1:${PORT}`;
+const VAULT_KEY = 'MARS_AEE_2026_SECRET_KEY';
+
+function decodeSecret(str) {
+    if (!str || typeof str !== 'string' || !str.startsWith('VLT_')) return str || '';
+    const b64 = str.slice(4);
+    try {
+        const raw = Buffer.from(b64, 'base64').toString('binary');
+        let out = '';
+        for (let i = 0; i < raw.length; i++) {
+            out += String.fromCharCode(raw.charCodeAt(i) ^ VAULT_KEY.charCodeAt(i % VAULT_KEY.length));
+        }
+        return out;
+    } catch (e) {
+        return str;
+    }
+}
+
+function encodeSecret(str) {
+    if (!str) return '';
+    const s = String(str);
+    let out = '';
+    for (let i = 0; i < s.length; i++) {
+        out += String.fromCharCode(s.charCodeAt(i) ^ VAULT_KEY.charCodeAt(i % VAULT_KEY.length));
+    }
+    return 'VLT_' + Buffer.from(out, 'binary').toString('base64');
+}
 
 function sendJSON(res, statusCode, data) {
     const jsonStr = JSON.stringify(data);
@@ -302,29 +328,6 @@ const server = http.createServer((req, res) => {
 
     // Endpoint v1.1.05: /api/admin/credentials
     if (pathname === '/api/admin/credentials') {
-        const VAULT_KEY = 'MARS_AEE_2026_SECRET_KEY';
-        const decodeSecret = (str) => {
-            if (!str || typeof str !== 'string' || !str.startsWith('VLT_')) return str || '';
-            const b64 = str.slice(4);
-            try {
-                const raw = Buffer.from(b64, 'base64').toString('binary');
-                let out = '';
-                for (let i = 0; i < raw.length; i++) {
-                    out += String.fromCharCode(raw.charCodeAt(i) ^ VAULT_KEY.charCodeAt(i % VAULT_KEY.length));
-                }
-                return out;
-            } catch(e) { return str; }
-        };
-        const encodeSecret = (str) => {
-            if (!str) return '';
-            const s = String(str);
-            let out = '';
-            for (let i = 0; i < s.length; i++) {
-                out += String.fromCharCode(s.charCodeAt(i) ^ VAULT_KEY.charCodeAt(i % VAULT_KEY.length));
-            }
-            return 'VLT_' + Buffer.from(out, 'binary').toString('base64');
-        };
-
         if (req.method === 'GET') {
             if (!memoryState) return sendJSON(res, 404, { error: 'NoState' });
             const teachers = memoryState.config?.teachers || {};
@@ -436,12 +439,9 @@ const server = http.createServer((req, res) => {
                             const co = memoryState.companies[cid];
                             let coCode = co.accessCode || '';
                             if (co.authVault && co.authVault.code) {
-                                try {
-                                    const b64 = co.authVault.code.startsWith('VLT_') ? co.authVault.code.slice(4) : co.authVault.code;
-                                    coCode = Buffer.from(b64, 'base64').toString('utf8');
-                                } catch(e) {}
+                                coCode = decodeSecret(co.authVault.code);
                             }
-                            if (coCode.trim().toUpperCase() === code) {
+                            if (String(coCode || '').trim().toUpperCase() === code) {
                                 const hasAux = !!(co.authVault?.roles?.AUXILIAR || co.roles?.AUXILIAR);
                                 return sendJSON(res, 200, { matchedCoId: cid, companyMeta: { hasAux, name: co.name } });
                             }
@@ -456,10 +456,7 @@ const server = http.createServer((req, res) => {
                         const co = memoryState.companies[incoming.coId];
                         let expectedPin = '';
                         if (co.authVault && co.authVault.roles && co.authVault.roles[incoming.role]) {
-                            try {
-                                const b64 = co.authVault.roles[incoming.role].startsWith('VLT_') ? co.authVault.roles[incoming.role].slice(4) : co.authVault.roles[incoming.role];
-                                expectedPin = Buffer.from(b64, 'base64').toString('utf8').trim();
-                            } catch(e) {}
+                            expectedPin = String(decodeSecret(co.authVault.roles[incoming.role]) || '').trim();
                         } else if (co.roles && co.roles[incoming.role]) {
                             expectedPin = String(co.roles[incoming.role]).trim();
                         }

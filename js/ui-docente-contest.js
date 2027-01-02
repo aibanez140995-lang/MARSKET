@@ -1416,7 +1416,7 @@ Object.assign(ui, {
                 </div>`;
         } else {
             bodyContent = `
-                <div class="overflow-x-auto overflow-y-auto max-h-[65vh] border border-slate-700 rounded mt-4">
+                <div class="overflow-x-auto overflow-y-auto max-h-[65dvh] border border-slate-700 rounded mt-4">
                     <table class="w-full text-left border-separate border-spacing-0 text-sm">
                         <thead class="bg-black text-slate-300 font-mono text-xs uppercase sticky top-0 z-20">
                             <tr>
@@ -1611,6 +1611,8 @@ Object.assign(ui, {
     <title>Acta Podio y Galardones Fase V - MARS-KET OS</title>
     <style>
         @page { size: A4 portrait; margin: 14mm; }
+        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        tr, .header-box { break-inside: avoid; page-break-inside: avoid; }
         body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; background: #ffffff; margin: 0; padding: 0; }
         .no-print { background: #0f172a; color: #f8fafc; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
         .btn-print { background: #00f0ff; color: #000000; border: none; padding: 8px 14px; font-weight: 800; cursor: pointer; text-transform: uppercase; font-size: 12px; }
@@ -1734,7 +1736,7 @@ Object.assign(ui, {
                 </div>
             </div>`).join('');
 
-        const docHtml = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Diplomas Fase V — MARS-KET 2.0</title><style>@page{size:A4 landscape;margin:10mm;}body{font-family:Arial,sans-serif;background:#fff;color:#0f172a;margin:0;}@media print{.no-print{display:none !important;}}</style></head><body><div class="no-print" style="padding:10px 16px;background:#0f172a;color:#fff;display:flex;justify-content:space-between;align-items:center;font-size:12px;"><span>Diplomas Oficiales Fase V (A4 Apaisado · 1 hoja por diploma)</span><button type="button" onclick="window.print()" style="padding:8px 14px;background:#22c55e;color:#000;font-weight:800;border:none;cursor:pointer;">🖨️ Imprimir Diplomas</button></div>${pagesHtml}<script>window.onload=function(){setTimeout(function(){window.focus();window.print();},350);};</script></body></html>`;
+        const docHtml = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Diplomas Fase V — MARS-KET 2.0</title><style>@page{size:A4 landscape;margin:10mm;}*{-webkit-print-color-adjust:exact !important;print-color-adjust:exact !important;}tr,.header-box{break-inside:avoid;page-break-inside:avoid;}body{font-family:Arial,sans-serif;background:#fff;color:#0f172a;margin:0;}@media print{.no-print{display:none !important;}}</style></head><body><div class="no-print" style="padding:10px 16px;background:#0f172a;color:#fff;display:flex;justify-content:space-between;align-items:center;font-size:12px;"><span>Diplomas Oficiales Fase V (A4 Apaisado · 1 hoja por diploma)</span><button type="button" onclick="window.print()" style="padding:8px 14px;background:#22c55e;color:#000;font-weight:800;border:none;cursor:pointer;">🖨️ Imprimir Diplomas</button></div>${pagesHtml}<script>window.onload=function(){setTimeout(function(){window.focus();window.print();},350);};</script></body></html>`;
         this._lastContestDocHtml = docHtml;
         const win = window.open('', '_blank');
         if (win) { win.document.open(); win.document.write(docHtml); win.document.close(); try { win.opener = null; } catch (_e) {} }
@@ -1898,21 +1900,21 @@ Object.assign(ui, {
 
             return `
             <tr class="block md:table-row p-3.5 sm:p-4 md:p-0 hover:bg-slate-900/60 space-y-2.5 md:space-y-0">
-                <td class="block md:table-cell md:p-3 md:align-top whitespace-nowrap">
+                <td class="block md:table-cell md:p-3 md:align-top md:border-b md:border-slate-800 whitespace-nowrap">
                     <span class="text-xs font-mono font-black ${item.isWildcard ? 'text-amber-300 border-amber-400/60' : 'text-mars-cyan border-mars-cyan/40'} px-2 py-0.5 bg-black border">${this.escapeHTML(item.badgeLabel)}</span>
                 </td>
-                <td class="block md:table-cell md:p-3 md:align-top">
+                <td class="block md:table-cell md:p-3 md:align-top md:border-b md:border-slate-800">
                     <div class="font-orbitron font-black text-white text-sm md:text-xs">${this.escapeHTML(item.co.name)}</div>
                     <div class="text-xs text-slate-400 font-mono mt-0.5 tabular-nums">Ref previo: ${item.acta.bestE !== null ? item.acta.bestE.toFixed(4) : '--'}</div>
                     ${insBadgeRow}
                 </td>
-                <td class="block md:table-cell md:p-3 md:align-top">
+                <td class="block md:table-cell md:p-3 md:align-top md:border-b md:border-slate-800">
                     <label for="contest-height-${safeCidAttr}" class="md:hidden mars-contest-mobile-only text-[11px] font-mono uppercase text-slate-400 font-bold block mb-1">Altura R1 (mm)</label>
                     <input type="text" inputmode="decimal" id="contest-height-${safeCidAttr}" value="${this.escapeAttr(hVal)}" placeholder="Ej: 18500"
                         oninput="ui.previewContestEfficiency('${safeCidJs}')"
                         class="min-h-[44px] w-full md:w-28 bg-black border border-slate-700 text-white px-2.5 py-2 text-base md:text-xs font-mono tabular-nums outline-none focus:border-mars-cyan">
                 </td>
-                <td class="block md:table-cell md:p-3 md:align-top">
+                <td class="block md:table-cell md:p-3 md:align-top md:border-b md:border-slate-800">
                     <label for="contest-cost-${safeCidAttr}" class="md:hidden mars-contest-mobile-only text-[11px] font-mono uppercase text-slate-400 font-bold block mb-1">Coste R1 (€v)</label>
                     <div class="flex flex-col gap-1">
                         <input type="text" inputmode="decimal" id="contest-cost-${safeCidAttr}" value="${this.escapeAttr(cVal)}" placeholder="Ej: 450"
@@ -1921,7 +1923,7 @@ Object.assign(ui, {
                         <button type="button" onclick="ui.prefillContestCost('${safeCidJs}')" class="min-h-[44px] px-2.5 py-1 text-xs font-mono text-mars-cyan border border-mars-cyan/40 bg-cyan-950/30 hover:bg-mars-cyan hover:text-black rounded-sm text-left" title="Traer coste del último vuelo o presupuesto">↩ Traer coste último vuelo</button>
                     </div>
                 </td>
-                <td class="flex items-center justify-between md:block md:table-cell md:p-3 md:align-top md:text-right whitespace-nowrap bg-black/50 md:bg-transparent px-3 py-2 md:py-3 rounded md:rounded-none border border-slate-800/80 md:border-0">
+                <td class="flex items-center justify-between md:block md:table-cell md:p-3 md:align-top md:text-right whitespace-nowrap bg-black/50 md:bg-transparent px-3 py-2 md:py-3 rounded md:rounded-none border border-slate-800/80 md:border-0 md:border-b md:border-slate-800">
                     <span class="md:hidden mars-contest-mobile-only text-[11px] font-mono uppercase text-slate-400 font-bold">Eficiencia E oficial (mm/€v):</span>
                     <div class="text-right">
                         <div id="contest-eff-${safeCidAttr}" class="text-base font-orbitron font-black tabular-nums ${hasEff ? 'text-mars-green' : 'text-slate-400'}">
@@ -1930,7 +1932,7 @@ Object.assign(ui, {
                         <span class="hidden md:inline text-[11px] font-mono text-slate-400">${r2Checked ? `Oficial (R${l.officialAttempt || 2})` : 'mm/€v'}</span>
                     </div>
                 </td>
-                <td class="block md:table-cell md:p-3 md:align-top md:min-w-[220px]">
+                <td class="block md:table-cell md:p-3 md:align-top md:border-b md:border-slate-800 md:min-w-[220px]">
                     <label for="contest-video-${safeCidAttr}" class="md:hidden mars-contest-mobile-only text-[11px] font-mono uppercase text-slate-400 font-bold block mb-1">Vídeo Cálculo E (Drive · Opcional)</label>
                     <div class="flex items-center gap-1.5">
                         <input type="url" id="contest-video-${safeCidAttr}" value="${this.escapeAttr(vVal)}"
@@ -1940,7 +1942,7 @@ Object.assign(ui, {
                     </div>
                     ${r2BlockHtml}
                 </td>
-                <td class="block md:table-cell md:p-3 md:align-top whitespace-nowrap pt-1 md:pt-3">
+                <td class="block md:table-cell md:p-3 md:align-top md:border-b md:border-slate-800 whitespace-nowrap pt-1 md:pt-3">
                     <div class="flex items-center gap-1.5">
                         <button type="button" onclick="ui.saveContestLaunch('${safeCidJs}')"
                             class="flex-1 md:flex-initial min-h-[44px] px-3 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white transition-all">
@@ -2204,17 +2206,17 @@ Object.assign(ui, {
                     <div class="bg-slate-950 border border-dashed border-slate-700 p-6 text-center text-xs text-slate-400">
                         Selecciona al menos una empresa finalista en el Paso 1 para habilitar el marcador de lanzamientos en directo.
                     </div>` : `
-                    <div class="md:overflow-x-auto border border-mars-border rounded">
-                        <table class="mars-contest-table w-full text-left border-collapse text-xs block md:table">
-                            <thead class="hidden md:table-header-group bg-black text-slate-300 font-mono uppercase border-b border-mars-border sticky top-0 z-10">
+                    <div class="md:overflow-x-auto md:max-h-[65dvh] md:overflow-y-auto border border-mars-border rounded">
+                        <table class="mars-contest-table w-full text-left border-separate border-spacing-0 text-xs block md:table">
+                            <thead class="hidden md:table-header-group bg-black text-slate-300 font-mono uppercase sticky top-0 z-10">
                                 <tr>
-                                    <th class="p-3">Clase</th>
-                                    <th class="p-3">Finalista</th>
-                                    <th class="p-3">Altura (mm)</th>
-                                    <th class="p-3">Coste (€v)</th>
-                                    <th class="p-3 text-right">E = Alt / Coste</th>
-                                    <th class="p-3">Vídeo Cálculo E (Drive · Opcional)</th>
-                                    <th class="p-3">Acción</th>
+                                    <th class="p-3 border-b border-mars-border">Clase</th>
+                                    <th class="p-3 border-b border-mars-border">Finalista</th>
+                                    <th class="p-3 border-b border-mars-border">Altura (mm)</th>
+                                    <th class="p-3 border-b border-mars-border">Coste (€v)</th>
+                                    <th class="p-3 text-right border-b border-mars-border">E = Alt / Coste</th>
+                                    <th class="p-3 border-b border-mars-border">Vídeo Cálculo E (Drive · Opcional)</th>
+                                    <th class="p-3 border-b border-mars-border">Acción</th>
                                 </tr>
                             </thead>
                             <tbody class="block md:table-row-group divide-y divide-slate-800 bg-slate-950">
@@ -2455,7 +2457,7 @@ Object.assign(ui, {
             <!-- Tabla Oficial de Lanzamientos -->
             <div>
                 <h4 class="text-xs font-mono font-bold text-slate-300 uppercase mb-2.5 tracking-wider">Marcador Oficial en Directo (Eficiencia E = Altura / Coste)</h4>
-                <div class="table-responsive-container overflow-x-auto overflow-y-auto max-h-[65vh] border border-slate-800 rounded">
+                <div class="table-responsive-container overflow-x-auto overflow-y-auto max-h-[65dvh] border border-slate-800 rounded">
                     <table class="w-full text-left border-separate border-spacing-0 text-xs">
                         <thead class="bg-black text-slate-300 font-mono uppercase sticky top-0 z-20">
                             <tr>

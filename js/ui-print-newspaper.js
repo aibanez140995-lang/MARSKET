@@ -1081,7 +1081,7 @@ Object.assign(ui, {
                             <label for="print-slot-body" class="text-[11px] text-amber-300 font-bold uppercase">Cuerpo de la Noticia (Castellano)</label>
                             <span id="print-slot-word-count" class="text-[11px] font-mono text-slate-400"></span>
                         </div>
-                        <select id="print-slot-fontsize" onchange="ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx})" class="bg-slate-900 border border-slate-700 px-2 py-1 text-[11px] text-cyan-300 font-mono">
+                        <select aria-label="Tamaño de fuente del bloque" id="print-slot-fontsize" onchange="ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx})" class="bg-slate-900 border border-slate-700 px-2 py-1 text-[11px] text-cyan-300 font-mono">
                             ${[7.5, 8, 8.5, 9, 9.5, 10, 10.5].map(pt => `<option value="${pt}" ${Number(slot.fontSizePt || 9.5) === pt ? 'selected' : ''}>Letra ${pt} pt</option>`).join('')}
                         </select>
                     </div>
@@ -1110,7 +1110,7 @@ Object.assign(ui, {
                                 <button type="button" onclick="ui.splitPrintSlotBodyForContinuation(${pageIdx}, ${slotIdx}, false)" class="min-h-[38px] px-3 py-1 bg-amber-400 text-black font-black text-[11px] uppercase hover:bg-white">📐 Ajustar corte a límites A3</button>
                             </div>
                             <span class="block text-[11px] text-slate-300">Texto de continuación (Pág. ${nextPage.pageNumber}):</span>
-                            <textarea id="print-slot-cont-body" rows="7" placeholder="Texto que aparecerá en la Página ${nextPage.pageNumber} bajo «↪ Continuación de pág. ${page.pageNumber}»..." class="w-full min-h-[150px] resize-y bg-slate-900 border border-slate-700 p-3 text-sm leading-relaxed text-white font-sans">${this.escapeHTML(linkedLoc?.slot?.body || '')}</textarea>
+                            <textarea aria-label="Texto de continuación en la página siguiente" id="print-slot-cont-body" rows="7" placeholder="Texto que aparecerá en la Página ${nextPage.pageNumber} bajo «↪ Continuación de pág. ${page.pageNumber}»..." class="w-full min-h-[150px] resize-y bg-slate-900 border border-slate-700 p-3 text-sm leading-relaxed text-white font-sans">${this.escapeHTML(linkedLoc?.slot?.body || '')}</textarea>
                         </div>
                     </div>`;
                 })() : ''}
@@ -1235,7 +1235,7 @@ Object.assign(ui, {
                                 </div>
                             </div>
                             <div class="flex justify-end">
-                                <button type="button" onclick="const i=document.getElementById('print-slot-img2'),p=document.getElementById('print-slot-img2-preview'); if(i)i.value=''; if(p){p.innerHTML='';p.classList.add('hidden');} ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx});" class="px-2.5 py-1 bg-rose-950/60 border border-rose-500/40 text-rose-200 hover:bg-rose-800 text-[10px] font-bold uppercase rounded">🗑️ Quitar 2ª imagen</button>
+                                <button type="button" onclick="const i=document.getElementById('print-slot-img2'),p=document.getElementById('print-slot-img2-preview'); if(i)i.value=''; if(p){p.innerHTML='';p.classList.add('hidden');} ui.updatePrintSlotModalFitIndicator(${pageIdx}, ${slotIdx});" class="px-2.5 py-1 bg-red-950/60 border border-mars-magenta/50 text-red-200 hover:bg-mars-magenta hover:text-white text-[10px] font-bold uppercase rounded">🗑️ Quitar 2ª imagen</button>
                             </div>
                             <div id="print-slot-img2-preview" class="${curImg2Prev ? '' : 'hidden'} bg-black border border-slate-700 p-1.5 flex items-center justify-center rounded">
                                 ${curImg2Prev ? `<img src="${this.escapeAttr(curImg2Prev)}" alt="Vista previa 2ª imagen" class="max-h-28 w-full object-contain">` : ''}
@@ -1303,7 +1303,7 @@ Object.assign(ui, {
                 this.notify("🌐 Extrayendo artículo completo traducido...", "info");
                 try {
                     const artToken = state?.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
-                    const resp = await fetch(`/api/news/article?url=${encodeURIComponent(art.url)}&title=${encodeURIComponent(art.title || '')}&summary=${encodeURIComponent(art.summary || '')}&site=${encodeURIComponent(art.news_site || '')}&img=${encodeURIComponent(art.image_url || '')}`, {
+                    const resp = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)(`/api/news/article?url=${encodeURIComponent(art.url)}&title=${encodeURIComponent(art.title || '')}&summary=${encodeURIComponent(art.summary || '')}&site=${encodeURIComponent(art.news_site || '')}&img=${encodeURIComponent(art.image_url || '')}`, {
                         headers: artToken ? { 'X-Marsket-Auth': artToken } : {}
                     });
                     if (resp.ok) {
@@ -1724,8 +1724,8 @@ Object.assign(ui, {
                     <p class="text-[11px] text-cyan-300 font-mono bg-cyan-950/35 border border-cyan-500/30 px-2 py-1 rounded">
                         📐 Papel A3: ancho completo hasta <strong>192 mm</strong> y alto hasta <strong>160 mm</strong> · Subida en alta definición (hasta 1600 px).
                     </p>
-                    <input type="file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'print-ad-img-data', 'print-ad-img-preview', 'print-ad-img-url', { maxDim: 1400, quality: 0.85, keepOriginalUnderBytes: 180 * 1024 })" class="w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-black file:uppercase file:bg-amber-400 file:text-black cursor-pointer">
-                    <input type="url" id="print-ad-img-url" value="${(ad.imageUrl && /^https?:\/\//i.test(ad.imageUrl)) ? this.escapeAttr(ad.imageUrl) : ''}" oninput="const h=document.getElementById('print-ad-img-data'); if(h) h.value=''; ui.previewNanoBananaUrl(this.value, 'print-ad-img-preview')" placeholder="O pega URL de imagen / Google Drive..." class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-xs text-white font-mono">
+                    <input aria-label="Seleccionar archivo de imagen" type="file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'print-ad-img-data', 'print-ad-img-preview', 'print-ad-img-url', { maxDim: 1400, quality: 0.85, keepOriginalUnderBytes: 180 * 1024 })" class="w-full text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-black file:uppercase file:bg-amber-400 file:text-black cursor-pointer">
+                    <input aria-label="Enlace de imagen del anuncio publicitario" type="url" id="print-ad-img-url" value="${(ad.imageUrl && /^https?:\/\//i.test(ad.imageUrl)) ? this.escapeAttr(ad.imageUrl) : ''}" oninput="const h=document.getElementById('print-ad-img-data'); if(h) h.value=''; ui.previewNanoBananaUrl(this.value, 'print-ad-img-preview')" placeholder="O pega URL de imagen / Google Drive..." class="w-full min-h-[44px] bg-slate-900 border border-slate-700 p-2 text-xs text-white font-mono">
                     <input type="hidden" id="print-ad-img-data" value="${this.escapeAttr(ad.imageUrl || '')}">
                     <div id="print-ad-img-preview" class="${ad.imageUrl ? '' : 'hidden'}">
                         ${ad.imageUrl ? `<img src="${this.escapeAttr(this.resolvePrintImageUrl(ad.imageUrl, false))}" alt="Vista previa anuncio" class="max-h-36 w-full object-contain border border-amber-400/50 bg-white p-1">` : ''}
@@ -2291,7 +2291,7 @@ Object.assign(ui, {
                                     <input type="checkbox" onchange="ui.updateWhoIsWhoModalCounts()" class="wiw-startup-chk w-5 h-5 accent-amber-400 cursor-pointer shrink-0" value="${this.escapeAttr(cid)}" ${checked ? 'checked' : ''}>
                                     <span>${this.escapeHTML(c.name || cid)} <span class="text-[10px] text-mars-cyan font-mono">(${this.escapeHTML(cls)})</span></span>
                                 </label>
-                                <input type="text" class="wiw-proto-input flex-1 min-h-[38px] bg-black border border-slate-700 px-2.5 py-1 text-xs text-white outline-none focus:border-amber-400" value="${this.escapeAttr(protoVal)}" placeholder="Prototipo (opcional; vacío = usa eslogan)">
+                                <input aria-label="Prototipo (opcional; vacío = usa eslogan)" type="text" class="wiw-proto-input flex-1 min-h-[38px] bg-black border border-slate-700 px-2.5 py-1 text-xs text-white outline-none focus:border-amber-400" value="${this.escapeAttr(protoVal)}" placeholder="Prototipo (opcional; vacío = usa eslogan)">
                             </div>`;
                         }).join('')}
                     </div>
@@ -2394,7 +2394,7 @@ Object.assign(ui, {
 
         this.notify("🛰️ Consultando próximos lanzamientos en Launch Library 2...", "info");
         try {
-            const res = await fetch('https://ll.thespacedevs.com/2.2.0/launch/upcoming/?limit=6&mode=list');
+            const res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)('https://ll.thespacedevs.com/2.2.0/launch/upcoming/?limit=6&mode=list');
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
             const results = Array.isArray(data?.results) ? data.results : [];
@@ -2413,7 +2413,11 @@ Object.assign(ui, {
             this.render();
             this.notify(`✅ Sincronizados y traducidos ${page.beyondRocketConfig.ll2Launches.length} lanzamientos reales (LL2).`, "success");
         } catch (err) {
-            this.notify(`⚠️ No se pudo sincronizar Launch Library 2 (${err.message}). Se mantiene el directorio local.`, "warning");
+            console.error('[LL2] Error sincronizando lanzamientos:', err);
+            const friendly = (typeof state !== 'undefined' && typeof state.formatNetworkError === 'function')
+                ? state.formatNetworkError(err, 'No se pudo sincronizar Launch Library 2 ahora mismo.')
+                : 'No se pudo sincronizar Launch Library 2 ahora mismo.';
+            this.notify(`⚠️ ${friendly} Se mantiene el directorio local.`, "warning");
         }
     },
 
@@ -2874,7 +2878,7 @@ Object.assign(ui, {
                 this.notify("🌐 Extrayendo artículo completo en castellano...", "info");
                 try {
                     const artToken = state?.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
-                    const resp = await fetch(`/api/news/article?url=${encodeURIComponent(art.url)}&title=${encodeURIComponent(art.title || '')}&summary=${encodeURIComponent(art.summary || '')}&site=${encodeURIComponent(art.news_site || '')}&img=${encodeURIComponent(art.image_url || '')}`, {
+                    const resp = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)(`/api/news/article?url=${encodeURIComponent(art.url)}&title=${encodeURIComponent(art.title || '')}&summary=${encodeURIComponent(art.summary || '')}&site=${encodeURIComponent(art.news_site || '')}&img=${encodeURIComponent(art.image_url || '')}`, {
                         headers: artToken ? { 'X-Marsket-Auth': artToken } : {}
                     });
                     if (resp.ok) {
@@ -3784,7 +3788,7 @@ Object.assign(ui, {
             <div class="sticky sticky-below-hud z-30 bg-slate-950/95 backdrop-blur border border-slate-700 px-3 py-2 rounded flex flex-wrap items-center justify-between gap-2 shadow-lg">
                 <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible items-center gap-1 min-w-0 flex-1">
                     <span class="shrink-0 text-[10px] font-mono text-slate-400 uppercase mr-1">Ir a:</span>
-                    ${(ed.pages || []).map((p, idx) => `<button type="button" onclick="document.querySelector('[data-print-page-box=\\'${idx}\\']')?.scrollIntoView({behavior:'smooth',block:'start'})" class="shrink-0 min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-2 py-0.5 bg-slate-900 border border-slate-700 hover:border-amber-400 text-slate-200 hover:text-amber-300 text-[11px] font-mono font-bold rounded">P${p.pageNumber}</button>`).join('')}
+                    ${(ed.pages || []).map((p, idx) => `<button type="button" onclick="ui.scrollToElement(document.querySelector('[data-print-page-box=\\'${idx}\\']'), { behavior: 'smooth', highlight: false })" class="shrink-0 min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-2 py-0.5 bg-slate-900 border border-slate-700 hover:border-amber-400 text-slate-200 hover:text-amber-300 text-[11px] font-mono font-bold rounded">P${p.pageNumber}</button>`).join('')}
                 </div>
                 <div class="flex items-center gap-1.5">
                     <button type="button" onclick="ui.saveActivePrintEditionDraft()" ${ed.status === 'FINALIZED' ? 'disabled title="Edición Definitiva bloqueada"' : ''} class="min-h-[44px] sm:min-h-[36px] px-3 sm:px-2.5 py-1 bg-mars-cyan text-black font-black text-[11px] uppercase rounded hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed">💾 Guardar</button>
@@ -3841,13 +3845,14 @@ Object.assign(ui, {
         }).join('');
 
         const cssVer = encodeURIComponent(typeof APP_VERSION !== 'undefined' ? APP_VERSION : Date.now());
+        const baseHref = new URL('.', window.location.href).href;
         const docHtml = `<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <base href="${this.escapeAttr(window.location.origin)}/">
+    <base href="${this.escapeAttr(baseHref)}">
     <title>Órbita. — ${this.escapeHTML(ed.issueLabel || 'Edición A3')}</title>
-    <link rel="stylesheet" href="${this.escapeAttr(window.location.origin)}/css/tailwind.css?v=${cssVer}">
+    <link rel="stylesheet" href="${this.escapeAttr(baseHref)}css/tailwind.css?v=${cssVer}">
     <style>
         @page { size: 420mm 297mm; margin: 0; }
         * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }

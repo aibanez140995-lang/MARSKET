@@ -342,7 +342,7 @@ test('T9-02b [C1-02 & 3.2a/b]: ⚡ ELEVADO POR PLAZO en 5 vistas, semáforo 3-Ch
     assert.equal(cronoHtml.includes('ELEVADO POR PLAZO'), true);
 
     const ballHtml = ui.renderDeliverableBallAndCountdown(
-        { key: 'technicalReport', role: 'TECNICO' },
+        { key: 'preliminaryReport', role: 'TECNICO' },
         null,
         new Date(Date.now() + 24 * 3600 * 1000).toISOString().slice(0, 10),
         state.data.companies['CO-A']

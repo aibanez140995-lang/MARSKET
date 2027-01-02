@@ -6,10 +6,10 @@ module.exports = {
   ],
   safelist: [
     {
-      pattern: /(bg|text|border)-(mars-(cyan|magenta|pink|pink-soft|yellow|green|bg|card|border)|amber-400|blue-300|blue-400|blue-500|purple-400|red-400|red-500|red-600|slate-(200|300|400|500|600|700|800|900|950))/
+      pattern: /(bg|text|border)-(mars-(cyan|magenta|pink|pink-soft|yellow|green|bg|card|border)|amber-400|red-400|red-500|red-600|slate-(200|300|400|500|600|700|800|900|950))/
     },
     {
-      pattern: /(bg|border)-(mars-(cyan|magenta|pink|pink-soft|yellow|green|border)|blue-500|red-950)\/(10|20|30|40|50|60|70|80|90)/
+      pattern: /(bg|border)-(mars-(cyan|magenta|pink|pink-soft|yellow|green|border)|red-950)\/(10|20|30|40|50|60|70|80|90)/
     },
     'tab-active',
     'company-header-title',
@@ -36,9 +36,13 @@ module.exports = {
         'mars-yellow': '#ffb703',
         'mars-green': '#00ff66'
       },
+      fontSize: {
+        'xs': ['0.8125rem', { lineHeight: '1.35rem' }]
+      },
       fontFamily: {
         'orbitron': ['Orbitron', 'Segoe UI', 'Roboto', 'sans-serif'],
-        'mono': ['Courier New', 'Courier', 'monospace']
+        'sans': ['Inter', 'Segoe UI', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        'mono': ['Cascadia Mono', 'Consolas', 'SF Mono', 'Segoe UI Mono', 'Roboto Mono', 'Courier New', 'monospace']
       },
       boxShadow: {
         'neon-cyan': '0 0 15px rgba(0, 240, 255, 0.4)',

@@ -284,8 +284,8 @@ Object.assign(ui, {
                         <span class="shrink-0">▾</span>
                     </summary>
                     <div class="pb-2.5 pt-1 border-t border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-2 items-center">
-                        <input type="file" id="val-img-file-${safePidAttr}-${idx}" accept="image/*" onchange="ui.handlePendingCustomImageFile(this, '${safePidJs}', ${idx})" class="min-h-[44px] w-full text-[11px] text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-[11px] file:font-bold file:uppercase file:bg-mars-cyan file:text-black cursor-pointer">
-                        <input type="url" id="val-img-url-${safePidAttr}-${idx}" oninput="ui.updatePendingCustomDraftField('${safePidJs}', ${idx}, 'imageUrl', this.value)" value="${isDataImg ? '' : this.escapeAttr(rawImg)}" placeholder="O pega URL (https://... o /api/media/...)" class="min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-white rounded outline-none focus:border-mars-cyan font-mono">
+                        <input aria-label="Subir imagen del elemento" type="file" id="val-img-file-${safePidAttr}-${idx}" accept="image/*" onchange="ui.handlePendingCustomImageFile(this, '${safePidJs}', ${idx})" class="min-h-[44px] w-full text-[11px] text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-[11px] file:font-bold file:uppercase file:bg-mars-cyan file:text-black cursor-pointer">
+                        <input aria-label="Enlace URL de imagen del elemento" type="url" id="val-img-url-${safePidAttr}-${idx}" oninput="ui.updatePendingCustomDraftField('${safePidJs}', ${idx}, 'imageUrl', this.value)" value="${isDataImg ? '' : this.escapeAttr(rawImg)}" placeholder="O pega URL (https://... o /api/media/...)" class="min-h-[44px] w-full bg-black border border-slate-700 p-2 text-base sm:text-xs text-white rounded outline-none focus:border-mars-cyan font-mono">
                         <input type="hidden" id="val-img-data-${safePidAttr}-${idx}" value="${isDataImg ? this.escapeAttr(rawImg) : ''}">
                         <div id="val-img-preview-${safePidAttr}-${idx}" class="${rawImg ? 'md:col-span-2' : 'hidden md:col-span-2'}">
                             ${rawImg ? `<img src="${this.escapeAttr(rawImg)}" alt="Vista previa componente ${idx + 1}" class="max-h-28 object-contain border border-slate-700 bg-black rounded">` : ''}
@@ -347,15 +347,15 @@ Object.assign(ui, {
                 <span class="text-mars-cyan shrink-0">▼ Ver histórico</span>
             </summary>
             <div class="overflow-x-auto max-h-72 overflow-y-auto border-t border-slate-800">
-                <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
-                    <thead class="sticky top-0 z-20 bg-slate-950 text-[10px] font-mono uppercase text-slate-400 border-b border-slate-800">
+                <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
+                    <thead class="sticky top-0 z-20 bg-slate-950 text-[10px] font-mono uppercase text-slate-400">
                         <tr>
-                            <th class="p-2.5 sticky left-0 bg-slate-950 z-30">Empresa</th>
-                            <th class="p-2.5">Pieza / Material</th>
-                            <th class="p-2.5">Estado</th>
-                            <th class="p-2.5">Precio</th>
-                            <th class="p-2.5">Fecha</th>
-                            <th class="p-2.5">Memoria DOC_13</th>
+                            <th class="p-2.5 sticky top-0 left-0 bg-slate-950 z-30 border-b border-slate-800">Empresa</th>
+                            <th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Pieza / Material</th>
+                            <th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Estado</th>
+                            <th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Precio</th>
+                            <th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Fecha</th>
+                            <th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Memoria DOC_13</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -376,7 +376,7 @@ Object.assign(ui, {
                                     : (Number(req.price || 0) > 0 ? `${Number(req.price).toFixed(2)} €v` : '--'));
                             return `
                             <tr class="border-b border-slate-800/70 hover:bg-slate-900/50">
-                                <td class="p-2.5 font-bold text-white sticky left-0 bg-slate-950/95 z-10">${this.escapeHTML(co.name)} <span class="text-[10px] text-slate-400">[${this.escapeHTML(co.classGroup || 'A')}]</span></td>
+                                <td class="p-2.5 font-bold text-white sticky left-0 bg-slate-950 z-10">${this.escapeHTML(co.name)} <span class="text-[10px] text-slate-400">[${this.escapeHTML(co.classGroup || 'A')}]</span></td>
                                 <td class="p-2.5 text-slate-200 ${appItems.length > 0 ? '' : 'max-w-[220px] truncate'}" title="${this.escapeAttr(req.name || '')}">${pieceCellHtml}</td>
                                 <td class="p-2.5 font-mono text-[10px]"><span class="px-2 py-0.5 border rounded ${stCls}">${this.escapeHTML(st)}</span></td>
                                 <td class="p-2.5 font-mono text-mars-green">${priceCellHtml}</td>
@@ -548,9 +548,9 @@ Object.assign(ui, {
                         <span class="text-red-300 shrink-0">▼ Ver histórico</span>
                     </summary>
                     <div class="overflow-x-auto max-h-64 overflow-y-auto border-t border-red-900/40">
-                        <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
-                            <thead class="sticky top-0 z-20 bg-slate-950 text-[10px] font-mono uppercase text-slate-400 border-b border-slate-800">
-                                <tr><th class="p-2.5">Empresa</th><th class="p-2.5">Rol</th><th class="p-2.5">Fecha</th><th class="p-2.5">Contexto</th><th class="p-2.5">Texto bloqueado</th></tr>
+                        <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
+                            <thead class="sticky top-0 z-20 bg-slate-950 text-[10px] font-mono uppercase text-slate-400">
+                                <tr><th class="p-2.5 border-b border-slate-800">Empresa</th><th class="p-2.5 border-b border-slate-800">Rol</th><th class="p-2.5 border-b border-slate-800">Fecha</th><th class="p-2.5 border-b border-slate-800">Contexto</th><th class="p-2.5 border-b border-slate-800">Texto bloqueado</th></tr>
                             </thead>
                             <tbody>
                                 ${resolvedIncidents.map(inc => {
@@ -613,9 +613,9 @@ Object.assign(ui, {
                         <span class="text-mars-yellow shrink-0">▼ Ver histórico</span>
                     </summary>
                     <div class="overflow-x-auto max-h-64 overflow-y-auto border-t border-slate-800">
-                        <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
-                            <thead class="sticky top-0 z-20 bg-slate-950 text-[10px] font-mono uppercase text-slate-400 border-b border-slate-800">
-                                <tr><th class="p-2.5 sticky left-0 bg-slate-950 z-30">Empresa</th><th class="p-2.5">Estado</th><th class="p-2.5">Motivo / Propuesta</th><th class="p-2.5">Documento DOC_1</th></tr>
+                        <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
+                            <thead class="sticky top-0 z-20 bg-slate-950 text-[10px] font-mono uppercase text-slate-400">
+                                <tr><th class="p-2.5 sticky top-0 left-0 bg-slate-950 z-30 border-b border-slate-800">Empresa</th><th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Estado</th><th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Motivo / Propuesta</th><th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Documento DOC_1</th></tr>
                             </thead>
                             <tbody>
                                 ${resolvedNameChanges.map(cid => {
@@ -625,7 +625,7 @@ Object.assign(ui, {
                                     const stCls = (st === 'APROBADO' || st === 'APROBADA') ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/50' : 'bg-red-950/70 text-red-300 border-mars-magenta/50';
                                     const safeHref = req.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(req.driveUrl) : encodeURI(String(req.driveUrl)).replace(/"/g, '&quot;')) : '';
                                     return `<tr class="border-b border-slate-800/70">
-                                        <td class="p-2.5 font-bold text-white sticky left-0 bg-slate-950/95 z-10">${this.escapeHTML(co.name)} <span class="text-[10px] text-slate-400">[${this.escapeHTML(co.classGroup || 'A')}]</span></td>
+                                        <td class="p-2.5 font-bold text-white sticky left-0 bg-slate-950 z-10">${this.escapeHTML(co.name)} <span class="text-[10px] text-slate-400">[${this.escapeHTML(co.classGroup || 'A')}]</span></td>
                                         <td class="p-2.5 font-mono text-[10px]"><span class="px-2 py-0.5 border rounded ${stCls}">${this.escapeHTML(st)}</span></td>
                                         <td class="p-2.5 text-slate-300 max-w-xs truncate" title="${this.escapeAttr(req.reason || '')}">${this.escapeHTML(req.proposedName || req.reason || '--')}</td>
                                         <td class="p-2.5">${safeHref ? `<div class="flex items-center gap-1.5"><a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono hover:bg-cyan-900/50">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} DOC_1 ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(req.driveUrl) : ''}</div>` : '<span class="text-slate-500 italic">--</span>'}</td>
@@ -724,14 +724,14 @@ Object.assign(ui, {
                         <span class="text-red-300 shrink-0">▼ Ver directorio</span>
                     </summary>
                     <div class="overflow-x-auto max-h-80 overflow-y-auto border-t border-slate-800">
-                        <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
-                            <thead class="sticky top-0 z-20 bg-slate-950 text-[10px] font-mono uppercase text-slate-400 border-b border-slate-800">
+                        <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
+                            <thead class="sticky top-0 z-20 bg-slate-950 text-[10px] font-mono uppercase text-slate-400">
                                 <tr>
-                                    <th class="p-2.5 sticky left-0 bg-slate-950 z-30">Empresa</th>
-                                    <th class="p-2.5">Estado</th>
-                                    <th class="p-2.5">Eslogan</th>
-                                    <th class="p-2.5">Expediente DOC_11</th>
-                                    <th class="p-2.5 text-right">Logo</th>
+                                    <th class="p-2.5 sticky top-0 left-0 bg-slate-950 z-30 border-b border-slate-800">Empresa</th>
+                                    <th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Estado</th>
+                                    <th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Eslogan</th>
+                                    <th class="p-2.5 sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Expediente DOC_11</th>
+                                    <th class="p-2.5 text-right sticky top-0 bg-slate-950 z-20 border-b border-slate-800">Logo</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -749,7 +749,7 @@ Object.assign(ui, {
                                     const safeDoc11 = bApp.driveUrl ? (this.sanitizeDriveUrl ? this.sanitizeDriveUrl(bApp.driveUrl) : encodeURI(String(bApp.driveUrl)).replace(/"/g, '&quot;')) : '';
                                     return `
                                     <tr class="border-b border-slate-800/70 hover:bg-slate-900/50">
-                                        <td class="p-2.5 sticky left-0 bg-slate-950/95 z-10">
+                                        <td class="p-2.5 sticky left-0 bg-slate-950 z-10">
                                             <div class="flex items-center gap-2">
                                                 ${avatarHtml}
                                                 <span class="font-bold text-white">${this.escapeHTML(co.name)}</span>
@@ -832,9 +832,9 @@ Object.assign(ui, {
                         <span class="text-mars-yellow shrink-0">▼ Ver histórico</span>
                     </summary>
                     <div class="overflow-x-auto max-h-72 overflow-y-auto border-t border-slate-800">
-                        <table class="w-full text-left text-xs whitespace-nowrap min-w-max">
-                            <thead class="sticky top-0 z-20 bg-slate-950 text-[10px] font-mono uppercase text-slate-400 border-b border-slate-800">
-                                <tr><th class="p-2.5">Fecha</th><th class="p-2.5">Pieza</th><th class="p-2.5">Vendedor ➔ Comprador</th><th class="p-2.5">Importe</th><th class="p-2.5">Estado</th><th class="p-2.5">Documentos</th></tr>
+                        <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
+                            <thead class="sticky top-0 z-20 bg-slate-950 text-[10px] font-mono uppercase text-slate-400">
+                                <tr><th class="p-2.5 border-b border-slate-800">Fecha</th><th class="p-2.5 border-b border-slate-800">Pieza</th><th class="p-2.5 border-b border-slate-800">Vendedor ➔ Comprador</th><th class="p-2.5 border-b border-slate-800">Importe</th><th class="p-2.5 border-b border-slate-800">Estado</th><th class="p-2.5 border-b border-slate-800">Documentos</th></tr>
                             </thead>
                             <tbody>
                                 ${resolvedB2B.map(c => {
@@ -913,7 +913,7 @@ Object.assign(ui, {
                     <h3 class="font-orbitron text-mars-cyan text-xs uppercase tracking-widest">Control Financiero, Patrocinios & Sanciones AEE</h3>
                     <span class="text-xs text-slate-300 uppercase sm:hidden">Desliza ➔</span>
                 </div>
-                <div class="overflow-x-auto max-h-[65vh] sm:max-h-[600px] overflow-y-auto w-full">
+                <div class="overflow-x-auto max-h-[65dvh] sm:max-h-[600px] overflow-y-auto w-full">
                     <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
                         <thead class="text-slate-300 uppercase sticky top-0 bg-slate-950 z-20 shadow-sm">
                             <tr>
@@ -994,9 +994,11 @@ Object.assign(ui, {
 
                                     return `
                                     <tr class="border-b border-mars-border/30 hover:bg-slate-900/50">
-                                        <td class="py-3 font-orbitron text-white font-bold pr-2.5 sm:pr-4 flex items-center gap-1.5 sm:gap-2 sticky left-0 bg-slate-950/95 z-10">
+                                        <td class="py-3 font-orbitron text-white font-bold pr-2.5 sm:pr-4 sticky left-0 bg-slate-950 z-10">
+                                            <div class="flex items-center gap-1.5 sm:gap-2">
                                             <button onclick="ui.showCompanyLogins('${this.escapeJsArg(cid)}')" class="min-h-[44px] text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 max-w-[130px] sm:max-w-[240px] truncate inline-flex items-center" title="${this.escapeHTML(c.name)}">${this.escapeHTML(c.name)} [${this.escapeHTML(c.classGroup||'A')}]</button>
                                             ${isCoord ? `<button onclick="ui.promptRenameStartup('${this.escapeJsArg(cid)}')" aria-label="Renombrar Denominación Social" title="Renombrar Denominación Social" class="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-200 px-2 py-1 text-xs hover:bg-mars-yellow hover:text-black transition-colors rounded-sm flex items-center justify-center shrink-0">${typeof marsIcon === 'function' ? marsIcon('file-edit', 'w-4 h-4 shrink-0') : ''}</button>` : ''}
+                                            </div>
                                         </td>
                                         <td class="py-3 font-mono tabular-nums pr-2.5 sm:pr-4"><span class="text-mars-green font-bold">${Number(c.balance || 0).toFixed(0)} €v</span></td>
                                         <td class="py-3 font-mono tabular-nums pr-2.5 sm:pr-4">
@@ -1132,7 +1134,7 @@ Object.assign(ui, {
                 <button onclick="ui.createStartup()" class="min-h-[44px] w-full bg-mars-cyan text-black font-black py-3 text-xs uppercase tracking-widest hover:shadow-[0_0_10px_#00f0ff] transition-shadow">Registrar (2400 €v)</button>
             </div>
         </details>
-        <div class="terminal-border bg-mars-card p-5 sm:p-6 w-full overflow-hidden border-t-4 border-t-mars-yellow">
+        <div class="terminal-border bg-mars-card p-5 sm:p-6 w-full border-t-4 border-t-mars-yellow">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
                 <div>
                     <h3 class="font-orbitron text-mars-yellow text-xs uppercase tracking-widest flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('key', 'w-4 h-4 shrink-0') : ''}<span>Llavero Maestro: Códigos de Empresa y PINs</span></h3>
@@ -1145,12 +1147,12 @@ Object.assign(ui, {
                     ${isCoord ? `<button onclick="ui.exportCredentialsCSV('${this.escapeJsArg(currentKeychainClass)}')" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-mars-yellow text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0">[${typeof marsIcon === 'function' ? marsIcon('download', 'w-4 h-4 shrink-0') : ''} Exportar CSV (${this.escapeHTML(keychainScopeLabel)})]</button>` : ''}
                 </div>
             </div>
-            <div class="sticky top-0 z-20 bg-mars-card py-2 flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div class="sticky sticky-below-hud z-20 bg-mars-card py-2 flex flex-wrap items-center justify-between gap-2 mb-2">
                 <span class="text-xs font-mono text-slate-300 uppercase">Mostrando: <strong class="text-mars-yellow">${this.escapeHTML(keychainScopeLabel)}</strong></span>
-                <input type="search" id="admin-keychain-search" oninput="ui.filterKeychainRows(this.value)" placeholder="🔍 Buscar empresa o código..." class="min-h-[44px] lg:min-h-[38px] w-full sm:w-64 bg-slate-900 border border-slate-700 px-3 py-1.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono">
+                <input aria-label="Buscar empresa o código en el llavero" type="search" id="admin-keychain-search" oninput="ui.filterKeychainRows(this.value)" placeholder="🔍 Buscar empresa o código..." class="min-h-[44px] lg:min-h-[38px] w-full sm:w-64 bg-slate-900 border border-slate-700 px-3 py-1.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono">
             </div>
             <p class="sm:hidden text-[11px] font-mono text-slate-400 mb-1">↔ Desliza horizontalmente para ver todos los PINs</p>
-            <div class="overflow-x-auto w-full max-h-[65vh] sm:max-h-[580px] overflow-y-auto border border-mars-border/40">
+            <div class="overflow-x-auto w-full max-h-[65dvh] sm:max-h-[580px] overflow-y-auto border border-mars-border/40">
                 <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
                     <thead class="text-slate-300 uppercase sticky top-0 bg-slate-950 z-20 shadow-sm">
                         <tr>
@@ -2177,7 +2179,7 @@ Object.assign(ui, {
                 </div>
             ` : `
             <p class="sm:hidden text-[11px] font-mono text-slate-400 mb-1">↔ Desliza horizontalmente para ver todas las columnas</p>
-            <div class="overflow-x-auto table-responsive-container max-h-[65vh] sm:max-h-[600px] overflow-y-auto border border-slate-800 rounded">
+            <div class="overflow-x-auto table-responsive-container max-h-[65dvh] sm:max-h-[600px] overflow-y-auto border border-slate-800 rounded">
                 <table class="w-full text-left border-separate border-spacing-0 text-xs">
                     <thead class="sticky top-0 bg-slate-900 z-20 text-[11px] font-mono uppercase text-slate-300">
                         <tr>
@@ -2192,7 +2194,7 @@ Object.assign(ui, {
                     </thead>
                     <tbody class="divide-y divide-slate-800/80">
                         ${rows.map((r, idx) => `
-                        <tr onclick="ui.openCompanyCardModal('${this.escapeJsArg(r.cid)}', true)" class="cursor-pointer hover:bg-slate-800/60 transition-colors bg-black/40">
+                        <tr role="button" tabindex="0" aria-label="Ver carta de ${this.escapeAttr(r.name)}" onclick="ui.openCompanyCardModal('${this.escapeJsArg(r.cid)}', true)" class="cursor-pointer hover:bg-slate-800/60 transition-colors bg-black/40">
                             <td class="p-2.5 sticky left-0 bg-slate-950 z-10 font-bold text-mars-cyan uppercase whitespace-nowrap max-w-[145px] sm:max-w-[220px]">
                                 <div class="flex items-center gap-2 min-w-0">
                                     <span class="font-mono font-black w-5 shrink-0 text-center ${idx === 0 ? 'text-amber-300' : (idx === 1 ? 'text-slate-200' : (idx === 2 ? 'text-amber-600' : 'text-slate-400'))}">${idx + 1}</span>
@@ -2375,7 +2377,7 @@ Object.assign(ui, {
                     </div>
                 ` : `
                 <p class="sm:hidden text-[11px] font-mono text-slate-400 mb-1">↔ Desliza horizontalmente para ver todas las columnas</p>
-                <div class="overflow-x-auto table-responsive-container max-h-[65vh] sm:max-h-[600px] overflow-y-auto border border-slate-800 rounded">
+                <div class="overflow-x-auto table-responsive-container max-h-[65dvh] sm:max-h-[600px] overflow-y-auto border border-slate-800 rounded">
                     <table class="w-full text-left border-separate border-spacing-0 text-xs">
                         <thead class="sticky top-0 bg-slate-900 z-20 text-[11px] font-mono uppercase text-slate-300">
                             <tr>
@@ -2391,7 +2393,7 @@ Object.assign(ui, {
                         </thead>
                         <tbody class="divide-y divide-slate-800/80">
                             ${rows.map(r => `
-                            <tr onclick="ui.openCompanyCardModal('${this.escapeJsArg(r.cid)}', true)" class="cursor-pointer hover:bg-slate-800/60 transition-colors bg-black/40">
+                            <tr role="button" tabindex="0" aria-label="Ver carta de ${this.escapeAttr(r.name)}" onclick="ui.openCompanyCardModal('${this.escapeJsArg(r.cid)}', true)" class="cursor-pointer hover:bg-slate-800/60 transition-colors bg-black/40">
                                 <td class="p-2.5 sticky left-0 bg-slate-950 z-10 font-bold text-mars-cyan uppercase whitespace-nowrap max-w-[135px] sm:max-w-[200px]">
                                 <div class="flex items-center gap-2 min-w-0">
                                     ${this.renderCompanyAvatarHtml(r.co, 'w-7 h-7 sm:w-8 sm:h-8')}
@@ -2908,24 +2910,24 @@ Object.assign(ui, {
                 <div class="grid grid-cols-2 gap-3 text-xs">
                     <div>
                         <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Precio Actual ($/bbl)</label>
-                        <input type="number" step="0.01" min="10" max="500" id="admin-brent-current" value="${this.escapeAttr(curUsd)}" placeholder="Ej: 74.50" class="min-h-[44px] w-full bg-black border border-slate-700 px-3 text-white font-mono text-base sm:text-xs">
+                        <input aria-label="Valor actual del índice Brent" type="number" step="0.01" min="10" max="500" id="admin-brent-current" value="${this.escapeAttr(curUsd)}" placeholder="Ej: 74.50" class="min-h-[44px] w-full bg-black border border-slate-700 px-3 text-white font-mono text-base sm:text-xs">
                     </div>
                     <div>
                         <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Base 0 % ($/bbl)</label>
-                        <input type="number" step="0.01" min="10" max="500" id="admin-brent-base" value="${this.escapeAttr(baseUsd)}" placeholder="Ej: 72.00" class="min-h-[44px] w-full bg-black border border-slate-700 px-3 text-white font-mono text-base sm:text-xs">
+                        <input aria-label="Valor base del índice Brent" type="number" step="0.01" min="10" max="500" id="admin-brent-base" value="${this.escapeAttr(baseUsd)}" placeholder="Ej: 72.00" class="min-h-[44px] w-full bg-black border border-slate-700 px-3 text-white font-mono text-base sm:text-xs">
                     </div>
                 </div>
                 <div class="grid grid-cols-2 gap-3 text-xs">
                     <div>
                         <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Modo de Oscilación</label>
-                        <select id="admin-brent-mode" class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono text-base sm:text-xs">
+                        <select aria-label="Modo de actualización del índice Brent" id="admin-brent-mode" class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono text-base sm:text-xs">
                             <option value="capped15" ${mode === 'capped15' ? 'selected' : ''}>±15 % Acotado (Defecto)</option>
                             <option value="full" ${mode === 'full' ? 'selected' : ''}>100 % Proporcional</option>
                         </select>
                     </div>
                     <div>
                         <label class="text-[11px] font-mono text-slate-300 uppercase block mb-1">Estado del Índice</label>
-                        <select id="admin-brent-enabled" class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono text-base sm:text-xs">
+                        <select aria-label="Estado del índice energético Brent" id="admin-brent-enabled" class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono text-base sm:text-xs">
                             <option value="1" ${enabled ? 'selected' : ''}>🟢 Activado</option>
                             <option value="0" ${!enabled ? 'selected' : ''}>🔴 Pausado (0 %)</option>
                         </select>
@@ -2964,31 +2966,31 @@ Object.assign(ui, {
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                     <div>
                         <label class="text-[10px] font-mono text-amber-300 uppercase block mb-1">🥇 1.º (€v)</label>
-                        <input type="number" min="0" max="100" id="div-scale-1" value="${Number(divScale[0] ?? 100)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
+                        <input aria-label="Dividendo para 1.º puesto" type="number" min="0" max="100" id="div-scale-1" value="${Number(divScale[0] ?? 100)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
                     </div>
                     <div>
                         <label class="text-[10px] font-mono text-slate-200 uppercase block mb-1">🥈 2.º (€v)</label>
-                        <input type="number" min="0" max="100" id="div-scale-2" value="${Number(divScale[1] ?? 90)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
+                        <input aria-label="Dividendo para 2.º puesto" type="number" min="0" max="100" id="div-scale-2" value="${Number(divScale[1] ?? 90)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
                     </div>
                     <div>
                         <label class="text-[10px] font-mono text-amber-500 uppercase block mb-1">🥉 3.º (€v)</label>
-                        <input type="number" min="0" max="100" id="div-scale-3" value="${Number(divScale[2] ?? 80)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
+                        <input aria-label="Dividendo para 3.º puesto" type="number" min="0" max="100" id="div-scale-3" value="${Number(divScale[2] ?? 80)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
                     </div>
                     <div>
                         <label class="text-[10px] font-mono text-emerald-300 uppercase block mb-1">Top 25 %</label>
-                        <input type="number" min="0" max="100" id="div-scale-4" value="${Number(divScale[3] ?? 60)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
+                        <input aria-label="Dividendo para 4.º puesto" type="number" min="0" max="100" id="div-scale-4" value="${Number(divScale[3] ?? 60)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
                     </div>
                     <div>
                         <label class="text-[10px] font-mono text-cyan-300 uppercase block mb-1">P 50–75 %</label>
-                        <input type="number" min="0" max="100" id="div-scale-5" value="${Number(divScale[4] ?? 40)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
+                        <input aria-label="Dividendo para 5.º puesto" type="number" min="0" max="100" id="div-scale-5" value="${Number(divScale[4] ?? 40)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
                     </div>
                     <div>
                         <label class="text-[10px] font-mono text-slate-300 uppercase block mb-1">P 25–50 %</label>
-                        <input type="number" min="0" max="100" id="div-scale-6" value="${Number(divScale[5] ?? 20)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
+                        <input aria-label="Dividendo para 6.º puesto" type="number" min="0" max="100" id="div-scale-6" value="${Number(divScale[5] ?? 20)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
                     </div>
                     <div>
                         <label class="text-[10px] font-mono text-slate-400 uppercase block mb-1">P 0–25 %</label>
-                        <input type="number" min="0" max="100" id="div-scale-7" value="${Number(divScale[6] ?? 10)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
+                        <input aria-label="Dividendo para 7.º puesto" type="number" min="0" max="100" id="div-scale-7" value="${Number(divScale[6] ?? 10)}" ${divP2 ? 'disabled' : 'oninput="ui.markDividendPreviewStale()"'} class="min-h-[44px] w-full bg-black border border-slate-700 px-2 text-white font-mono">
                     </div>
                 </div>
                 ${divP2 ? `
@@ -3361,11 +3363,11 @@ Object.assign(ui, {
                             </div>
                             <div class="md:col-span-4">
                                 <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Apertura</label>
-                                <input type="datetime-local" id="duel-win-open-${this.escapeAttr(dw.id)}" value="${this.escapeAttr(String(dw.opensAt || '').slice(0, 16))}" style="font-size:16px;" class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono rounded">
+                                <input aria-label="Fecha de apertura de la ventana de duelos" type="datetime-local" id="duel-win-open-${this.escapeAttr(dw.id)}" value="${this.escapeAttr(String(dw.opensAt || '').slice(0, 16))}" style="font-size:16px;" class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono rounded">
                             </div>
                             <div class="md:col-span-4">
                                 <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Cierre</label>
-                                <input type="datetime-local" id="duel-win-end-${this.escapeAttr(dw.id)}" value="${this.escapeAttr(String(dw.endsAt || '').slice(0, 16))}" style="font-size:16px;" class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono rounded">
+                                <input aria-label="Fecha de cierre de la ventana de duelos" type="datetime-local" id="duel-win-end-${this.escapeAttr(dw.id)}" value="${this.escapeAttr(String(dw.endsAt || '').slice(0, 16))}" style="font-size:16px;" class="min-h-[44px] w-full bg-black border border-slate-700 px-2.5 text-white font-mono rounded">
                             </div>
                         </div>`;
                         }).join('')}
@@ -3398,14 +3400,14 @@ Object.assign(ui, {
                         <thead class="sticky top-0 bg-slate-900 text-slate-300 font-mono uppercase text-[10px] z-20">
                             <tr>
                                 <th class="sticky top-0 left-0 bg-slate-900 z-30 p-2 border-b border-slate-700 max-w-[170px]">Startup</th>
-                                <th class="p-2 border-b border-slate-700 whitespace-nowrap">Div.</th>
-                                <th class="p-2 border-b border-slate-700 whitespace-nowrap">#</th>
-                                <th class="p-2 border-b border-slate-700 whitespace-nowrap">Clase</th>
-                                <th class="p-2 border-b border-slate-700 text-right whitespace-nowrap">ΔIGE</th>
-                                <th class="p-2 border-b border-slate-700 text-right whitespace-nowrap">Bonus</th>
-                                <th class="p-2 border-b border-slate-700 text-right whitespace-nowrap">Total</th>
-                                <th class="p-2 border-b border-slate-700 text-center whitespace-nowrap">Mov.</th>
-                                <th class="p-2 border-b border-slate-700 text-right whitespace-nowrap">Prima</th>
+                                <th class="sticky top-0 bg-slate-900 z-20 p-2 border-b border-slate-700 whitespace-nowrap">Div.</th>
+                                <th class="sticky top-0 bg-slate-900 z-20 p-2 border-b border-slate-700 whitespace-nowrap">#</th>
+                                <th class="sticky top-0 bg-slate-900 z-20 p-2 border-b border-slate-700 whitespace-nowrap">Clase</th>
+                                <th class="sticky top-0 bg-slate-900 z-20 p-2 border-b border-slate-700 text-right whitespace-nowrap">ΔIGE</th>
+                                <th class="sticky top-0 bg-slate-900 z-20 p-2 border-b border-slate-700 text-right whitespace-nowrap">Bonus</th>
+                                <th class="sticky top-0 bg-slate-900 z-20 p-2 border-b border-slate-700 text-right whitespace-nowrap">Total</th>
+                                <th class="sticky top-0 bg-slate-900 z-20 p-2 border-b border-slate-700 text-center whitespace-nowrap">Mov.</th>
+                                <th class="sticky top-0 bg-slate-900 z-20 p-2 border-b border-slate-700 text-right whitespace-nowrap">Prima</th>
                             </tr>
                         </thead>
                         <tbody>${tableRowsHtml}</tbody>
@@ -3436,14 +3438,14 @@ Object.assign(ui, {
                             <thead class="sticky top-0 bg-slate-900 text-slate-300 font-mono uppercase text-[10px] z-20">
                                 <tr>
                                     <th class="sticky top-0 left-0 bg-slate-900 z-30 p-2 border-b border-slate-700 max-w-[170px]">Startup</th>
-                                    <th class="p-2 border-b border-slate-700 whitespace-nowrap">Div.</th>
-                                    <th class="p-2 border-b border-slate-700 whitespace-nowrap">#</th>
-                                    <th class="p-2 border-b border-slate-700 whitespace-nowrap">Clase</th>
-                                    <th class="p-2 border-b border-slate-700 text-right whitespace-nowrap">ΔIGE</th>
-                                    <th class="p-2 border-b border-slate-700 text-right whitespace-nowrap">Bonus</th>
-                                    <th class="p-2 border-b border-slate-700 text-right whitespace-nowrap">Total</th>
-                                    <th class="p-2 border-b border-slate-700 text-center whitespace-nowrap">Mov.</th>
-                                    <th class="p-2 border-b border-slate-700 text-right whitespace-nowrap">Prima</th>
+                                    <th class="sticky top-0 bg-slate-900 z-20 p-2 border-b border-slate-700 whitespace-nowrap">Div.</th>
+                                    <th class="sticky top-0 bg-slate-900 z-20 p-2 border-b border-slate-700 whitespace-nowrap">#</th>
+                                    <th class="sticky top-0 bg-slate-900 z-20 p-2 border-b border-slate-700 whitespace-nowrap">Clase</th>
+                                    <th class="sticky top-0 bg-slate-900 z-20 p-2 border-b border-slate-700 text-right whitespace-nowrap">ΔIGE</th>
+                                    <th class="sticky top-0 bg-slate-900 z-20 p-2 border-b border-slate-700 text-right whitespace-nowrap">Bonus</th>
+                                    <th class="sticky top-0 bg-slate-900 z-20 p-2 border-b border-slate-700 text-right whitespace-nowrap">Total</th>
+                                    <th class="sticky top-0 bg-slate-900 z-20 p-2 border-b border-slate-700 text-center whitespace-nowrap">Mov.</th>
+                                    <th class="sticky top-0 bg-slate-900 z-20 p-2 border-b border-slate-700 text-right whitespace-nowrap">Prima</th>
                                 </tr>
                             </thead>
                             <tbody>${tableRowsHtml}</tbody>
@@ -3497,7 +3499,7 @@ Object.assign(ui, {
                 ${catalog.map(ch => {
                     const isSel = selected.has(ch.id);
                     return `
-                    <button type="button" onclick="ui._toggleDuelChallengePick('${this.escapeJsArg(ch.id)}')" class="min-h-[44px] text-left p-3 rounded border transition-colors ${isSel ? 'bg-cyan-950/50 border-mars-cyan text-white' : 'bg-black/60 border-slate-800 text-slate-300 hover:border-slate-600'}">
+                    <button type="button" onclick="ui._toggleDuelChallengePick('${this.escapeJsArg(ch.id)}')" class="min-h-[44px] flex flex-col text-left p-3 rounded border transition-colors ${isSel ? 'bg-cyan-950/50 border-mars-cyan text-white' : 'bg-black/60 border-slate-800 text-slate-300 hover:border-slate-600'}">
                         <div class="flex items-center justify-between gap-2">
                             <span class="font-bold text-xs inline-flex items-center gap-1">${typeof this._formatCompassEmojiSvg === 'function' ? this._formatCompassEmojiSvg(`${this.escapeHTML(ch.icon)} ${this.escapeHTML(ch.title)}`, 'w-3.5 h-3.5 shrink-0') : `${this.escapeHTML(ch.icon)} ${this.escapeHTML(ch.title)}`}</span>
                             <span class="text-[10px] font-mono font-black px-1.5 py-0.5 rounded shrink-0 ${isSel ? 'bg-mars-cyan text-black' : 'bg-slate-900 text-slate-400'}">${isSel ? '✓ +2 pt' : '+2 pt'}</span>
@@ -3725,7 +3727,7 @@ Object.assign(ui, {
             if (!headers['X-Marsket-Auth'] && !headers['Authorization']) {
                 return this.notify("❌ Sesión de Coordinación expirada. Vuelve a iniciar sesión.", "error");
             }
-            const res = await fetch('/api/brent/refresh', { method: 'POST', headers, body: JSON.stringify(payload) });
+            const res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)('/api/brent/refresh', { method: 'POST', headers, body: JSON.stringify(payload) });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) return this.notify("❌ " + (data.message || data.error || `Error HTTP ${res.status} actualizando Brent.`), "error");
             if (data.brent && typeof data.brent === 'object') {
@@ -3777,7 +3779,7 @@ Object.assign(ui, {
         this._lastDividendPreviewScale = scale;
         try {
             const headers = this._getCoordAuthHeaders();
-            const res = await fetch('/api/admin/distribute-dividends', { method: 'POST', headers, body: JSON.stringify({ action: 'preview', scale }) });
+            const res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)('/api/admin/distribute-dividends', { method: 'POST', headers, body: JSON.stringify({ action: 'preview', scale }) });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) return this.notify("❌ " + (data.message || data.error || "Error al previsualizar dividendos."), "error");
             const box = document.getElementById('dividends-preview-box');
@@ -3830,7 +3832,7 @@ Object.assign(ui, {
                 : this._readDividendScaleFromInputs());
         try {
             const headers = this._getCoordAuthHeaders();
-            const res = await fetch('/api/admin/distribute-dividends', { method: 'POST', headers, body: JSON.stringify({ action: 'execute', scale }) });
+            const res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)('/api/admin/distribute-dividends', { method: 'POST', headers, body: JSON.stringify({ action: 'execute', scale }) });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) return this.notify("❌ " + (data.message || data.error || "No se pudo ejecutar el reparto."), "error");
             await state.fetchFromCloud(true);
@@ -3992,7 +3994,7 @@ Object.assign(ui, {
         return `
         <div class="space-y-6">
             ${settingsSubNavHtml}
-            <input type="file" id="cronograma-rubric-csv-input" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" class="hidden" onchange="ui.handleCronogramaCsvUpload(this)">
+            <input aria-label="Subir archivo CSV de rúbrica" type="file" id="cronograma-rubric-csv-input" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" class="hidden" onchange="ui.handleCronogramaCsvUpload(this)">
             <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-mars-cyan">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-3 gap-2">
                     <div>
@@ -4133,7 +4135,7 @@ Object.assign(ui, {
                 <h4 class="text-xs font-orbitron font-bold uppercase text-mars-cyan tracking-wider flex items-center gap-1">${marsIcon('flask', 'w-4 h-4 shrink-0')}<span>Banco de Prueba en Vivo</span></h4>
                 <p class="text-xs text-slate-300 font-sans">Pega el enlace de un Google Doc individual (Docs, Sheets o Slides) para comprobar que el servidor CDMON se comunica correctamente con tu script.</p>
                 <div class="flex flex-col sm:flex-row gap-2">
-                    <input type="url" id="drv-verif-test-doc" placeholder="https://docs.google.com/document/d/..."
+                    <input type="url" id="drv-verif-test-doc" aria-label="Enlace de documento Google Drive para probar conexión" placeholder="https://docs.google.com/document/d/..."
                         class="min-h-[44px] flex-1 bg-black border border-slate-700 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan rounded">
                     <button type="button" onclick="ui.testDriveVerifierConnection()"
                         class="min-h-[44px] shrink-0 px-4 py-2 bg-mars-cyan text-black hover:bg-white text-xs font-black uppercase rounded transition-colors whitespace-nowrap inline-flex items-center justify-center gap-1">
@@ -4161,7 +4163,7 @@ Object.assign(ui, {
         this._driveVerifierAdminLoading = true;
         const token = state.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
         try {
-            const res = await fetch('/api/admin/drive-verifier', {
+            const res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)('/api/admin/drive-verifier', {
                 method: 'GET',
                 headers: {
                     'Cache-Control': 'no-cache',
@@ -4288,7 +4290,7 @@ Object.assign(ui, {
         const authToken = state.user?.authToken || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '') || '';
 
         try {
-            const res = await fetch('/api/admin/drive-verifier', {
+            const res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)('/api/admin/drive-verifier', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -4338,7 +4340,7 @@ Object.assign(ui, {
         }
 
         try {
-            const res = await fetch('/api/admin/drive-verifier', {
+            const res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)('/api/admin/drive-verifier', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -4849,7 +4851,7 @@ Object.assign(ui, {
             const totVal = Number(s.totalLogins) || 0;
             const totMeta = this.getTelemetryPercentileColor(totVal, maxTotal, totalDist);
             matRows += `<tr class="border-b border-mars-border/30 hover:bg-slate-900/50">
-                <td class="py-3 font-orbitron text-white font-bold pr-4 max-w-[220px] truncate sticky left-0 bg-slate-950/95 z-10" title="${this.escapeHTML(co.name)}">${this.escapeHTML(co.name)} <span class="text-[10px] text-slate-400 font-mono">[Clase ${this.escapeHTML(co.classGroup || 'A')}]</span></td>
+                <td class="py-3 font-orbitron text-white font-bold pr-4 max-w-[220px] truncate sticky left-0 bg-slate-950 z-10" title="${this.escapeHTML(co.name)}">${this.escapeHTML(co.name)} <span class="text-[10px] text-slate-400 font-mono">[Clase ${this.escapeHTML(co.classGroup || 'A')}]</span></td>
                 <td class="py-3 font-mono ${totMeta.cls} font-bold pr-4 pl-2 text-center border-r border-mars-border/50" title="${totVal} accesos · ${totMeta.pctOfMax}% del máx. (${maxTotal}) · Percentil P${totMeta.percentile} (${totMeta.tierLabel})">${totVal} <span class="text-[9px] opacity-75">(${totMeta.pctOfMax}%)</span></td>`;
             roleKeys.forEach(r => {
                 const count = Number(s.roles?.[r]?.count) || 0;
@@ -5145,6 +5147,8 @@ Object.assign(ui, {
     <title>Informe de Fase ${this.escapeHTML(rep.phase)} — ${this.escapeHTML(scopeLabel)}</title>
     <style>
         @page { size: A4 portrait; margin: 12mm; }
+        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        tr { break-inside: avoid; page-break-inside: avoid; }
         body { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; color: #0f172a; background: #ffffff; margin: 0; padding: 16px; font-size: 11px; }
         .no-print { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; background: #0f172a; color: #ffffff; margin-bottom: 14px; border-radius: 4px; }
         .btn-print { background: #22c55e; color: #000; border: 0; padding: 8px 14px; font-weight: 800; cursor: pointer; text-transform: uppercase; font-size: 11px; }
@@ -5267,6 +5271,8 @@ Object.assign(ui, {
     <title>Informe de Logins — ${this.escapeHTML(scopeLabel)}</title>
     <style>
         @page { size: A4 portrait; margin: 12mm; }
+        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        tr { break-inside: avoid; page-break-inside: avoid; }
         body { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; color: #0f172a; background: #ffffff; margin: 0; padding: 16px; font-size: 11px; }
         .no-print { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; background: #0f172a; color: #ffffff; margin-bottom: 14px; border-radius: 4px; }
         .btn-print { background: #22c55e; color: #000; border: 0; padding: 8px 14px; font-weight: 800; cursor: pointer; text-transform: uppercase; font-size: 11px; }
@@ -5407,6 +5413,8 @@ Object.assign(ui, {
     <title>Informe Logins — ${this.escapeHTML(co.name || cid)}</title>
     <style>
         @page { size: A4 portrait; margin: 12mm; }
+        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        tr { break-inside: avoid; page-break-inside: avoid; }
         body { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; color: #0f172a; background: #ffffff; margin: 0; padding: 16px; font-size: 11px; }
         .no-print { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; background: #0f172a; color: #ffffff; margin-bottom: 14px; border-radius: 4px; }
         .btn-print { background: #22c55e; color: #000; border: 0; padding: 8px 14px; font-weight: 800; cursor: pointer; text-transform: uppercase; font-size: 11px; }
@@ -5460,7 +5468,7 @@ Object.assign(ui, {
                 || (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('marsket_token') : '')
                 || '';
             const headers = token ? { 'X-Marsket-Auth': token } : {};
-            const resp = await fetch(`/api/telemetry/vip?t=${Date.now()}`, { method: 'GET', headers, cache: 'no-store' });
+            const resp = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)(`/api/telemetry/vip?t=${Date.now()}`, { method: 'GET', headers, cache: 'no-store' });
             if (resp.ok) {
                 const data = await resp.json();
                 this._adminVipTelemetry = data || null;
@@ -5493,19 +5501,19 @@ Object.assign(ui, {
         return `
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                 <div class="bg-slate-900/70 border border-slate-700 p-3 text-center">
-                    <p class="text-2xl font-orbitron text-mars-cyan font-bold">${total}</p>
+                    <p class="text-2xl font-orbitron text-mars-cyan font-bold tabular-nums">${total}</p>
                     <p class="text-[10px] text-slate-300 uppercase font-mono mt-1">Accesos Totales VIP</p>
                 </div>
                 <div class="bg-slate-900/70 border border-slate-700 p-3 text-center">
-                    <p class="text-2xl font-orbitron text-mars-green font-bold">${today}</p>
+                    <p class="text-2xl font-orbitron text-mars-green font-bold tabular-nums">${today}</p>
                     <p class="text-[10px] text-slate-300 uppercase font-mono mt-1">Hoy</p>
                 </div>
                 <div class="bg-slate-900/70 border border-slate-700 p-3 text-center">
-                    <p class="text-2xl font-orbitron text-amber-300 font-bold">${week}</p>
+                    <p class="text-2xl font-orbitron text-amber-300 font-bold tabular-nums">${week}</p>
                     <p class="text-[10px] text-slate-300 uppercase font-mono mt-1">Últimos 7 días</p>
                 </div>
                 <div class="bg-slate-900/70 border border-slate-700 p-3 text-center flex flex-col justify-center">
-                    <p class="text-xs sm:text-sm font-mono text-white font-bold">${this.escapeHTML(lastStr)}</p>
+                    <p class="text-xs sm:text-sm font-mono text-white font-bold tabular-nums">${this.escapeHTML(lastStr)}</p>
                     <p class="text-[10px] text-slate-300 uppercase font-mono mt-1">Último Acceso</p>
                 </div>
             </div>
@@ -5537,7 +5545,7 @@ Object.assign(ui, {
 
     async loadAdminNewsTelemetry(forceToast = false) {
         try {
-            const resp = await fetch(`/api/news/top?limit=200&t=${Date.now()}`, { method: 'GET', cache: 'no-store' });
+            const resp = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)(`/api/news/top?limit=200&t=${Date.now()}`, { method: 'GET', cache: 'no-store' });
             if (resp.ok) {
                 const data = await resp.json();
                 this._adminNewsTelemetryItems = Array.isArray(data?.items) ? data.items : [];
@@ -5660,7 +5668,7 @@ Object.assign(ui, {
                             const lastReadStr = r.updatedAt ? new Date(r.updatedAt * 1000).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '--';
                             return `
                             <tr class="border-b border-slate-800/70 hover:bg-slate-900/50">
-                                <td class="py-2.5 px-3 text-center font-mono text-slate-400 whitespace-nowrap">${idx + 1}</td>
+                                <td class="py-2.5 px-3 text-center font-mono text-slate-400 whitespace-nowrap sticky left-0 bg-slate-950 z-10">${idx + 1}</td>
                                 <td class="p-2.5 font-mono text-[10px] uppercase text-mars-cyan whitespace-nowrap">${this.escapeHTML(r.section)}</td>
                                 <td class="p-2.5 text-white font-medium max-w-[360px] truncate ${r.archived ? 'italic text-slate-400' : ''}" title="${this.escapeAttr(r.title)}">${this.escapeHTML(r.title)}</td>
                                 <td class="p-2.5 font-mono text-[11px] text-slate-400 whitespace-nowrap">${this.escapeHTML(r.publishedDate)}</td>
@@ -6017,8 +6025,8 @@ Object.assign(ui, {
                 <div class="p-2.5 bg-black/50 border border-slate-800 rounded mt-3 mb-3 space-y-2">
                     <label class="text-[11px] text-mars-cyan uppercase font-bold block font-mono">🖼️ Imagen del Componente (Opcional)</label>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-2 items-center">
-                        <input type="file" id="new-cat-img-file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'new-cat-img-data', 'new-cat-img-preview')" class="w-full text-[11px] text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-[11px] file:font-bold file:uppercase file:bg-mars-cyan file:text-black cursor-pointer">
-                        <input type="url" id="new-cat-img-url" oninput="ui.previewNanoBananaUrl(this.value, 'new-cat-img-preview')" placeholder="O pega enlace URL de imagen..." class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-2 text-xs text-white outline-none font-mono">
+                        <input aria-label="Subir imagen del nuevo artículo" type="file" id="new-cat-img-file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'new-cat-img-data', 'new-cat-img-preview')" class="w-full text-[11px] text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-[11px] file:font-bold file:uppercase file:bg-mars-cyan file:text-black cursor-pointer">
+                        <input aria-label="Enlace URL de imagen del nuevo artículo" type="url" id="new-cat-img-url" oninput="ui.previewNanoBananaUrl(this.value, 'new-cat-img-preview')" placeholder="O pega enlace URL de imagen..." class="min-h-[44px] w-full bg-slate-900 border border-mars-border p-2 text-xs text-white outline-none font-mono">
                     </div>
                     <input type="hidden" id="new-cat-img-data" value="">
                     <div id="new-cat-img-preview" class="hidden"></div>
@@ -6026,7 +6034,7 @@ Object.assign(ui, {
                 <button onclick="ui.addCatalogItem()" class="min-h-[44px] w-full sm:w-auto px-6 bg-mars-cyan text-black font-black py-3 text-xs uppercase tracking-widest hover:shadow-[0_0_10px_#00f0ff] transition-shadow">Añadir al Catálogo</button>
             </div>
         </details>
-        <div class="terminal-border bg-mars-card p-5 sm:p-6 w-full overflow-hidden border-t-4 border-t-mars-yellow">
+        <div class="terminal-border bg-mars-card p-5 sm:p-6 w-full border-t-4 border-t-mars-yellow">
                 <div class="flex justify-between items-center mb-4 flex-wrap gap-2">
                     <div>
                         <h3 class="font-orbitron text-mars-yellow text-xs uppercase tracking-widest">Gestión de Precios y Catálogo Global</h3>
@@ -6042,7 +6050,7 @@ Object.assign(ui, {
                     </div>
                 </div>
                 <div class="mb-3">
-                    <input type="search" id="admin-catalog-search" oninput="const q=this.value.toLowerCase().trim(); document.querySelectorAll('#admin-catalog-tbody tr').forEach(tr => tr.style.display = (!q || tr.innerText.toLowerCase().includes(q)) ? '' : 'none');" placeholder="🔍 Buscar en catálogo por ID, nombre o categoría..." class="min-h-[44px] w-full bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono">
+                    <input aria-label="Buscar artículo en el catálogo" type="search" id="admin-catalog-search" oninput="const q=this.value.toLowerCase().trim(); document.querySelectorAll('#admin-catalog-tbody tr').forEach(tr => tr.style.display = (!q || tr.innerText.toLowerCase().includes(q)) ? '' : 'none');" placeholder="🔍 Buscar en catálogo por ID, nombre o categoría..." class="min-h-[44px] w-full bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white outline-none focus:border-mars-cyan font-mono">
                 </div>
                 <div class="overflow-x-auto max-h-[480px] overflow-y-auto w-full border border-slate-800/80">
                     <table class="w-full text-left text-xs whitespace-nowrap min-w-max border-separate border-spacing-0">
@@ -6135,7 +6143,7 @@ Object.assign(ui, {
                     'Content-Type': 'application/json',
                     ...(token ? { 'X-Marsket-Auth': token } : {})
                 };
-                let res = await fetch(`/api/catalog/${encodeURIComponent(itemId)}`, {
+                let res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)(`/api/catalog/${encodeURIComponent(itemId)}`, {
                     method: 'PATCH',
                     headers,
                     body: JSON.stringify({
@@ -6151,7 +6159,7 @@ Object.assign(ui, {
                     const freshVersion = conflictJson.serverVersion || Number(state.data.version) || 1;
                     state.data.version = freshVersion;
 
-                    res = await fetch(`/api/catalog/${encodeURIComponent(itemId)}`, {
+                    res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)(`/api/catalog/${encodeURIComponent(itemId)}`, {
                         method: 'PATCH',
                         headers,
                         body: JSON.stringify({
@@ -6271,7 +6279,7 @@ Object.assign(ui, {
                     'Content-Type': 'application/json',
                     ...(token ? { 'X-Marsket-Auth': token } : {})
                 };
-                let res = await fetch(`/api/catalog/${encodeURIComponent(itemId)}`, {
+                let res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)(`/api/catalog/${encodeURIComponent(itemId)}`, {
                     method: 'DELETE',
                     headers,
                     body: JSON.stringify({
@@ -6285,7 +6293,7 @@ Object.assign(ui, {
                     const freshVersion = conflictJson.serverVersion || Number(state.data.version) || 1;
                     state.data.version = freshVersion;
 
-                    res = await fetch(`/api/catalog/${encodeURIComponent(itemId)}`, {
+                    res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)(`/api/catalog/${encodeURIComponent(itemId)}`, {
                         method: 'DELETE',
                         headers,
                         body: JSON.stringify({
@@ -6401,7 +6409,7 @@ Object.assign(ui, {
                 ` : ''}
                 <div>
                     <label class="text-xs text-mars-cyan uppercase font-bold block mb-1 font-mono">Subir Imagen desde el Ordenador / Móvil</label>
-                    <input type="file" id="edit-cat-img-file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'edit-cat-img-data', 'edit-cat-img-preview')" class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:border-0 file:text-xs file:font-black file:uppercase file:bg-mars-cyan file:text-black cursor-pointer">
+                    <input aria-label="Subir nueva imagen del artículo" type="file" id="edit-cat-img-file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'edit-cat-img-data', 'edit-cat-img-preview')" class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:border-0 file:text-xs file:font-black file:uppercase file:bg-mars-cyan file:text-black cursor-pointer">
                 </div>
                 <div>
                     <label for="edit-cat-img-url" class="text-xs text-slate-300 uppercase font-bold block mb-1 font-mono">O Pegar Enlace URL de Imagen</label>
@@ -6871,7 +6879,7 @@ Object.assign(ui, {
                 return this.notify("❌ No se pudo guardar la startup en el servidor. Inténtalo de nuevo.", "error");
             }
             const token = state.getAuthToken(state.user, state.data);
-            const res = await fetch('/api/admin/credentials', {
+            const res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)('/api/admin/credentials', {
                 method: 'PATCH',
                 headers: {
                     'Content-Type': 'application/json',
@@ -7181,7 +7189,7 @@ Object.assign(ui, {
         }
 
         try {
-            const res = await fetch('/api/admin/reset-test-company', {
+            const res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)('/api/admin/reset-test-company', {
                 method: 'POST',
                 headers,
                 body: JSON.stringify({ coId: cid })
@@ -7569,15 +7577,15 @@ Object.assign(ui, {
                 </div>
             </div>
             <div class="max-h-72 overflow-y-auto pr-1 overflow-x-auto max-w-full">
-                <table class="w-full text-left text-xs">
-                    <thead class="text-xs text-slate-300 uppercase border-b border-mars-border sticky top-0 bg-slate-900">
+                <table class="w-full text-left text-xs border-separate border-spacing-0">
+                    <thead class="text-xs text-slate-300 uppercase sticky top-0 z-10 bg-slate-900">
                         <tr>
-                            <th class="py-1.5 pr-2">Fecha</th>
-                            <th class="pr-2">Componente</th>
-                            <th class="pr-2 text-center">Uds</th>
-                            <th class="pr-2">Comercio</th>
-                            <th class="text-right pr-3">Coste Real</th>
-                            <th class="text-right">Ticket Drive</th>
+                            <th class="py-1.5 pr-2 border-b border-mars-border">Fecha</th>
+                            <th class="pr-2 border-b border-mars-border">Componente</th>
+                            <th class="pr-2 text-center border-b border-mars-border">Uds</th>
+                            <th class="pr-2 border-b border-mars-border">Comercio</th>
+                            <th class="text-right pr-3 border-b border-mars-border">Coste Real</th>
+                            <th class="text-right border-b border-mars-border">Ticket Drive</th>
                         </tr>
                     </thead>
                     <tbody>${rowsHtml}</tbody>
@@ -7722,14 +7730,14 @@ Object.assign(ui, {
                 <div class="terminal-border bg-black/60 border border-slate-800 p-3 rounded">
                     <h4 class="font-orbitron text-xs text-mars-cyan uppercase font-bold mb-2">1. Resumen por Comercio Oficial</h4>
                     <div class="overflow-x-auto max-h-56 overflow-y-auto">
-                        <table class="w-full text-left text-xs whitespace-nowrap">
-                            <thead class="text-[10px] text-slate-400 uppercase font-mono border-b border-slate-700 sticky top-0 bg-slate-950">
+                        <table class="w-full text-left text-xs whitespace-nowrap border-separate border-spacing-0">
+                            <thead class="text-[10px] text-slate-400 uppercase font-mono sticky top-0 z-10 bg-slate-950">
                                 <tr>
-                                    <th class="py-2 pr-3">Comercio Oficial</th>
-                                    <th class="py-2 pr-3 text-center">Nº Recepciones</th>
-                                    <th class="py-2 pr-3 text-center">Uds Totales</th>
-                                    <th class="py-2 pr-3 text-right">Gasto Total (€)</th>
-                                    <th class="py-2 text-right">Ticket Medio / Compra (€)</th>
+                                    <th class="py-2 pr-3 border-b border-slate-700">Comercio Oficial</th>
+                                    <th class="py-2 pr-3 text-center border-b border-slate-700">Nº Recepciones</th>
+                                    <th class="py-2 pr-3 text-center border-b border-slate-700">Uds Totales</th>
+                                    <th class="py-2 pr-3 text-right border-b border-slate-700">Gasto Total (€)</th>
+                                    <th class="py-2 text-right border-b border-slate-700">Ticket Medio / Compra (€)</th>
                                 </tr>
                             </thead>
                             <tbody>${shopRowsHtml}</tbody>
@@ -7740,15 +7748,15 @@ Object.assign(ui, {
                 <div class="terminal-border bg-black/60 border border-slate-800 p-3 rounded">
                     <h4 class="font-orbitron text-xs text-emerald-400 uppercase font-bold mb-2">2. Comparativa Componente × Comercio (Coste Medio Unitario)</h4>
                     <div class="overflow-x-auto max-h-72 overflow-y-auto">
-                        <table class="w-full text-left text-xs whitespace-nowrap">
-                            <thead class="text-[10px] text-slate-400 uppercase font-mono border-b border-slate-700 sticky top-0 bg-slate-950">
+                        <table class="w-full text-left text-xs whitespace-nowrap border-separate border-spacing-0">
+                            <thead class="text-[10px] text-slate-400 uppercase font-mono sticky top-0 z-10 bg-slate-950">
                                 <tr>
-                                    <th class="py-2 pr-3">Componente</th>
-                                    <th class="py-2 pr-3">Comercio</th>
-                                    <th class="py-2 pr-3 text-center">Compras</th>
-                                    <th class="py-2 pr-3 text-center">Uds Totales</th>
-                                    <th class="py-2 pr-3 text-right">Gasto Total (€)</th>
-                                    <th class="py-2 text-right">Coste Medio (€/ud)</th>
+                                    <th class="py-2 pr-3 border-b border-slate-700">Componente</th>
+                                    <th class="py-2 pr-3 border-b border-slate-700">Comercio</th>
+                                    <th class="py-2 pr-3 text-center border-b border-slate-700">Compras</th>
+                                    <th class="py-2 pr-3 text-center border-b border-slate-700">Uds Totales</th>
+                                    <th class="py-2 pr-3 text-right border-b border-slate-700">Gasto Total (€)</th>
+                                    <th class="py-2 text-right border-b border-slate-700">Coste Medio (€/ud)</th>
                                 </tr>
                             </thead>
                             <tbody>${compRowsHtml}</tbody>
@@ -7816,7 +7824,7 @@ Object.assign(ui, {
                 <div>
                     <label for="sp-tier" class="text-xs text-mars-yellow uppercase font-bold block mb-1">Nivel de Patrocinio</label>
                     <select id="sp-tier" onchange="const td = (typeof SPONSOR_TIERS_DEF !== 'undefined' && SPONSOR_TIERS_DEF[this.value]) ? SPONSOR_TIERS_DEF[this.value].amount : 100; document.getElementById('sp-amount').value = td;" class="min-h-[44px] w-full bg-slate-900 border border-mars-yellow p-2.5 text-xs text-white font-bold uppercase outline-none">
-                        ${Object.values(tiersDef).map(t => `<option value="${this.escapeAttr(t.id)}" style="color: ${this.escapeAttr(t.colorHex || '#FFFFFF')}; background: #000;" ${currentTier === t.id ? 'selected' : ''}>${t.emoji || ''} ${this.escapeHTML(t.name)} (+${t.amount} €v)</option>`).join('')}
+                        ${Object.values(tiersDef).map(t => `<option value="${this.escapeAttr(t.id)}" ${currentTier === t.id ? 'selected' : ''}>${t.emoji || ''} ${this.escapeHTML(t.name)} (+${t.amount} €v)</option>`).join('')}
                     </select>
                 </div>
                 <div>
@@ -8446,7 +8454,7 @@ Object.assign(ui, {
                         : `<span class="px-2 py-0.5 rounded bg-red-950/80 text-red-300 border border-mars-magenta/60">ACTIVA</span>`);
                 return `
                     <tr class="border-b border-slate-800/80 ${isRevoked ? 'opacity-60' : 'hover:bg-slate-900/50'}">
-                        <td class="p-2.5 sticky left-0 bg-slate-950/95 z-10"><div class="font-bold text-white">${this.escapeHTML(co.name)}</div><div class="text-[10px] text-mars-cyan">Clase ${this.escapeHTML(co.classGroup || 'A')}</div></td>
+                        <td class="p-2.5 sticky left-0 bg-slate-950 z-10"><div class="font-bold text-white">${this.escapeHTML(co.name)}</div><div class="text-[10px] text-mars-cyan">Clase ${this.escapeHTML(co.classGroup || 'A')}</div></td>
                         <td class="p-2.5 text-slate-300 whitespace-nowrap">${this.escapeHTML(s.date || '')}</td>
                         <td class="p-2.5"><div class="text-red-300 font-bold">${this.escapeHTML(s.agency || 'AEE')}</div><div class="text-[11px] text-slate-400">${this.escapeHTML(s.article || '')}</div></td>
                         <td class="p-2.5 text-slate-200 max-w-xs break-words">${this.escapeHTML(s.reason || '')}${s.subject ? `<div class="text-[10px] text-amber-300 mt-0.5">📝 ${this.escapeHTML(s.subject)} · ${this.escapeHTML(s.critName || s.critId || '')}</div>` : ''}</td>
@@ -8460,7 +8468,7 @@ Object.assign(ui, {
             const { cid, co, tx, txId, isRevoked } = row;
             return `
                 <tr class="border-b border-slate-800/80 ${isRevoked ? 'opacity-60' : 'hover:bg-slate-900/50'}">
-                    <td class="p-2.5 sticky left-0 bg-slate-950/95 z-10"><div class="font-bold text-white">${this.escapeHTML(co.name)}</div><div class="text-[10px] text-mars-cyan">Clase ${this.escapeHTML(co.classGroup || 'A')}</div></td>
+                    <td class="p-2.5 sticky left-0 bg-slate-950 z-10"><div class="font-bold text-white">${this.escapeHTML(co.name)}</div><div class="text-[10px] text-mars-cyan">Clase ${this.escapeHTML(co.classGroup || 'A')}</div></td>
                     <td class="p-2.5 text-slate-300 whitespace-nowrap">${this.escapeHTML(tx.date || '')}</td>
                     <td class="p-2.5"><div class="text-amber-300 font-bold">CONTRATO</div><div class="text-[11px] text-slate-400">Penalización comercial</div></td>
                     <td class="p-2.5 text-slate-200 max-w-xs break-words">${this.escapeHTML(tx.concept || '')}</td>
@@ -8515,7 +8523,7 @@ Object.assign(ui, {
                     </div>
                 </div>
                 ${requestsHtml}
-                <div class="overflow-x-auto overflow-y-auto max-h-[65vh] border border-slate-800 rounded">
+                <div class="overflow-x-auto overflow-y-auto max-h-[65dvh] border border-slate-800 rounded">
                     <table class="w-full text-left text-xs font-sans border-separate border-spacing-0">
                         <thead class="sticky top-0 z-20 bg-slate-950 text-[11px] font-mono uppercase text-slate-300">
                             <tr>
@@ -8540,7 +8548,7 @@ Object.assign(ui, {
         const nextEnabled = !Boolean(state.data?.config?.autoLateSanctions);
         try {
             const headers = this._getCoordAuthHeaders ? this._getCoordAuthHeaders() : { 'Content-Type': 'application/json' };
-            const res = await fetch('/api/admin/late-sanctions', {
+            const res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)('/api/admin/late-sanctions', {
                 method: 'POST',
                 headers,
                 body: JSON.stringify({ op: 'SET_AUTO', enabled: nextEnabled })
@@ -8569,7 +8577,7 @@ Object.assign(ui, {
         );
         try {
             const headers = this._getCoordAuthHeaders ? this._getCoordAuthHeaders() : { 'Content-Type': 'application/json' };
-            const res = await fetch('/api/admin/late-sanctions', {
+            const res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)('/api/admin/late-sanctions', {
                 method: 'POST',
                 headers,
                 body: JSON.stringify({ op: 'SCAN' })
@@ -8670,13 +8678,13 @@ Object.assign(ui, {
                     </div>
                 </div>
                 <div class="overflow-x-auto overflow-y-auto max-h-80 border border-slate-800 rounded">
-                    <table class="w-full text-left border-collapse">
-                        <thead class="sticky top-0 z-10 bg-slate-950 text-[10px] font-mono uppercase text-slate-300 border-b border-slate-700">
+                    <table class="w-full text-left border-separate border-spacing-0">
+                        <thead class="sticky top-0 z-10 bg-slate-950 text-[10px] font-mono uppercase text-slate-300">
                             <tr>
-                                <th class="p-2">Startup</th>
-                                <th class="p-2">Entregable</th>
-                                <th class="p-2">Retraso efectivo</th>
-                                <th class="p-2 text-right">Multa</th>
+                                <th class="p-2 border-b border-slate-700">Startup</th>
+                                <th class="p-2 border-b border-slate-700">Entregable</th>
+                                <th class="p-2 border-b border-slate-700">Retraso efectivo</th>
+                                <th class="p-2 text-right border-b border-slate-700">Multa</th>
                             </tr>
                         </thead>
                         <tbody>${rowsHtml}</tbody>
@@ -8703,7 +8711,7 @@ Object.assign(ui, {
         this.renderRetroactiveLateSanctionsModalBody();
         try {
             const headers = this._getCoordAuthHeaders ? this._getCoordAuthHeaders() : { 'Content-Type': 'application/json' };
-            const res = await fetch('/api/admin/late-sanctions', {
+            const res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)('/api/admin/late-sanctions', {
                 method: 'POST',
                 headers,
                 body: JSON.stringify({ op: 'APPLY_RETROACTIVE', items })
@@ -8830,7 +8838,7 @@ Object.assign(ui, {
                 bars += `<rect x="${x.toFixed(1)}" y="0" width="${w2.toFixed(1)}" height="32" fill="#FF007F" />`;
                 x += w2 + gap2;
             }
-            return `<svg viewBox="0 0 ${Math.max(Math.ceil(x + 4), 160)} 32" class="w-full h-8" preserveAspectRatio="none">${bars}</svg>`;
+            return `<svg aria-hidden="true" viewBox="0 0 ${Math.max(Math.ceil(x + 4), 160)} 32" class="w-full h-8" preserveAspectRatio="none">${bars}</svg>`;
         };
 
         const barcodeSvg = generateDynamicBarcode(matricula);
@@ -8839,15 +8847,15 @@ Object.assign(ui, {
         <div data-preserve-theme="true" class="credential-card-pair flex flex-col md:flex-row gap-4 justify-center items-center font-mono text-white select-none" style="page-break-inside: avoid; break-inside: avoid;">
             
             <!-- ANVERSO // FRONT CARD -->
-            <div class="credential-card relative w-[300px] h-[520px] bg-[#07090E] border-2 border-[#1A2333] p-4 flex flex-col justify-between overflow-hidden shadow-[0_0_25px_rgba(0,240,255,0.15)]" style="page-break-inside: avoid; break-inside: avoid;">
+            <div class="credential-card relative w-full max-w-[300px] h-[520px] bg-[#07090E] border-2 border-[#1A2333] p-4 flex flex-col justify-between overflow-hidden shadow-[0_0_25px_rgba(0,240,255,0.15)]" style="page-break-inside: avoid; break-inside: avoid;">
                 <!-- Trazados de circuito decorativo SVG en esquinas -->
-                <svg class="absolute top-0 right-0 w-36 h-36 pointer-events-none opacity-40" viewBox="0 0 100 100">
+                <svg aria-hidden="true" class="absolute top-0 right-0 w-36 h-36 pointer-events-none opacity-40" viewBox="0 0 100 100">
                     <path d="M 10 0 L 30 20 L 70 20 L 90 40 L 90 90" fill="none" stroke="#1A2333" stroke-width="1.5"/>
                     <path d="M 40 0 L 50 10 L 80 10 L 100 30" fill="none" stroke="#00F0FF" stroke-width="1"/>
                     <circle cx="90" cy="90" r="2.5" fill="#00F0FF"/>
                     <circle cx="100" cy="30" r="2" fill="#FF007F"/>
                 </svg>
-                <svg class="absolute bottom-0 left-0 w-36 h-36 pointer-events-none opacity-40" viewBox="0 0 100 100">
+                <svg aria-hidden="true" class="absolute bottom-0 left-0 w-36 h-36 pointer-events-none opacity-40" viewBox="0 0 100 100">
                     <path d="M 0 60 L 20 80 L 60 80 L 80 100" fill="none" stroke="#1A2333" stroke-width="1.5"/>
                     <circle cx="80" cy="100" r="2.5" fill="#FF007F"/>
                 </svg>
@@ -8869,7 +8877,7 @@ Object.assign(ui, {
                     <div class="relative w-40 h-44 p-1" style="background: linear-gradient(135deg, #FF007F 0%, #1A2333 45%, #00F0FF 100%); clip-path: polygon(15% 0%, 100% 0%, 100% 85%, 85% 100%, 0% 100%, 0% 15%);">
                         <div class="w-full h-full bg-[#07090E] p-2 flex items-center justify-center relative overflow-hidden" style="clip-path: polygon(15% 0%, 100% 0%, 100% 85%, 85% 100%, 0% 100%, 0% 15%);">
                             <!-- Retícula tech SVG con silueta y ojos brillantes -->
-                            <svg viewBox="0 0 160 180" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                            <svg aria-hidden="true" viewBox="0 0 160 180" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
                                 <defs>
                                     <pattern id="reticular-grid-${this.escapeHTML(code)}-${this.escapeHTML(role)}" width="10" height="10" patternUnits="userSpaceOnUse">
                                         <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#1A2333" stroke-width="0.8"/>
@@ -8916,9 +8924,9 @@ Object.assign(ui, {
             </div>
 
             <!-- REVERSO // BACK CARD -->
-            <div class="credential-card relative w-[300px] h-[520px] bg-[#07090E] border-2 border-[#1A2333] p-4 flex flex-col justify-between overflow-hidden shadow-[0_0_25px_rgba(255,0,127,0.15)]" style="page-break-inside: avoid; break-inside: avoid;">
+            <div class="credential-card relative w-full max-w-[300px] h-[520px] bg-[#07090E] border-2 border-[#1A2333] p-4 flex flex-col justify-between overflow-hidden shadow-[0_0_25px_rgba(255,0,127,0.15)]" style="page-break-inside: avoid; break-inside: avoid;">
                 <!-- Trazados de circuito superiores -->
-                <svg class="absolute top-0 left-0 w-full h-32 pointer-events-none opacity-40" viewBox="0 0 200 80">
+                <svg aria-hidden="true" class="absolute top-0 left-0 w-full h-32 pointer-events-none opacity-40" viewBox="0 0 200 80">
                     <path d="M 0 20 L 50 20 L 80 50 L 150 50 L 170 30 L 200 30" fill="none" stroke="#1A2333" stroke-width="1.5"/>
                     <path d="M 30 0 L 40 10 L 70 10 L 90 30 L 140 30" fill="none" stroke="#00F0FF" stroke-width="1"/>
                     <circle cx="80" cy="50" r="2.5" fill="#00F0FF"/>
@@ -8956,7 +8964,7 @@ Object.assign(ui, {
                 <div class="relative z-10 border-2 border-[#FF007F] bg-[#FF007F]/10 p-2.5 text-left">
                     <div class="flex items-center gap-2 mb-1">
                         <!-- Pictograma de peligro (triángulo con !) -->
-                        <svg class="w-5 h-5 text-[#FF007F] shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                        <svg aria-hidden="true" class="w-5 h-5 text-[#FF007F] shrink-0" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M12 2L1 21h22L12 2zm0 3.5l8.5 14.5H3.5L12 5.5zM11 10v4h2v-4h-2zm0 6v2h2v-2h-2z"/>
                         </svg>
                         <span class="font-orbitron font-black text-[10px] text-[#FF007F] uppercase tracking-widest">CAUTION: RESTRICTED ACCESS</span>
@@ -9115,21 +9123,34 @@ Object.assign(ui, {
             clearTimeout(this._credentialsPrintClearTimer);
             this._credentialsPrintClearTimer = null;
         }
+        let onFocusClear = null;
         const clearPrintArea = () => {
             if (this._credentialsPrintClearTimer) {
                 clearTimeout(this._credentialsPrintClearTimer);
                 this._credentialsPrintClearTimer = null;
             }
+            if (onFocusClear && typeof window.removeEventListener === 'function') {
+                window.removeEventListener('focus', onFocusClear);
+                onFocusClear = null;
+            }
+            if (typeof document !== 'undefined' && document.body && document.body.classList) {
+                document.body.classList.remove('printing-credentials');
+            }
             if (printArea) printArea.innerHTML = '';
         };
         printArea.innerHTML = printHtml;
+        if (typeof document !== 'undefined' && document.body && document.body.classList) {
+            document.body.classList.add('printing-credentials');
+        }
         if (typeof window.addEventListener === 'function') {
             window.addEventListener('afterprint', clearPrintArea, { once: true });
+            onFocusClear = () => clearPrintArea();
+            window.addEventListener('focus', onFocusClear, { once: true });
         }
         try {
             window.print();
         } finally {
-            this._credentialsPrintClearTimer = setTimeout(clearPrintArea, 1000);
+            this._credentialsPrintClearTimer = setTimeout(clearPrintArea, 60000);
         }
     },
 
@@ -9153,7 +9174,7 @@ Object.assign(ui, {
                 bars += `<rect x="${x.toFixed(1)}" y="0" width="${w2.toFixed(1)}" height="32" fill="#FFB300" />`;
                 x += w2 + gap2;
             }
-            return `<svg viewBox="0 0 ${Math.max(Math.ceil(x + 4), 160)} 32" class="w-full h-8" preserveAspectRatio="none">${bars}</svg>`;
+            return `<svg aria-hidden="true" viewBox="0 0 ${Math.max(Math.ceil(x + 4), 160)} 32" class="w-full h-8" preserveAspectRatio="none">${bars}</svg>`;
         };
 
         const barcodeSvg = generateDynamicBarcode(matricula);
@@ -9162,15 +9183,15 @@ Object.assign(ui, {
         <div data-preserve-theme="true" class="credential-card-pair flex flex-col md:flex-row gap-4 justify-center items-center font-mono text-white select-none my-3" style="page-break-inside: avoid; break-inside: avoid;">
             
             <!-- ANVERSO // FRONT CARD -->
-            <div class="credential-card relative w-[300px] h-[520px] bg-[#07090E] border-2 border-[#1A2333] p-4 flex flex-col justify-between overflow-hidden shadow-[0_0_25px_rgba(0,240,255,0.15)]" style="page-break-inside: avoid; break-inside: avoid;">
+            <div class="credential-card relative w-full max-w-[300px] h-[520px] bg-[#07090E] border-2 border-[#1A2333] p-4 flex flex-col justify-between overflow-hidden shadow-[0_0_25px_rgba(0,240,255,0.15)]" style="page-break-inside: avoid; break-inside: avoid;">
                 <!-- Trazados de circuito decorativo SVG en esquinas -->
-                <svg class="absolute top-0 right-0 w-36 h-36 pointer-events-none opacity-40" viewBox="0 0 100 100">
+                <svg aria-hidden="true" class="absolute top-0 right-0 w-36 h-36 pointer-events-none opacity-40" viewBox="0 0 100 100">
                     <path d="M 10 0 L 30 20 L 70 20 L 90 40 L 90 90" fill="none" stroke="#1A2333" stroke-width="1.5"/>
                     <path d="M 40 0 L 50 10 L 80 10 L 100 30" fill="none" stroke="#00F0FF" stroke-width="1"/>
                     <circle cx="90" cy="90" r="2.5" fill="#00F0FF"/>
                     <circle cx="100" cy="30" r="2" fill="#FF007F"/>
                 </svg>
-                <svg class="absolute bottom-0 left-0 w-36 h-36 pointer-events-none opacity-40" viewBox="0 0 100 100">
+                <svg aria-hidden="true" class="absolute bottom-0 left-0 w-36 h-36 pointer-events-none opacity-40" viewBox="0 0 100 100">
                     <path d="M 0 60 L 20 80 L 60 80 L 80 100" fill="none" stroke="#1A2333" stroke-width="1.5"/>
                     <circle cx="80" cy="100" r="2.5" fill="#FF007F"/>
                 </svg>
@@ -9191,7 +9212,7 @@ Object.assign(ui, {
                     <!-- Contenedor con borde achaflanado neón magenta (#FF007F) y cian criogénico (#00F0FF) -->
                     <div class="relative w-40 h-44 p-1" style="background: linear-gradient(135deg, #FF007F 0%, #1A2333 45%, #00F0FF 100%); clip-path: polygon(15% 0%, 100% 0%, 100% 85%, 85% 100%, 0% 100%, 0% 15%);">
                         <div class="w-full h-full bg-[#07090E] p-2 flex items-center justify-center relative overflow-hidden" style="clip-path: polygon(15% 0%, 100% 0%, 100% 85%, 85% 100%, 0% 100%, 0% 15%);">
-                            <svg viewBox="0 0 160 180" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                            <svg aria-hidden="true" viewBox="0 0 160 180" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
                                 <defs>
                                     <pattern id="reticular-grid-teach-${this.escapeHTML(tk)}" width="10" height="10" patternUnits="userSpaceOnUse">
                                         <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#1A2333" stroke-width="0.8"/>
@@ -9235,8 +9256,8 @@ Object.assign(ui, {
             </div>
 
             <!-- REVERSO // BACK CARD -->
-            <div class="credential-card relative w-[300px] h-[520px] bg-[#07090E] border-2 border-[#1A2333] p-4 flex flex-col justify-between overflow-hidden shadow-[0_0_25px_rgba(255,0,127,0.15)]" style="page-break-inside: avoid; break-inside: avoid;">
-                <svg class="absolute top-0 left-0 w-full h-32 pointer-events-none opacity-40" viewBox="0 0 200 80">
+            <div class="credential-card relative w-full max-w-[300px] h-[520px] bg-[#07090E] border-2 border-[#1A2333] p-4 flex flex-col justify-between overflow-hidden shadow-[0_0_25px_rgba(255,0,127,0.15)]" style="page-break-inside: avoid; break-inside: avoid;">
+                <svg aria-hidden="true" class="absolute top-0 left-0 w-full h-32 pointer-events-none opacity-40" viewBox="0 0 200 80">
                     <path d="M 0 20 L 50 20 L 80 50 L 150 50 L 170 30 L 200 30" fill="none" stroke="#1A2333" stroke-width="1.5"/>
                     <path d="M 30 0 L 40 10 L 70 10 L 90 30 L 140 30" fill="none" stroke="#00F0FF" stroke-width="1"/>
                     <circle cx="80" cy="50" r="2.5" fill="#00F0FF"/>
@@ -9269,7 +9290,7 @@ Object.assign(ui, {
 
                 <div class="relative z-10 border-2 border-[#FF007F] bg-[#FF007F]/10 p-2.5 text-left">
                     <div class="flex items-center gap-2 mb-1">
-                        <svg class="w-5 h-5 text-[#FF007F] shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                        <svg aria-hidden="true" class="w-5 h-5 text-[#FF007F] shrink-0" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M12 2L1 21h22L12 2zm0 3.5l8.5 14.5H3.5L12 5.5zM11 10v4h2v-4h-2zm0 6v2h2v-2h-2z"/>
                         </svg>
                         <span class="font-orbitron font-black text-[10px] text-[#FF007F] uppercase tracking-widest">CAUTION: CLASSIFIED TEACHER ACCESS</span>
@@ -9293,7 +9314,7 @@ Object.assign(ui, {
         let teachers = state.data.config?.teachers || {};
         try {
             const token = state.getAuthToken(state.user, state.data);
-            const res = await fetch('/api/admin/credentials', {
+            const res = await (typeof state !== 'undefined' && typeof state.fetchWithTimeout === 'function' ? state.fetchWithTimeout.bind(state) : fetch)('/api/admin/credentials', {
                 headers: {
                     ...(token ? { 'X-Marsket-Auth': token } : {})
                 }
@@ -10120,9 +10141,9 @@ Object.assign(ui, {
             <div class="bg-slate-950/70 border border-slate-800 p-3 rounded space-y-2">
                 <span class="text-xs text-amber-300 uppercase font-bold flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('image', 'w-4 h-4 shrink-0') : ''}<span>Imagen opcional de cabecera</span></span>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-                    <input type="file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'phase-ann-img-data', 'phase-ann-img-preview', 'phase-ann-img-url')" class="min-h-[44px] w-full text-xs text-slate-300 bg-black border border-slate-700 p-2 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-black file:uppercase file:bg-amber-400 file:text-black cursor-pointer">
+                    <input aria-label="Seleccionar archivo de imagen" type="file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'phase-ann-img-data', 'phase-ann-img-preview', 'phase-ann-img-url')" class="min-h-[44px] w-full text-xs text-slate-300 bg-black border border-slate-700 p-2 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-black file:uppercase file:bg-amber-400 file:text-black cursor-pointer">
                     <div class="flex gap-2">
-                        <input type="url" id="phase-ann-img-url" value="${this.escapeAttr(draft.imageUrl && !String(draft.imageUrl).startsWith('data:') ? draft.imageUrl : '')}" oninput="ui.previewNanoBananaUrl(this.value, 'phase-ann-img-preview')" placeholder="https://... o /api/media/..." class="min-h-[44px] flex-1 bg-black border border-slate-700 p-2 text-xs text-white font-mono">
+                        <input aria-label="Enlace URL de imagen del anuncio de fase" type="url" id="phase-ann-img-url" value="${this.escapeAttr(draft.imageUrl && !String(draft.imageUrl).startsWith('data:') ? draft.imageUrl : '')}" oninput="ui.previewNanoBananaUrl(this.value, 'phase-ann-img-preview')" placeholder="https://... o /api/media/..." class="min-h-[44px] flex-1 bg-black border border-slate-700 p-2 text-xs text-white font-mono">
                         ${curImg ? `<button type="button" onclick="ui.clearPhaseAnnouncementImage()" class="min-h-[44px] px-3 bg-red-950/70 border border-mars-magenta/60 text-red-300 text-xs font-bold uppercase">Quitar</button>` : ''}
                     </div>
                 </div>
@@ -10217,14 +10238,14 @@ Object.assign(ui, {
                 <button type="button" onclick="ui.loadStockGuestsAdmin(true)" class="min-h-[44px] px-3 rounded-lg bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold inline-flex items-center gap-1">${marsIcon('refresh', 'w-4 h-4 shrink-0')}<span>Reintentar</span></button>
             </div>` : (list.length === 0 ? `
             <p class="text-xs text-slate-400 font-sans bg-slate-950/70 border border-slate-800 rounded-lg p-3">Todavía no hay perfiles invitados creados.</p>` : `
-            <div class="bg-slate-950 border border-slate-800 rounded-xl overflow-x-auto">
-                <table class="w-full text-left border-collapse text-xs" style="min-width: 540px">
-                    <thead class="sticky top-0 bg-slate-900 border-b border-slate-700 text-slate-300 font-mono uppercase">
+            <div class="bg-slate-950 border border-slate-800 rounded-xl overflow-x-auto max-h-[65dvh] overflow-y-auto">
+                <table class="w-full text-left border-separate border-spacing-0 text-xs" style="min-width: 540px">
+                    <thead class="sticky top-0 z-10 bg-slate-900 text-slate-300 font-mono uppercase">
                         <tr>
-                            <th class="py-2.5 px-3">Código</th>
-                            <th class="py-2.5 px-3">Alias</th>
-                            <th class="py-2.5 px-3">Estado</th>
-                            <th class="py-2.5 px-3 text-right">Acciones</th>
+                            <th class="py-2.5 px-3 border-b border-slate-700">Código</th>
+                            <th class="py-2.5 px-3 border-b border-slate-700">Alias</th>
+                            <th class="py-2.5 px-3 border-b border-slate-700">Estado</th>
+                            <th class="py-2.5 px-3 text-right border-b border-slate-700">Acciones</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-800">
@@ -10232,12 +10253,12 @@ Object.assign(ui, {
                             const active = Boolean(g.active);
                             return `
                             <tr>
-                                <td class="py-2.5 px-3 font-mono font-bold text-white">${this.escapeHTML(g.code || '')}</td>
-                                <td class="py-2.5 px-3 text-slate-200">${this.escapeHTML(g.alias || '')}</td>
-                                <td class="py-2.5 px-3">
+                                <td class="py-2.5 px-3 font-mono font-bold text-white border-b border-slate-800">${this.escapeHTML(g.code || '')}</td>
+                                <td class="py-2.5 px-3 text-slate-200 border-b border-slate-800">${this.escapeHTML(g.alias || '')}</td>
+                                <td class="py-2.5 px-3 border-b border-slate-800">
                                     <span class="px-2 py-0.5 rounded border text-[11px] font-bold ${active ? 'bg-emerald-950 border-emerald-500/60 text-emerald-300' : 'bg-red-950 border-red-500/60 text-red-300'}">${active ? 'Activo' : 'Revocado'}</span>
                                 </td>
-                                <td class="py-2.5 px-3">
+                                <td class="py-2.5 px-3 border-b border-slate-800">
                                     <div class="flex items-center justify-end gap-1.5">
                                         <button type="button" onclick="ui.handleToggleStockGuest('${this.escapeJsArg(g.id)}', ${active ? 'false' : 'true'})" class="min-h-[44px] px-2.5 rounded border text-xs font-bold whitespace-nowrap ${active ? 'border-amber-500/60 text-amber-300 hover:bg-amber-400 hover:text-black' : 'border-emerald-500/60 text-emerald-300 hover:bg-emerald-400 hover:text-black'}">${active ? 'Revocar' : 'Reactivar'}</button>
                                         <button type="button" onclick="ui.handleResetStockGuestPin('${this.escapeJsArg(g.id)}')" class="min-h-[44px] px-2.5 rounded border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold whitespace-nowrap inline-flex items-center gap-1">${marsIcon('key', 'w-4 h-4 shrink-0')}<span>PIN</span></button>

@@ -1646,7 +1646,7 @@ Object.assign(ui, {
                 <div class="space-y-2 border-t border-slate-800 pt-3">
                     <p class="font-orbitron text-mars-cyan text-xs font-bold uppercase">3. Vídeo en Drive (opcional ahora)</p>
                     <div class="flex flex-col sm:flex-row gap-2">
-                        <input type="url" id="ft-video-url" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="https://drive.google.com/..." class="min-h-[44px] flex-1 bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan w-full rounded">
+                        <input aria-label="Enlace de vídeo del ensayo en Google Drive" type="url" id="ft-video-url" onfocus="this.scrollIntoView({ behavior: 'smooth', block: 'center' })" placeholder="https://drive.google.com/..." class="min-h-[44px] flex-1 bg-slate-900 border border-slate-700 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan w-full rounded">
                         ${dt.btn || ''}
                     </div>
                     ${dt.checkbox ? `<div>${dt.checkbox}</div>` : ''}
