@@ -86,8 +86,8 @@ test('UI Duelos: conmutador Liga IGE / Duelos visible cuando ambos flags están 
 
     const el = { innerHTML: '', appendChild(node) { this.innerHTML += node.innerHTML || ''; } };
     ui.viewContracts(el);
-    assert.ok(el.innerHTML.includes('🏆 Liga IGE'));
-    assert.ok(el.innerHTML.includes('⚔️ Duelos'));
+    assert.ok(el.innerHTML.includes('Liga IGE') && el.innerHTML.includes(ctx.MARSKET_ICONS.trophy));
+    assert.ok(el.innerHTML.includes('Duelos') && el.innerHTML.includes(ctx.MARSKET_ICONS.swords));
 
     const cardBack = ui._buildCompanyCardFaceHtml(state.data.companies.co_a, true, '', true);
     assert.ok(cardBack.includes('⚔️ ×3'));

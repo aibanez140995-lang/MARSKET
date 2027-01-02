@@ -32,12 +32,14 @@ const MIME_TYPES = {
     '.ttf': 'font/ttf'
 };
 
+const LOCAL_CORS_ORIGIN = `http://127.0.0.1:${PORT}`;
+
 function sendJSON(res, statusCode, data) {
     const jsonStr = JSON.stringify(data);
     res.writeHead(statusCode, {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store, no-cache, must-revalidate',
-        'Access-Control-Allow-Origin': '*'
+        'Access-Control-Allow-Origin': LOCAL_CORS_ORIGIN
     });
     res.end(jsonStr);
 }
@@ -58,7 +60,7 @@ function parseJsonWithLimit(req, res, maxBytes = MAX_PAYLOAD_BYTES) {
                 res.writeHead(413, {
                     'Content-Type': 'application/json; charset=utf-8',
                     'Connection': 'close',
-                    'Access-Control-Allow-Origin': '*'
+                    'Access-Control-Allow-Origin': LOCAL_CORS_ORIGIN
                 });
                 res.end(JSON.stringify({ error: 'Payload Too Large: El tamaño excede el límite estricto de 2 MB.' }));
                 req.destroy();
@@ -78,7 +80,7 @@ function parseJsonWithLimit(req, res, maxBytes = MAX_PAYLOAD_BYTES) {
             } catch (err) {
                 res.writeHead(400, {
                     'Content-Type': 'application/json; charset=utf-8',
-                    'Access-Control-Allow-Origin': '*'
+                    'Access-Control-Allow-Origin': LOCAL_CORS_ORIGIN
                 });
                 res.end(JSON.stringify({ error: 'Malformed JSON payload' }));
                 reject(err);
@@ -122,7 +124,12 @@ function sanitizeStateForClient(rawState) {
 
 const server = http.createServer((req, res) => {
     const parsedUrl = new URL(req.url, `http://localhost:${PORT}`);
-    const pathname = decodeURIComponent(parsedUrl.pathname);
+    let pathname = '/';
+    try {
+        pathname = decodeURIComponent(parsedUrl.pathname);
+    } catch (_e) {
+        return sendJSON(res, 400, { error: 'BAD_URL_ENCODING' });
+    }
 
     // Endpoint de control: reiniciar estado en memoria
     if (pathname === '/api/reset' || pathname === '/api/state/reset') {
@@ -409,7 +416,7 @@ const server = http.createServer((req, res) => {
                 res.writeHead(304, {
                     'ETag': serverETag,
                     'Cache-Control': 'public, no-cache',
-                    'Access-Control-Allow-Origin': '*'
+                    'Access-Control-Allow-Origin': LOCAL_CORS_ORIGIN
                 });
                 return res.end();
             }
@@ -538,10 +545,19 @@ const server = http.createServer((req, res) => {
 
     // Servir archivos estáticos
     let relativePath = pathname === '/' ? '/index.html' : pathname;
-    const filePath = path.normalize(path.join(ROOT_DIR, relativePath));
+    const filePath = path.resolve(ROOT_DIR, '.' + relativePath);
+    const relFromRoot = path.relative(ROOT_DIR, filePath);
 
-    // Seguridad: evitar path traversal
-    if (!filePath.startsWith(ROOT_DIR)) {
+    // Seguridad: evitar path traversal y bloqueo de archivos privados/BD
+    if (
+        !relFromRoot ||
+        relFromRoot.startsWith('..') ||
+        path.isAbsolute(relFromRoot) ||
+        /(^|[\\/])\./.test(relFromRoot) ||
+        /^data([\\/]|$)/i.test(relFromRoot) ||
+        /^GEMINI.*\.md$/i.test(relFromRoot) ||
+        /\.(sqlite|sqlite3|sqlite-wal|sqlite-shm|db|sql|zip|env)$/i.test(relFromRoot)
+    ) {
         res.writeHead(403, { 'Content-Type': 'text/plain' });
         return res.end('Acceso denegado');
     }
@@ -558,7 +574,7 @@ const server = http.createServer((req, res) => {
         res.writeHead(200, {
             'Content-Type': contentType,
             'Cache-Control': 'no-store, no-cache, must-revalidate',
-            'Access-Control-Allow-Origin': '*'
+            'Access-Control-Allow-Origin': LOCAL_CORS_ORIGIN
         });
 
         const stream = fs.createReadStream(filePath);

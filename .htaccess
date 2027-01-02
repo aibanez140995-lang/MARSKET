@@ -1,7 +1,7 @@
 # ==============================================================================
 # MARS-KET OS - Configuración Apache (.htaccess) para Hosting CDMON
 # Servidor: Apache 2.4+ / PHP 8.x
-# Versión: v3.0.4
+# Versión: v3.0.5
 # ==============================================================================
 
 # EXENCIÓN LOADER.IO PARA VALIDACIÓN DE ESTRÉS
@@ -23,11 +23,18 @@
     RewriteEngine On
     RewriteBase /
 
+    # Forzar HTTPS en producción (compatible con proxy/terminación TLS CDMON)
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !^https$ [NC]
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
     # Bloqueo estricto incondicional de base de datos, archivos sensibles, rutas ocultas y scripts PHP auxiliares (HTTP 403)
     RewriteRule (^|/)\.(?!well-known(/|$)) - [F,L]
     RewriteRule ^api/(?!index\.php$).+\.php$ - [F,L]
     RewriteRule ^data(/.*)?$ - [F,L]
-    RewriteRule \.(sqlite|sqlite3|db|env|sql|bak|log)$ - [F,L]
+    RewriteRule ^(tools|tests|docs|apps-script|node_modules)(/.*)?$ - [F,L]
+    RewriteRule \.(sqlite|sqlite3|sqlite-wal|sqlite-shm|db|env|sql|bak|log|zip|mjs)$ - [F,L]
 
     # Pasar cabecera Authorization a PHP (imprescindible en entornos FastCGI / PHP-FPM de CDMON)
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
@@ -42,7 +49,7 @@
 # Denegar acceso directo a directorios críticos y archivos de base de datos / logs / repositorios
 <IfModule mod_authz_core.c>
     # Apache 2.4+
-    <FilesMatch "(^\.|\.sqlite$|\.sqlite3$|\.db$|\.env$|\.log$|\.sql$|\.bak$|\.md$|package\.json|wrangler\.toml)">
+    <FilesMatch "(^\.|\.sqlite$|\.sqlite3$|\.sqlite-wal$|\.sqlite-shm$|\.db$|\.env$|\.log$|\.sql$|\.bak$|\.md$|\.zip$|\.mjs$|package\.json|wrangler\.toml)">
         Require all denied
     </FilesMatch>
     <FilesMatch "^loaderio-.*">
@@ -51,7 +58,7 @@
 </IfModule>
 <IfModule !mod_authz_core.c>
     # Apache 2.2 legacy fallback
-    <FilesMatch "(^\.|\.sqlite$|\.sqlite3$|\.db$|\.env$|\.log$|\.sql$|\.bak$|\.md$|package\.json|wrangler\.toml)">
+    <FilesMatch "(^\.|\.sqlite$|\.sqlite3$|\.sqlite-wal$|\.sqlite-shm$|\.db$|\.env$|\.log$|\.sql$|\.bak$|\.md$|\.zip$|\.mjs$|package\.json|wrangler\.toml)">
         Order allow,deny
         Deny from all
     </FilesMatch>
@@ -95,6 +102,7 @@
 
 <IfModule mod_headers.c>
     # Cabeceras de Seguridad, Aislamiento HTTP Hermético y Supresión de CDNs (WP2)
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains" env=HTTPS
     Header always set Referrer-Policy "no-referrer"
     Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https://api.spaceflightnewsapi.net https://translate.googleapis.com https://api.mymemory.translated.net https://ll.thespacedevs.com; frame-src 'self' https://docs.google.com https://drive.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
     Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"

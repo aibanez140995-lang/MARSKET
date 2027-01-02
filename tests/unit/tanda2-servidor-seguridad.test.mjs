@@ -112,7 +112,7 @@ test('T2-03c [S1-CRIT-01/04]: withdrawB2BOffer no puede borrar b2bStatus en POST
     assert.equal(withdrawBlock.includes("'OFFER_LOCKED_IN_CUSTOMS'"), true);
     assert.equal(withdrawBlock.includes('http_response_code(409)'), true);
 
-    const studentStateBlock = extractBlock(php, 'if (!$isTeacher && !$isRestoreBackup) {', 55000);
+    const studentStateBlock = extractBlock(php, 'if (!$isTeacher && !$isRestoreBackup) {', 65000);
     assert.equal(studentStateBlock.includes("\$incCo['orders'] = is_array(\$otherCo['orders'] ?? null) ? \$otherCo['orders'] : [];"), true);
     assert.equal(studentStateBlock.includes("\$payload['b2bMarket'] = is_array(\$currentState['b2bMarket'] ?? null) ? \$currentState['b2bMarket'] : [];"), true);
 });
@@ -322,10 +322,8 @@ test('T2-07: Contratos actuales de aislamiento por empresa, exclusión de BIO y 
 
 test('T2-07b [S1-CRIT-04]: POST /api/state impide a alumnos auto-aprobar b2bMarket, marketingCampaigns, pendingCustom, loginStats o mutar realCosts/ledger', () => {
     const php = read('api/index.php');
-    const studentBlock = extractBlock(php, 'if (!$isTeacher && !$isRestoreBackup) {', 55000);
-    for (const protectedKey of ['realCosts', 'loginStats', 'ledger', 'balance', 'launchLicense', 'marketingCampaigns', 'executiveResolutions']) {
-        assert.equal(studentBlock.includes(`'${protectedKey}'`), true, `${protectedKey} debe estar protegido como solo lectura`);
-    }
+    const studentBlock = extractBlock(php, 'if (!$isTeacher && !$isRestoreBackup) {', 65000);
+    assert.equal(studentBlock.includes("\$payload['companies'][\$studentCoId] = \$otherCo;"), true, 'Debe partir de $otherCo con whitelist estricta');
     assert.equal(studentBlock.includes("if (\$stuEffRolePc !== 'CEO')"), true);
     assert.equal(studentBlock.includes("\$incCo['deliverables'] = is_array(\$otherCo['deliverables'] ?? null)"), true);
     assert.equal(studentBlock.includes("\$incCo['pressReleases'] = is_array(\$otherCo['pressReleases'] ?? null)"), true);
@@ -534,7 +532,7 @@ test('T2-09c [S1-MED-08]: GENERIC_PATCH restringe executiveResolutions a $rawRol
     assert.equal(gpBlock.includes('isValidDriveUrlServer($resDrive)'), true);
 
     const vmBlock = extractBlock(php, "case 'VOTE_MOTION':", 1000);
-    assert.equal(vmBlock.includes('!$isStudentOfCompany || $isTeacher || $rawRole === \'\''), true);
+    assert.equal(vmBlock.includes('!$isStudentOfCompany || $isTeacherAdmin || $rawRole === \'\''), true);
 });
 
 // ---------------------------------------------------------------------------
@@ -862,7 +860,7 @@ test('REG-S1-13 [S1-MED-05, S1-MED-06, S1-MED-09 y S1-MED-10]: aislamiento docen
     assert.equal(teacherCfgLine.includes("'teachers'"), false);
     const notifMergeLine = extractBlock(php, "foreach (['orders', 'realCosts', 'votingMotions',", 300);
     assert.equal(notifMergeLine.includes("'notifications'"), true);
-    const nonCoordGradeBlock = extractBlock(php, "if (!\$isCoord && in_array(\$teacherRoleState,", 800);
+    const nonCoordGradeBlock = extractBlock(php, "if (!\$isCoord && in_array(\$teacherRoleState,", 1000);
     assert.equal(nonCoordGradeBlock.includes('recalculateSubjectFinalGradeServer($co, $teacherRoleState)'), true);
     assert.equal(nonCoordGradeBlock.includes('autoSettleEligibleContractsServer('), true);
 });

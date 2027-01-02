@@ -116,8 +116,8 @@ test('Entregables Propuesta B: agrupa en Tu turno ahora, Esperando a otros y Ent
     ui.roleDeliverablesScope = 'MY_ROLE';
     const vpTec = makeEl('vpTec');
     ui.viewRoleDeliverables(vpTec);
-    assert.ok(vpTec.innerHTML.includes('🔴 Tu turno ahora'));
-    assert.ok(vpTec.innerHTML.includes('⏳ Esperando a otros'));
+    assert.ok(vpTec.innerHTML.includes('Tu turno ahora'));
+    assert.ok(vpTec.innerHTML.includes('Esperando a otros'));
     assert.ok(vpTec.innerHTML.includes('Corregir'));
     assert.ok(!vpTec.innerHTML.includes('MISIÓN AEROESPACIAL'));
     assert.ok(!vpTec.innerHTML.includes('border-l-rose-400'));
@@ -139,8 +139,8 @@ test('Entregables Propuesta B: agrupa en Tu turno ahora, Esperando a otros y Ent
     const vpAll = makeEl('vpAll');
     ui.viewRoleDeliverables(vpAll);
     assert.ok(vpAll.innerHTML.includes('Entregadas al profesorado'));
-    assert.ok(vpAll.innerHTML.includes('⚡ ELEVADO POR PLAZO'));
-    assert.ok(vpAll.innerHTML.includes('🟢 En manos del docente'));
+    assert.ok(vpAll.innerHTML.includes('ELEVADO POR PLAZO'));
+    assert.ok(vpAll.innerHTML.includes('En manos del docente'));
 
     // 5. Hoja de Taller sin iniciar (!st) en Fase III espera a Técnico (no entra en Tu turno de Operaciones)
     delete state.data.companies.CO_1.deliverables.hoja_taller_fyq;
@@ -176,8 +176,8 @@ test('Entregables CEO: entregables propios del CEO (Nota de prensa) aparecen en 
     const vp = makeEl('vpCeoOwn');
     ui.viewRoleDeliverables(vp);
 
-    assert.ok(vp.innerHTML.includes('🔴 Tu turno ahora (1)'));
-    assert.ok(!vp.innerHTML.includes('⏳ Esperando a otros'));
+    assert.ok(vp.innerHTML.includes('Tu turno ahora (1)'));
+    assert.ok(!vp.innerHTML.includes('Esperando a otros'));
     assert.ok(vp.innerHTML.includes('Nota de prensa'));
     assert.ok(vp.innerHTML.includes('Subir enlace Drive (al docente)'));
 

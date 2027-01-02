@@ -22,15 +22,54 @@
 
 ## Próxima Actualización — Mejoras Pendientes 📝
 
-### 🔍 Hallazgos Goldfish diferidos (`MEDIO` / `BAJO`)
+### 🔍 Hallazgos Goldfish y Auditoría de Seguridad diferidos (`MEDIO` / `BAJO`)
+- [ ] `[SEC-09]` `[MEDIO]` `api/db.php`, `api/index.php` — *(Requiere ventana sin clase + copia previa BD)* Eliminar fallback determinista HMAC (fail-closed 503), externalizar clave maestra en hash bcrypt, migrar PINs docentes a `bcrypt` / alumnos a cifrado autenticado y desacoplar rate-limit por cuenta + IP laxa (NAT escolar).
+- [ ] `[SEC-17-DRIVE]` `[MEDIO]` `api/index.php:613,634,650` — Cifrar `tokenEnc` del Verificador Drive con AES-256-GCM derivado de secreto de servidor y enviarlo en cuerpo `POST` JSON (en lugar de query string).
+- [ ] `[SEC-06-CI]` `[MEDIO]` `.github/workflows/deploy-cdmon.yml:67` — Confirmar soporte `AUTH TLS` (FTPS) en el panel CDMON y activar `vars.CDMON_FTP_TLS = 1` en GitHub.
+- [ ] `[SEC-20]` `[BAJO]` `js/ui-core.js`, `js/ui-empresa-core.js`, `js/ui-docente-management.js` — Unificar helper `ui.sanitizeImageUrl()` excluyendo `svg+xml` y `http://` en `getDirectDriveImageUrl`, `previewNanoBananaUrl`, `renderCompanyAvatarHtml` y `sponsorData.logo`.
+- [ ] `[SEC-21]` `[BAJO]` `js/ui-docente-eval.js`, `js/ui-docente-management.js`, `js/ui-docente-contest.js` — Envolver literales internos de manejadores inline con `escapeJsArg` para higiene defensiva.
+- [ ] `[SEC-24]` `[BAJO]` `.htaccess`, `tools/deploy-cdmon.mjs`, raíz local — Retirar artefactos `loaderio-*` si no hay pruebas de carga activas, quitar `css/input.css` de `deploy-cdmon.mjs` y borrar backups locales antiguos `marsket_cdmon.sql`/`.zip`.
+- [ ] `[GF-S1S2-BAJOS]` `[BAJO]` `api/index.php:7009,10987`, `js/ui-docente-eval.js:1209,1333,1360`, `js/ui-orbita.js:202` — Omitir ofertas B2B huérfanas sin vendedor en `GET /api/state`, exigir ambas empresas en aprobación de Aduana, omitir `<a>` cuando `sanitizeDriveUrl` devuelva `''` en lugar de `href="#"`, y valorar soporte `/api/news/image?...` en `getNewsImageSrc`/`resolvePrintImageUrl`.
 - [ ] `[GF-2191-01]` `[MEDIO]` `js/ui-docente-eval.js` — Unificar a futuro `modalCoordDeliverableBatch` con `exportClassDeliverableSnapshotPDF`/`downloadClassDeliverableDocsPDF` (incluyendo soporte de notas de prensa y `d.url`/`d.dataUrl`).
 - [ ] `[GF-2191-02]` `[BAJO]` `api/index.php:17220` — Restringir `$changes` con allowlist explícita también en el ítem objetivo de `PATCH /api/catalog/:id`.
 - [ ] `[GF-2191-03]` `[BAJO]` `js/ui-docente-management.js:7030-7039` — Limpiar `linkedGroupId`/`linkedFromCatalogId` huérfanos cuando solo sobreviva 1 artículo en un grupo tras borrar una empresa.
 - [ ] `[GF-2191-04]` `[BAJO]` `tests/unit/tech-benchmarks-and-fin-progressive.test.mjs:427-462` — Endurecer aserciones (`resetTechBenchmarksDefaults` sin `if`, resetear `lastNotice = null` antes de `E > 200` y acotar regex de `saveTechBenchmarks`).
+- [ ] `[GF-2192-01]` `[BAJO]` `js/ui-empresa-tech.js:143,201,209-210` — Añadir `aria-label` explícito en botones escritorio de editar/borrar vuelo y revisar en `360px` la concatenación `video` + `file-edit`.
+- [ ] `[GF-2192-02]` `[BAJO]` `js/ui-docente-eval.js:1091,6540,6635` — Añadir `title`/`aria-label` en botones de limpieza/borrado de fila de rúbrica y valorar migrar `⬇️ PDF Nota` a SVG `download`.
+- [ ] `[GF-2192-03]` `[BAJO]` `js/ui-empresa-gov-brand.js:653,1780,1818,2014` y `js/ui-stock-market.js:475` — Revisar indicador desplegable `▾` en `<summary>` con `flex`.
+- [ ] `[GF-2192-04]` `[BAJO]` `js/ui-docente-management.js:1142,1225,1739-10199,5956` — Unificar guarda defensiva `typeof marsIcon === 'function'`, valorar icono `eye-off` simétrico para ocultar PINs y limpiar `+`/`[` `]` estéticos menores.
+- [ ] `[GF-2192-05]` `[BAJO]` `js/ui-core.js:270,277,288,293` — Envolver `viewLabel`/`singleLabel` con `this.escapeHTML(...)` en `renderDocTemplateBtn(docKey, customLabel)` (preexistente; actualmente solo recibe literales estáticos).
+- [ ] `[GF-2194-01]` `[MEDIO]` `js/ui-docente-contest.js:1389` — Botón `Revelar 3º` usa `bg-amber-700 text-white` sin regla sólida en `css/theme-day.css` (preexistente; cambiar a `bg-amber-600` o añadir override en Modo Día).
+- [ ] `[GF-2194-02]` `[BAJO]` `js/ui-docente-management.js:3272,2511,2573` y `js/ui-docente-core.js:2454` — Contraste sutil del punto decorativo `marsDot('green')` sobre `bg-emerald-400` en Modo Noche (`Promoción (A–F)` activo) y `marsDot('slate')` sobre `bg-slate-800` en Modo Día (`Sin entregas aún`); añadir `flex-wrap gap-1` en cabeceras flex del desglose IGE para `360px`.
+- [ ] `[GF-2194-03]` `[BAJO]` `js/ui-core.js:5728-5754,5793,5806`, `js/ui-empresa-finance.js:696,749,813` y `js/ui-empresa-tech.js:436,445` — Añadir `📢`→`megaphone`, `🟡` y `↩️` a `_formatCompassEmojiSvg`, aplicarlo a los 3 `stLabel` restantes en `viewOrders()`, migrar `🔴 DENEGADA` a `marsDot('red')` en I+D, y revisar `sm:truncate` en el contenedor `inline-flex` de la brújula.
+- [ ] `[GF-2194-04]` `[BAJO]` `js/ui-empresa-ops.js:734,736`, `js/ui-empresa-core.js:2647`, `js/ui-docente-eval.js:1757` y `js/ui-docente-contest.js:1355,1389-1390,2181,2545,2568,2585` — Migrar colores inline `#00ff66`/`#ff0055` a clases Tailwind para Modo Día, añadir `flex-wrap` opcional en `360px` y valorar limpieza de emojis residuales adyacentes (`⭐`, `🛡️`, `🆕`, `↩️`).
 
 ### 🎨 UI/UX
 - [x] `[NEXT-UX-01]` **Modal de Carta Oficial más grande, contenido interior más legible y 4 botones en 1 sola fila (`js/ui-core.js`).**
-- [ ] `[NEXT-UX-04-B]` *(Remanente `v2.1.91` · Fase C)* **Migrar el resto de botones repetitivos (`🔒`, `🔄`, `💾`, `✏️`, `📊`, `📄`, `🤝`, `📋`, `📤`, `🚀`, `🖨️`, `🗑️`, `🖼️`, `👁️`) y las 49 cabeceras `<h1>`–`<h3>` a SVG** (los 4 iconos `printer`, `trash`, `image`, `eye` ya están en `js/icons.js`).
+- [x] `[NEXT-UX-04-B]` *(v2.1.92)* **Migrar el resto de botones repetitivos (`🔒`, `🔄`, `💾`, `✏️`, `📊`, `📄`, `🤝`, `📋`, `📤`, `🚀`, `🖨️`, `🗑️`, `🖼️`, `👁️`) y cabeceras `<h1>`–`<h4>` a SVG (`js/icons.js`, 82 iconos).**
+
+---
+
+## Tanda 19 — Completada ✅ (`v2.1.94` · 2026-12-31)
+
+### 🎨 Limpieza Integral SVG y Puntos de Estado `marsDot` (Sub-bloques A–D · 84 iconos en `js/icons.js`)
+- [x] **Sub-bloque A:** `js/icons.js` (+`x-circle`, `info` = 84 iconos + `MARSKET_DOT_COLORS` + `marsDot`, ajustado `amber` a `bg-mars-yellow` para contraste AA en Modo Día), helper `_formatCompassEmojiSvg` en `js/ui-core.js`, migración de `ui-core.js` y `ui-empresa-core.js` y corrección de 6 cabeceras `<h1-h4>` `inline-flex → flex`.
+- [x] **Sub-bloque B:** migración de `ui-empresa-tech.js` (+ ajuste KPIs `360px` en Banco de Vuelos), `ui-empresa-market.js`, `ui-empresa-ops.js`, `ui-empresa-finance.js`, `ui-empresa-gov-brand.js` y `ui-stock-market.js`.
+- [x] **Sub-bloque C:** migración de `ui-docente-core.js`, `ui-docente-eval.js` y `ui-docente-contest.js` (preservando popups `window.print()` y aserciones heredadas).
+- [x] **Sub-bloque D:** migración de `ui-docente-management.js` (22 iconos `marsIcon`, 3 tonos `marsDot`) y ajuste en `tests/unit/tanda9-flujos.test.mjs:511` (`↩ Devuelto por CEO`).
+- [x] **Tests y certificación:** tests A–D en `tests/unit/svg-icons-system.test.mjs`, actualización de aserciones emoji en 8 tests unitarios. Revisión Global Goldfish **3/3 `[PASS]`** (`0 CRÍTICO / 0 ALTO / 0 MEDIO`).
+
+---
+
+## Tanda 18 — Completada ✅ (`v2.1.92` · 2026-12-31)
+
+### 🎨 Gran Migración SVG (Sub-bloques A–E · 82 iconos en `js/icons.js`)
+- [x] **Sub-bloque A:** 5 iconos nuevos (`video`, `unlock`, `calendar`, `download`, `target`) + migración de `js/ui-core.js` y `js/ui-empresa-core.js`.
+- [x] **Sub-bloque B:** icono `scissors` (82 totales) + migración de `js/ui-empresa-tech.js`, `js/ui-empresa-market.js` y `js/ui-empresa-ops.js`.
+- [x] **Sub-bloque C:** migración de `js/ui-empresa-finance.js`, `js/ui-empresa-gov-brand.js` y `js/ui-stock-market.js`.
+- [x] **Sub-bloque D:** migración de `js/ui-docente-core.js`, `js/ui-docente-eval.js` y `js/ui-docente-contest.js`.
+- [x] **Sub-bloque E:** migración completa de `js/ui-docente-management.js` (Lotes 1–3, preservando popups `window.print()` sin `css/tailwind.css` y aserciones heredadas) + corrección `min-h-[44px]` y triángulo desplegable nativo en `<summary>` de acta de dividendos y emisor confidencial HR.
+- [x] **Tests y certificación:** tests de regresión A–E en `tests/unit/svg-icons-system.test.mjs`, carga de `js/icons.js` en `duels-admin-ui.test.mjs` y `phase5b-coord-mgmt-hud-ux.test.mjs`. Revisión Global Goldfish **3/3 `[PASS]`** (`0 CRÍTICO / 0 ALTO / 0 MEDIO`).
 
 ---
 

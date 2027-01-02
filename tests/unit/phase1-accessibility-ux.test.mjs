@@ -51,8 +51,8 @@ test('Phase 1 UX: renderDeliverableBallAndCountdown shows Turno de for other rol
     const src = read('js/ui-empresa-core.js');
     const fnStart = src.indexOf('renderDeliverableBallAndCountdown(def, docObj, dlDate, co) {');
     assert.ok(fnStart >= 0, 'renderDeliverableBallAndCountdown should exist');
-    const snippet = src.slice(fnStart, fnStart + 2200);
-    assert.match(snippet, /⏳ Turno de \$\{this\.escapeHTML\(roleHuman\)\}/);
+    const snippet = src.slice(fnStart, fnStart + 3200);
+    assert.match(snippet, /Turno de \$\{this\.escapeHTML\(roleHuman\)\}/);
     assert.match(snippet, /def\.key === 'hoja_taller_fyq' && !st/);
 });
 
@@ -71,6 +71,6 @@ test('Phase 1 UX: readable font-sans modals, plain Spanish labels, and no studen
     assert.match(emp, /Mejor Eficiencia/);
     assert.match(emp, /Cambio IGE/);
     assert.match(emp, /flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-2/);
-    assert.match(emp, /<span class="sm:hidden">🏅 Próx\.<\/span><span class="hidden sm:inline">🏅 Próximamente<\/span>/);
+    assert.match(emp, /Próx\.<\/span><\/span><span class="hidden sm:inline-flex[\s\S]*?Próximamente<\/span><\/span>/);
     assert.doesNotMatch(core, /elContracts\.classList\.toggle\('animate-pulse'/);
 });

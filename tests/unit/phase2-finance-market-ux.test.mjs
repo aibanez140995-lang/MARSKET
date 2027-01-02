@@ -9,7 +9,7 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 test('Phase 2 UX: updateCartToggleLabel preserves sm:hidden and updates draft banner', () => {
     const mkt = read('js/ui-empresa-market.js');
     assert.match(mkt, /updateCartToggleLabel\(count, total, co = null\)/);
-    assert.match(mkt, /<span class="sm:hidden">🛒 \$\{safeCount\} \(\$\{safeTotal\.toFixed\(0\)\}€\)<\/span><span class="hidden sm:inline">🛒 Carrito \(\$\{safeCount\} · \$\{safeTotal\.toFixed\(2\)\} €v\)<\/span>/);
+    assert.match(mkt, /<span class="sm:hidden inline-flex items-center gap-1">\$\{cartIco\}<span>\$\{safeCount\} \(\$\{safeTotal\.toFixed\(0\)\}€\)<\/span><\/span><span class="hidden sm:inline-flex items-center gap-1">\$\{cartIco\}<span>Carrito \(\$\{safeCount\} · \$\{safeTotal\.toFixed\(2\)\} €v\)<\/span><\/span>/);
     assert.match(mkt, /id="market-cart-draft-banner"/);
     assert.match(mkt, /this\.marketTab !== 'SPECIAL' \|\| cartArrMkt\.length > 0/);
     assert.doesNotMatch(mkt, /toggleBtn\.textContent = `🛒 Carrito/);
@@ -76,7 +76,7 @@ test('Phase 2 UX: plain Spanish labels, collapsible exports, scroll containers w
     const fin = read('js/ui-empresa-finance.js');
     const mkt = read('js/ui-empresa-market.js');
 
-    assert.match(core, /🛢️ Energía \(Brent\)/);
+    assert.match(core, /marsIcon\('fuel'[\s\S]*?Energía \(Brent\)/);
     assert.doesNotMatch(fin, /\(DOC_9\)/);
     assert.doesNotMatch(fin, /I\+D \(BOM\)/);
     assert.doesNotMatch(fin, />sheets\.new ↗</);

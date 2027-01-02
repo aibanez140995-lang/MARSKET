@@ -34,6 +34,7 @@ Desarrollador de software de MARS-KET OS. Codificas las soluciones técnicas def
   - Guardas estrictas de DOM (`if (!el) return;`), fallbacks en `state.migrate()` para nuevas claves y limpieza en `auth.logout()` de cualquier caché o estado efímero nuevo (`ui._*`).
   - **Modales con confirmación (`ui.confirmAction`):** Usar siempre la firma posicional exacta `ui.confirmAction(title, message, onConfirm, confirmLabel, isDanger)` (5 argumentos, **nunca** pasar un objeto de opciones) y capturar los valores de los inputs del DOM en variables locales *antes* de invocarla, ya que `confirmAction` sobrescribe `#modal-body` y destruye los inputs del formulario.
   - Declarar en `const state = { ... }` (`js/state.js`) cualquier propiedad interna nueva (`this.*`) antes de `Object.seal(state)` en `index.html`.
+  - **Iconografía SVG Híbrida (`js/icons.js`):** Usar siempre la guarda defensiva `typeof marsIcon === 'function' ? marsIcon('...', 'w-4 h-4 shrink-0') : ''` (nunca insertar `marsIcon(...)` en popups independientes `window.print()` sin `css/tailwind.css` ni en texto plano como `notify`, `confirmAction` u `<option>`), y cargar `js/icons.js` en cualquier nuevo harness VM de `tests/unit/` que renderice vistas UI.
   - Prohibido usar `export` en ficheros dentro de `js/` (arquitectura ES6 sin bundler cargada vía `<script>`).
   - Mantener intacta la estética ciberpunk marciana oficial.
 

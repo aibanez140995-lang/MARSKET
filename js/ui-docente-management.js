@@ -280,7 +280,7 @@ Object.assign(ui, {
                 </div>
                 <details class="bg-slate-950/70 border border-slate-800 rounded px-2.5 py-1">
                     <summary class="min-h-[44px] flex items-center justify-between cursor-pointer text-[11px] font-mono text-slate-300 hover:text-mars-cyan select-none">
-                        <span>🖼️ Foto del componente (opcional)${rawImg ? ' · ✓ Añadida' : ''}</span>
+                        <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('image', 'w-4 h-4 shrink-0') : ''}<span>Foto del componente (opcional)${rawImg ? ' · ✓ Añadida' : ''}</span></span>
                         <span class="shrink-0">▾</span>
                     </summary>
                     <div class="pb-2.5 pt-1 border-t border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-2 items-center">
@@ -305,7 +305,7 @@ Object.assign(ui, {
                     </div>
                     <p class="text-white font-bold text-xs uppercase break-words">${this.escapeHTML(p.name || 'Componente Especial I+D')}</p>
                 </div>
-                ${safeDrive ? `<div class="flex flex-wrap items-center gap-2 shrink-0"><a href="${safeDrive}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-mars-cyan hover:underline font-mono bg-mars-cyan/10 px-2.5 py-1.5 border border-mars-cyan/40 min-h-[44px] rounded"><span>📄 Abrir Memoria Técnica en Google Drive ↗</span></a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(p.driveUrl) : ''}</div>` : '<span class="text-slate-400 italic text-[11px] shrink-0">Sin enlace de Drive adjunto</span>'}
+                ${safeDrive ? `<div class="flex flex-wrap items-center gap-2 shrink-0"><a href="${safeDrive}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs text-mars-cyan hover:underline font-mono bg-mars-cyan/10 px-2.5 py-1.5 border border-mars-cyan/40 min-h-[44px] rounded">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Abrir Memoria Técnica en Google Drive ↗</span></a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(p.driveUrl) : ''}</div>` : '<span class="text-slate-400 italic text-[11px] shrink-0">Sin enlace de Drive adjunto</span>'}
             </div>
             <div class="space-y-2.5">
                 ${rowsHtml}
@@ -343,7 +343,7 @@ Object.assign(ui, {
         return `
         <details class="mt-3 border border-slate-800 bg-slate-950/70 rounded">
             <summary class="min-h-[44px] px-3 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-mars-cyan select-none">
-                <span>📂 Histórico de Solicitudes I+D · DOC_13 (${rows.length})</span>
+                <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('folder', 'w-4 h-4 shrink-0') : ''}<span>Histórico de Solicitudes I+D · DOC_13 (${rows.length})</span></span>
                 <span class="text-mars-cyan shrink-0">▼ Ver histórico</span>
             </summary>
             <div class="overflow-x-auto max-h-72 overflow-y-auto border-t border-slate-800">
@@ -382,7 +382,7 @@ Object.assign(ui, {
                                 <td class="p-2.5 font-mono text-mars-green">${priceCellHtml}</td>
                                 <td class="p-2.5 font-mono text-slate-400">${this.escapeHTML(req.date || '--')}</td>
                                 <td class="p-2.5">
-                                    ${safeHref ? `<div class="flex items-center gap-1.5"><a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 text-[11px] bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono hover:bg-cyan-900/50">📄 DOC_13 ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(req.driveUrl) : ''}</div>` : '<span class="text-slate-500 italic">--</span>'}
+                                    ${safeHref ? `<div class="flex items-center gap-1.5"><a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono hover:bg-cyan-900/50">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} DOC_13 ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(req.driveUrl) : ''}</div>` : '<span class="text-slate-500 italic">--</span>'}
                                 </td>
                             </tr>`;
                         }).join('')}
@@ -459,7 +459,7 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-5 mb-6 border-t-4 border-t-mars-green">
                 <div class="flex justify-between items-center mb-3 border-b border-mars-border pb-2 flex-wrap gap-2">
                     <div>
-                        <h3 class="font-orbitron text-mars-green text-xs sm:text-sm uppercase tracking-widest">👁️ Puestos Auxiliares Pendientes</h3>
+                        <h3 class="font-orbitron text-mars-green text-xs sm:text-sm uppercase tracking-widest flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('eye', 'w-4 h-4 shrink-0') : ''}<span>Puestos Auxiliares Pendientes</span></h3>
                         <p class="text-xs text-slate-300 uppercase mt-0.5">Autoriza las solicitudes de los CEOs y asigna el PIN de 4 dígitos directamente.</p>
                     </div>
                     <span class="bg-mars-green/10 border border-mars-green text-mars-green px-3 py-1 text-xs font-black uppercase">${pendingAuxList.length} Pendiente(s)</span>
@@ -494,7 +494,7 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-5 mb-6 border-t-4 border-t-mars-cyan">
                 <div class="flex justify-between items-center mb-3 border-b border-mars-border pb-2 flex-wrap gap-2">
                     <div>
-                        <h3 class="font-orbitron text-cyan-300 text-xs sm:text-sm uppercase tracking-widest">🛠️ Material Especial I+D · DOC_13</h3>
+                        <h3 class="font-orbitron text-cyan-300 text-xs sm:text-sm uppercase tracking-widest flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('wrench', 'w-4 h-4 shrink-0') : ''}<span>Material Especial I+D · DOC_13</span></h3>
                         <p class="text-xs text-slate-300 uppercase mt-0.5">Tasación y validación directa de componentes fuera de catálogo.</p>
                     </div>
                     <span class="bg-mars-cyan/15 border border-slate-700 text-cyan-300 px-3 py-1 text-xs font-black uppercase">${pendingCustomList.length} Pendiente(s)</span>
@@ -512,7 +512,7 @@ Object.assign(ui, {
             <div class="terminal-border bg-red-900/20 p-5 mb-5 border-t-4 border-t-red-600 shadow-[0_0_15px_rgba(255,0,0,0.2)]">
                 <div class="flex justify-between items-center mb-4 border-b border-red-900/50 pb-2 flex-wrap gap-2">
                     <div>
-                        <h3 class="font-orbitron text-red-500 text-xs sm:text-sm uppercase tracking-widest">🚨 Alertas Disciplinarias (Filtro Léxico)</h3>
+                        <h3 class="font-orbitron text-red-500 text-xs sm:text-sm uppercase tracking-widest flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('shield-alert', 'w-4 h-4 shrink-0') : ''}<span>Alertas Disciplinarias (Filtro Léxico)</span></h3>
                         <p class="text-xs text-red-200 uppercase mt-0.5">El sistema ha bloqueado intentos de uso de lenguaje prohibido (nombres o insultos).</p>
                     </div>
                     <span class="bg-red-600 text-white px-3 py-1 text-xs font-black uppercase">${incidents.length} Activa(s)</span>
@@ -544,7 +544,7 @@ Object.assign(ui, {
                 ${(!onlyPending && resolvedIncidents.length > 0) ? `
                 <details class="mt-3 border border-red-900/50 bg-slate-950/70 rounded">
                     <summary class="min-h-[44px] px-3 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-red-300 select-none">
-                        <span>📂 Histórico de Alertas Archivadas (${resolvedIncidents.length})</span>
+                        <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('folder', 'w-4 h-4 shrink-0') : ''}<span>Histórico de Alertas Archivadas (${resolvedIncidents.length})</span></span>
                         <span class="text-red-300 shrink-0">▼ Ver histórico</span>
                     </summary>
                     <div class="overflow-x-auto max-h-64 overflow-y-auto border-t border-red-900/40">
@@ -576,7 +576,7 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-6 mb-6 border-t-4 border-t-mars-yellow shadow-[0_0_15px_rgba(255,183,3,0.1)]">
                 <div class="flex justify-between items-center mb-4 border-b border-mars-border pb-2 flex-wrap gap-2">
                     <div>
-                        <h3 class="font-orbitron text-mars-yellow text-xs sm:text-sm uppercase tracking-widest">🏛️ Registro Mercantil (Denominación Social · DOC_1)</h3>
+                        <h3 class="font-orbitron text-mars-yellow text-xs sm:text-sm uppercase tracking-widest flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('building', 'w-4 h-4 shrink-0') : ''}<span>Registro Mercantil (Denominación Social · DOC_1)</span></h3>
                         <p class="text-xs text-slate-300 uppercase mt-0.5">Solicitudes de renombramiento corporativo enviadas por los CEOs.</p>
                     </div>
                     <span class="bg-mars-yellow text-black px-3 py-1 text-xs font-black uppercase">${pendingNameChanges.length} Petición(es)</span>
@@ -594,7 +594,7 @@ Object.assign(ui, {
                             <p class="text-white text-xs mb-2 break-words">"${this.escapeHTML(req.reason || '')}"</p>
                             ${safeNameUrl ? `
                             <div class="mb-3 flex flex-wrap items-center gap-2">
-                                <a href="${safeNameUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50"><span>📄 Abrir Solicitud Oficial en Google Drive ↗</span></a>
+                                <a href="${safeNameUrl}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Abrir Solicitud Oficial en Google Drive ↗</span></a>
                                 ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(req.driveUrl) : ''}
                             </div>` : ''}
                             <label for="coord-new-co-name-${this.escapeAttr(cid)}" class="text-xs text-mars-green uppercase font-bold block mb-1">Nueva Denominación Social Oficial:</label>
@@ -609,7 +609,7 @@ Object.assign(ui, {
                 ${(!onlyPending && resolvedNameChanges.length > 0) ? `
                 <details class="mt-3 border border-slate-800 bg-slate-950/70 rounded">
                     <summary class="min-h-[44px] px-3 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-mars-yellow select-none">
-                        <span>📂 Histórico de Cambios de Denominación (${resolvedNameChanges.length})</span>
+                        <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('folder', 'w-4 h-4 shrink-0') : ''}<span>Histórico de Cambios de Denominación (${resolvedNameChanges.length})</span></span>
                         <span class="text-mars-yellow shrink-0">▼ Ver histórico</span>
                     </summary>
                     <div class="overflow-x-auto max-h-64 overflow-y-auto border-t border-slate-800">
@@ -628,7 +628,7 @@ Object.assign(ui, {
                                         <td class="p-2.5 font-bold text-white sticky left-0 bg-slate-950/95 z-10">${this.escapeHTML(co.name)} <span class="text-[10px] text-slate-400">[${this.escapeHTML(co.classGroup || 'A')}]</span></td>
                                         <td class="p-2.5 font-mono text-[10px]"><span class="px-2 py-0.5 border rounded ${stCls}">${this.escapeHTML(st)}</span></td>
                                         <td class="p-2.5 text-slate-300 max-w-xs truncate" title="${this.escapeAttr(req.reason || '')}">${this.escapeHTML(req.proposedName || req.reason || '--')}</td>
-                                        <td class="p-2.5">${safeHref ? `<div class="flex items-center gap-1.5"><a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 text-[11px] bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono hover:bg-cyan-900/50">📄 DOC_1 ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(req.driveUrl) : ''}</div>` : '<span class="text-slate-500 italic">--</span>'}</td>
+                                        <td class="p-2.5">${safeHref ? `<div class="flex items-center gap-1.5"><a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono hover:bg-cyan-900/50">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} DOC_1 ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(req.driveUrl) : ''}</div>` : '<span class="text-slate-500 italic">--</span>'}</td>
                                     </tr>`;
                                 }).join('')}
                             </tbody>
@@ -668,7 +668,7 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-6 mb-6 border-t-4 border-t-mars-magenta">
                 <div class="flex justify-between items-center mb-4 border-b border-mars-border pb-2 flex-wrap gap-2">
                     <div>
-                        <h3 class="font-orbitron text-mars-magenta text-xs sm:text-sm uppercase tracking-widest">🛡️ Aduana de Identidad Corporativa (Logos y Eslóganes · DOC_11)</h3>
+                        <h3 class="font-orbitron text-mars-magenta text-xs sm:text-sm uppercase tracking-widest flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('shield-check', 'w-4 h-4 shrink-0') : ''}<span>Aduana de Identidad Corporativa (Logos y Eslóganes · DOC_11)</span></h3>
                         <p class="text-xs text-slate-300 uppercase mt-0.5">Auditoría previa, directorio completo de logos/eslóganes y registro oficial.</p>
                     </div>
                     <span class="bg-mars-magenta/10 border border-mars-magenta text-red-300 px-3 py-1 text-xs font-black uppercase">${pendingBrands.length} Pendiente(s)</span>
@@ -701,7 +701,7 @@ Object.assign(ui, {
                             </div>
                             ${safeBrandDrive ? `
                             <div class="mb-1 flex flex-wrap items-center gap-2">
-                                <a href="${safeBrandDrive}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50"><span>📄 Abrir Expediente Slogan en Google Drive ↗</span></a>
+                                <a href="${safeBrandDrive}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Abrir Expediente Slogan en Google Drive ↗</span></a>
                                 ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(bApp.driveUrl) : ''}
                                 ${safePendingImg ? `<a href="${safePendingImg}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-amber-950/40 text-amber-300 border border-amber-500/30 rounded font-mono hover:bg-amber-900/50"><span>↗ Abrir imagen Drive</span></a>` : ''}
                             </div>` : ''}
@@ -711,7 +711,7 @@ Object.assign(ui, {
                             </div>
                             <div class="flex flex-wrap gap-2 mt-2">
                                 <button onclick="ui.resolveBrandApproval('${this.escapeJsArg(cid)}')" class="min-h-[44px] flex-1 bg-mars-green text-black px-3 py-2 font-black uppercase text-xs hover:bg-white transition-colors">Aprobar y Registrar Slogan</button>
-                                <button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-slate-900 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black px-3 py-2 font-bold uppercase text-xs transition-colors whitespace-nowrap">🖼️ Logo y Eslogan</button>
+                                <button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(cid)}')" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-slate-900 border border-amber-400 text-amber-300 hover:bg-amber-400 hover:text-black px-3 py-2 font-bold uppercase text-xs transition-colors whitespace-nowrap">${typeof marsIcon === 'function' ? marsIcon('image', 'w-4 h-4 shrink-0') : ''} Logo y Eslogan</button>
                                 <button onclick="ui.promptDenyBrand('${this.escapeJsArg(cid)}')" class="min-h-[44px] flex-1 bg-mars-magenta/20 border border-mars-magenta text-red-300 px-3 py-2 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors">Rechazar (Feedback)</button>
                             </div>
                         </div>`;
@@ -720,7 +720,7 @@ Object.assign(ui, {
                 ${(!onlyPending && brandDirEntries.length > 0) ? `
                 <details class="border border-slate-800 bg-slate-950/70 rounded">
                     <summary class="min-h-[44px] px-3 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-mars-magenta select-none flex-wrap">
-                        <span>📂 Directorio e Histórico de Identidad Corporativa (${brandDirEntries.length}) · ✅ ${cntApproved} aprob. · 🟡 ${cntPendingCeo} esp. CEO · ❌ ${cntRejected} rech. · ⚪ ${cntNone} sin enviar</span>
+                        <span class="inline-flex items-center gap-1 flex-wrap">${typeof marsIcon === 'function' ? marsIcon('folder', 'w-4 h-4 shrink-0') : ''}<span>Directorio e Histórico de Identidad Corporativa (${brandDirEntries.length}) · ${cntApproved} aprob. · ${cntPendingCeo} esp. CEO · ${cntRejected} rech. · ${cntNone} sin enviar</span></span>
                         <span class="text-red-300 shrink-0">▼ Ver directorio</span>
                     </summary>
                     <div class="overflow-x-auto max-h-80 overflow-y-auto border-t border-slate-800">
@@ -737,12 +737,12 @@ Object.assign(ui, {
                             <tbody>
                                 ${brandDirEntries.map(({ cid, co, bApp, stateCode }) => {
                                     const badgeMap = {
-                                        PENDIENTE: '<span class="px-2 py-0.5 border rounded bg-amber-950/80 text-amber-300 border-amber-500/50">⏳ Pend. Coord.</span>',
-                                        PENDIENTE_CEO: '<span class="px-2 py-0.5 border rounded bg-yellow-950/70 text-yellow-300 border-yellow-500/40">🟡 Esperando CEO</span>',
-                                        DEVUELTO_CEO: '<span class="px-2 py-0.5 border rounded bg-amber-950/60 text-amber-300 border-amber-500/50">↩️ Devuelto por CEO</span>',
-                                        RECHAZADO: '<span class="px-2 py-0.5 border rounded bg-red-950/80 text-red-300 border-mars-magenta/50">❌ Rechazado</span>',
-                                        APROBADO: '<span class="px-2 py-0.5 border rounded bg-emerald-950/80 text-emerald-300 border-emerald-500/50">✅ Aprobado</span>',
-                                        SIN_PROPUESTA: '<span class="px-2 py-0.5 border rounded bg-slate-900 text-slate-400 border-slate-700">⚪ Sin propuesta</span>'
+                                        PENDIENTE: `<span class="px-2 py-0.5 border rounded bg-amber-950/80 text-amber-300 border-amber-500/50 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Pend. Coord.</span></span>`,
+                                        PENDIENTE_CEO: `<span class="px-2 py-0.5 border rounded bg-yellow-950/70 text-yellow-300 border-yellow-500/40 inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('yellow') : ''}<span>Esperando CEO</span></span>`,
+                                        DEVUELTO_CEO: '<span class="px-2 py-0.5 border rounded bg-amber-950/60 text-amber-300 border-amber-500/50">↩ Devuelto por CEO</span>',
+                                        RECHAZADO: `<span class="px-2 py-0.5 border rounded bg-red-950/80 text-red-300 border-mars-magenta/50 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('x-circle', 'w-4 h-4 shrink-0') : ''}<span>Rechazado</span></span>`,
+                                        APROBADO: `<span class="px-2 py-0.5 border rounded bg-emerald-950/80 text-emerald-300 border-emerald-500/50 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>Aprobado</span></span>`,
+                                        SIN_PROPUESTA: `<span class="px-2 py-0.5 border rounded bg-slate-900 text-slate-400 border-slate-700 inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('slate') : ''}<span>Sin propuesta</span></span>`
                                     };
                                     const avatarHtml = typeof this.renderCompanyAvatarHtml === 'function' ? this.renderCompanyAvatarHtml(co, 'sm') : '';
                                     const sloganTxt = co.slogan || bApp.pendingSlogan || '—';
@@ -759,10 +759,10 @@ Object.assign(ui, {
                                         <td class="p-2.5 font-mono text-[10px]">${badgeMap[stateCode] || stateCode}</td>
                                         <td class="p-2.5 text-mars-yellow max-w-[220px] truncate" title="${this.escapeAttr(sloganTxt)}">${this.escapeHTML(sloganTxt)}</td>
                                         <td class="p-2.5">
-                                            ${safeDoc11 ? `<div class="flex items-center gap-1.5"><a href="${safeDoc11}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 text-[11px] bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono hover:bg-cyan-900/50">📄 DOC_11 ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(bApp.driveUrl) : ''}</div>` : '<span class="text-slate-500 italic">--</span>'}
+                                            ${safeDoc11 ? `<div class="flex items-center gap-1.5"><a href="${safeDoc11}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono hover:bg-cyan-900/50">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} DOC_11 ↗</a>${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(bApp.driveUrl) : ''}</div>` : '<span class="text-slate-500 italic">--</span>'}
                                         </td>
                                         <td class="p-2.5 text-right">
-                                            <button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-2.5 py-1 bg-slate-900 border border-amber-400/70 text-amber-300 hover:bg-amber-400 hover:text-black text-[11px] font-bold uppercase transition-colors whitespace-nowrap">🖼️ Logo y Eslogan</button>
+                                            <button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(cid)}')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1 bg-slate-900 border border-amber-400/70 text-amber-300 hover:bg-amber-400 hover:text-black text-[11px] font-bold uppercase transition-colors whitespace-nowrap">${typeof marsIcon === 'function' ? marsIcon('image', 'w-4 h-4 shrink-0') : ''} Logo y Eslogan</button>
                                         </td>
                                     </tr>`;
                                 }).join('')}
@@ -777,7 +777,7 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-6 mb-8 border-t-4 border-t-mars-yellow">
                 <div class="flex justify-between items-center mb-4 border-b border-mars-border pb-2 flex-wrap gap-2">
                     <div>
-                        <h3 class="font-orbitron text-mars-yellow text-xs sm:text-sm uppercase tracking-widest">🛃 Aduana Aeroespacial B2B (Control de Traspasos)</h3>
+                        <h3 class="font-orbitron text-mars-yellow text-xs sm:text-sm uppercase tracking-widest flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('shield-check', 'w-4 h-4 shrink-0') : ''}<span>Aduana Aeroespacial B2B (Control de Traspasos)</span></h3>
                         <p class="text-xs text-slate-300 uppercase mt-0.5">Autoriza o deniega las compraventas de segunda mano.</p>
                     </div>
                     <span class="bg-mars-yellow/10 border border-mars-yellow text-mars-yellow px-3 py-1 text-xs font-black uppercase">${pendingB2B.length} Pendiente(s)</span>
@@ -804,14 +804,14 @@ Object.assign(ui, {
                             })()}
                             <div class="mt-2 flex flex-wrap gap-2">
                                 ${c.buyerDriveUrl ? `
-                                    <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(c.buyerDriveUrl) : encodeURI(c.buyerDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50"><span>📄 DOC_9 Adquisición (Comprador) ↗</span></a>
+                                    <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(c.buyerDriveUrl) : encodeURI(c.buyerDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>DOC_9 Adquisición (Comprador) ↗</span></a>
                                     ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(c.buyerDriveUrl) : ''}
                                 ` : ''}
                                 ${(() => {
                                     const sellerDriveUrl = c.driveUrl || (state.data.b2bMarket || []).find(o => o && o.id === c.offerId)?.driveUrl || '';
                                     if (!sellerDriveUrl) return '';
                                     return `
-                                    <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(sellerDriveUrl) : encodeURI(sellerDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-amber-950/40 text-amber-300 border border-amber-500/30 rounded font-mono hover:bg-amber-900/50"><span>📄 Memoria Venta (Vendedor) ↗</span></a>
+                                    <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(sellerDriveUrl) : encodeURI(sellerDriveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-xs bg-amber-950/40 text-amber-300 border border-amber-500/30 rounded font-mono hover:bg-amber-900/50">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Memoria Venta (Vendedor) ↗</span></a>
                                     ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(sellerDriveUrl) : ''}`;
                                 })()}
                             </div>
@@ -828,7 +828,7 @@ Object.assign(ui, {
                 ${(!onlyPending && resolvedB2B.length > 0) ? `
                 <details class="mt-4 border border-slate-800 bg-slate-950/70 rounded">
                     <summary class="min-h-[44px] px-3 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-mars-yellow select-none">
-                        <span>📂 Histórico de Traspasos B2B Resueltos (${resolvedB2B.length})</span>
+                        <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('folder', 'w-4 h-4 shrink-0') : ''}<span>Histórico de Traspasos B2B Resueltos (${resolvedB2B.length})</span></span>
                         <span class="text-mars-yellow shrink-0">▼ Ver histórico</span>
                     </summary>
                     <div class="overflow-x-auto max-h-72 overflow-y-auto border-t border-slate-800">
@@ -854,7 +854,7 @@ Object.assign(ui, {
                                             <span class="px-2 py-0.5 border rounded ${stCls}">${this.escapeHTML(st)}</span>
                                             ${(st === 'RECHAZADO' && c.rejectionReason) ? `<span class="block text-[10px] text-red-300 font-sans mt-1 whitespace-normal max-w-[220px]">${this.escapeHTML(c.rejectionReason)}</span>` : ''}
                                         </td>
-                                        <td class="p-2.5"><div class="flex items-center gap-1.5">${bSafe ? `<a href="${bSafe}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-[11px] bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono">📄 DOC_9 ↗</a>` : ''}${sSafe ? `<a href="${sSafe}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2 py-1 text-[11px] bg-amber-950/40 text-amber-300 border border-amber-500/40 rounded font-mono">📄 Venta ↗</a>` : ''}</div></td>
+                                        <td class="p-2.5"><div class="flex items-center gap-1.5">${bSafe ? `<a href="${bSafe}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2 py-1 text-[11px] bg-cyan-950/40 text-cyan-300 border border-cyan-500/40 rounded font-mono">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} DOC_9 ↗</a>` : ''}${sSafe ? `<a href="${sSafe}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2 py-1 text-[11px] bg-amber-950/40 text-amber-300 border border-amber-500/40 rounded font-mono">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} Venta ↗</a>` : ''}</div></td>
                                     </tr>`;
                                 }).join('')}
                             </tbody>
@@ -967,36 +967,36 @@ Object.assign(ui, {
                                     }
 
                                     const aesaBadge = (c.launchLicense && (c.launchLicense.status === 'APROBADA' || c.launchLicense.status === 'APROBADA_DOCENTE'))
-                                        ? `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-emerald-950 hover:bg-emerald-500 text-emerald-300 hover:text-black border border-emerald-500/50 px-2.5 py-1 rounded text-[10px] font-mono font-bold whitespace-nowrap transition-colors" title="Descargar Certificado PDF Licencia AESA">📄 AESA PDF</button>`
+                                        ? `<button type="button" onclick="ui.exportAesaLicensePDF('${this.escapeJsArg(cid)}')" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-emerald-950 hover:bg-emerald-500 text-emerald-300 hover:text-black border border-emerald-500/50 px-2.5 py-1 rounded text-[10px] font-mono font-bold whitespace-nowrap transition-colors" title="Descargar Certificado PDF Licencia AESA">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} AESA PDF</button>`
                                         : ((c.launchLicense && c.launchLicense.status === 'PENDIENTE_DOCENTE')
-                                            ? `<span class="bg-amber-950 text-amber-300 border border-amber-500/40 px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap">⏳ AESA Pend.</span>`
-                                            : `<span class="text-slate-400 text-[10px] font-mono whitespace-nowrap">🔒 Sin AESA</span>`);
+                                            ? `<span class="bg-amber-950 text-amber-300 border border-amber-500/40 px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>AESA Pend.</span></span>`
+                                            : `<span class="text-slate-400 text-[10px] font-mono whitespace-nowrap inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>Sin AESA</span></span>`);
 
                                     const hasB2B = (state.data.b2bContracts || []).some(ctr => (ctr.buyerId === cid || ctr.sellerId === cid || ctr.buyerCoId === cid || ctr.sellerCoId === cid) && (ctr.status === 'APROBADO' || ctr.status === 'CONTRATO_VALIDADO'));
                                     const b2bBadge = hasB2B
-                                        ? `<span class="bg-cyan-950 text-cyan-300 border border-cyan-500/40 px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap">🤝 B2B</span>`
+                                        ? `<span class="bg-cyan-950 text-cyan-300 border border-cyan-500/40 px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''}<span>B2B</span></span>`
                                         : '';
 
                                     const delivsCount = Object.values(c.deliverables || {}).filter(item => item && (item.status === 'DELIVERED_TO_TEACHER' || (typeof item === 'string' && item.length > 0))).length;
                                     const totalDefsCount = (typeof DELIVERABLES_DEF !== 'undefined' && Array.isArray(DELIVERABLES_DEF)) ? DELIVERABLES_DEF.length : 24;
-                                    const delivsBadge = `<span class="bg-slate-800 text-slate-200 border border-slate-700 px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap">📄 ${delivsCount}/${totalDefsCount}</span>`;
+                                    const delivsBadge = `<span class="bg-slate-800 text-slate-200 border border-slate-700 px-1.5 py-0.5 rounded text-[10px] font-mono whitespace-nowrap inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>${delivsCount}/${totalDefsCount}</span></span>`;
 
                                     const critBadge = Number(c.balance) < 300
-                                        ? `<span class="bg-red-950 text-red-400 border border-red-500/50 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap">⚠️ &lt;300€v</span>`
+                                        ? `<span class="bg-red-950 text-red-400 border border-red-500/50 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>&lt;300€v</span></span>`
                                         : '';
 
                                     const phaseClock = this.getPhaseClockMetrics ? this.getPhaseClockMetrics(c) : { isOverdue: false, isTeacherBottleneck: false };
                                     const bottleneckBadge = phaseClock.isOverdue
-                                        ? `<span class="bg-red-950/70 text-red-300 border border-red-500/70 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap" title="Plazo vencido en Fase ${this.escapeHTML(phaseClock.phaseInfo.key)}: ${phaseClock.overdueCount} entrega(s) fuera de plazo">⏰ Retraso</span>`
+                                        ? `<span class="bg-red-950/70 text-red-300 border border-red-500/70 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap inline-flex items-center gap-1" title="Plazo vencido en Fase ${this.escapeHTML(phaseClock.phaseInfo.key)}: ${phaseClock.overdueCount} entrega(s) fuera de plazo">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Retraso</span></span>`
                                         : (phaseClock.isTeacherBottleneck
-                                            ? `<span class="bg-amber-950/60 text-amber-300 border border-amber-500/70 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap" title="Fase ${this.escapeHTML(phaseClock.phaseInfo.key)}: ${phaseClock.phaseDeliveredCount}/${phaseClock.phaseTotalCount} entregas a ${phaseClock.daysRemaining}d del cierre">⏳ Cierra en ${phaseClock.daysRemaining}d</span>`
+                                            ? `<span class="bg-amber-950/60 text-amber-300 border border-amber-500/70 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap inline-flex items-center gap-1" title="Fase ${this.escapeHTML(phaseClock.phaseInfo.key)}: ${phaseClock.phaseDeliveredCount}/${phaseClock.phaseTotalCount} entregas a ${phaseClock.daysRemaining}d del cierre">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Cierra en ${phaseClock.daysRemaining}d</span></span>`
                                             : '');
 
                                     return `
                                     <tr class="border-b border-mars-border/30 hover:bg-slate-900/50">
                                         <td class="py-3 font-orbitron text-white font-bold pr-2.5 sm:pr-4 flex items-center gap-1.5 sm:gap-2 sticky left-0 bg-slate-950/95 z-10">
                                             <button onclick="ui.showCompanyLogins('${this.escapeJsArg(cid)}')" class="min-h-[44px] text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 max-w-[130px] sm:max-w-[240px] truncate inline-flex items-center" title="${this.escapeHTML(c.name)}">${this.escapeHTML(c.name)} [${this.escapeHTML(c.classGroup||'A')}]</button>
-                                            ${isCoord ? `<button onclick="ui.promptRenameStartup('${this.escapeJsArg(cid)}')" aria-label="Renombrar Denominación Social" title="Renombrar Denominación Social" class="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-200 px-2 py-1 text-xs hover:bg-mars-yellow hover:text-black transition-colors rounded-sm flex items-center justify-center shrink-0">✏️</button>` : ''}
+                                            ${isCoord ? `<button onclick="ui.promptRenameStartup('${this.escapeJsArg(cid)}')" aria-label="Renombrar Denominación Social" title="Renombrar Denominación Social" class="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-200 px-2 py-1 text-xs hover:bg-mars-yellow hover:text-black transition-colors rounded-sm flex items-center justify-center shrink-0">${typeof marsIcon === 'function' ? marsIcon('file-edit', 'w-4 h-4 shrink-0') : ''}</button>` : ''}
                                         </td>
                                         <td class="py-3 font-mono tabular-nums pr-2.5 sm:pr-4"><span class="text-mars-green font-bold">${Number(c.balance || 0).toFixed(0)} €v</span></td>
                                         <td class="py-3 font-mono tabular-nums pr-2.5 sm:pr-4">
@@ -1008,8 +1008,8 @@ Object.assign(ui, {
                                         <td class="py-3 font-mono tabular-nums pr-2.5 sm:pr-4">
                                             <button onclick="ui.modalRealSpend('${this.escapeJsArg(cid)}')" class="min-h-[44px] text-left text-mars-magenta hover:text-white transition-colors underline decoration-mars-magenta/50 decoration-dashed underline-offset-4 inline-flex items-center gap-1.5 font-bold" title="Auditar compras físicas y tickets">
                                                 <span>${r.toFixed(2)} €</span>
-                                                ${r > 25 ? `<span class="bg-amber-950/90 text-amber-300 border border-amber-500/60 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap no-underline" title="Supera el umbral de gasto real familiar (25 €)">⚠️ &gt;25€</span>` : ''}
-                                                <span class="text-[10px] text-slate-400">🔍</span>
+                                                ${r > 25 ? `<span class="bg-amber-950/90 text-amber-300 border border-amber-500/60 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap no-underline inline-flex items-center gap-1" title="Supera el umbral de gasto real familiar (25 €)">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>&gt;25€</span></span>` : ''}
+                                                ${typeof marsIcon === 'function' ? marsIcon('search', 'w-4 h-4 shrink-0 text-slate-400') : ''}
                                             </button>
                                         </td>
                                         <td class="py-3 pr-2.5 sm:pr-4">${sponsorHtml}</td>
@@ -1024,7 +1024,7 @@ Object.assign(ui, {
                                         </td>
                                         <td class="py-3 pr-2.5 sm:pr-4">
                                             <button onclick="ui.goToCompanyEval('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-2.5 py-1 bg-mars-cyan text-black font-bold uppercase text-[11px] hover:bg-white transition-colors flex items-center gap-1 shadow-sm whitespace-nowrap" title="Ir a calificar y revisar entregables de ${this.escapeHTML(c.name)}">
-                                                <span>📝</span> Evaluar
+                                                ${typeof marsIcon === 'function' ? marsIcon('file-edit', 'w-4 h-4 shrink-0') : ''}<span>Evaluar</span>
                                             </button>
                                         </td>
                                         <td class="py-3">
@@ -1096,10 +1096,10 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-6 mt-6 border-t-4 border-t-mars-cyan">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-2 gap-2">
                     <div>
-                        <h3 class="font-orbitron text-mars-cyan text-xs sm:text-sm uppercase tracking-widest font-bold">🔐 Credenciales del Claustro Docente</h3>
+                        <h3 class="font-orbitron text-mars-cyan text-xs sm:text-sm uppercase tracking-widest font-bold flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>Credenciales del Claustro Docente</span></h3>
                         <p class="text-xs text-slate-400 uppercase mt-0.5">Gestión desacoplada y persistencia atómica en servidor CDMON.</p>
                     </div>
-                    ${isCoord ? `<button onclick="ui.exportTeacherBadgesPDF()" class="min-h-[44px] bg-[#00F0FF] text-black px-4 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors shrink-0">[🪪 Credenciales Claustro PDF]</button>` : ''}
+                    ${isCoord ? `<button onclick="ui.exportTeacherBadgesPDF()" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-[#00F0FF] text-black px-4 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors shrink-0">[${typeof marsIcon === 'function' ? marsIcon('user-check', 'w-4 h-4 shrink-0') : ''} Credenciales Claustro PDF]</button>` : ''}
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     ${teacherPins}
@@ -1111,7 +1111,7 @@ Object.assign(ui, {
         ${auxRequestsHtml}
         <details class="terminal-border bg-mars-card border-t-4 border-t-mars-cyan mb-6">
             <summary class="cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-2 hover:bg-slate-900/60 transition-colors select-none">
-                <span class="font-orbitron text-mars-cyan text-xs uppercase tracking-widest font-bold">➕ Registrar Nueva Startup (2400 €v)</span>
+                <span class="font-orbitron text-mars-cyan text-xs uppercase tracking-widest font-bold inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('rocket', 'w-4 h-4 shrink-0') : ''}<span>+ Registrar Nueva Startup (2400 €v)</span></span>
                 <span class="text-[11px] font-mono text-slate-300">Desplegar formulario ▼</span>
             </summary>
             <div class="p-5 pt-2 border-t border-mars-border/40 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
@@ -1135,14 +1135,14 @@ Object.assign(ui, {
         <div class="terminal-border bg-mars-card p-5 sm:p-6 w-full overflow-hidden border-t-4 border-t-mars-yellow">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
                 <div>
-                    <h3 class="font-orbitron text-mars-yellow text-xs uppercase tracking-widest">🔑 Llavero Maestro: Códigos de Empresa y PINs</h3>
+                    <h3 class="font-orbitron text-mars-yellow text-xs uppercase tracking-widest flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('key', 'w-4 h-4 shrink-0') : ''}<span>Llavero Maestro: Códigos de Empresa y PINs</span></h3>
                     <p class="text-xs text-slate-300 uppercase mt-0.5">Credenciales desencriptadas para soporte directo al alumnado en el aula.</p>
                 </div>
                 <div class="flex items-center gap-2 flex-wrap">
-                    ${isCoord ? `<button id="toggle-pins-btn" onclick="ui.togglePinsVisibility()" class="min-h-[44px] bg-slate-800 border border-mars-cyan text-mars-cyan px-4 py-2 text-xs font-black uppercase hover:bg-mars-cyan hover:text-black transition-colors shrink-0">${this.pinsVisible ? '[ 🔒 Ocultar PINs ]' : '[ 👁️ Revelar PINs ]'}</button>` : ''}
-                    ${isCoord ? `<button onclick="ui.promptRegenerateAllStartupsPins('${this.escapeJsArg(currentKeychainClass)}')" id="btn-regen-all-pins" title="Asignar nuevos PINs aleatorios a las empresas del filtro (${this.escapeHTML(keychainScopeLabel)})" class="min-h-[44px] bg-amber-400 text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0 flex items-center gap-1.5 shadow-[0_0_10px_rgba(251,191,36,0.2)]">🎲 PINs Aleatorios (${this.escapeHTML(keychainScopeLabel)})</button>` : ''}
-                    ${isCoord ? `<button onclick="ui.generateClassCredentialCards('${this.escapeJsArg(currentKeychainClass)}')" class="min-h-[44px] bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-4 py-2 text-xs font-black uppercase transition-colors shrink-0">[🪪 CREDENCIALES ${this.escapeHTML(keychainScopeLabel.toUpperCase())} (PDF)]</button>` : ''}
-                    ${isCoord ? `<button onclick="ui.exportCredentialsCSV('${this.escapeJsArg(currentKeychainClass)}')" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0">[📥 Exportar CSV (${this.escapeHTML(keychainScopeLabel)})]</button>` : ''}
+                    ${isCoord ? `<button id="toggle-pins-btn" onclick="ui.togglePinsVisibility()" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-slate-800 border border-mars-cyan text-mars-cyan px-4 py-2 text-xs font-black uppercase hover:bg-mars-cyan hover:text-black transition-colors shrink-0">${this.pinsVisible ? `[ ${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Ocultar PINs ]` : `[ ${typeof marsIcon === 'function' ? marsIcon('eye', 'w-4 h-4 shrink-0') : ''} Revelar PINs ]`}</button>` : ''}
+                    ${isCoord ? `<button onclick="ui.promptRegenerateAllStartupsPins('${this.escapeJsArg(currentKeychainClass)}')" id="btn-regen-all-pins" title="Asignar nuevos PINs aleatorios a las empresas del filtro (${this.escapeHTML(keychainScopeLabel)})" class="min-h-[44px] bg-amber-400 text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0 flex items-center gap-1 shadow-[0_0_10px_rgba(251,191,36,0.2)]">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''} PINs Aleatorios (${this.escapeHTML(keychainScopeLabel)})</button>` : ''}
+                    ${isCoord ? `<button onclick="ui.generateClassCredentialCards('${this.escapeJsArg(currentKeychainClass)}')" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-4 py-2 text-xs font-black uppercase transition-colors shrink-0">[${typeof marsIcon === 'function' ? marsIcon('user-check', 'w-4 h-4 shrink-0') : ''} CREDENCIALES ${this.escapeHTML(keychainScopeLabel.toUpperCase())} (PDF)]</button>` : ''}
+                    ${isCoord ? `<button onclick="ui.exportCredentialsCSV('${this.escapeJsArg(currentKeychainClass)}')" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-mars-yellow text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-colors shrink-0">[${typeof marsIcon === 'function' ? marsIcon('download', 'w-4 h-4 shrink-0') : ''} Exportar CSV (${this.escapeHTML(keychainScopeLabel)})]</button>` : ''}
                 </div>
             </div>
             <div class="sticky top-0 z-20 bg-mars-card py-2 flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -1181,8 +1181,8 @@ Object.assign(ui, {
                                         <div class="flex flex-col items-start gap-0.5">
                                             <button onclick="ui.showCompanyLogins('${this.escapeJsArg(cid)}')" class="min-h-[44px] text-mars-cyan hover:text-white transition-colors underline decoration-mars-cyan/50 decoration-dashed underline-offset-4 max-w-[135px] sm:max-w-[200px] truncate inline-flex items-center" title="${this.escapeHTML(co.name)}">${this.escapeHTML(co.name)}</button>
                                             ${(co.isTestCompany || co.classGroup === 'TEST') ? (co.unlockAllContracts === true
-                                                ? `<span class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 bg-amber-400/20 border border-amber-400/60 text-amber-300 rounded">🔓 Modo Sandbox Libre</span>`
-                                                : `<span class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 bg-cyan-950/60 border border-mars-cyan/60 text-mars-cyan rounded">🎓 Simulación Alumno Real</span>`) : ''}
+                                                ? `<span class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 bg-amber-400/20 border border-amber-400/60 text-amber-300 rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('unlock', 'w-4 h-4 shrink-0') : ''}<span>Modo Sandbox Libre</span></span>`
+                                                : `<span class="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 bg-cyan-950/60 border border-mars-cyan/60 text-mars-cyan rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('graduation-cap', 'w-4 h-4 shrink-0') : ''}<span>Simulación Alumno Real</span></span>`) : ''}
                                         </div>
                                     </td>
                                     <td class="py-3 text-mars-yellow font-bold pr-2">${this.escapeHTML(co.classGroup)}</td>
@@ -1190,7 +1190,7 @@ Object.assign(ui, {
                                         ${isCoord ? `
                                         <div class="flex items-center gap-1">
                                             <input type="text" id="co-code-input-${this.escapeHTML(cid)}" aria-label="Código de empresa ${this.escapeHTML(co.name)}" maxlength="10" value="${this.escapeHTML(coCode)}" onchange="ui.updateCompanyCode('${this.escapeJsArg(cid)}', this.value)" class="min-h-[44px] w-24 bg-black border border-mars-yellow text-center text-mars-yellow font-mono font-black text-base sm:text-xs p-1 outline-none uppercase disabled:opacity-50">
-                                            <button id="co-code-regen-${this.escapeHTML(cid)}" onclick="ui.regenerateCompanyCode('${this.escapeJsArg(cid)}')" aria-label="Regenerar código aleatorio" title="Regenerar código aleatorio" class="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-200 px-2 py-1 hover:bg-mars-yellow hover:text-black transition-colors flex items-center justify-center disabled:opacity-50">🔄</button>
+                                            <button id="co-code-regen-${this.escapeHTML(cid)}" onclick="ui.regenerateCompanyCode('${this.escapeJsArg(cid)}')" aria-label="Regenerar código aleatorio" title="Regenerar código aleatorio" class="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-200 px-2 py-1 hover:bg-mars-yellow hover:text-black transition-colors flex items-center justify-center disabled:opacity-50">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''}</button>
                                         </div>` : `<span class="text-slate-300 font-mono">***-****</span>`}
                                     </td>
                                     ${['CEO','TECNICO','FINANZAS','MARKETING','OPERACIONES_IA'].map(rol => {
@@ -1201,9 +1201,9 @@ Object.assign(ui, {
                                                 ${isCoord ? `
                                                 <div class="flex items-center gap-1">
                                                     <input type="${isRowPinsVisible ? 'text' : 'password'}" id="pin-input-${this.escapeHTML(cid)}-${rol}" aria-label="PIN ${rol} de ${this.escapeHTML(co.name)}" maxlength="4" value="${this.escapeHTML(pinVal)}" onchange="ui.updatePIN('${this.escapeJsArg(cid)}', '${rol}', this.value)" class="min-h-[44px] w-14 bg-black border border-mars-border text-center text-mars-cyan font-bold text-base sm:text-xs p-1 outline-none focus:border-mars-yellow disabled:opacity-50">
-                                                    <button onclick="ui.regenerateRolePin('${this.escapeJsArg(cid)}', '${rol}')" id="role-pin-regen-${this.escapeHTML(cid)}-${rol}" aria-label="Nuevo PIN aleatorio para ${rol}" title="Generar nuevo PIN aleatorio para ${rol}" class="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-300 hover:text-black hover:bg-mars-yellow border border-slate-700 px-1 py-1 flex items-center justify-center transition-colors text-xs font-bold disabled:opacity-50">🎲</button>
+                                                    <button onclick="ui.regenerateRolePin('${this.escapeJsArg(cid)}', '${rol}')" id="role-pin-regen-${this.escapeHTML(cid)}-${rol}" aria-label="Nuevo PIN aleatorio para ${rol}" title="Generar nuevo PIN aleatorio para ${rol}" class="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-300 hover:text-black hover:bg-mars-yellow border border-slate-700 px-1 py-1 flex items-center justify-center transition-colors text-xs font-bold disabled:opacity-50">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''}</button>
                                                 </div>` : `<span class="text-slate-300">****</span>`}
-                                                ${isCoord ? `<button onclick="ui.generateRoleCredentialCard('${this.escapeJsArg(cid)}', '${rol}')" aria-label="Credencial PDF ${rol}" title="Emitir Credencial PDF ${rol}" class="min-h-[44px] w-full inline-flex items-center justify-center text-xs font-mono font-bold bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan px-2 py-1 rounded-sm transition-colors whitespace-nowrap">🪪 ${rol}</button>` : ''}
+                                                ${isCoord ? `<button onclick="ui.generateRoleCredentialCard('${this.escapeJsArg(cid)}', '${rol}')" aria-label="Credencial PDF ${rol}" title="Emitir Credencial PDF ${rol}" class="min-h-[44px] w-full inline-flex items-center justify-center gap-1 text-xs font-mono font-bold bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-300 hover:text-mars-cyan px-2 py-1 rounded-sm transition-colors whitespace-nowrap">${typeof marsIcon === 'function' ? marsIcon('user-check', 'w-4 h-4 shrink-0') : ''} ${rol}</button>` : ''}
                                             </div>
                                         </td>`;
                                     }).join('')}
@@ -1212,20 +1212,20 @@ Object.assign(ui, {
                                             ${isCoord ? `
                                             <div class="flex items-center gap-1">
                                                 <input type="${isRowPinsVisible ? 'text' : 'password'}" id="pin-input-${this.escapeHTML(cid)}-AUXILIAR" aria-label="PIN AUXILIAR de ${this.escapeHTML(co.name)}" maxlength="4" placeholder="----" value="${this.escapeHTML(auxPin)}" onchange="ui.updatePIN('${this.escapeJsArg(cid)}', 'AUXILIAR', this.value)" class="min-h-[44px] w-14 bg-black border ${auxPin ? 'border-mars-green text-mars-green' : 'border-slate-700 text-slate-400'} text-center font-bold text-base sm:text-xs p-1 outline-none focus:border-mars-yellow disabled:opacity-50">
-                                                ${auxPin ? `<button onclick="ui.regenerateRolePin('${this.escapeJsArg(cid)}', 'AUXILIAR')" id="role-pin-regen-${this.escapeHTML(cid)}-AUXILIAR" aria-label="Nuevo PIN aleatorio para AUXILIAR" title="Generar nuevo PIN aleatorio para AUXILIAR" class="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-300 hover:text-black hover:bg-mars-yellow border border-slate-700 px-1 py-1 flex items-center justify-center transition-colors text-xs font-bold disabled:opacity-50">🎲</button>` : ''}
+                                                ${auxPin ? `<button onclick="ui.regenerateRolePin('${this.escapeJsArg(cid)}', 'AUXILIAR')" id="role-pin-regen-${this.escapeHTML(cid)}-AUXILIAR" aria-label="Nuevo PIN aleatorio para AUXILIAR" title="Generar nuevo PIN aleatorio para AUXILIAR" class="min-h-[44px] min-w-[44px] bg-slate-800 text-slate-300 hover:text-black hover:bg-mars-yellow border border-slate-700 px-1 py-1 flex items-center justify-center transition-colors text-xs font-bold disabled:opacity-50">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''}</button>` : ''}
                                                 <span class="text-xs text-slate-300 uppercase">[${this.escapeHTML(auxDept)}]</span>
                                             </div>` : `<span class="text-slate-300">****</span>`}
-                                            ${isCoord && auxPin ? `<button onclick="ui.generateRoleCredentialCard('${this.escapeJsArg(cid)}', 'AUXILIAR')" aria-label="Credencial PDF AUXILIAR" title="Emitir Credencial PDF AUXILIAR" class="min-h-[44px] w-full inline-flex items-center justify-center text-xs font-mono font-bold bg-slate-900 border border-slate-700 hover:border-mars-green text-slate-300 hover:text-mars-green px-2 py-1 rounded-sm transition-colors whitespace-nowrap">🪪 AUX</button>` : ''}
+                                            ${isCoord && auxPin ? `<button onclick="ui.generateRoleCredentialCard('${this.escapeJsArg(cid)}', 'AUXILIAR')" aria-label="Credencial PDF AUXILIAR" title="Emitir Credencial PDF AUXILIAR" class="min-h-[44px] w-full inline-flex items-center justify-center gap-1 text-xs font-mono font-bold bg-slate-900 border border-slate-700 hover:border-mars-green text-slate-300 hover:text-mars-green px-2 py-1 rounded-sm transition-colors whitespace-nowrap">${typeof marsIcon === 'function' ? marsIcon('user-check', 'w-4 h-4 shrink-0') : ''} AUX</button>` : ''}
                                         </div>
                                     </td>
                                     <td class="py-3">
                                         <div class="flex items-center gap-2">
                                             ${state.user?.admin ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(cid)}', true)" title="Ver Carta Coleccionable y Vitrina de ${this.escapeAttr(co.name)}" class="min-h-[44px] bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🃏 Carta</button>` : ''}
-                                            ${isCoord ? `<button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(cid)}')" title="Editar logotipo y eslogan oficial de ${this.escapeAttr(co.name)}" class="min-h-[44px] bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🖼️ Logo y Eslogan</button>` : ''}
-                                            ${isCoord ? `<button type="button" id="row-pin-toggle-${this.escapeHTML(cid)}" onclick="ui.toggleCompanyRowPins('${this.escapeJsArg(cid)}')" aria-pressed="${isRowPinsVisible}" aria-label="${isRowPinsVisible ? 'Ocultar' : 'Revelar'} PINs de ${this.escapeHTML(co.name)}" title="${isRowPinsVisible ? 'Ocultar PINs de esta startup' : 'Revelar PINs solo de esta startup'}" class="min-h-[44px] min-w-[44px] ${isRowPinsVisible ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-800 border-slate-600 text-mars-cyan hover:border-mars-cyan'} border font-bold text-xs px-2.5 py-1 transition-colors flex items-center justify-center">${isRowPinsVisible ? '🙈' : '👁️'}</button>` : ''}
-                                            ${isCoord ? `<button onclick="ui.regenerateCompanyPins('${this.escapeJsArg(cid)}')" id="co-pins-regen-${this.escapeHTML(cid)}" title="Generar nuevos PINs aleatorios de 4 dígitos para todos los roles de ${this.escapeHTML(co.name)}" class="min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap flex items-center gap-1">🎲 PINs</button>` : ''}
-                                            ${isCoord ? `<button onclick="ui.generateCompanyCredentialCards('${this.escapeJsArg(cid)}')" title="Emitir todas las credenciales de flota de ${this.escapeHTML(co.name)}" class="min-h-[44px] bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">🪪 Flota PDF</button>` : ''}
-                                            ${isCoord ? (co.isTestCompany || cid === 'sandbox_master' || co.classGroup === 'TEST' ? `${['sandbox_master', 'sandbox_student', 'sandbox_phase2', 'sandbox_phase3', 'sandbox_phase4'].includes(cid) ? `<button type="button" onclick="ui.modalQuickEnterTestCompany('${this.escapeJsArg(cid)}')" title="Entrar como un puesto de ${this.escapeHTML(co.name)} en 1 clic" class="min-h-[44px] bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap flex items-center gap-1">🔑 Entrar</button>` : ''}<button onclick="ui.confirmAction('Resetear Empresa TEST', '¿Resetear la empresa de pruebas TEST a su estado semilla inicial? Se borrarán todos los ensayos, órdenes y entregas manuales.', () => ui.resetTestCompany('${this.escapeJsArg(cid)}'), 'Resetear')" class="min-h-[44px] text-mars-yellow font-bold hover:underline px-2 flex items-center gap-1">🔄 Resetear</button>` : `<button onclick="ui.confirmAction('Eliminar Startup', '¿Borrar startup irreversiblemente? Esta acción purgará la empresa y todas sus operaciones de forma permanente.', () => ui.deleteStartup('${this.escapeJsArg(cid)}'), 'Eliminar')" class="min-h-[44px] text-mars-magenta font-bold hover:underline px-2">Eliminar</button>`) : `<span class="text-slate-400">Bloqueado</span>`}
+                                            ${isCoord ? `<button type="button" onclick="ui.modalEditStartupLogo('${this.escapeJsArg(cid)}')" title="Editar logotipo y eslogan oficial de ${this.escapeAttr(co.name)}" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-slate-900 border border-amber-400/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">${typeof marsIcon === 'function' ? marsIcon('image', 'w-4 h-4 shrink-0') : ''} Logo y Eslogan</button>` : ''}
+                                            ${isCoord ? `<button type="button" id="row-pin-toggle-${this.escapeHTML(cid)}" onclick="ui.toggleCompanyRowPins('${this.escapeJsArg(cid)}')" aria-pressed="${isRowPinsVisible}" aria-label="${isRowPinsVisible ? 'Ocultar' : 'Revelar'} PINs de ${this.escapeHTML(co.name)}" title="${isRowPinsVisible ? 'Ocultar PINs de esta startup' : 'Revelar PINs solo de esta startup'}" class="min-h-[44px] min-w-[44px] ${isRowPinsVisible ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-800 border-slate-600 text-mars-cyan hover:border-mars-cyan'} border font-bold text-xs px-2.5 py-1 transition-colors flex items-center justify-center">${isRowPinsVisible ? (typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : '') : (typeof marsIcon === 'function' ? marsIcon('eye', 'w-4 h-4 shrink-0') : '')}</button>` : ''}
+                                            ${isCoord ? `<button onclick="ui.regenerateCompanyPins('${this.escapeJsArg(cid)}')" id="co-pins-regen-${this.escapeHTML(cid)}" title="Generar nuevos PINs aleatorios de 4 dígitos para todos los roles de ${this.escapeHTML(co.name)}" class="min-h-[44px] bg-mars-yellow/20 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''} PINs</button>` : ''}
+                                            ${isCoord ? `<button onclick="ui.generateCompanyCredentialCards('${this.escapeJsArg(cid)}')" title="Emitir todas las credenciales de flota de ${this.escapeHTML(co.name)}" class="min-h-[44px] inline-flex items-center justify-center gap-1 bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap">${typeof marsIcon === 'function' ? marsIcon('user-check', 'w-4 h-4 shrink-0') : ''} Flota PDF</button>` : ''}
+                                            ${isCoord ? (co.isTestCompany || cid === 'sandbox_master' || co.classGroup === 'TEST' ? `${['sandbox_master', 'sandbox_student', 'sandbox_phase2', 'sandbox_phase3', 'sandbox_phase4'].includes(cid) ? `<button type="button" onclick="ui.modalQuickEnterTestCompany('${this.escapeJsArg(cid)}')" title="Entrar como un puesto de ${this.escapeHTML(co.name)} en 1 clic" class="min-h-[44px] bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white font-bold text-xs px-2.5 py-1 transition-colors whitespace-nowrap flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('key', 'w-4 h-4 shrink-0') : ''} Entrar</button>` : ''}<button onclick="ui.confirmAction('Resetear Empresa TEST', '¿Resetear la empresa de pruebas TEST a su estado semilla inicial? Se borrarán todos los ensayos, órdenes y entregas manuales.', () => ui.resetTestCompany('${this.escapeJsArg(cid)}'), 'Resetear')" class="min-h-[44px] text-mars-yellow font-bold hover:underline px-2 flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''} Resetear</button>` : `<button onclick="ui.confirmAction('Eliminar Startup', '¿Borrar startup irreversiblemente? Esta acción purgará la empresa y todas sus operaciones de forma permanente.', () => ui.deleteStartup('${this.escapeJsArg(cid)}'), 'Eliminar')" class="min-h-[44px] text-mars-magenta font-bold hover:underline px-2">Eliminar</button>`) : `<span class="text-slate-400">Bloqueado</span>`}
                                         </div>
                                     </td>
                                 </tr>`;
@@ -1735,11 +1735,11 @@ Object.assign(ui, {
                         <span class="text-[10px] text-slate-400 font-mono">${pDefs.length} Entregables • ${openCount}/${pDefs.length} Desbloqueados</span>
                     </div>
                     <div class="flex flex-wrap gap-2 w-full sm:w-auto shrink-0">
-                        <button type="button" onclick="ui.batchSetPhaseState('${p.id}', true)" class="min-h-[44px] flex-1 sm:flex-none px-3.5 py-1.5 bg-mars-green text-black font-black uppercase text-xs hover:bg-white transition-colors whitespace-nowrap shrink-0">
-                            🔓 Abrir Fase
+                        <button type="button" onclick="ui.batchSetPhaseState('${p.id}', true)" class="min-h-[44px] flex-1 sm:flex-none px-3.5 py-1.5 bg-mars-green text-black font-black uppercase text-xs hover:bg-white transition-colors whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-1">
+                            ${marsIcon('unlock', 'w-4 h-4 shrink-0')}<span>Abrir Fase</span>
                         </button>
-                        <button type="button" onclick="ui.batchSetPhaseState('${p.id}', false)" class="min-h-[44px] flex-1 sm:flex-none px-3.5 py-1.5 bg-mars-magenta/20 border border-mars-magenta text-red-300 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors whitespace-nowrap shrink-0">
-                            🔒 Bloquear Fase
+                        <button type="button" onclick="ui.batchSetPhaseState('${p.id}', false)" class="min-h-[44px] flex-1 sm:flex-none px-3.5 py-1.5 bg-mars-magenta/20 border border-mars-magenta text-red-300 font-black uppercase text-xs hover:bg-mars-magenta hover:text-white transition-colors whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-1">
+                            ${marsIcon('lock', 'w-4 h-4 shrink-0')}<span>Bloquear Fase</span>
                         </button>
                     </div>
                 </div>
@@ -1809,7 +1809,7 @@ Object.assign(ui, {
                 <div class="bg-slate-950 border border-mars-cyan/60 p-4 rounded space-y-2.5">
                     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
                         <div>
-                            <h4 class="font-orbitron font-bold text-xs uppercase text-mars-cyan">🎛️ Fase Oficial Activa del Simulador</h4>
+                            <h4 class="font-orbitron font-bold text-xs uppercase text-mars-cyan flex items-center gap-2">${marsIcon('sliders', 'w-4 h-4 shrink-0')}<span>Fase Oficial Activa del Simulador</span></h4>
                             <p class="text-[11px] text-slate-300 mt-0.5">Ahora mismo activa: <strong class="text-white">Fase ${this.escapeHTML(activePhaseInfo.key)}</strong> (${manualPhase ? 'Selección manual' : 'Automática por calendario'}).</p>
                         </div>
                     </div>
@@ -1818,12 +1818,12 @@ Object.assign(ui, {
                 <div class="bg-slate-950 border border-emerald-500/40 p-4 rounded space-y-3">
                     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-slate-800 pb-2.5">
                         <div>
-                            <h4 class="font-orbitron font-bold text-xs uppercase text-emerald-300">📅 Cronograma Oficial de Fases (I – V)</h4>
+                            <h4 class="font-orbitron font-bold text-xs uppercase text-emerald-300 flex items-center gap-2">${marsIcon('calendar', 'w-4 h-4 shrink-0')}<span>Cronograma Oficial de Fases (I – V)</span></h4>
                             <p class="text-[11px] text-slate-300 mt-0.5">Estas fechas gobiernan la fase automática, la brújula de alumnos, el Dossier, la Hoja de Ruta docente y las Chuletas A4.</p>
                         </div>
                         <div class="flex flex-wrap gap-2 shrink-0">
-                            <button type="button" onclick="ui.printStudentRoleCheatSheetPDF('ALL')" class="min-h-[44px] lg:min-h-[36px] px-3 py-1.5 bg-cyan-950/70 border border-cyan-500/60 text-cyan-200 hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">📄 Chuletas Alumnos (5 A4)</button>
-                            <button type="button" onclick="ui.saveOfficialPhaseSchedule()" class="min-h-[44px] lg:min-h-[36px] px-3.5 py-1.5 bg-mars-green text-black hover:bg-white text-xs font-black uppercase rounded transition-colors">💾 Guardar Cronograma</button>
+                            <button type="button" onclick="ui.printStudentRoleCheatSheetPDF('ALL')" class="min-h-[44px] lg:min-h-[36px] px-3 py-1.5 bg-cyan-950/70 border border-cyan-500/60 text-cyan-200 hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors inline-flex items-center gap-1">${marsIcon('file-text', 'w-4 h-4 shrink-0')}<span>Chuletas Alumnos (5 A4)</span></button>
+                            <button type="button" onclick="ui.saveOfficialPhaseSchedule()" class="min-h-[44px] lg:min-h-[36px] px-3.5 py-1.5 bg-mars-green text-black hover:bg-white text-xs font-black uppercase rounded transition-colors inline-flex items-center gap-1">${marsIcon('save', 'w-4 h-4 shrink-0')}<span>Guardar Cronograma</span></button>
                         </div>
                     </div>
                     <div class="overflow-x-auto">
@@ -2009,7 +2009,7 @@ Object.assign(ui, {
         return `
         <div class="space-y-6">
             <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan">
-                <h3 class="font-orbitron text-mars-cyan text-sm uppercase tracking-wider font-bold">🤝 Apertura y Cierre de Formalización de Contratos (Fases I–IV)</h3>
+                <h3 class="font-orbitron text-mars-cyan text-sm uppercase tracking-wider font-bold flex items-center gap-2">${marsIcon('handshake', 'w-4 h-4 shrink-0')}<span>Apertura y Cierre de Formalización de Contratos (Fases I–IV)</span></h3>
                 <p class="text-xs text-slate-300 mt-1">Control centralizado de las fechas y horarios en los que las startups pueden suscribir contratos comerciales en cada fase. Los contratos ya firmados permanecen intactos e inmutables.</p>
             </div>
             ${typeof this.renderContractWindowsPanel === 'function' ? this.renderContractWindowsPanel('cfg') : ''}
@@ -2161,7 +2161,7 @@ Object.assign(ui, {
         <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-emerald-400 space-y-4">
             <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 border-b border-mars-border pb-3">
                 <div>
-                    <h3 class="font-orbitron text-emerald-300 text-sm uppercase tracking-wider font-bold">🏆 Clasificación General — Liga Aeroespacial (IGE 0–100)</h3>
+                    <h3 class="font-orbitron text-emerald-300 text-sm uppercase tracking-wider font-bold flex items-center gap-2">${marsIcon('trophy', 'w-4 h-4 shrink-0')}<span>Clasificación General — Liga Aeroespacial (IGE 0–100)</span></h3>
                     <p class="text-xs text-slate-300 mt-0.5">Pulsa cualquier fila para abrir su <strong>Carta Oficial completa</strong> (anverso + reverso exacto + PDF) o usa <strong>🔍 IGE</strong> para inspeccionar el cálculo punto a punto.</p>
                 </div>
                 ${this._renderGamifClassFilterBar()}
@@ -2204,12 +2204,12 @@ Object.assign(ui, {
                             <td class="p-2.5 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1.5" onclick="event.stopPropagation()">
                                     <button type="button" onclick="ui.openIgeBreakdownModal('${this.escapeJsArg(r.cid)}')" ${r.hasBreakdown ? '' : 'disabled'} title="Ver desglose detallado del IGE"
-                                        class="min-h-[44px] px-2.5 py-1 text-[11px] font-bold uppercase rounded border transition-colors ${r.hasBreakdown ? 'bg-slate-900 border-emerald-500/60 text-emerald-300 hover:bg-emerald-400 hover:text-black' : 'bg-slate-950 border-slate-800 text-slate-600 cursor-not-allowed'}">
-                                        🔍 IGE
+                                        class="min-h-[44px] px-2.5 py-1 text-[11px] font-bold uppercase rounded border transition-colors inline-flex items-center gap-1 ${r.hasBreakdown ? 'bg-slate-900 border-emerald-500/60 text-emerald-300 hover:bg-emerald-400 hover:text-black' : 'bg-slate-950 border-slate-800 text-slate-600 cursor-not-allowed'}">
+                                        ${marsIcon('search', 'w-4 h-4 shrink-0')}<span>IGE</span>
                                     </button>
                                     <button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(r.cid)}', true)" title="Abrir Carta Oficial"
-                                        class="min-h-[44px] px-2.5 py-1 text-[11px] font-bold uppercase rounded border bg-slate-900 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black transition-colors">
-                                        🃏 Carta
+                                        class="min-h-[44px] px-2.5 py-1 text-[11px] font-bold uppercase rounded border bg-slate-900 border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black transition-colors inline-flex items-center gap-1">
+                                        ${marsIcon('award', 'w-4 h-4 shrink-0')}<span>Carta</span>
                                     </button>
                                 </div>
                             </td>
@@ -2330,7 +2330,7 @@ Object.assign(ui, {
         <div class="space-y-5">
             <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-amber-400 space-y-3">
                 <div>
-                    <h3 class="font-orbitron text-amber-300 text-sm uppercase tracking-wider font-bold">👑 Medallas Exclusivas y Robables (EXC_01–05 · Promoción A–F)</h3>
+                    <h3 class="font-orbitron text-amber-300 text-sm uppercase tracking-wider font-bold flex items-center gap-2">${marsIcon('award', 'w-4 h-4 shrink-0')}<span>Medallas Exclusivas y Robables (EXC_01–05 · Promoción A–F)</span></h3>
                     <p class="text-xs text-slate-300 mt-0.5">Titulares actuales de las 5 distinciones competitivas de la promoción.</p>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -2357,12 +2357,12 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan space-y-4">
                 <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 border-b border-mars-border pb-3">
                     <div>
-                        <h3 class="font-orbitron text-mars-cyan text-sm uppercase tracking-wider font-bold">🏅 Medallero por Empresa</h3>
+                        <h3 class="font-orbitron text-mars-cyan text-sm uppercase tracking-wider font-bold flex items-center gap-2">${marsIcon('medal', 'w-4 h-4 shrink-0')}<span>Medallero por Empresa</span></h3>
                         <p class="text-xs text-slate-300 mt-0.5">Resumen por categoría (Rol, Global, Exclusivas, Secretas). Pulsa una fila para abrir su Carta y Vitrina.</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         ${this._renderGamifClassFilterBar()}
-                        ${(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD')) ? `<button type="button" onclick="ui.recalculateMedalsNow()" class="min-h-[44px] px-3 py-1.5 bg-amber-400 hover:bg-white text-black font-black text-xs uppercase rounded transition-colors">🔄 Recalcular Medallas</button>` : ''}
+                        ${(state.user?.isCoordinator || String(state.user?.role || '').toUpperCase().startsWith('COORD')) ? `<button type="button" onclick="ui.recalculateMedalsNow()" class="min-h-[44px] px-3 py-1.5 bg-amber-400 hover:bg-white text-black font-black text-xs uppercase rounded transition-colors inline-flex items-center gap-1">${marsIcon('refresh', 'w-4 h-4 shrink-0')}<span>Recalcular Medallas</span></button>` : ''}
                     </div>
                 </div>
                 ${rows.length === 0 ? `
@@ -2509,7 +2509,7 @@ Object.assign(ui, {
             ${barsBd ? `
             <div class="bg-slate-950/80 border border-cyan-900/50 rounded p-3 space-y-2">
                 <div class="flex justify-between items-center gap-2">
-                    <span class="font-bold text-mars-cyan uppercase">📊 Desglose de las 5 Barras Departamentales</span>
+                    <span class="font-bold text-mars-cyan uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4 shrink-0') : ''}<span>Desglose de las 5 Barras Departamentales</span></span>
                     <span class="text-[10px] font-mono text-slate-400">Pincha cada rol para ver su cálculo</span>
                 </div>
                 <div class="space-y-1.5">
@@ -2571,7 +2571,7 @@ Object.assign(ui, {
 
             <div class="bg-slate-950/80 border border-mars-magenta/40 rounded p-3 space-y-1.5">
                 <div class="flex justify-between items-center">
-                    <span class="font-bold text-red-300 uppercase">⚖️ Penalizaciones (tope -${Number(pen.capPts || 15)} pts)</span>
+                    <span class="font-bold text-red-300 uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('scale', 'w-4 h-4 shrink-0') : ''}<span>Penalizaciones (tope -${Number(pen.capPts || 15)} pts)</span></span>
                     <span class="font-mono text-red-300">${pen.sanctionsCount || 0} sanción(es) · ${pen.failedContractsCount || 0} contrato(s) incumplido(s)</span>
                 </div>
                 ${(pen.items && pen.items.length > 0) ? `
@@ -2632,12 +2632,12 @@ Object.assign(ui, {
         <div class="terminal-border bg-mars-card p-5 sm:p-6 border-t-4 border-t-mars-yellow">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-mars-border pb-3 mb-4">
                 <div>
-                    <h3 class="font-orbitron text-mars-yellow text-sm uppercase tracking-widest font-bold">🎛️ Interruptores de Salto a Fase II (Control por Módulo)</h3>
+                    <h3 class="font-orbitron text-mars-yellow text-sm uppercase tracking-widest font-bold flex items-center gap-2">${marsIcon('sliders', 'w-4 h-4 shrink-0')}<span>Interruptores de Salto a Fase II (Control por Módulo)</span></h3>
                     <p class="text-xs text-slate-300 mt-0.5">Activa cada novedad primero en <strong>Solo TEST</strong> (<code>TEST-0000</code> / <code>TEST-1111</code>) antes de abrirla a las clases <strong>A–F</strong>. Catálogo base listo: <strong>${previewCatalogCount}/${totalCatalogMedals}</strong>.</p>
                 </div>
                 <div class="flex flex-wrap gap-2 font-mono text-[11px]">
-                    <span class="px-2.5 py-1 bg-amber-950/60 border border-amber-500/40 text-amber-200 rounded">🧪 N_activas TEST: <strong>${activeTestCount}/${totalCatalogMedals}</strong></span>
-                    <span class="px-2.5 py-1 bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 rounded">🟢 N_activas A–F: <strong>${activeRealCount}/${totalCatalogMedals}</strong></span>
+                    <span class="px-2.5 py-1 bg-amber-950/60 border border-amber-500/40 text-amber-200 rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('flask', 'w-4 h-4 shrink-0') : ''}<span>N_activas TEST: <strong>${activeTestCount}/${totalCatalogMedals}</strong></span></span>
+                    <span class="px-2.5 py-1 bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 rounded inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>N_activas A–F: <strong>${activeRealCount}/${totalCatalogMedals}</strong></span></span>
                 </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2647,7 +2647,7 @@ Object.assign(ui, {
                     const medalsPhaseBlock = item.key === 'medals' ? `
                         <div class="pt-2 border-t border-slate-800 space-y-1.5">
                             <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-300">
-                                <span>📅 Vigente desde (Documentos e IA):</span>
+                                <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('calendar', 'w-4 h-4 shrink-0') : ''}<span>Vigente desde (Documentos e IA):</span></span>
                                 <strong class="text-mars-cyan">Fase ${this.escapeHTML(medalsMinPhase)}</strong>
                             </div>
                             <div class="grid grid-cols-4 gap-1.5">
@@ -2687,15 +2687,15 @@ Object.assign(ui, {
                 const finSetSum = (typeof this.getContestFinalistIdSet === 'function') ? this.getContestFinalistIdSet(fcSum) : new Set();
                 const insuredCnt = Array.from(finSetSum).filter(cid => Boolean(state.data?.companies?.[cid]?.contestInsurance)).length;
                 const statusBadge = isOpenSum
-                    ? '<span class="px-2 py-0.5 text-[10px] font-mono bg-emerald-950/60 border border-mars-green text-mars-green rounded uppercase font-black">🟢 Compra Abierta</span>'
+                    ? `<span class="px-2 py-0.5 text-[10px] font-mono bg-emerald-950/60 border border-mars-green text-mars-green rounded uppercase font-black inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>Compra Abierta</span></span>`
                     : (isNoticeSum
-                        ? '<span class="px-2 py-0.5 text-[10px] font-mono bg-cyan-950/60 border border-mars-cyan text-mars-cyan rounded uppercase font-black">📢 Aviso F3 Activo</span>'
-                        : '<span class="px-2 py-0.5 text-[10px] font-mono bg-slate-800 border border-slate-600 text-slate-300 rounded uppercase">🔒 Cerrada</span>');
+                        ? `<span class="px-2 py-0.5 text-[10px] font-mono bg-cyan-950/60 border border-mars-cyan text-mars-cyan rounded uppercase font-black inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('megaphone', 'w-4 h-4 shrink-0') : ''}<span>Aviso F3 Activo</span></span>`
+                        : `<span class="px-2 py-0.5 text-[10px] font-mono bg-slate-800 border border-slate-600 text-slate-300 rounded uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>Cerrada</span></span>`);
                 return `
             <div class="mt-4 bg-slate-900/90 border border-mars-cyan/40 p-3.5 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="space-y-1 min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
-                        <h4 class="text-xs font-orbitron font-bold text-white uppercase">🛡️ Seguro de 2.º Lanzamiento (Fase V)</h4>
+                        <h4 class="text-xs font-orbitron font-bold text-white uppercase flex items-center gap-1">${marsIcon('shield-check', 'w-4 h-4 shrink-0')}<span>Seguro de 2.º Lanzamiento (Fase V)</span></h4>
                         ${statusBadge}
                     </div>
                     <p class="text-[11px] text-slate-300 font-mono">
@@ -2703,14 +2703,14 @@ Object.assign(ui, {
                     </p>
                 </div>
                 <button type="button" onclick="ui.navigateAdmin('contest', { anchorId: 'contest-insurance-admin-panel' })"
-                    class="min-h-[44px] w-full sm:w-auto px-4 py-2 bg-slate-950 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-black text-xs uppercase rounded transition-colors shrink-0">
-                    🏆 Gestionar en Fase V ➔
+                    class="min-h-[44px] w-full sm:w-auto px-4 py-2 bg-slate-950 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-black text-xs uppercase rounded transition-colors shrink-0 inline-flex items-center justify-center gap-1">
+                    ${marsIcon('trophy', 'w-4 h-4 shrink-0')}<span>Gestionar en Fase V →</span>
                 </button>
             </div>`;
             })()}
             <div class="mt-4 bg-slate-900/90 border border-slate-700 p-3.5 rounded space-y-2.5">
                 <div>
-                    <h4 class="text-xs font-orbitron font-bold text-white uppercase">👋 Mensaje de inicio de sesión</h4>
+                    <h4 class="text-xs font-orbitron font-bold text-white uppercase flex items-center gap-1">${marsIcon('megaphone', 'w-4 h-4 shrink-0')}<span>Mensaje de inicio de sesión</span></h4>
                     <p class="text-[11px] text-slate-300 mt-0.5">Controla si el aviso de bienvenida aparece automáticamente al entrar (alumnado y docentes). Siempre puede abrirse manualmente desde la Guía.</p>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
@@ -2887,7 +2887,7 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-amber-400 space-y-4">
                 <div class="flex flex-wrap justify-between items-start gap-2 border-b border-mars-border pb-2.5">
                     <div>
-                        <h3 class="font-orbitron text-amber-300 text-sm uppercase tracking-wider font-bold">🛢️ Índice Energético Brent (L/X/V · 08:00)</h3>
+                        <h3 class="font-orbitron text-amber-300 text-sm uppercase tracking-wider font-bold flex items-center gap-2">${marsIcon('fuel', 'w-4 h-4 shrink-0')}<span>Índice Energético Brent (L/X/V · 08:00)</span></h3>
                         <p class="text-[11px] text-slate-300 mt-0.5">Se consulta y actualiza automáticamente Lunes, Miércoles y Viernes a las 08:00 (con respaldo manual aquí si lo necesitas).</p>
                     </div>
                     <span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded border ${enabled ? 'bg-emerald-950/60 border-emerald-400 text-emerald-300' : 'bg-slate-900 border-slate-600 text-slate-300'}">${enabled ? 'ACTIVO' : 'PAUSADO'}</span>
@@ -2919,8 +2919,8 @@ Object.assign(ui, {
                     </div>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick="ui.refreshBrentAdmin('fetch')" class="min-h-[44px] flex-1 bg-slate-800 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase px-3 py-2 rounded transition-colors">🔄 Consultar Brent</button>
-                    <button type="button" onclick="ui.refreshBrentAdmin('manual')" class="min-h-[44px] flex-1 bg-amber-400 text-black hover:bg-white font-black text-xs uppercase px-3 py-2 rounded transition-colors">💾 Guardar Brent</button>
+                    <button type="button" onclick="ui.refreshBrentAdmin('fetch')" class="min-h-[44px] flex-1 bg-slate-800 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase px-3 py-2 rounded transition-colors inline-flex items-center justify-center gap-1">${marsIcon('refresh', 'w-4 h-4 shrink-0')}<span>Consultar Brent</span></button>
+                    <button type="button" onclick="ui.refreshBrentAdmin('manual')" class="min-h-[44px] flex-1 bg-amber-400 text-black hover:bg-white font-black text-xs uppercase px-3 py-2 rounded transition-colors inline-flex items-center justify-center gap-1">${marsIcon('save', 'w-4 h-4 shrink-0')}<span>Guardar Brent</span></button>
                 </div>
                 <div class="p-2.5 bg-slate-950 border border-slate-800 rounded">
                     <div class="flex justify-between text-[10px] font-mono text-slate-400 mb-1">
@@ -2943,7 +2943,7 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-emerald-400 space-y-4">
                 <div class="flex flex-wrap justify-between items-start gap-2 border-b border-mars-border pb-2.5">
                     <div>
-                        <h3 class="font-orbitron text-emerald-300 text-sm uppercase tracking-wider font-bold">💶 Dividendos de Liga · Clasificación General</h3>
+                        <h3 class="font-orbitron text-emerald-300 text-sm uppercase tracking-wider font-bold flex items-center gap-2">${marsIcon('coins', 'w-4 h-4 shrink-0')}<span>Dividendos de Liga · Clasificación General</span></h3>
                         <p class="text-[11px] text-slate-300 mt-0.5">Reparto por percentil sobre toda la promoción (sin TEST). En caso de empate exacto se suman y dividen a medias.</p>
                     </div>
                     <span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded border ${divP2 ? 'bg-emerald-950/60 border-emerald-400 text-emerald-300' : 'bg-slate-900 border-slate-600 text-slate-300'}">${divP2 ? 'REPARTIDO' : 'PENDIENTE'}</span>
@@ -2983,7 +2983,7 @@ Object.assign(ui, {
                         <div>✅ Dividendos Fase II ya repartidos el ${this.escapeHTML(new Date(divP2.distributedAt).toLocaleString('es-ES'))} (${(divP2.awards || []).length} empresas premiadas).</div>
                         ${((divP2.ranking && divP2.ranking.length > 0) || (divP2.awards && divP2.awards.length > 0)) ? `
                         <details class="bg-black/50 border border-emerald-500/30 rounded p-2">
-                            <summary class="cursor-pointer font-bold text-emerald-300 select-none">📋 Ver acta del reparto final (${(divP2.awards || []).length} premiadas · ${Number(divP2.totalRanked || (divP2.ranking || divP2.awards || []).length)} clasificadas)</summary>
+                            <summary class="min-h-[44px] py-2 cursor-pointer font-bold text-emerald-300 select-none"><span class="inline-flex items-center gap-1">${marsIcon('clipboard-list', 'w-4 h-4 shrink-0')}<span>Ver acta del reparto final (${(divP2.awards || []).length} premiadas · ${Number(divP2.totalRanked || (divP2.ranking || divP2.awards || []).length)} clasificadas)</span></span></summary>
                             <div class="mt-2 overflow-y-auto space-y-0.5" style="max-height: 20rem;">
                                 ${(Array.isArray(divP2.ranking) && divP2.ranking.length > 0 ? divP2.ranking : (divP2.awards || [])).map(a => {
                                     const amt = Number(a.amount || 0);
@@ -2999,7 +2999,7 @@ Object.assign(ui, {
                     </div>
                 ` : `
                     <div class="flex flex-wrap gap-2">
-                        <button type="button" onclick="ui.previewPhase2Dividends()" class="min-h-[44px] flex-1 bg-slate-800 border border-emerald-400 text-emerald-300 hover:bg-emerald-400 hover:text-black font-bold text-xs uppercase px-3 py-2 rounded transition-colors">👁️ Previsualizar Reparto</button>
+                        <button type="button" onclick="ui.previewPhase2Dividends()" class="min-h-[44px] flex-1 bg-slate-800 border border-emerald-400 text-emerald-300 hover:bg-emerald-400 hover:text-black font-bold text-xs uppercase px-3 py-2 rounded transition-colors inline-flex items-center justify-center gap-1">${marsIcon('eye', 'w-4 h-4 shrink-0')}<span>Previsualizar Reparto</span></button>
                     </div>
                     <div id="dividends-preview-box" class="hidden space-y-2"></div>
                 `}
@@ -3169,7 +3169,7 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan space-y-4">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-mars-border pb-3">
                     <div>
-                        <h4 class="font-orbitron text-mars-cyan text-xs sm:text-sm uppercase tracking-wider font-bold">👀 Vista previa de divisiones · ${this.escapeHTML(modeTitle)}</h4>
+                        <h4 class="font-orbitron text-mars-cyan text-xs sm:text-sm uppercase tracking-wider font-bold flex items-center gap-1">${marsIcon('eye', 'w-4 h-4 shrink-0')}<span>Vista previa de divisiones · ${this.escapeHTML(modeTitle)}</span></h4>
                         <p class="text-[11px] font-mono text-slate-300 mt-0.5">${modeSubtitle}</p>
                         ${allEnabledWindowsUsed ? `<p class="text-[11px] font-mono text-mars-yellow mt-1">Nota: ya están liquidadas todas las ventanas habilitadas del calendario actual.</p>` : ''}
                     </div>
@@ -3265,19 +3265,19 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-mars-cyan space-y-4">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-mars-border pb-3">
                     <div>
-                        <h3 class="font-orbitron text-mars-cyan text-sm uppercase tracking-widest font-bold">⚔️ Duelos Generales de Fase III (4 Divisiones de 8)</h3>
+                        <h3 class="font-orbitron text-mars-cyan text-sm uppercase tracking-widest font-bold flex items-center gap-2">${marsIcon('swords', 'w-4 h-4 shrink-0')}<span>Duelos Generales de Fase III (4 Divisiones de 8)</span></h3>
                         <p class="text-xs text-slate-300 mt-0.5">Reparto 100 % por IGE público, cierre semiasistido y liquidación atómica de primas (+60 / +40 / +25 / +15 €v · 2 suben / 2 bajan) y medallas robables.</p>
                     </div>
                     <div class="flex flex-wrap gap-2">
-                        <button type="button" onclick="ui.setAdminDuelsScope('promo')" class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors ${!isTestScope ? 'bg-emerald-400 border-emerald-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">🟢 Promoción (A–F)</button>
-                        <button type="button" onclick="ui.setAdminDuelsScope('test')" class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors ${isTestScope ? 'bg-amber-400 border-amber-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-400'}">🧪 Pruebas (TEST)</button>
+                        <button type="button" onclick="ui.setAdminDuelsScope('promo')" class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors inline-flex items-center gap-1 ${!isTestScope ? 'bg-emerald-400 border-emerald-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>Promoción (A–F)</span></button>
+                        <button type="button" onclick="ui.setAdminDuelsScope('test')" class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors inline-flex items-center gap-1 ${isTestScope ? 'bg-amber-400 border-amber-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-400'}">${marsIcon('flask', 'w-4 h-4 shrink-0')}<span>Pruebas (TEST)</span></button>
                     </div>
                 </div>
 
                 ${!scopeEnabled ? `
                 <div class="bg-amber-950/40 border border-mars-yellow/60 rounded p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
                     <span class="text-mars-yellow font-mono">El interruptor de Duelos está en <strong>${this.escapeHTML(duelsMode.toUpperCase())}</strong>. Actívalo para abrir ventanas en <strong>${isTestScope ? 'TEST' : 'A–F'}</strong>.</span>
-                    <button type="button" onclick="ui.navigateAdmin('gamif_flags')" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold uppercase rounded whitespace-nowrap shrink-0">🎛️ Ir a Módulos Activos</button>
+                    <button type="button" onclick="ui.navigateAdmin('gamif_flags')" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black font-bold uppercase rounded whitespace-nowrap shrink-0 inline-flex items-center gap-1">${marsIcon('sliders', 'w-4 h-4 shrink-0')}<span>Ir a Módulos Activos</span></button>
                 </div>` : ''}
 
                 <!-- Bloque de ventana activa / acciones -->
@@ -3293,14 +3293,14 @@ Object.assign(ui, {
                             <span class="px-2.5 py-1 text-xs font-mono rounded border ${pendTotal > 0 ? 'bg-amber-950/50 border-mars-yellow/70 text-mars-yellow' : 'bg-emerald-950/50 border-mars-green/60 text-mars-green'}">
                                 ${pendTotal > 0 ? `Pendiente de revisión: ${Number(pend.pendingFlights || 0)} vuelos · ${Number(pend.pendingB2b || 0)} aduanas B2B · ${Number(pend.pendingDeliverables || 0)} entregas` : '✅ Sin pendientes de revisión'}
                             </span>
-                            ${pendFlightsB2b > 0 ? `<button type="button" onclick="ui.navigateAdmin('dash', { dashFilter: 'PENDING' })" class="min-h-[44px] px-2.5 py-1.5 bg-slate-900 border border-mars-yellow/70 text-mars-yellow hover:bg-mars-yellow hover:text-black text-[11px] font-mono font-bold uppercase rounded whitespace-nowrap shrink-0">🛃 Ir a Trámites</button>` : ''}
-                            ${pendDelivs > 0 ? `<button type="button" onclick="ui.navigateAdmin('eval')" class="min-h-[44px] px-2.5 py-1.5 bg-slate-900 border border-mars-cyan/70 text-mars-cyan hover:bg-mars-cyan hover:text-black text-[11px] font-mono font-bold uppercase rounded whitespace-nowrap shrink-0">📝 Ir a Evaluación</button>` : ''}
+                            ${pendFlightsB2b > 0 ? `<button type="button" onclick="ui.navigateAdmin('dash', { dashFilter: 'PENDING' })" class="min-h-[44px] px-2.5 py-1.5 bg-slate-900 border border-mars-yellow/70 text-mars-yellow hover:bg-mars-yellow hover:text-black text-[11px] font-mono font-bold uppercase rounded whitespace-nowrap shrink-0 inline-flex items-center gap-1">${marsIcon('shield-check', 'w-4 h-4 shrink-0')}<span>Ir a Trámites</span></button>` : ''}
+                            ${pendDelivs > 0 ? `<button type="button" onclick="ui.navigateAdmin('eval')" class="min-h-[44px] px-2.5 py-1.5 bg-slate-900 border border-mars-cyan/70 text-mars-cyan hover:bg-mars-cyan hover:text-black text-[11px] font-mono font-bold uppercase rounded whitespace-nowrap shrink-0 inline-flex items-center gap-1">${marsIcon('file-edit', 'w-4 h-4 shrink-0')}<span>Ir a Evaluación</span></button>` : ''}
                         </div>
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <button type="button" onclick="ui.extendAdminDuelWindow('${this.escapeJsArg(scope)}', '${this.escapeJsArg(activeWin.id)}', 24)" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-xs font-mono font-bold uppercase rounded">+24 h</button>
                         <button type="button" onclick="ui.extendAdminDuelWindow('${this.escapeJsArg(scope)}', '${this.escapeJsArg(activeWin.id)}', 48)" class="min-h-[44px] px-3 py-2 bg-slate-900 border border-slate-600 text-slate-200 hover:border-mars-cyan text-xs font-mono font-bold uppercase rounded">+48 h</button>
-                        <button type="button" onclick="ui.confirmCloseDuelWindow('${this.escapeJsArg(scope)}', '${this.escapeJsArg(activeWin.id)}', ${pendTotal})" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black hover:bg-white text-xs font-orbitron font-black uppercase rounded ml-auto">🏁 Cerrar y Liquidar Ventana</button>
+                        <button type="button" onclick="ui.confirmCloseDuelWindow('${this.escapeJsArg(scope)}', '${this.escapeJsArg(activeWin.id)}', ${pendTotal})" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black hover:bg-white text-xs font-orbitron font-black uppercase rounded ml-auto inline-flex items-center gap-1">${marsIcon('flag', 'w-4 h-4 shrink-0')}<span>Cerrar y Liquidar Ventana</span></button>
                     </div>
                 </div>` : `
                 <div class="bg-black/40 border border-slate-800 rounded p-4 space-y-2">
@@ -3312,14 +3312,14 @@ Object.assign(ui, {
                             const labelBtn = used ? `✓ ${dw.id.toUpperCase()} liquidada` : `▶️ Abrir ${dw.id.toUpperCase()}`;
                             return `<button type="button" ${disabled ? 'disabled' : `onclick="ui.confirmOpenDuelWindow('${this.escapeJsArg(scope)}', '${this.escapeJsArg(dw.id)}')"`} class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors ${disabled ? 'bg-slate-900 border-slate-800 text-slate-500 cursor-not-allowed' : 'bg-mars-cyan text-black border-mars-cyan hover:bg-white'}">${this.escapeHTML(labelBtn)}</button>`;
                         }).join('')}
-                        ${isTestScope ? `<button type="button" onclick="ui.confirmResetTestDuels()" class="min-h-[44px] px-3 py-2 bg-red-950/60 border border-mars-magenta/60 text-mars-magenta hover:bg-mars-magenta hover:text-white text-xs font-mono font-bold uppercase rounded ml-auto">🔄 Resetear Duelos TEST</button>` : ''}
+                        ${isTestScope ? `<button type="button" onclick="ui.confirmResetTestDuels()" class="min-h-[44px] px-3 py-2 bg-red-950/60 border border-mars-magenta/60 text-mars-magenta hover:bg-mars-magenta hover:text-white text-xs font-mono font-bold uppercase rounded ml-auto inline-flex items-center gap-1">${marsIcon('refresh', 'w-4 h-4 shrink-0')}<span>Resetear Duelos TEST</span></button>` : ''}
                     </div>
                 </div>`}
 
                 <!-- Calendario editable (3 ventanas) -->
                 <details class="bg-black/40 border border-slate-800 rounded text-xs" ${windows.length === 0 ? 'open' : ''}>
                     <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between cursor-pointer text-mars-cyan font-mono font-bold select-none">
-                        <span>📅 Calendario de Ventanas (Europe/Madrid)</span>
+                        <span class="inline-flex items-center gap-1">${marsIcon('calendar', 'w-4 h-4 shrink-0')}<span>Calendario de Ventanas (Europe/Madrid)</span></span>
                         <span class="shrink-0">▾</span>
                     </summary>
                     <div class="px-3 pb-3 pt-2 border-t border-slate-800 space-y-3">
@@ -3353,7 +3353,7 @@ Object.assign(ui, {
                         </div>`;
                         }).join('')}
                         <div class="flex justify-end">
-                            <button type="button" onclick="ui.saveAdminDuelConfig()" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black hover:bg-white text-xs font-orbitron font-black uppercase rounded">💾 Guardar Calendario</button>
+                            <button type="button" onclick="ui.saveAdminDuelConfig()" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black hover:bg-white text-xs font-orbitron font-black uppercase rounded inline-flex items-center gap-1">${marsIcon('save', 'w-4 h-4 shrink-0')}<span>Guardar Calendario</span></button>
                         </div>
                     </div>
                 </details>
@@ -3397,7 +3397,7 @@ Object.assign(ui, {
             </div>` : `
             <details class="terminal-border bg-mars-card border-t-4 border-t-slate-600">
                 <summary class="min-h-[44px] p-4 flex items-center justify-between gap-2 cursor-pointer font-orbitron text-slate-200 text-xs sm:text-sm uppercase font-bold select-none">
-                    <span>📊 Última ventana liquidada · ${this.escapeHTML(tableWin.label || tableWin.id)}</span>
+                    <span class="inline-flex items-center gap-1">${marsIcon('bar-chart', 'w-4 h-4 shrink-0')}<span>Última ventana liquidada · ${this.escapeHTML(tableWin.label || tableWin.id)}</span></span>
                     <span class="shrink-0 text-slate-400">▾</span>
                 </summary>
                 <div class="px-4 pb-4 pt-2 border-t border-slate-800 space-y-3">
@@ -3492,7 +3492,7 @@ Object.assign(ui, {
         </div>`;
         const actions = `
         <div class="flex flex-wrap items-center justify-end gap-2 w-full">
-            <button type="button" ${countSel === 2 ? '' : 'disabled'} onclick="ui.saveDuelChallengesFromModal('${this.escapeJsArg(dw.id)}')" class="min-h-[44px] px-4 py-2 font-black text-xs uppercase rounded ${countSel === 2 ? 'bg-mars-cyan text-black hover:bg-white' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}">💾 Guardar Desafíos (${countSel}/2)</button>
+            <button type="button" ${countSel === 2 ? '' : 'disabled'} onclick="ui.saveDuelChallengesFromModal('${this.escapeJsArg(dw.id)}')" class="min-h-[44px] px-4 py-2 font-black text-xs uppercase rounded inline-flex items-center gap-1 ${countSel === 2 ? 'bg-mars-cyan text-black hover:bg-white' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}">${marsIcon('save', 'w-4 h-4 shrink-0')}<span>Guardar Desafíos (${countSel}/2)</span></button>
             <button type="button" onclick="ui.closeModal()" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-slate-600 text-white hover:bg-slate-700 font-bold text-xs uppercase rounded">Cancelar</button>
         </div>`;
         this.showModal('🎯 Elegir Desafíos de Duelo', html, actions, 'max-w-2xl');
@@ -3788,7 +3788,7 @@ Object.assign(ui, {
             box.classList.remove('hidden');
             const alreadyDone = Boolean(data.alreadyDistributed);
             const execBtn = (!alreadyDone && (data.awards || []).length > 0)
-                ? `<button type="button" id="btn-execute-dividends" onclick="ui.confirmAction('Repartir Dividendos Fase II', '¿Confirmar el abono oficial en €v según la Clasificación General (${scale.join('/')} €v) y congelar el IGE final de Fase II? Esta operación es única e irreversible.', () => ui.executePhase2Dividends(ui._lastDividendPreviewScale), 'Ejecutar Reparto')" class="min-h-[44px] w-full bg-emerald-400 text-black hover:bg-white font-black text-xs uppercase px-4 py-2 rounded transition-colors">💶 Ejecutar Reparto Oficial</button>`
+                ? `<button type="button" id="btn-execute-dividends" onclick="ui.confirmAction('Repartir Dividendos Fase II', '¿Confirmar el abono oficial en €v según la Clasificación General (${scale.join('/')} €v) y congelar el IGE final de Fase II? Esta operación es única e irreversible.', () => ui.executePhase2Dividends(ui._lastDividendPreviewScale), 'Ejecutar Reparto')" class="min-h-[44px] w-full bg-emerald-400 text-black hover:bg-white font-black text-xs uppercase px-4 py-2 rounded transition-colors inline-flex items-center justify-center gap-1">${marsIcon('coins', 'w-4 h-4 shrink-0')}<span>Ejecutar Reparto Oficial</span></button>`
                 : (alreadyDone ? `<p class="text-[11px] font-mono text-emerald-400 font-bold text-center py-1">✅ Reparto oficial de Fase II ya ejecutado.</p>` : '');
             box.innerHTML = `
                 ${summaryHtml}
@@ -3893,9 +3893,9 @@ Object.assign(ui, {
                     <div class="flex justify-between items-center gap-1.5 flex-wrap mb-1">
                         <span class="text-xs font-black uppercase px-2 py-0.5 bg-mars-cyan/10 text-mars-cyan border border-mars-cyan/40">${this.escapeHTML(d.subject)} • ${this.escapeHTML(d.weight)}</span>
                         <div class="flex items-center gap-1.5 flex-wrap">
-                            ${guideVal ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-green/15 text-mars-green border border-mars-green/50 rounded">📄 Plantilla Activa</span>` : `<span class="text-[10px] font-mono uppercase px-2 py-0.5 bg-slate-800 text-slate-400 border border-slate-700 rounded">Sin plantilla</span>`}
-                            ${structRubric ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-cyan-950/80 text-mars-cyan border border-mars-cyan/60 rounded">📊 Rúbrica CSV activa (v${Number(structRubric.version || 1)})</span>` : (critInfo ? `<span class="text-[10px] font-mono uppercase px-2 py-0.5 bg-slate-800 text-slate-400 border border-slate-700 rounded">Sin rúbrica CSV</span>` : '')}
-                            ${rubricVal ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-pink/15 text-mars-pink-soft border border-mars-pink/50 rounded">📋 Drive</span>` : ''}
+                            ${guideVal ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-green/15 text-mars-green border border-mars-green/50 rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Plantilla Activa</span></span>` : `<span class="text-[10px] font-mono uppercase px-2 py-0.5 bg-slate-800 text-slate-400 border border-slate-700 rounded">Sin plantilla</span>`}
+                            ${structRubric ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-cyan-950/80 text-mars-cyan border border-mars-cyan/60 rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4 shrink-0') : ''}<span>Rúbrica CSV activa (v${Number(structRubric.version || 1)})</span></span>` : (critInfo ? `<span class="text-[10px] font-mono uppercase px-2 py-0.5 bg-slate-800 text-slate-400 border border-slate-700 rounded">Sin rúbrica CSV</span>` : '')}
+                            ${rubricVal ? `<span class="text-[10px] font-black uppercase px-2 py-0.5 bg-mars-pink/15 text-mars-pink-soft border border-mars-pink/50 rounded inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4 shrink-0') : ''}<span>Drive</span></span>` : ''}
                             <span class="text-[10px] text-slate-400 font-mono uppercase">${this.escapeHTML(d.key)}</span>
                         </div>
                     </div>
@@ -3925,21 +3925,21 @@ Object.assign(ui, {
                         </div>
                         ${(critInfo && canEdit) ? `
                         <div class="p-2 bg-black/50 border border-mars-cyan/30 rounded space-y-1.5">
-                            <span class="text-[10px] font-mono font-bold uppercase text-mars-cyan block">📊 Rúbrica Interactiva CSV (Prioritaria)</span>
+                            <span class="text-[10px] font-mono font-bold uppercase text-mars-cyan flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4 shrink-0') : ''}<span>Rúbrica Interactiva CSV (Prioritaria)</span></span>
                             <div class="flex flex-wrap gap-1.5">
-                                <button type="button" onclick="ui.triggerCronogramaCsvUpload('${this.escapeJsArg(d.key)}')" class="min-h-[44px] flex-1 bg-mars-pink/15 hover:bg-mars-pink hover:text-black border border-mars-pink/60 text-mars-pink-soft text-[11px] font-mono font-bold uppercase px-2 py-1 rounded transition-colors">📂 Subir CSV</button>
-                                <button type="button" onclick="ui.openRubricEditorModal('${this.escapeJsArg(critInfo.subject)}', '${this.escapeJsArg(critInfo.critId)}')" class="min-h-[44px] bg-slate-800 hover:bg-mars-cyan hover:text-black border border-slate-600 text-slate-200 text-[11px] font-mono font-bold uppercase px-2.5 py-1 rounded transition-colors">✏️ Editar</button>
-                                <button type="button" onclick="ui.downloadRubricCsvTemplate()" class="min-h-[44px] bg-emerald-950/60 hover:bg-emerald-400 hover:text-black border border-emerald-500/60 text-emerald-200 text-[11px] font-mono font-bold uppercase px-2.5 py-1 rounded transition-colors" title="Descargar Plantilla CSV">📥 Plantilla</button>
+                                <button type="button" onclick="ui.triggerCronogramaCsvUpload('${this.escapeJsArg(d.key)}')" class="min-h-[44px] flex-1 bg-mars-pink/15 hover:bg-mars-pink hover:text-black border border-mars-pink/60 text-mars-pink-soft text-[11px] font-mono font-bold uppercase px-2 py-1 rounded transition-colors inline-flex items-center justify-center gap-1">${marsIcon('folder', 'w-4 h-4 shrink-0')}<span>Subir CSV</span></button>
+                                <button type="button" onclick="ui.openRubricEditorModal('${this.escapeJsArg(critInfo.subject)}', '${this.escapeJsArg(critInfo.critId)}')" class="min-h-[44px] bg-slate-800 hover:bg-mars-cyan hover:text-black border border-slate-600 text-slate-200 text-[11px] font-mono font-bold uppercase px-2.5 py-1 rounded transition-colors inline-flex items-center justify-center gap-1">${marsIcon('file-edit', 'w-4 h-4 shrink-0')}<span>Editar</span></button>
+                                <button type="button" onclick="ui.downloadRubricCsvTemplate()" class="min-h-[44px] bg-emerald-950/60 hover:bg-emerald-400 hover:text-black border border-emerald-500/60 text-emerald-200 text-[11px] font-mono font-bold uppercase px-2.5 py-1 rounded transition-colors inline-flex items-center justify-center gap-1" title="Descargar Plantilla CSV">${marsIcon('download', 'w-4 h-4 shrink-0')}<span>Plantilla</span></button>
                             </div>
                         </div>` : ''}
                         ${guideTestHref ? `
                         <div class="flex items-center gap-2">
                             <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(guideTestHref) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex-1 bg-cyan-950/50 hover:bg-cyan-900/60 border border-mars-cyan/60 text-mars-cyan font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-center gap-1 transition-colors rounded">
-                                <span>🔗 Probar Plantilla ↗</span>
+                                ${marsIcon('file-text', 'w-4 h-4 shrink-0')}<span>Probar Plantilla ↗</span>
                             </a>
                             ${canEdit ? `
                             <button type="button" onclick="ui.promptClearDeliverableTemplate('${this.escapeJsArg(d.key)}')" class="min-h-[44px] shrink-0 bg-red-950/40 hover:bg-red-900/60 border border-red-500/60 text-red-300 font-bold text-xs uppercase px-3 py-2 flex items-center justify-center gap-1 transition-colors rounded">
-                                <span>🗑️ Quitar</span>
+                                ${marsIcon('trash', 'w-4 h-4 shrink-0')}<span>Quitar</span>
                             </button>
                             ` : ''}
                         </div>
@@ -3947,11 +3947,11 @@ Object.assign(ui, {
                         ${rubricTestHref ? `
                         <div class="flex items-center gap-2">
                             <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(rubricTestHref) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] flex-1 bg-mars-pink/15 hover:bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-center gap-1 transition-colors rounded">
-                                <span>📋 Ver Rúbrica ↗</span>
+                                ${marsIcon('clipboard-list', 'w-4 h-4 shrink-0')}<span>Ver Rúbrica ↗</span>
                             </a>
                             ${canEdit ? `
                             <button type="button" onclick="ui.promptClearDeliverableRubric('${this.escapeJsArg(d.key)}')" class="min-h-[44px] shrink-0 bg-red-950/40 hover:bg-red-900/60 border border-red-500/60 text-red-300 font-bold text-xs uppercase px-3 py-2 flex items-center justify-center gap-1 transition-colors rounded">
-                                <span>🗑️ Quitar</span>
+                                ${marsIcon('trash', 'w-4 h-4 shrink-0')}<span>Quitar</span>
                             </button>
                             ` : ''}
                         </div>
@@ -3960,12 +3960,12 @@ Object.assign(ui, {
                 </details>
                 <div class="pt-1.5 border-t border-slate-800 space-y-2">
                     <button type="button" ${isCoord ? `onclick="ui.modalSelectDeliverablePhase('${this.escapeJsArg(d.key)}')"` : 'disabled'} class="min-h-[44px] w-full bg-slate-800/90 hover:bg-slate-800 border border-mars-cyan/40 hover:border-mars-cyan text-mars-cyan font-bold text-xs uppercase px-2.5 py-2 flex items-center justify-between transition-colors disabled:opacity-50">
-                        <span>🗂️ Fase Actual: FASE ${this.escapeHTML(currPhase)}</span>
+                        <span class="inline-flex items-center gap-1">${marsIcon('folder', 'w-4 h-4 shrink-0')}<span>Fase Actual: FASE ${this.escapeHTML(currPhase)}</span></span>
                         ${isCoord ? `<span class="text-[10px] text-amber-400 font-mono">Cambiar Fase ➔</span>` : ''}
                     </button>
                     ${canEdit ? `
                     <button type="button" onclick="ui.saveDeliverableSchedule('${this.escapeJsArg(d.key)}')" class="min-h-[44px] w-full bg-mars-green/20 hover:bg-mars-green/30 border border-mars-green text-mars-green font-bold text-xs uppercase px-2 py-1.5 flex items-center justify-center gap-1.5 transition-colors">
-                        <span>💾 Guardar Plantilla y Fechas</span>
+                        ${marsIcon('save', 'w-4 h-4 shrink-0')}<span>Guardar Plantilla y Fechas</span>
                     </button>
                     ` : ''}
                 </div>
@@ -3979,14 +3979,14 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-mars-cyan">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-3 gap-2">
                     <div>
-                        <h3 class="font-orbitron text-mars-cyan text-sm uppercase tracking-widest font-bold">⏳ Cronograma Maestro: Entregables Curriculares y Candados</h3>
+                        <h3 class="font-orbitron text-mars-cyan text-sm uppercase tracking-widest font-bold flex items-center gap-2">${marsIcon('clock', 'w-4 h-4 shrink-0')}<span>Cronograma Maestro: Entregables Curriculares y Candados</span></h3>
                         <p class="text-xs text-slate-300 uppercase mt-0.5">Control centralizado de aperturas automáticas, plazos de entrega y plantillas Google Docs (${defs.length} Hitos).</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        ${isCoord ? `<button type="button" onclick="ui.modalManagePhases()" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)]">🎛️ Control Rápido de Fases (I–V)</button>` : ''}
-                        ${isCoord ? `<button type="button" onclick="ui.modalPhaseDeliverablesReport()" class="min-h-[44px] bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-3 py-2 text-xs font-black uppercase transition-all">📄 Informe de Fase</button>` : ''}
-                        <button type="button" onclick="ui.saveAllDeliverableSchedules()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)]">💾 Guardar Cronograma</button>
-                        <span class="min-h-[44px] inline-flex items-center bg-mars-green/10 border border-mars-green text-mars-green px-3 py-1 text-xs font-black uppercase font-mono">📄 ${templatesCount}/${defs.length} con Plantilla</span>
+                        ${isCoord ? `<button type="button" onclick="ui.modalManagePhases()" class="min-h-[44px] bg-mars-yellow text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(255,204,0,0.3)] inline-flex items-center gap-1">${marsIcon('sliders', 'w-4 h-4 shrink-0')}<span>Control Rápido de Fases (I–V)</span></button>` : ''}
+                        ${isCoord ? `<button type="button" onclick="ui.modalPhaseDeliverablesReport()" class="min-h-[44px] bg-slate-900 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black px-3 py-2 text-xs font-black uppercase transition-all inline-flex items-center gap-1">${marsIcon('file-text', 'w-4 h-4 shrink-0')}<span>Informe de Fase</span></button>` : ''}
+                        <button type="button" onclick="ui.saveAllDeliverableSchedules()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_rgba(0,255,204,0.3)] inline-flex items-center gap-1">${marsIcon('save', 'w-4 h-4 shrink-0')}<span>Guardar Cronograma</span></button>
+                        <span class="min-h-[44px] inline-flex items-center gap-1 bg-mars-green/10 border border-mars-green text-mars-green px-3 py-1 text-xs font-black uppercase font-mono">${marsIcon('file-text', 'w-4 h-4 shrink-0')}<span>${templatesCount}/${defs.length} con Plantilla</span></span>
                         <span class="min-h-[44px] inline-flex items-center bg-mars-cyan/10 border border-mars-cyan text-mars-cyan px-3 py-1 text-xs font-black uppercase font-mono">${defs.length} Entregables</span>
                     </div>
                 </div>
@@ -4039,10 +4039,10 @@ Object.assign(ui, {
         const isLoading = Boolean(this._driveVerifierAdminLoading);
         const isActive = Boolean(cfg && cfg.enabled);
         const statusBadge = isLoading
-            ? `<span class="inline-flex items-center px-3 py-1.5 text-xs font-mono font-bold uppercase bg-slate-800 border border-slate-600 text-slate-200 rounded whitespace-nowrap">⏳ Consultando servidor...</span>`
+            ? `<span class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-mono font-bold uppercase bg-slate-800 border border-slate-600 text-slate-200 rounded whitespace-nowrap">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Consultando servidor...</span></span>`
             : isActive
-                ? `<span class="inline-flex items-center px-3 py-1.5 text-xs font-mono font-bold uppercase bg-emerald-950/60 border border-emerald-500/60 text-emerald-300 rounded whitespace-nowrap">🟢 Activo</span>`
-                : `<span class="inline-flex items-center px-3 py-1.5 text-xs font-mono font-bold uppercase bg-slate-900 border border-slate-600 text-slate-300 rounded whitespace-nowrap">⚪ Desactivado</span>`;
+                ? `<span class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-mono font-bold uppercase bg-emerald-950/60 border border-emerald-500/60 text-emerald-300 rounded whitespace-nowrap">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>Activo</span></span>`
+                : `<span class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-mono font-bold uppercase bg-slate-900 border border-slate-600 text-slate-300 rounded whitespace-nowrap">${typeof marsDot === 'function' ? marsDot('slate') : ''}<span>Desactivado</span></span>`;
 
         const savedUrl = cfg?.scriptUrl ? String(cfg.scriptUrl) : '';
         const hasToken = Boolean(cfg?.hasToken);
@@ -4055,7 +4055,7 @@ Object.assign(ui, {
         <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-mars-cyan space-y-5">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b border-mars-border pb-3">
                 <div>
-                    <h3 class="font-orbitron text-mars-cyan text-sm uppercase tracking-widest font-bold">🔐 Verificador Automático de Permisos Google Drive</h3>
+                    <h3 class="font-orbitron text-mars-cyan text-sm uppercase tracking-widest font-bold flex items-center gap-2">${marsIcon('lock', 'w-4 h-4 shrink-0')}<span>Verificador Automático de Permisos Google Drive</span></h3>
                     <p class="text-xs text-slate-300 font-sans mt-1 leading-relaxed">
                         Conecta tu servidor CDMON con un Google Apps Script privado de tu cuenta de Fomento para comprobar si cada documento entregado tiene acceso real de lectura.
                         <strong>100 % Zero-PII</strong> (solo viaja el ID del documento) y <strong>sin bloquear nunca la clase</strong> si Google tarda o falla.
@@ -4097,38 +4097,38 @@ Object.assign(ui, {
 
                 <div class="flex flex-wrap items-center gap-2 pt-1">
                     <button type="button" onclick="ui.generateDriveVerifierSecretToken()"
-                        class="min-h-[44px] px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-bold uppercase rounded transition-colors">
-                        🎲 Generar clave segura
+                        class="min-h-[44px] px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 text-xs font-bold uppercase rounded transition-colors inline-flex items-center gap-1">
+                        ${marsIcon('key', 'w-4 h-4 shrink-0')}<span>Generar clave segura</span>
                     </button>
                     <button type="button" onclick="ui.copyDriveVerifierAppsScriptTemplate()"
-                        class="min-h-[44px] px-3 py-2 bg-cyan-950/60 hover:bg-cyan-900/70 border border-mars-cyan/60 text-mars-cyan text-xs font-bold uppercase rounded transition-colors">
-                        📋 Copiar código Apps Script
+                        class="min-h-[44px] px-3 py-2 bg-cyan-950/60 hover:bg-cyan-900/70 border border-mars-cyan/60 text-mars-cyan text-xs font-bold uppercase rounded transition-colors inline-flex items-center gap-1">
+                        ${marsIcon('clipboard-list', 'w-4 h-4 shrink-0')}<span>Copiar código Apps Script</span>
                     </button>
                     <button type="button" onclick="ui.saveDriveVerifierConfig()"
-                        class="min-h-[44px] px-4 py-2 bg-mars-green text-black hover:bg-white text-xs font-black uppercase rounded transition-colors">
-                        💾 Guardar configuración
+                        class="min-h-[44px] px-4 py-2 bg-mars-green text-black hover:bg-white text-xs font-black uppercase rounded transition-colors inline-flex items-center gap-1">
+                        ${marsIcon('save', 'w-4 h-4 shrink-0')}<span>Guardar configuración</span>
                     </button>
                 </div>
                 <p class="text-[11px] text-slate-400 font-mono">${updatedInfo}</p>
             </div>
 
             <div class="bg-black/40 border border-mars-cyan/40 p-4 rounded space-y-3">
-                <h4 class="text-xs font-orbitron font-bold uppercase text-mars-cyan tracking-wider">🧪 Banco de Prueba en Vivo</h4>
+                <h4 class="text-xs font-orbitron font-bold uppercase text-mars-cyan tracking-wider flex items-center gap-1">${marsIcon('flask', 'w-4 h-4 shrink-0')}<span>Banco de Prueba en Vivo</span></h4>
                 <p class="text-xs text-slate-300 font-sans">Pega el enlace de un Google Doc individual (Docs, Sheets o Slides) para comprobar que el servidor CDMON se comunica correctamente con tu script.</p>
                 <div class="flex flex-col sm:flex-row gap-2">
                     <input type="url" id="drv-verif-test-doc" placeholder="https://docs.google.com/document/d/..."
                         class="min-h-[44px] flex-1 bg-black border border-slate-700 p-2.5 text-base sm:text-xs text-white font-mono outline-none focus:border-mars-cyan rounded">
                     <button type="button" onclick="ui.testDriveVerifierConnection()"
-                        class="min-h-[44px] shrink-0 px-4 py-2 bg-mars-cyan text-black hover:bg-white text-xs font-black uppercase rounded transition-colors whitespace-nowrap">
-                        🧪 Probar conexión ahora
+                        class="min-h-[44px] shrink-0 px-4 py-2 bg-mars-cyan text-black hover:bg-white text-xs font-black uppercase rounded transition-colors whitespace-nowrap inline-flex items-center justify-center gap-1">
+                        ${marsIcon('flask', 'w-4 h-4 shrink-0')}<span>Probar conexión ahora</span>
                     </button>
                 </div>
                 <div id="drv-verif-test-result" class="text-xs font-sans"></div>
             </div>
 
             <details class="bg-slate-900/70 border border-slate-700 rounded p-3 text-xs font-sans text-slate-300">
-                <summary class="cursor-pointer font-bold text-slate-100 min-h-[44px] flex items-center">
-                    📘 Guía rápida: cómo actualizar la clave en tu Google Apps Script (3 pasos)
+                <summary class="cursor-pointer font-bold text-slate-100 min-h-[44px] flex items-center gap-2">
+                    ${marsIcon('file-text', 'w-4 h-4 shrink-0')}<span>Guía rápida: cómo actualizar la clave en tu Google Apps Script (3 pasos)</span>
                 </summary>
                 <ol class="list-decimal list-inside space-y-1.5 mt-2 pl-1 text-slate-300 leading-relaxed">
                     <li>Pulsa <strong>«🎲 Generar clave segura»</strong> y después <strong>«📋 Copiar código Apps Script»</strong>.</li>
@@ -4398,7 +4398,7 @@ Object.assign(ui, {
                 ${(() => { const safeSuggUrl = this.sanitizeDriveUrl(sugg.driveUrl); return safeSuggUrl ? `
                 <div class="mb-2 flex flex-wrap items-center gap-2">
                     <a href="${safeSuggUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-mars-cyan hover:underline font-mono bg-mars-cyan/10 px-2.5 py-1.5 border border-mars-cyan/40 min-h-[44px]">
-                        <span>📄 Abrir Evidencia / Detalle en Google Drive ↗</span>
+                        ${marsIcon('file-text', 'w-4 h-4 shrink-0')}<span>Abrir Evidencia / Detalle en Google Drive ↗</span>
                     </a>
                     ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(sugg.driveUrl) : ''}
                 </div>` : ''; })()}
@@ -4414,15 +4414,15 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-6 border-t-4 border-t-mars-yellow">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 border-b border-mars-border pb-3 gap-2">
                 <div>
-                    <h3 class="font-orbitron text-mars-yellow text-sm uppercase tracking-widest font-bold">💡 Buzón de Consultas, Bugs y Sugerencias</h3>
+                    <h3 class="font-orbitron text-mars-yellow text-sm uppercase tracking-widest font-bold flex items-center gap-2">${marsIcon('lightbulb', 'w-4 h-4 shrink-0')}<span>Buzón de Consultas, Bugs y Sugerencias</span></h3>
                     <p class="text-xs text-slate-300 uppercase mt-0.5">Incidencias técnicas, dudas de reglamento y propuestas de mejora enviadas desde el aula.</p>
                 </div>
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-xs bg-mars-yellow/15 border border-mars-yellow/50 text-mars-yellow px-2.5 py-1 font-bold font-mono">${activeSuggs.length} Activas</span>
                     <span class="text-xs text-slate-400 font-mono">/ ${suggestions.length} Total</span>
                     ${isCoord ? `
-                    <button type="button" onclick="ui.confirmAction('Purgar Mensajes', '¿Deseas purgar permanentemente todos los mensajes resueltos o con más de 7 días del buzón?', () => ui.purgeResolvedSuggestions(), 'Purgar', true)" class="min-h-[44px] bg-red-950/40 border border-red-500 text-red-300 font-bold px-3 py-1.5 text-xs uppercase hover:bg-red-700 hover:text-white transition-all">
-                        🗑️ Purgar Resueltos / Antiguos
+                    <button type="button" onclick="ui.confirmAction('Purgar Mensajes', '¿Deseas purgar permanentemente todos los mensajes resueltos o con más de 7 días del buzón?', () => ui.purgeResolvedSuggestions(), 'Purgar', true)" class="min-h-[44px] bg-red-950/40 border border-red-500 text-red-300 font-bold px-3 py-1.5 text-xs uppercase hover:bg-red-700 hover:text-white transition-all inline-flex items-center gap-1">
+                        ${marsIcon('trash', 'w-4 h-4 shrink-0')}<span>Purgar Resueltos / Antiguos</span>
                     </button>` : ''}
                 </div>
             </div>
@@ -4843,7 +4843,7 @@ Object.assign(ui, {
                     matRows += `<td class="py-3 font-mono ${meta.cls} text-center font-bold px-2" title="${count} accesos · ${meta.pctOfMax}% del máx. rol (${maxRole}) · Percentil P${meta.percentile} (${meta.tierLabel})">${count}</td>`;
                 }
             });
-            matRows += `<td class="py-2 px-2 text-center"><button type="button" onclick="ui.exportCompanyLoginsPDF('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-2.5 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-[11px] font-mono font-bold uppercase" title="Exportar informe de logins en PDF de ${this.escapeAttr(co.name)}">📄 PDF</button></td>`;
+            matRows += `<td class="py-2 px-2 text-center"><button type="button" onclick="ui.exportCompanyLoginsPDF('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-2.5 py-1 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-[11px] font-mono font-bold uppercase inline-flex items-center gap-1" title="Exportar informe de logins en PDF de ${this.escapeAttr(co.name)}">${marsIcon('file-text', 'w-4 h-4 shrink-0')}<span>PDF</span></button></td>`;
             matRows += `</tr>`;
         });
         return matRows;
@@ -5062,7 +5062,7 @@ Object.assign(ui, {
             <p class="text-[11px] text-slate-400 leading-snug">ℹ️ Cuenta como pendiente todo entregable no enviado aún al docente (sin entregar, en CEO, en taller o devuelto para subsanar). Los ya entregados pendientes de calificar cuentan como al día.</p>
         </div>`;
 
-        const actions = `<button type="button" onclick="ui.exportPhaseDeliverablesReportPDF(document.getElementById('phase-report-phase')?.value, document.getElementById('phase-report-class')?.value, Boolean(document.getElementById('phase-report-only-missing')?.checked))" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-black text-xs uppercase rounded hover:bg-white transition-colors">📄 Abrir Informe PDF (A4)</button>`;
+        const actions = `<button type="button" onclick="ui.exportPhaseDeliverablesReportPDF(document.getElementById('phase-report-phase')?.value, document.getElementById('phase-report-class')?.value, Boolean(document.getElementById('phase-report-only-missing')?.checked))" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-black text-xs uppercase rounded hover:bg-white transition-colors inline-flex items-center gap-1">${marsIcon('file-text', 'w-4 h-4 shrink-0')}<span>Abrir Informe PDF (A4)</span></button>`;
         this.showModal('📄 Informe de Fase — Entregables', html, actions, 'max-w-md');
     },
 
@@ -5165,6 +5165,7 @@ Object.assign(ui, {
         win.document.open();
         win.document.write(docHtml);
         win.document.close();
+        try { win.opener = null; } catch (_e) {}
     },
 
     exportLoginsReportPDF() {
@@ -5302,6 +5303,7 @@ Object.assign(ui, {
         win.document.open();
         win.document.write(docHtml);
         win.document.close();
+        try { win.opener = null; } catch (_e) {}
     },
 
     exportCompanyLoginsPDF(cid) {
@@ -5431,6 +5433,7 @@ Object.assign(ui, {
         win.document.open();
         win.document.write(docHtml);
         win.document.close();
+        try { win.opener = null; } catch (_e) {}
     },
 
     async loadAdminVipTelemetry(forceToast = false) {
@@ -5704,7 +5707,7 @@ Object.assign(ui, {
                         <span id="telemetry-scale-summary" class="text-[10px] font-mono text-slate-400">Referencia máxima actual: ${scale.maxRole} accesos por rol / ${scale.maxTotal} total empresa${scale.excludeTest ? ' (sin contar TEST)' : ''}</span>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <button type="button" onclick="ui.exportLoginsReportPDF()" class="min-h-[44px] px-3 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white transition-colors">📄 Informe PDF Logins</button>
+                        <button type="button" onclick="ui.exportLoginsReportPDF()" class="min-h-[44px] px-3 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white transition-colors inline-flex items-center gap-1">${marsIcon('file-text', 'w-4 h-4 shrink-0')}<span>Informe PDF Logins</span></button>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 mb-3 text-[10px] font-mono">
@@ -5725,26 +5728,26 @@ Object.assign(ui, {
         <div class="terminal-border bg-mars-card p-6 mb-6 border-t-4 border-t-mars-cyan">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4 border-b border-mars-border/50 pb-3">
                 <div>
-                    <h3 class="font-orbitron text-mars-cyan text-xs sm:text-sm uppercase tracking-widest font-bold">📰 Accesos Lector Invitado (VIP-0000 · Familias / QR)</h3>
+                    <h3 class="font-orbitron text-mars-cyan text-xs sm:text-sm uppercase tracking-widest font-bold flex items-center gap-2">${marsIcon('newspaper', 'w-4 h-4 shrink-0')}<span>Accesos Lector Invitado (VIP-0000 · Familias / QR)</span></h3>
                     <p class="text-[11px] text-slate-300 mt-0.5">Entradas registradas con el código público VIP-0000 / PIN 0000 desde el QR del periódico o la web.</p>
                 </div>
-                <button type="button" onclick="ui.loadAdminVipTelemetry(true)" class="min-h-[44px] px-3.5 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white transition-colors">🔄 Actualizar VIP</button>
+                <button type="button" onclick="ui.loadAdminVipTelemetry(true)" class="min-h-[44px] px-3.5 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white transition-colors inline-flex items-center gap-1">${marsIcon('refresh', 'w-4 h-4 shrink-0')}<span>Actualizar VIP</span></button>
             </div>
             <div id="telemetry-vip-container">${this.renderAdminVipTelemetryContent()}</div>
         </div>
         <div class="terminal-border bg-mars-card p-6 mb-6 border-t-4 border-t-amber-400">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4 border-b border-mars-border/50 pb-3">
                 <div>
-                    <h3 class="font-orbitron text-amber-300 text-xs sm:text-sm uppercase tracking-widest font-bold">📰 Telemetría de Lecturas de «Órbita.»</h3>
+                    <h3 class="font-orbitron text-amber-300 text-xs sm:text-sm uppercase tracking-widest font-bold flex items-center gap-2">${marsIcon('newspaper', 'w-4 h-4 shrink-0')}<span>Telemetría de Lecturas de «Órbita.»</span></h3>
                     <p class="text-[11px] text-slate-300 mt-0.5">Seguimiento real de cuántas veces se ha abierto cada noticia publicada en el periódico.</p>
                 </div>
-                <button type="button" onclick="ui.loadAdminNewsTelemetry(true)" class="min-h-[44px] px-3.5 py-2 bg-amber-400 text-black font-black text-xs uppercase hover:bg-white transition-colors">🔄 Actualizar lecturas</button>
+                <button type="button" onclick="ui.loadAdminNewsTelemetry(true)" class="min-h-[44px] px-3.5 py-2 bg-amber-400 text-black font-black text-xs uppercase hover:bg-white transition-colors inline-flex items-center gap-1">${marsIcon('refresh', 'w-4 h-4 shrink-0')}<span>Actualizar lecturas</span></button>
             </div>
             <div id="telemetry-news-reads-container">${this.renderAdminNewsTelemetryContent()}</div>
         </div>
         <details class="terminal-border bg-mars-card">
             <summary class="cursor-pointer p-4 sm:p-5 flex justify-between items-center flex-wrap gap-2 hover:bg-slate-900/60 transition-colors select-none">
-                <h3 class="font-orbitron text-mars-cyan text-xs uppercase tracking-widest font-bold">📜 Registro Táctico de Sesiones (Últimas 100)</h3>
+                <h3 class="font-orbitron text-mars-cyan text-xs uppercase tracking-widest font-bold flex items-center gap-2">${marsIcon('clipboard-list', 'w-4 h-4 shrink-0')}<span>Registro Táctico de Sesiones (Últimas 100)</span></h3>
                 <div class="flex items-center gap-2">
                     <span class="text-xs text-slate-300 font-mono">${allSessions.length > 100 ? `Mostrando 100 de ${allSessions.length} sesiones` : `${allSessions.length} sesiones`}</span>
                     <span class="text-[11px] font-mono text-mars-cyan">Desplegar ▼</span>
@@ -5788,16 +5791,16 @@ Object.assign(ui, {
                         <span class="text-xs text-slate-300 bg-black px-2 py-1">${this.escapeHTML(r.date)}</span>
                     </div>
                     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-3 gap-2 bg-black/50 p-2 border border-mars-border/30">
-                        <span class="text-mars-magenta font-bold uppercase">🚨 Reportado: ${this.escapeHTML(r.reportedDept)}</span>
+                        <span class="text-mars-magenta font-bold uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>Reportado: ${this.escapeHTML(r.reportedDept)}</span></span>
                         <details class="text-left sm:text-right">
-                            <summary class="cursor-pointer text-slate-400 hover:text-mars-yellow uppercase text-[11px] font-bold select-none">👁️ Ver emisor confidencial (no abrir en proyector)</summary>
+                            <summary class="min-h-[44px] py-2 cursor-pointer text-slate-400 hover:text-mars-yellow uppercase text-[11px] font-bold select-none"><span class="inline-flex items-center gap-1">${marsIcon('eye', 'w-4 h-4 shrink-0')}<span>Ver emisor confidencial (no abrir en proyector)</span></span></summary>
                             <span class="text-slate-200 uppercase font-bold block mt-1">Emisor: ${this.escapeHTML((r.reportingRole || '').replace('_', ' '))}</span>
                         </details>
                     </div>
                     <p class="text-slate-200 italic bg-black p-3 border border-slate-800 mb-3 leading-relaxed break-words">"${this.escapeHTML(r.reason)}"</p>
                     ${(r.driveUrl && (!this.sanitizeDriveUrl || this.sanitizeDriveUrl(r.driveUrl))) ? `
                     <div class="mb-3 flex flex-wrap items-center gap-2">
-                        <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(r.driveUrl) : encodeURI(r.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50"><span>📄 Abrir Expediente HR en Google Drive ↗</span></a>
+                        <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(r.driveUrl) : encodeURI(r.driveUrl).replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50">${marsIcon('file-text', 'w-4 h-4 shrink-0')}<span>Abrir Expediente HR en Google Drive ↗</span></a>
                         ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(r.driveUrl) : ''}
                     </div>` : `<p class="mb-3 text-[11px] font-mono text-slate-400">ℹ️ Aviso enviado sin expediente Drive adjunto.</p>`}
                     <div class="flex justify-between items-center mt-2 border-t border-slate-800 pt-3 flex-wrap gap-2">
@@ -5806,10 +5809,10 @@ Object.assign(ui, {
                             ${r.warnedAt ? `<span class="text-[10px] font-mono bg-amber-950/60 text-amber-300 border border-amber-500/40 px-2 py-0.5 rounded">✓ Aviso enviado</span>` : ''}
                         </div>
                         <div class="flex flex-wrap gap-2">
-                            <button type="button" onclick="ui.showCompanyLogins('${this.escapeJsArg(r.cid)}')" class="min-h-[44px] bg-slate-800 text-cyan-300 border border-cyan-500/40 px-3 py-2 font-bold uppercase hover:bg-cyan-950 transition-colors">📊 Ver accesos del equipo</button>
+                            <button type="button" onclick="ui.showCompanyLogins('${this.escapeJsArg(r.cid)}')" class="min-h-[44px] bg-slate-800 text-cyan-300 border border-cyan-500/40 px-3 py-2 font-bold uppercase hover:bg-cyan-950 transition-colors inline-flex items-center gap-1">${marsIcon('bar-chart', 'w-4 h-4 shrink-0')}<span>Ver accesos del equipo</span></button>
                             ${r.status === 'PENDIENTE' ? `
-                                <button type="button" onclick="ui.sendHrWarningToDept('${this.escapeJsArg(r.cid)}', '${this.escapeJsArg(r.reportedDept)}', '${this.escapeJsArg(r.id)}')" class="min-h-[44px] bg-amber-950/60 text-amber-300 border border-amber-500/60 px-3 py-2 font-bold uppercase hover:bg-amber-500 hover:text-black transition-colors">⚠️ Enviar aviso de participación</button>
-                                <button type="button" onclick="ui.resolveInactivityReport('${this.escapeJsArg(r.cid)}', '${this.escapeJsArg(r.id)}')" class="min-h-[44px] bg-mars-magenta/20 text-mars-magenta border border-mars-magenta px-4 py-2 font-bold uppercase hover:bg-mars-magenta hover:text-white transition-colors">✅ Cerrar aviso (Claustro)</button>
+                                <button type="button" onclick="ui.sendHrWarningToDept('${this.escapeJsArg(r.cid)}', '${this.escapeJsArg(r.reportedDept)}', '${this.escapeJsArg(r.id)}')" class="min-h-[44px] bg-amber-950/60 text-amber-300 border border-amber-500/60 px-3 py-2 font-bold uppercase hover:bg-amber-500 hover:text-black transition-colors inline-flex items-center gap-1">${marsIcon('alert-triangle', 'w-4 h-4 shrink-0')}<span>Enviar aviso de participación</span></button>
+                                <button type="button" onclick="ui.resolveInactivityReport('${this.escapeJsArg(r.cid)}', '${this.escapeJsArg(r.id)}')" class="min-h-[44px] bg-mars-magenta/20 text-mars-magenta border border-mars-magenta px-4 py-2 font-bold uppercase hover:bg-mars-magenta hover:text-white transition-colors inline-flex items-center gap-1">${marsIcon('check-circle', 'w-4 h-4 shrink-0')}<span>Cerrar aviso (Claustro)</span></button>
                             ` : ''}
                         </div>
                     </div>
@@ -5826,7 +5829,7 @@ Object.assign(ui, {
                 reportsHtml += `
                 <details class="mt-4 bg-slate-950/60 border border-slate-800 rounded overflow-hidden">
                     <summary class="min-h-[44px] px-4 py-2.5 cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-mono font-bold uppercase text-mars-green hover:bg-slate-900/60 transition-colors">
-                        <span>✅ Avisos resueltos (${resolvedReports.length}) — Ver historial</span>
+                        <span class="inline-flex items-center gap-1">${marsIcon('check-circle', 'w-4 h-4 shrink-0')}<span>Avisos resueltos (${resolvedReports.length}) — Ver historial</span></span>
                         <span class="text-slate-400 text-[11px]">Mostrar / Ocultar ▾</span>
                     </summary>
                     <div class="p-3 pt-2 border-t border-slate-800 space-y-2">
@@ -5839,7 +5842,7 @@ Object.assign(ui, {
         return `
         <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-mars-magenta">
             <div class="flex justify-between items-center mb-4 border-b border-mars-border/50 pb-3 flex-wrap gap-2">
-                <h3 class="font-orbitron text-mars-magenta text-lg uppercase tracking-widest">🕊️ Avisos Confidenciales de Participación · ${activeFilter === 'ALL' ? 'Todas las Clases' : 'Clase ' + this.escapeHTML(activeFilter)}</h3>
+                <h3 class="font-orbitron text-mars-magenta text-lg uppercase tracking-widest flex items-center gap-2">${marsIcon('heart-handshake', 'w-4 h-4 shrink-0')}<span>Avisos Confidenciales de Participación · ${activeFilter === 'ALL' ? 'Todas las Clases' : 'Clase ' + this.escapeHTML(activeFilter)}</span></h3>
                 <span class="bg-mars-magenta/10 text-mars-magenta border border-mars-magenta px-3 py-1 font-bold text-xs">${pendingHR} Pendientes</span>
             </div>
             <p class="text-xs text-slate-300 mb-5 leading-relaxed">Aquí llegan los avisos cuando un alumno reporta falta de participación en su equipo. El CEO y los demás alumnos nunca ven estos mensajes; puedes revisar sus accesos, enviar un aviso o cerrar el caso tras hablar con el grupo.</p>
@@ -5924,12 +5927,12 @@ Object.assign(ui, {
 
         const pendingCustomTopBlockHtml = (catalogScopeFilter === 'TEST' ? `
         <div class="mb-4 p-3 rounded border border-amber-500/60 bg-amber-950/40 text-amber-200 text-xs font-sans flex flex-wrap items-center justify-between gap-2">
-            <span>🧪 <strong>Ámbito I+D activo:</strong> mostrando solo empresas <strong>TEST</strong> (las clases reales A–F están ocultas por tu filtro previo).</span>
+            <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('flask', 'w-4 h-4 shrink-0') : ''}<span><strong>Ámbito I+D activo:</strong> mostrando solo empresas <strong>TEST</strong> (las clases reales A–F están ocultas por tu filtro previo).</span></span>
             <button type="button" onclick="ui.setClassFilter('ALL')" class="min-h-[44px] px-3 py-1.5 bg-amber-400 text-black hover:bg-white font-black uppercase text-[11px] rounded shrink-0">Ver clases A–F</button>
         </div>` : '') + (pendingCustomList.length > 0 ? `
         <div class="terminal-border bg-mars-card p-5 border-t-4 border-t-mars-cyan mb-6 shadow-[0_0_15px_rgba(0,240,255,0.14)]">
             <div class="flex justify-between items-center mb-4 border-b border-mars-border pb-2 flex-wrap gap-2">
-                <h3 class="font-orbitron text-cyan-300 text-xs sm:text-sm uppercase tracking-widest font-bold">🛠️ Solicitudes de Material Externo / I+D</h3>
+                <h3 class="font-orbitron text-cyan-300 text-xs sm:text-sm uppercase tracking-widest font-bold flex items-center gap-2">${marsIcon('wrench', 'w-4 h-4 shrink-0')}<span>Solicitudes de Material Externo / I+D</span></h3>
                 <span class="bg-mars-cyan/15 border border-slate-700 text-cyan-300 px-3 py-1 text-xs font-black uppercase">${pendingCustomList.length} Pendiente(s)</span>
             </div>
             ${this._renderPendingCustomDatalistsHtml()}
@@ -5940,7 +5943,7 @@ Object.assign(ui, {
         </div>` : `
         <details class="terminal-border bg-mars-card/80 border border-slate-800 mb-6 rounded">
             <summary class="min-h-[44px] px-4 py-3 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-cyan-300 select-none">
-                <span>🛠️ Solicitudes de Material Externo / I+D (0 pendientes)</span>
+                <span class="inline-flex items-center gap-1">${marsIcon('wrench', 'w-4 h-4 shrink-0')}<span>Solicitudes de Material Externo / I+D (0 pendientes)</span></span>
                 <span class="text-cyan-300 shrink-0">▼ Ver</span>
             </summary>
             <div class="p-4 pt-1 border-t border-slate-800/80">
@@ -5953,7 +5956,7 @@ Object.assign(ui, {
         ${pendingCustomTopBlockHtml}
         <details class="terminal-border bg-mars-card border-t-4 border-t-mars-cyan mb-6">
             <summary class="cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-2 hover:bg-slate-900/60 transition-colors select-none">
-                <span class="font-orbitron text-mars-cyan text-xs uppercase tracking-widest font-bold">➕ Añadir Nuevo Artículo al Catálogo Oficial</span>
+                <span class="font-orbitron text-mars-cyan text-xs uppercase tracking-widest font-bold inline-flex items-center gap-1">${marsIcon('package', 'w-4 h-4 shrink-0')}<span>+ Añadir Nuevo Artículo al Catálogo Oficial</span></span>
                 <span class="text-[11px] font-mono text-slate-300">Desplegar formulario ▼</span>
             </summary>
             <div class="p-5 pt-2 border-t border-mars-border/40">
@@ -6014,10 +6017,10 @@ Object.assign(ui, {
                     </div>
                     <div class="flex items-center gap-2 flex-wrap">
                         <button type="button" onclick="ui.exportOfficialCatalogPDF()" class="min-h-[44px] bg-mars-cyan text-black px-4 py-2 text-xs font-black uppercase hover:bg-white transition-all shadow-[0_0_10px_#00f0ff] flex items-center gap-2">
-                            <span>📄</span> <span>Descargar Catálogo PDF (Sin I+D)</span>
+                            ${marsIcon('file-text', 'w-4 h-4 shrink-0')} <span>Descargar Catálogo PDF (Sin I+D)</span>
                         </button>
-                        <button type="button" onclick="ui.exportOfficialCatalogCSV()" class="min-h-[44px] bg-slate-800 text-slate-200 border border-slate-700 hover:border-mars-yellow hover:text-mars-yellow px-3 py-2 text-xs font-bold uppercase transition-colors flex items-center gap-1.5" title="Exportar catálogo oficial a hoja de cálculo CSV">
-                            <span>📊</span> <span>CSV</span>
+                        <button type="button" onclick="ui.exportOfficialCatalogCSV()" class="min-h-[44px] bg-slate-800 text-slate-200 border border-slate-700 hover:border-mars-yellow hover:text-mars-yellow px-3 py-2 text-xs font-bold uppercase transition-colors flex items-center gap-1" title="Exportar catálogo oficial a hoja de cálculo CSV">
+                            ${marsIcon('bar-chart', 'w-4 h-4 shrink-0')} <span>CSV</span>
                         </button>
                     </div>
                 </div>
@@ -6376,7 +6379,7 @@ Object.assign(ui, {
                 ${curImg ? `
                     <div class="p-2 bg-black border border-cyan-500/40 rounded flex items-center justify-between gap-3">
                         <img src="${this.escapeAttr(curImg)}" alt="${this.escapeAttr(item.name)}" class="w-20 h-20 object-contain bg-slate-950 border border-slate-800 rounded">
-                        <button type="button" onclick="document.getElementById('edit-cat-img-data').value=''; document.getElementById('edit-cat-img-url').value=''; ui.notify('Imagen marcada para eliminar al guardar.', 'info');" class="min-h-[44px] px-3 py-1.5 bg-red-950/60 border border-red-500 text-red-300 font-bold uppercase text-xs">🗑️ Quitar Foto</button>
+                        <button type="button" onclick="document.getElementById('edit-cat-img-data').value=''; document.getElementById('edit-cat-img-url').value=''; ui.notify('Imagen marcada para eliminar al guardar.', 'info');" class="min-h-[44px] px-3 py-1.5 bg-red-950/60 border border-red-500 text-red-300 font-bold uppercase text-xs inline-flex items-center gap-1">${marsIcon('trash', 'w-4 h-4 shrink-0')}<span>Quitar Foto</span></button>
                     </div>
                 ` : ''}
                 <div>
@@ -6392,7 +6395,7 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            <button type="button" onclick="ui.saveCatalogItemImage('${this.escapeJsArg(item.id)}')" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white">💾 Guardar Imagen</button>
+            <button type="button" onclick="ui.saveCatalogItemImage('${this.escapeJsArg(item.id)}')" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white inline-flex items-center gap-1">${marsIcon('save', 'w-4 h-4 shrink-0')}<span>Guardar Imagen</span></button>
         `;
         this.showModal(`🖼️ Imagen de Componente // ${this.escapeHTML(item.name)}`, html, actions);
     },
@@ -7249,7 +7252,7 @@ Object.assign(ui, {
             </div>
         </div>`;
         const actions = `
-            <button type="button" onclick="ui.exportCompanyLoginsPDF('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white">📄 Exportar PDF Empresa</button>
+            <button type="button" onclick="ui.exportCompanyLoginsPDF('${this.escapeJsArg(cid)}')" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black font-black text-xs uppercase hover:bg-white inline-flex items-center gap-1">${marsIcon('file-text', 'w-4 h-4 shrink-0')}<span>Exportar PDF Empresa</span></button>
         `;
         this.showModal(`Auditoría Conexiones: ${this.escapeHTML(co.name)}`, html, actions);
     },
@@ -7814,7 +7817,7 @@ Object.assign(ui, {
             </div>
         `;
         const actions = `
-            ${co.sponsorAwarded ? `<button type="button" onclick="ui.confirmRemoveSponsor('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-red-950/70 border border-mars-magenta/60 text-red-300 px-4 py-2 text-xs font-bold uppercase hover:bg-mars-magenta hover:text-white transition-all">🗑️ Retirar Patrocinio</button>` : ''}
+            ${co.sponsorAwarded ? `<button type="button" onclick="ui.confirmRemoveSponsor('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-red-950/70 border border-mars-magenta/60 text-red-300 px-4 py-2 text-xs font-bold uppercase hover:bg-mars-magenta hover:text-white transition-all inline-flex items-center gap-1">${marsIcon('trash', 'w-4 h-4 shrink-0')}<span>Retirar Patrocinio</span></button>` : ''}
             <button type="button" onclick="ui.confirmAssignSponsor('${this.escapeJsArg(cid)}')" class="min-h-[44px] bg-mars-yellow text-black px-5 py-2 text-xs font-black uppercase hover:bg-white transition-all">Conceder Patrocinio</button>
         `;
         this.showModal(`Asignar Patrocinio: ${this.escapeHTML(co.name)}`, html, actions);
@@ -8194,7 +8197,7 @@ Object.assign(ui, {
                     <textarea id="sanc-withdraw-reason" class="w-full bg-slate-900 border border-amber-500/50 p-2.5 text-base sm:text-xs text-white h-24 outline-none focus:border-amber-400" placeholder="Explica por qué solicitas retirar esta sanción..."></textarea>
                 </div>
             </div>`;
-        const actions = `<button type="button" onclick="ui.confirmRequestSanctionWithdrawal('${this.escapeJsArg(cid)}', '${this.escapeJsArg(sanctionId)}')" class="min-h-[44px] bg-amber-400 text-black px-5 py-2 text-xs font-black uppercase rounded hover:bg-white">📩 Enviar Solicitud a Coordinación</button>`;
+        const actions = `<button type="button" onclick="ui.confirmRequestSanctionWithdrawal('${this.escapeJsArg(cid)}', '${this.escapeJsArg(sanctionId)}')" class="min-h-[44px] bg-amber-400 text-black px-5 py-2 text-xs font-black uppercase rounded hover:bg-white inline-flex items-center gap-1">${marsIcon('inbox', 'w-4 h-4 shrink-0')}<span>Enviar Solicitud a Coordinación</span></button>`;
         this.showModal(`Solicitar Retirada de Sanción`, html, actions);
     },
 
@@ -8388,7 +8391,7 @@ Object.assign(ui, {
 
         const requestsHtml = withdrawalRequests.length > 0 ? `
             <div class="terminal-border bg-amber-950/35 border-2 border-amber-400 p-4 mb-4 space-y-3">
-                <h3 class="font-orbitron text-xs sm:text-sm font-black text-amber-300 uppercase">📩 Solicitudes Docentes de Retirada de Sanción (${withdrawalRequests.length})</h3>
+                <h3 class="font-orbitron text-xs sm:text-sm font-black text-amber-300 uppercase flex items-center gap-2">${marsIcon('inbox', 'w-4 h-4 shrink-0')}<span>Solicitudes Docentes de Retirada de Sanción (${withdrawalRequests.length})</span></h3>
                 <div class="space-y-2">
                     ${withdrawalRequests.map(({ cid, co, s }) => `
                         <div class="bg-black/60 border border-amber-500/40 p-3 rounded flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs font-mono">
@@ -8398,8 +8401,8 @@ Object.assign(ui, {
                                 <div class="text-amber-200">Solicita <strong class="text-white">${this.escapeHTML(s.withdrawalRequest?.requestedBy || 'DOCENTE')}</strong>: "${this.escapeHTML(s.withdrawalRequest?.reason || '')}"</div>
                             </div>
                             <div class="flex flex-wrap gap-2 shrink-0">
-                                <button type="button" onclick="ui.confirmRevokeSanction('${this.escapeJsArg(cid)}', '${this.escapeJsArg(s.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-green text-black font-black uppercase rounded hover:bg-white">✅ Aprobar Retirada</button>
-                                <button type="button" onclick="ui.rejectSanctionWithdrawal('${this.escapeJsArg(cid)}', '${this.escapeJsArg(s.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-slate-200 font-bold uppercase rounded hover:bg-red-950/70">❌ Mantener</button>
+                                <button type="button" onclick="ui.confirmRevokeSanction('${this.escapeJsArg(cid)}', '${this.escapeJsArg(s.id)}')" class="min-h-[44px] px-3 py-1.5 bg-mars-green text-black font-black uppercase rounded hover:bg-white inline-flex items-center gap-1">${marsIcon('check-circle', 'w-4 h-4 shrink-0')}<span>Aprobar Retirada</span></button>
+                                <button type="button" onclick="ui.rejectSanctionWithdrawal('${this.escapeJsArg(cid)}', '${this.escapeJsArg(s.id)}')" class="min-h-[44px] px-3 py-1.5 bg-slate-800 border border-slate-600 text-slate-200 font-bold uppercase rounded hover:bg-red-950/70 inline-flex items-center gap-1">${marsIcon('shield-alert', 'w-4 h-4 shrink-0')}<span>Mantener</span></button>
                             </div>
                         </div>
                     `).join('')}
@@ -8463,14 +8466,14 @@ Object.assign(ui, {
                 <div class="bg-slate-950/90 border border-mars-cyan/40 p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded">
                     <div class="space-y-0.5 min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="text-xs font-mono font-bold uppercase text-mars-cyan">🤖 Sanciones Automáticas Art. 12</span>
+                            <span class="text-xs font-mono font-bold uppercase text-mars-cyan inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('bot', 'w-4 h-4 shrink-0') : ''}<span>Sanciones Automáticas Art. 12</span></span>
                             <span class="px-2 py-0.5 text-[10px] font-mono font-black uppercase rounded border ${autoLateOn ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/60' : 'bg-slate-900 text-slate-300 border-slate-600'}">${autoLateOn ? 'ACTIVADAS' : 'PAUSADAS'}</span>
                         </div>
                         <p class="text-[11px] text-slate-300 font-sans">Al entregar tarde: &le;24h (-10 €v) · 24h–7d (-100 €v) · &gt;7d (-200 €v). Sin entregar: solo -200 €v tras &gt;7d efectivos (fines de semana = 24h).</p>
                     </div>
                     <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
                         <button type="button" onclick="ui.toggleAutoLateSanctions()" class="min-h-[44px] px-3.5 py-2 text-xs font-black uppercase rounded border transition-colors ${autoLateOn ? 'bg-emerald-950/70 border-emerald-500 text-emerald-200 hover:bg-emerald-900 hover:text-white' : 'bg-slate-900 border-slate-500 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan'}">${autoLateOn ? '⏸️ Pausar Automático' : '▶️ Activar Automático'}</button>
-                        <button type="button" onclick="ui.openRetroactiveLateSanctionsModal()" class="min-h-[44px] px-3.5 py-2 bg-mars-cyan text-black hover:bg-white text-xs font-black uppercase rounded transition-colors">🔍 Escáner Retroactivo (Plazos)</button>
+                        <button type="button" onclick="ui.openRetroactiveLateSanctionsModal()" class="min-h-[44px] px-3.5 py-2 bg-mars-cyan text-black hover:bg-white text-xs font-black uppercase rounded transition-colors inline-flex items-center justify-center gap-1">${marsIcon('search', 'w-4 h-4 shrink-0')}<span>Escáner Retroactivo (Plazos)</span></button>
                     </div>
                 </div>` : '';
 
@@ -8478,14 +8481,14 @@ Object.assign(ui, {
             <div class="terminal-border bg-mars-card p-4 sm:p-5 space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-mars-border pb-3">
                     <div>
-                        <h2 class="font-orbitron text-base sm:text-lg font-black text-red-300 uppercase">⚖️ Registro Central de Sanciones</h2>
+                        <h2 class="font-orbitron text-base sm:text-lg font-black text-red-300 uppercase flex items-center gap-2">${marsIcon('scale', 'w-4 h-4 shrink-0')}<span>Registro Central de Sanciones</span></h2>
                         <p class="text-xs text-slate-300">Expedientes AEE, sanciones de evaluación y penalizaciones de contratos (solo Coordinación puede retirarlas).</p>
                     </div>
                     <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible gap-1.5 pb-1 sm:pb-0">${filterPills}</div>
                 </div>
                 ${autoLateBarHtml}
                 <div class="bg-slate-950/80 border border-mars-magenta/40 p-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-                    <span class="text-xs font-mono text-red-300 uppercase font-bold">⚡ Emitir sanción directa:</span>
+                    <span class="text-xs font-mono text-red-300 uppercase font-bold inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('zap', 'w-4 h-4 shrink-0') : ''}<span>Emitir sanción directa:</span></span>
                     <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 sm:max-w-lg justify-end">
                         <select id="sanction-quick-co" aria-label="Seleccionar empresa para sanción" class="min-h-[44px] bg-black border border-mars-magenta/60 text-white text-base sm:text-xs px-2.5 py-1.5 font-mono flex-1">
                             <option value="">Selecciona una startup...</option>
@@ -8665,7 +8668,7 @@ Object.assign(ui, {
             </div>`;
 
         if (actionsEl) {
-            actionsEl.innerHTML = `<button type="button" ${selCount === 0 || st.applying ? 'disabled' : ''} onclick="ui.applyRetroactiveLateSanctions()" class="min-h-[44px] px-4 py-2 bg-red-700 hover:bg-white hover:text-red-700 border border-red-500 text-white disabled:opacity-50 disabled:cursor-not-allowed text-xs font-black uppercase rounded transition-colors">${st.applying ? '⏳ Aplicando...' : `⚖️ Aplicar sanciones seleccionadas (${selCount})`}</button>`;
+            actionsEl.innerHTML = `<button type="button" ${selCount === 0 || st.applying ? 'disabled' : ''} onclick="ui.applyRetroactiveLateSanctions()" class="min-h-[44px] px-4 py-2 bg-red-700 hover:bg-white hover:text-red-700 border border-red-500 text-white disabled:opacity-50 disabled:cursor-not-allowed text-xs font-black uppercase rounded transition-colors inline-flex items-center gap-1">${st.applying ? `${marsIcon('clock', 'w-4 h-4 shrink-0')}<span>Aplicando...</span>` : `${marsIcon('scale', 'w-4 h-4 shrink-0')}<span>Aplicar sanciones seleccionadas (${selCount})</span>`}</button>`;
         }
     },
 
@@ -9067,10 +9070,11 @@ Object.assign(ui, {
     },
 
     showCredentialsModal(title, previewBody, printCardsHtml) {
-        // Almacenar contenido en el área de impresión
+        // Guardar en RAM temporal: nunca estacionar PINs en el DOM oculto #credentials-print-area en reposo
+        this._pendingCredentialsPrintHtml = printCardsHtml || previewBody;
         const printArea = document.getElementById('credentials-print-area');
         if (printArea) {
-            printArea.innerHTML = printCardsHtml || previewBody;
+            printArea.innerHTML = '';
         }
 
         const actionButtons = `
@@ -9084,10 +9088,31 @@ Object.assign(ui, {
 
     printCredentialCards() {
         if (!this.checkCoordinatorAccess()) return;
-        if (typeof window !== 'undefined' && typeof window.print === 'function') {
-            window.print();
-        } else {
+        const printHtml = this._pendingCredentialsPrintHtml || '';
+        const printArea = typeof document !== 'undefined' ? document.getElementById('credentials-print-area') : null;
+        if (!printHtml || !printArea || typeof window === 'undefined' || typeof window.print !== 'function') {
             this.notify("La función de impresión no está disponible en este entorno.", "warning");
+            return;
+        }
+        if (this._credentialsPrintClearTimer) {
+            clearTimeout(this._credentialsPrintClearTimer);
+            this._credentialsPrintClearTimer = null;
+        }
+        const clearPrintArea = () => {
+            if (this._credentialsPrintClearTimer) {
+                clearTimeout(this._credentialsPrintClearTimer);
+                this._credentialsPrintClearTimer = null;
+            }
+            if (printArea) printArea.innerHTML = '';
+        };
+        printArea.innerHTML = printHtml;
+        if (typeof window.addEventListener === 'function') {
+            window.addEventListener('afterprint', clearPrintArea, { once: true });
+        }
+        try {
+            window.print();
+        } finally {
+            this._credentialsPrintClearTimer = setTimeout(clearPrintArea, 1000);
         }
     },
 
@@ -9321,6 +9346,7 @@ Object.assign(ui, {
             printWin.document.open();
             printWin.document.write(this._lastCatalogDocHtml);
             printWin.document.close();
+            try { printWin.opener = null; } catch (_e) {}
         }
     },
 
@@ -9660,6 +9686,7 @@ Object.assign(ui, {
             printWin.document.open();
             printWin.document.write(docHtml);
             printWin.document.close();
+            try { printWin.opener = null; } catch (_e) {}
             this.notify("Generando Catálogo Oficial PDF en ventana de impresión...", "success");
         } else {
             const modalBody = `
@@ -10028,13 +10055,13 @@ Object.assign(ui, {
         <div class="terminal-border bg-mars-card p-5 space-y-5 border-t-4 border-t-mars-magenta">
             <div class="flex flex-wrap justify-between items-start gap-3 border-b border-mars-border pb-4">
                 <div>
-                    <h3 class="text-base font-orbitron font-black text-white uppercase">📢 Comunicado de Novedades de Fase</h3>
+                    <h3 class="text-base font-orbitron font-black text-white uppercase flex items-center gap-2">${marsIcon('megaphone', 'w-4 h-4 shrink-0')}<span>Comunicado de Novedades de Fase</span></h3>
                     <p class="text-xs text-slate-300 mt-1">Modal de bienvenida que aparece <strong>1 sola vez</strong> al entrar cada alumno. Oculta automáticamente las tarjetas cuyos interruptores sigan apagados.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" onclick="ui.setPhaseAnnouncementMode('off')" class="min-h-[44px] px-3.5 py-2 text-xs font-black uppercase border rounded-sm ${mode === 'off' ? 'bg-slate-200 text-black border-white' : 'bg-slate-900 text-slate-300 border-slate-700'}">⚫ Apagado</button>
-                    <button type="button" onclick="ui.setPhaseAnnouncementMode('test')" class="min-h-[44px] px-3.5 py-2 text-xs font-black uppercase border rounded-sm ${mode === 'test' ? 'bg-amber-400 text-black border-amber-300' : 'bg-slate-900 text-amber-300 border-slate-700'}">🧪 Solo TEST</button>
-                    <button type="button" onclick="ui.setPhaseAnnouncementMode('all')" class="min-h-[44px] px-3.5 py-2 text-xs font-black uppercase border rounded-sm ${mode === 'all' ? 'bg-mars-green text-black border-mars-green' : 'bg-slate-900 text-emerald-300 border-slate-700'}">🚀 Activo A–F</button>
+                    <button type="button" onclick="ui.setPhaseAnnouncementMode('test')" class="min-h-[44px] px-3.5 py-2 text-xs font-black uppercase border rounded-sm inline-flex items-center gap-1 ${mode === 'test' ? 'bg-amber-400 text-black border-amber-300' : 'bg-slate-900 text-amber-300 border-slate-700'}">${marsIcon('flask', 'w-4 h-4 shrink-0')}<span>Solo TEST</span></button>
+                    <button type="button" onclick="ui.setPhaseAnnouncementMode('all')" class="min-h-[44px] px-3.5 py-2 text-xs font-black uppercase border rounded-sm inline-flex items-center gap-1 ${mode === 'all' ? 'bg-mars-green text-black border-mars-green' : 'bg-slate-900 text-emerald-300 border-slate-700'}">${marsIcon('rocket', 'w-4 h-4 shrink-0')}<span>Activo A–F</span></button>
                 </div>
             </div>
 
@@ -10047,7 +10074,7 @@ Object.assign(ui, {
                         <option value="IV" ${draft.phase === 'IV' ? 'selected' : ''}>Fase IV — Validación y Finalistas</option>
                         <option value="V" ${draft.phase === 'V' ? 'selected' : ''}>Fase V — Gran Concurso Final</option>
                     </select>
-                    <button type="button" onclick="ui.loadPhaseAnnouncementPreset()" class="min-h-[44px] px-4 py-2 bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-black uppercase rounded-sm transition-colors">⚡ Cargar plantilla</button>
+                    <button type="button" onclick="ui.loadPhaseAnnouncementPreset()" class="min-h-[44px] px-4 py-2 bg-mars-cyan/20 border border-mars-cyan text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-black uppercase rounded-sm transition-colors inline-flex items-center gap-1">${marsIcon('zap', 'w-4 h-4 shrink-0')}<span>Cargar plantilla</span></button>
                 </div>
                 <span class="text-[11px] font-mono text-slate-400">ID activo: ${this.escapeHTML(draft.id || 'Nuevo')}</span>
             </div>
@@ -10074,7 +10101,7 @@ Object.assign(ui, {
             </div>
 
             <div class="bg-slate-950/70 border border-slate-800 p-3 rounded space-y-2">
-                <span class="text-xs text-amber-300 uppercase font-bold block">🖼️ Imagen opcional de cabecera</span>
+                <span class="text-xs text-amber-300 uppercase font-bold flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('image', 'w-4 h-4 shrink-0') : ''}<span>Imagen opcional de cabecera</span></span>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
                     <input type="file" accept="image/*" onchange="ui.processNanoBananaImageFile(this, 'phase-ann-img-data', 'phase-ann-img-preview', 'phase-ann-img-url')" class="min-h-[44px] w-full text-xs text-slate-300 bg-black border border-slate-700 p-2 file:mr-2 file:py-1.5 file:px-3 file:border-0 file:text-xs file:font-black file:uppercase file:bg-amber-400 file:text-black cursor-pointer">
                     <div class="flex gap-2">
@@ -10089,12 +10116,12 @@ Object.assign(ui, {
             </div>
 
             <div class="space-y-2">
-                <h4 class="text-xs font-orbitron font-bold text-mars-cyan uppercase">✨ Tarjetas de Novedades (máx. 6)</h4>
+                <h4 class="text-xs font-orbitron font-bold text-mars-cyan uppercase flex items-center gap-1">${marsIcon('star', 'w-4 h-4 shrink-0')}<span>Tarjetas de Novedades (máx. 6)</span></h4>
                 ${hlRows}
             </div>
 
             <div class="space-y-2">
-                <h4 class="text-xs font-orbitron font-bold text-emerald-300 uppercase">🎯 Guiño final personalizado por rol</h4>
+                <h4 class="text-xs font-orbitron font-bold text-emerald-300 uppercase flex items-center gap-1">${marsIcon('target', 'w-4 h-4 shrink-0')}<span>Guiño final personalizado por rol</span></h4>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                     ${roleLabels.map(r => `
                     <div class="bg-slate-950/70 border border-slate-800 p-2.5 rounded">
@@ -10109,11 +10136,11 @@ Object.assign(ui, {
                     <select id="phase-ann-preview-role" aria-label="Rol para vista previa" class="min-h-[44px] bg-black border border-slate-700 px-2.5 py-1 text-xs text-slate-200 font-mono">
                         ${roleLabels.map(r => `<option value="${r.key}">Vista previa: ${r.label}</option>`).join('')}
                     </select>
-                    <button type="button" onclick="ui.previewPhaseAnnouncementFromForm()" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-slate-500 text-white hover:border-mars-cyan text-xs font-bold uppercase rounded-sm">👁️ Vista previa</button>
+                    <button type="button" onclick="ui.previewPhaseAnnouncementFromForm()" class="min-h-[44px] px-4 py-2 bg-slate-800 border border-slate-500 text-white hover:border-mars-cyan text-xs font-bold uppercase rounded-sm inline-flex items-center gap-1">${marsIcon('eye', 'w-4 h-4 shrink-0')}<span>Vista previa</span></button>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" onclick="ui.savePhaseAnnouncementFromForm(false)" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black hover:bg-white text-xs font-black uppercase rounded-sm">💾 Guardar Comunicado</button>
-                    <button type="button" onclick="ui.savePhaseAnnouncementFromForm(true)" class="min-h-[44px] px-5 py-2 bg-mars-magenta text-white hover:bg-white hover:text-black text-xs font-black uppercase rounded-sm">🔄 Guardar y Volver a Mostrar</button>
+                    <button type="button" onclick="ui.savePhaseAnnouncementFromForm(false)" class="min-h-[44px] px-5 py-2 bg-mars-cyan text-black hover:bg-white text-xs font-black uppercase rounded-sm inline-flex items-center gap-1">${marsIcon('save', 'w-4 h-4 shrink-0')}<span>Guardar Comunicado</span></button>
+                    <button type="button" onclick="ui.savePhaseAnnouncementFromForm(true)" class="min-h-[44px] px-5 py-2 bg-mars-magenta text-white hover:bg-white hover:text-black text-xs font-black uppercase rounded-sm inline-flex items-center gap-1">${marsIcon('refresh', 'w-4 h-4 shrink-0')}<span>Guardar y Volver a Mostrar</span></button>
                 </div>
             </div>
         </div>`;
@@ -10139,17 +10166,17 @@ Object.assign(ui, {
                 PIN <strong class="font-mono text-white">${this.escapeHTML(last.plainPin)}</strong>
                 <span class="block text-emerald-300 mt-0.5">Guárdalo ahora: por seguridad el PIN no se vuelve a mostrar.</span>
             </div>
-            <button type="button" onclick="ui.copyStockGuestCredentials('${this.escapeJsArg(last.code)}', '${this.escapeJsArg(last.plainPin)}')" class="min-h-[44px] px-3.5 py-2 rounded-lg bg-emerald-400 text-black hover:bg-white font-black text-xs uppercase shrink-0">📋 Copiar</button>
+            <button type="button" onclick="ui.copyStockGuestCredentials('${this.escapeJsArg(last.code)}', '${this.escapeJsArg(last.plainPin)}')" class="min-h-[44px] px-3.5 py-2 rounded-lg bg-emerald-400 text-black hover:bg-white font-black text-xs uppercase shrink-0 inline-flex items-center gap-1">${marsIcon('clipboard-list', 'w-4 h-4 shrink-0')}<span>Copiar</span></button>
         </div>` : '';
 
         return `
         <section id="stock-guests-admin-panel" class="terminal-border bg-mars-card rounded-xl p-4 sm:p-5 space-y-4 border-t-4 border-t-mars-pink">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
                 <div>
-                    <h4 class="font-orbitron text-xs sm:text-sm font-bold text-mars-pink-soft uppercase">👥 Perfiles Invitados Externos (PROF-XXXX)</h4>
+                    <h4 class="font-orbitron text-xs sm:text-sm font-bold text-mars-pink-soft uppercase flex items-center gap-2">${marsIcon('users', 'w-4 h-4 shrink-0')}<span>Perfiles Invitados Externos (PROF-XXXX)</span></h4>
                     <p class="text-xs text-slate-300 font-sans mt-0.5">Para docentes o invitados externos: acceso único a <strong>📈 Bolsa</strong> (Liga Claustro) y <strong>📰 Órbita.</strong> Sin datos del alumnado ni impacto en precios.</p>
                 </div>
-                <button type="button" onclick="ui.loadStockGuestsAdmin(true)" class="min-h-[44px] px-3 rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-xs font-bold text-mars-cyan">🔄 Actualizar lista</button>
+                <button type="button" onclick="ui.loadStockGuestsAdmin(true)" class="min-h-[44px] px-3 rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-xs font-bold text-mars-cyan inline-flex items-center gap-1">${marsIcon('refresh', 'w-4 h-4 shrink-0')}<span>Actualizar lista</span></button>
             </div>
 
             ${lastBanner}
@@ -10163,14 +10190,14 @@ Object.assign(ui, {
                     <label for="stock-guest-pin-input" class="block font-bold text-slate-200">PIN 4 dígitos (opcional)</label>
                     <input id="stock-guest-pin-input" type="text" inputmode="numeric" maxlength="4" placeholder="Auto si se deja vacío" class="w-full min-h-[44px] px-3 rounded-lg border border-slate-700 bg-slate-950 text-white font-mono">
                 </div>
-                <button type="button" onclick="ui.handleCreateStockGuest()" class="min-h-[44px] px-4 py-2 rounded-lg bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase transition-colors">➕ Crear invitado PROF</button>
+                <button type="button" onclick="ui.handleCreateStockGuest()" class="min-h-[44px] px-4 py-2 rounded-lg bg-mars-cyan text-black hover:bg-white font-black text-xs uppercase transition-colors inline-flex items-center justify-center gap-1">${marsIcon('user-check', 'w-4 h-4 shrink-0')}<span>Crear invitado PROF</span></button>
             </div>
 
             ${this._stockGuestsLoading && list.length === 0 ? `
             <p class="text-xs text-slate-400 font-sans">Cargando invitados...</p>` : (this._stockGuestsError && list.length === 0 ? `
             <div id="stock-guests-error-box" class="bg-red-950/40 border border-red-500/60 rounded-lg p-3 flex flex-wrap items-center justify-between gap-2 text-xs font-sans">
-                <span class="text-red-200">⚠️ ${this.escapeHTML(this._stockGuestsError)}</span>
-                <button type="button" onclick="ui.loadStockGuestsAdmin(true)" class="min-h-[44px] px-3 rounded-lg bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold">🔄 Reintentar</button>
+                <span class="text-red-200 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>${this.escapeHTML(this._stockGuestsError)}</span></span>
+                <button type="button" onclick="ui.loadStockGuestsAdmin(true)" class="min-h-[44px] px-3 rounded-lg bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold inline-flex items-center gap-1">${marsIcon('refresh', 'w-4 h-4 shrink-0')}<span>Reintentar</span></button>
             </div>` : (list.length === 0 ? `
             <p class="text-xs text-slate-400 font-sans bg-slate-950/70 border border-slate-800 rounded-lg p-3">Todavía no hay perfiles invitados creados.</p>` : `
             <div class="bg-slate-950 border border-slate-800 rounded-xl overflow-x-auto">
@@ -10196,7 +10223,7 @@ Object.assign(ui, {
                                 <td class="py-2.5 px-3">
                                     <div class="flex items-center justify-end gap-1.5">
                                         <button type="button" onclick="ui.handleToggleStockGuest('${this.escapeJsArg(g.id)}', ${active ? 'false' : 'true'})" class="min-h-[44px] px-2.5 rounded border text-xs font-bold whitespace-nowrap ${active ? 'border-amber-500/60 text-amber-300 hover:bg-amber-400 hover:text-black' : 'border-emerald-500/60 text-emerald-300 hover:bg-emerald-400 hover:text-black'}">${active ? 'Revocar' : 'Reactivar'}</button>
-                                        <button type="button" onclick="ui.handleResetStockGuestPin('${this.escapeJsArg(g.id)}')" class="min-h-[44px] px-2.5 rounded border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold whitespace-nowrap">🔑 PIN</button>
+                                        <button type="button" onclick="ui.handleResetStockGuestPin('${this.escapeJsArg(g.id)}')" class="min-h-[44px] px-2.5 rounded border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold whitespace-nowrap inline-flex items-center gap-1">${marsIcon('key', 'w-4 h-4 shrink-0')}<span>PIN</span></button>
                                         <button type="button" onclick="ui.handleDeleteStockGuest('${this.escapeJsArg(g.id)}')" class="min-h-[44px] px-2.5 rounded border border-mars-magenta/60 text-mars-magenta hover:bg-mars-magenta hover:text-white text-xs font-bold whitespace-nowrap">Borrar</button>
                                     </div>
                                 </td>

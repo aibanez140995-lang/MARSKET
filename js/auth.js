@@ -943,6 +943,8 @@ const auth = (function() {
                     rgOverlay.innerHTML = '';
                 }
                 if (typeof ui.closeLayer === 'function') ui.closeLayer('rubric_grader', true);
+                if (typeof ui.clearAllSessionState === 'function') ui.clearAllSessionState();
+                else if (typeof ui.clearSensitiveDomOnExit === 'function') ui.clearSensitiveDomOnExit();
             }
             if (typeof state !== 'undefined') state.pausePolling = false;
             state.user = null;
@@ -991,7 +993,7 @@ const auth = (function() {
                         savedSeenMedals[lk] = localStorage.getItem(lk);
                     } else if (lk.startsWith('marsket_seen_welcome_')) {
                         savedSeenWelcome[lk] = localStorage.getItem(lk);
-                    } else if (lk.startsWith('marsket_stock_favs_')) {
+                    } else if (lk.startsWith('marsket_stock_favs_') && !lk.startsWith('marsket_stock_favs_guest_')) {
                         savedStockFavs[lk] = localStorage.getItem(lk);
                     }
                 }

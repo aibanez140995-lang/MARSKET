@@ -22,7 +22,7 @@ test('api/index.php protege authVault en POST /api/state exigiendo vault válido
     );
     assert.match(
         php,
-        /'authVault',\s*'roles',\s*'accessCode',\s*'authUpdatedAt'/
+        /\$payload\['companies'\]\[\$studentCoId\]\s*=\s*\$otherCo;/
     );
     assert.match(
         php,

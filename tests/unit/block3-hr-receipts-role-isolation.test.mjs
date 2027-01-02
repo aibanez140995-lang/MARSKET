@@ -37,8 +37,7 @@ test('Bloque 3 (Contratos PHP): ETag por rol, sanitizeStateForClient con $viewer
     // POST /api/state elimina myHrReceipts entrante y protege privateToRole ajeno contra forja o descarte (sin confiar en $rawPayloadSnapshot)
     assert.match(php, /unset\(\$stripCo\['cardMetrics'\], \$stripCo\['myHrReceipts'\]\);/);
     assert.match(php, /\$protectedOtherPrivNotifIds\[\$sidStr\] = true;/);
-    assert.match(php, /unset\(\$in\['privateToRole'\]\);/);
-    assert.match(php, /\$stuRoleDismissGuard = normalizeStudentRawRoleServer\(\(string\)\(\$auth\['role'\] \?\? ''\)\);/);
+    assert.match(php, /\$payload\['companies'\]\[\$studentCoId\] = \$otherCo;/);
     assert.match(php, /if \(\$ntfPriv !== '' && \$ntfPriv !== \$stuRoleDismissGuard\) continue;/);
     assert.match(php, /\$sPrivRole = is_scalar\(\$sItem\['privateToRole'\] \?\? null\)/);
     assert.match(php, /\$sRepRaw = is_scalar\(\$sItem\['reportingRawRole'\] \?\? null\)/);
@@ -102,8 +101,8 @@ test('Bloque 3 (Goldfish Ronda 2): reset TEST limpia myHrReceipts, alumno no ret
     };
     state.revokeSession('');
     assert.equal(state.data.companies.astra.myHrReceipts, undefined);
-    assert.equal(state.data.companies.astra.inactivityReports, undefined);
-    assert.deepEqual(Array.from(state.data.companies.astra.notifications || []).map(n => n.id), ['N-PUB']);
+    assert.equal((state.data.companies.astra.inactivityReports || []).length, 0);
+    assert.equal((state.data.companies.astra.notifications || []).length, 0);
 
     // 3. fetchFromCloud descarta respuesta rezagada si _sessionEpoch cambió en vuelo (carrera cross-role)
     state.user = { admin: false, isVip: false, coId: 'astra', role: 'TECNICO', authToken: 'tok-tec' };
@@ -271,7 +270,7 @@ test('Bloque 3 (UI Pull-Only Buzón HR): bloque <details> neutro cerrado por def
     assert.match(html, /🔵 Recibido por el claustro/);
     assert.match(html, /🟡 En seguimiento por tutoría/);
     assert.match(html, /🟢 Cerrado por el claustro/);
-    assert.match(html, /👁️ Ver detalle/);
+    assert.match(html, /<svg [^>]*>[\s\S]*?<\/svg>\s*Ver detalle/);
     // Nunca fuerza open en el <details>
     assert.doesNotMatch(html, /<details[^>]*\bopen\b[^>]*>[\s\S]*?Estado de comunicaciones con tutoría/);
 

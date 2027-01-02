@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v3.0.4) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v3.0.5) ---
 
-const APP_VERSION = "3.0.4";
+const APP_VERSION = "3.0.5";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1990,6 +1990,16 @@ const AEROSPACE_WHITELIST = [
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
     {
+      version: "3.0.5",
+      date: "2027-01-02",
+      title: "MARS-KET 3.0 al día — Seguridad reforzada (v2.1.93) e iconos vectoriales completos (v2.1.92–v2.1.94)",
+      highlights: [
+        { type: "SINCRONIZACIÓN CON 2.0", text: "MARS-KET 3.0 incorpora todas las mejoras de seguridad, privacidad y estabilidad publicadas en las versiones 2.1.92, 2.1.93 y 2.1.94, manteniendo la nueva interfaz HYPERION." },
+        { type: "PROTECCIÓN Y ORDENADORES COMPARTIDOS", text: "Las empresas de prueba (TEST) quedan aisladas de las reales en el mercado B2B, se borran los códigos y borradores al cerrar sesión, se refuerza el cifrado HTTPS y se evitan textos libres fuera de los motivos oficiales." },
+        { type: "ICONOS Y ESTADOS UNIFICADOS", text: "Toda la plataforma (alumnado, Bolsa Escolar, profesorado y Coordinación) ya muestra iconos vectoriales nítidos y puntos de estado claros en Modo Noche y Modo Día." }
+      ]
+    },
+    {
       version: "3.0.4",
       date: "2026-12-31",
       title: "MARS-KET 3.0 (Bloque 2 completo) — Cápsula de Fases, Luz Magnética y Cajón de Cristal",
@@ -2025,6 +2035,37 @@ const APP_CHANGELOG = [
         { type: "PORTADA Y LOGO 3.0", text: "Nueva portada con estética de cristal esmerilado, luz magnética al mover el ratón por las tarjetas y el nuevo logotipo oficial MARS-KET 3.0." },
         { type: "MODO PATIO SOLAR", text: "Se añade un tercer modo de luz de máximo contraste en blanco y negro para ver la pantalla con claridad bajo el sol, junto a Noche, Día, Calma y Zoom." },
         { type: "ACCESOS LIMPIOS", text: "Tarjetas directas en portada para leer el diario Órbita. y entrar como invitado de Bolsa, manteniendo el acceso del Claustro oculto." }
+      ]
+    },
+    {
+      version: "2.1.94",
+      date: "2026-12-31",
+      title: "Limpieza integral de iconos vectoriales, puntos de estado unificados y cabeceras más limpias en toda la app",
+      highlights: [
+        { type: "PANTALLAS DE ALUMNADO Y BOLSA", text: "Se sustituyen los emojis restantes en botones, pestañas, alertas, brújula de tareas, Entregables, Contratos, Liga, Duelos, Taller del Cohete, Banco de Vuelos, Compras, Finanzas, Marca y Bolsa Escolar por iconos vectoriales nítidos y puntos de color uniformes." },
+        { type: "ESTADOS MÁS CLAROS EN MODO DÍA Y MÓVIL", text: "Los semáforos y estados de pedidos, entregas, permisos y aprobaciones estrenan puntos de estado de alto contraste adaptados tanto al Modo Noche como al Modo Día, y se ajustan los indicadores del Banco de Vuelos para leerse sin cortes en móviles pequeños." },
+        { type: "CLAUSTRO Y COORDINACIÓN", text: "Evaluación, Concurso Final, Fases y Plazos, Catálogo I+D, Duelos, Brent y gestión de startups completan la renovación visual y corrigen varios títulos que aparecían pegados a sus etiquetas superiores, manteniendo intactos los documentos listos para imprimir." }
+      ]
+    },
+    {
+      version: "2.1.93",
+      date: "2026-12-31",
+      title: "Refuerzo integral de seguridad, privacidad de menores y estabilidad en ordenadores compartidos",
+      highlights: [
+        { type: "PROTECCIÓN DEL MENOR Y PRIVACIDAD", text: "Se refuerzan las barreras para impedir textos libres fuera de los motivos oficiales y enlaces de Google Drive en sugerencias, avisos internos, actas, votaciones y campañas de Marketing. Además, los avisos de filtro de lenguaje ya no guardan texto original ni datos personales y se limpian automáticamente pasados 30 días." },
+        { type: "ORDENADORES COMPARTIDOS DEL AULA", text: "Al cerrar sesión o cerrar la ventana de tarjetas de acceso, los códigos y PINs se borran de inmediato del navegador para que no puedan imprimirse ni verse después. También se vacían los borradores en memoria, las ventanas acopladas de corrección y los favoritos de invitados de Bolsa." },
+        { type: "MERCADO B2B Y CUENTAS EXACTAS", text: "Las empresas de prueba (TEST) quedan totalmente separadas de las empresas reales (A–F) en el mercado de segunda mano. Además, se corrige el cálculo del saldo al aplicar sanciones automáticas por retraso y en el cierre automático de contratos, evitando desfases o errores al guardar." },
+        { type: "CONEXIÓN Y ENLACES SEGUROS", text: "Las páginas y descargas de noticias refuerzan el control de enlaces y el espacio de almacenamiento del servidor, se exige conexión cifrada HTTPS en producción y todos los documentos de impresión y enlaces de plantilla se abren de forma aislada y segura." }
+      ]
+    },
+    {
+      version: "2.1.92",
+      date: "2026-12-31",
+      title: "Renovación completa de iconos vectoriales en todas las pantallas de alumnado, Bolsa, profesorado y Coordinación",
+      highlights: [
+        { type: "EMPRESAS Y BOLSA ESCOLAR", text: "Todas las pantallas del alumnado y de la Bolsa Escolar sustituyen sus emojis de botones, pestañas y títulos por iconos vectoriales nítidos y uniformes: Inicio, Taller del Cohete, Banco de Vuelos, Compras, Finanzas, Gobernanza, Marca y accesos rápidos." },
+        { type: "PANEL DOCENTE Y EVALUACIÓN", text: "Las herramientas de corrección, rúbricas, actas, coevaluación y Concurso Final estrenan los mismos iconos vectoriales adaptados a móvil, mejorando la lectura y el tacto tanto en Modo Día como en Modo Noche." },
+        { type: "PANEL DE COORDINACIÓN Y CONTROL", text: "Coordinación completa la renovación visual en Fases y Plazos, Liga, Duelos, Brent, sanciones, catálogo I+D, telemetría y comunicados, incorporando además 6 nuevos iconos (vídeo, desbloqueo, calendario, descarga, objetivo y separación de lotes)." }
       ]
     },
     {

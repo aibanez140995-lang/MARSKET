@@ -150,8 +150,10 @@ test('P3-5: UX Taller, Bitácora IA (pending arriba + salto 4A/4B + filtro AUX),
     const techJs = read('js/ui-empresa-tech.js');
     const opsJs = read('js/ui-empresa-ops.js');
 
-    assert.ok(techJs.includes('🤝 Vender sobra'));
-    assert.ok(opsJs.includes('🏠 Todo de casa / reciclado'));
+    assert.ok(techJs.includes("marsIcon('handshake', 'w-4 h-4 shrink-0')"));
+    assert.ok(techJs.includes('Vender sobra'));
+    assert.ok(opsJs.includes("marsIcon('home', 'w-4 h-4 shrink-0')"));
+    assert.ok(opsJs.includes('Todo de casa / reciclado'));
     assert.ok(opsJs.includes("applyShopToOrder('${this.escapeJsArg(order.id)}', 'Material de casa / Reciclado')"));
     assert.ok(!opsJs.includes('PARTIDAS ·'));
     assert.ok(opsJs.includes('Confirmar ${selCount} de ${boxes.length} piezas'));

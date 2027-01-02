@@ -56,7 +56,7 @@ test('T9-01b [C1-14]: DOC_1 cobra 50/10 €v, reembolsa al retirar pendiente, no
     assert.equal(resBlock.includes("['hasDeniedBefore'] = true"), true);
     assert.equal(resBlock.includes('10 €v'), true);
 
-    const postBlock = extractBlock(php, "// Proteger nameChangeRequest (DOC_1)", 600);
+    const postBlock = extractBlock(php, "// Proteger nameChangeRequest y brandApproval", 700);
     assert.equal(postBlock.includes("\$incCo['nameChangeRequest'] = \$srvNcr;"), true);
 
     const ctx = createMarsketContext();
@@ -230,10 +230,10 @@ test('T9-01g [Tribunal Goldfish 9.1]: legados DOC_1, bloqueo GRADE_MKT_ACTION si
     const mktBlock = extractBlock(php, "case 'GRADE_MKT_ACTION':", 3200);
     assert.equal(mktBlock.includes('MKT_ACTION_NOT_VALIDATED_BY_CEO'), true);
 
-    const studentPostBlock = extractBlock(php, "'executiveResolutions', 'inactivityReports'", 600);
-    assert.equal(studentPostBlock.includes("'inactivityReports'"), true);
+    const studentPostBlock = extractBlock(php, '// Whitelist estricta para alumnado en POST /api/state', 1200);
+    assert.equal(studentPostBlock.includes("\$payload['companies'][\$studentCoId] = \$otherCo;"), true);
 
-    const motionPost = extractBlock(php, '// Proteger votingMotions:', 4200);
+    const motionPost = extractBlock(php, '// Proteger votingMotions:', 6000);
     assert.equal(motionPost.includes('$allowedMotionTypesServer'), true);
     assert.equal(motionPost.includes('isValidDriveUrlServer($motDriveUrl)'), true);
 
@@ -334,12 +334,12 @@ test('T9-02b [C1-02 & 3.2a/b]: ⚡ ELEVADO POR PLAZO en 5 vistas, semáforo 3-Ch
 
     const roleHost = { innerHTML: '', appendChild(n) { this.innerHTML += n.innerHTML || ''; } };
     ui.viewRoleDeliverables(roleHost);
-    assert.equal(roleHost.innerHTML.includes('⚡ ELEVADO POR PLAZO'), true);
-    assert.equal(roleHost.innerHTML.includes('🟢 En manos del docente'), true);
+    assert.equal(roleHost.innerHTML.includes('ELEVADO POR PLAZO'), true);
+    assert.equal(roleHost.innerHTML.includes('En manos del docente'), true);
 
     ui.dossierShowAll = true;
     const cronoHtml = ui.renderCronogramaSection('CO-A');
-    assert.equal(cronoHtml.includes('⚡ ELEVADO POR PLAZO'), true);
+    assert.equal(cronoHtml.includes('ELEVADO POR PLAZO'), true);
 
     const ballHtml = ui.renderDeliverableBallAndCountdown(
         { key: 'technicalReport', role: 'TECNICO' },
@@ -347,8 +347,8 @@ test('T9-02b [C1-02 & 3.2a/b]: ⚡ ELEVADO POR PLAZO en 5 vistas, semáforo 3-Ch
         new Date(Date.now() + 24 * 3600 * 1000).toISOString().slice(0, 10),
         state.data.companies['CO-A']
     );
-    assert.equal(ballHtml.includes('🔵 Tu turno'), true);
-    assert.equal(ballHtml.includes('🚨 ¡Últimas'), true);
+    assert.equal(ballHtml.includes('Tu turno'), true);
+    assert.equal(ballHtml.includes('¡Últimas'), true);
 
     const chkUrl = { className: '', textContent: '' };
     const chkTpl = { className: '', textContent: '' };
@@ -508,7 +508,7 @@ test('T9-03a [DOC_11]: submitBrandProposalToCEO preserva pendingLogo CDMON, rend
     state.user = { role: 'COORD_FYQ', admin: true };
     ui.dashFilter = 'ALL';
     const adminHtml = ui.renderAdminDash();
-    assert.equal(adminHtml.includes('↩️ Devuelto por CEO'), true);
+    assert.equal(adminHtml.includes('↩ Devuelto por CEO'), true);
 });
 
 test('T9-03b [DOC_15 / Órbita.]: CEO Prensa muestra En revisión por Redacción, openMyStartupArticleInOrbita abre Órbita y Quién es quién filtra y destaca TU STARTUP', () => {
@@ -534,7 +534,8 @@ test('T9-03b [DOC_15 / Órbita.]: CEO Prensa muestra En revisión por Redacción
     const dashHost = { innerHTML: '', appendChild(n) { this.innerHTML += n.innerHTML || ''; } };
     ui.viewDashboard(dashHost);
     assert.equal(dashHost.innerHTML.includes('⏳ En revisión por Redacción'), true);
-    assert.equal(dashHost.innerHTML.includes('📰 Ver en Órbita.'), true);
+    assert.equal(dashHost.innerHTML.includes('Ver en Órbita.'), true);
+    assert.equal(dashHost.innerHTML.includes(ctx.MARSKET_ICONS.newspaper), true);
 
     let navigatedTo = null;
     ui.navigate = (v) => { navigatedTo = v; };
