@@ -9283,8 +9283,8 @@ const ui = {
         const html = `
         <div class="space-y-1.5 pb-1">
             <div id="company-card-stage" data-preserve-theme="true" ${canSeeBack ? 'role="button" tabindex="0" aria-label="Girar carta oficial de startup" onclick="ui.toggleCompanyCardFlip()" title="Pulsa sobre la carta para girar"' : ''} style="width: ${cardWidthExpr};" class="mx-auto ${canSeeBack ? 'cursor-pointer' : ''}">
-                <div id="company-card-front" class="${this._cardModalFlipped ? 'hidden' : ''}">${frontHtml}</div>
-                ${canSeeBack ? `<div id="company-card-back" class="${this._cardModalFlipped ? '' : 'hidden'}">${backHtml}</div>` : ''}
+                <div id="company-card-front" class="w-full ${this._cardModalFlipped ? 'hidden' : ''}">${frontHtml}</div>
+                ${canSeeBack ? `<div id="company-card-back" class="w-full ${this._cardModalFlipped ? '' : 'hidden'}">${backHtml}</div>` : ''}
             </div>
             ${tierProgressHtml ? `<div style="width: ${bannerWidthExpr};" class="mx-auto">${tierProgressHtml}</div>` : ''}
             ${blocked ? `

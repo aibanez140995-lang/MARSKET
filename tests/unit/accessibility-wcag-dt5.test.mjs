@@ -29,6 +29,10 @@ const UI_FILES = [
 test('DT-5 index.html: skip-link, HUD aria-labels, footer logo keyboard role and Tailwind compiled', () => {
     const html = read('index.html');
     assert.match(html, /href="#viewport"[^>]*sr-only focus:not-sr-only/);
+    assert.match(html, /\[role="button"\]:not\(\.hidden\):not\(\.justify-start\):not\(\.items-start\):not\(img\):not\(tr\):not\(#company-card-stage\)/);
+    const uiCore = read('js/ui-core.js');
+    assert.match(uiCore, /id="company-card-front" class="w-full/);
+    assert.match(uiCore, /id="company-card-back" class="w-full/);
     for (const id of ['hud-btn-ia', 'hud-btn-gear', 'hud-btn-calm', 'hud-btn-theme', 'hud-btn-zoom', 'hud-btn-mobile-more', 'hud-btn-vip-exit']) {
         const re = new RegExp(`id="${id}"[^>]*aria-label=`);
         assert.match(html, re, `${id} must have aria-label`);

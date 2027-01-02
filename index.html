@@ -10,11 +10,11 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="MARS-KET 2.0">
-    <link rel="manifest" href="manifest.json?v=2.1.96">
-    <link rel="icon" type="image/jpeg" href="logo.jpg?v=2.1.96">
-    <link rel="shortcut icon" href="logo.jpg?v=2.1.96">
-    <link rel="apple-touch-icon" href="logo.jpg?v=2.1.96">
-    <link rel="apple-touch-icon-precomposed" href="logo.jpg?v=2.1.96">
+    <link rel="manifest" href="manifest.json?v=2.1.97">
+    <link rel="icon" type="image/jpeg" href="logo.jpg?v=2.1.97">
+    <link rel="shortcut icon" href="logo.jpg?v=2.1.97">
+    <link rel="apple-touch-icon" href="logo.jpg?v=2.1.97">
+    <link rel="apple-touch-icon-precomposed" href="logo.jpg?v=2.1.97">
     
     <!-- Script de Precarga de Zoom y Modo Calma (Zero-Shift / Cero Parpadeo) -->
     <script>
@@ -39,7 +39,7 @@
     <!-- Preload tipografía principal Orbitron -->
     <link rel="preload" href="css/fonts/orbitron.woff2" as="font" type="font/woff2" crossorigin>
     <!-- Tailwind CSS (Compilado localmente v1.1.03 - Bloque T) -->
-    <link rel="stylesheet" href="css/tailwind.css?v=2.1.96">
+    <link rel="stylesheet" href="css/tailwind.css?v=2.1.97">
     <style>
         :root {
             color-scheme: dark;
@@ -57,7 +57,7 @@
                 grid-template-columns: repeat(6, minmax(0, 1fr));
             }
         }
-        /* Visor Split-Screen de Corrección (v2.1.96) — CSS Grid nativo */
+        /* Visor Split-Screen de Corrección (v2.1.97) — CSS Grid nativo */
         #rubric-grader-overlay {
             position: fixed;
             inset: 0;
@@ -354,7 +354,7 @@
         .flex > :not(button):not([role="button"]):not([role="tab"]):not(.shrink-0), .grid > :not(button):not([role="button"]):not([role="tab"]):not(.shrink-0) {
             min-width: 0;
         }
-        button, [role="button"], [role="tab"] {
+        button, [role="button"]:not(tr):not(#company-card-stage), [role="tab"] {
             flex-shrink: 0;
             max-width: 100%;
             overflow-wrap: normal;
@@ -505,7 +505,7 @@
                 font-size: 16px !important;
             }
         }
-        button:active:not(:disabled), [role="button"]:active:not(:disabled) {
+        button:active:not(:disabled), [role="button"]:not(tr):active:not(:disabled) {
             transform: scale(0.98);
         }
 
@@ -537,7 +537,7 @@
                 box-sizing: border-box;
             }
             button:not(.hidden):not(.justify-start):not(.items-start):not(.print-a4-mini-btn),
-            [role="button"]:not(.hidden):not(.justify-start):not(.items-start),
+            [role="button"]:not(.hidden):not(.justify-start):not(.items-start):not(img):not(tr):not(#company-card-stage),
             [role="tab"]:not(.hidden),
             a:not(.hidden):not(p a):not(li a):not(td a) {
                 display: inline-flex;
@@ -736,7 +736,7 @@
             box-shadow: 0 0 15px rgba(0, 240, 255, 0.6) !important;
         }
     </style>
-    <link rel="stylesheet" href="css/theme-day.css?v=2.1.96">
+    <link rel="stylesheet" href="css/theme-day.css?v=2.1.97">
 </head>
 <body class="min-h-screen flex flex-col justify-between overflow-x-clip selection:bg-mars-cyan selection:text-black">
     <a href="#viewport" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:bg-mars-cyan focus:text-black focus:font-black focus:text-xs focus:uppercase">Saltar al contenido principal</a>
@@ -747,7 +747,7 @@
     <!-- CONTENEDOR PRINCIPAL -->
     <div id="app-container" class="hidden max-w-7xl mx-auto w-full min-w-0 overflow-x-clip p-2 sm:px-4 sm:pb-4 sm:pt-0 flex-grow flex flex-col">
         
-        <!-- HEADER HUD COMPACTO (v2.1.96: Iconos SVG vectoriales en HUD, navegación y sub-pestañas) -->
+        <!-- HEADER HUD COMPACTO (v2.1.97: Iconos SVG vectoriales en HUD, navegación y sub-pestañas) -->
         <header id="hud-header" class="hidden relative terminal-border bg-mars-card/95 backdrop-blur-md px-2.5 py-2 sm:px-3.5 sm:py-2.5 mb-2.5 sm:mb-3 border-b-2 border-b-mars-cyan sm:sticky sm:top-0 z-40">
             <!-- Fila 1: Logo/Startup, Saldo, IA, Menú (Alumnos) | Utilidades Clásicas (Docente/VIP) -->
             <div id="hud-top-row" class="flex flex-wrap justify-between items-center gap-1.5 sm:gap-2">
@@ -757,7 +757,7 @@
                         <h1 class="font-orbitron font-black text-xs sm:text-base text-white tracking-wider leading-none flex items-center gap-1 whitespace-nowrap">
                             MARS-KET <span class="text-mars-cyan">2.0</span>
                         </h1>
-                        <span id="hud-version" class="text-[11px] text-slate-400 font-mono tracking-wider hidden sm:inline">v2.1.96</span>
+                        <span id="hud-version" class="text-[11px] text-slate-400 font-mono tracking-wider hidden sm:inline">v2.1.97</span>
                     </div>
                 </div>
                 <div id="hud-student-chip" class="hidden items-center gap-2 min-w-0 flex-1"></div>
@@ -846,7 +846,7 @@
             <div class="font-orbitron font-black text-xs sm:text-sm tracking-[0.2em] text-white uppercase mb-1.5 flex items-center justify-center gap-2">
                 <span>MARS-KET <span class="text-mars-cyan">2.0</span></span>
                 <span class="text-slate-600 font-mono">|</span>
-                <span id="footer-version" class="text-slate-400 font-mono text-[11px] sm:text-xs tracking-widest font-normal">v2.1.96</span>
+                <span id="footer-version" class="text-slate-400 font-mono text-[11px] sm:text-xs tracking-widest font-normal">v2.1.97</span>
             </div>
 
             <!-- Capa 2: Descriptor Institucional y Académico -->
@@ -873,7 +873,7 @@
         </div>
     </div>
 
-    <!-- VISOR SPLIT-SCREEN DE CORRECCIÓN Y RÚBRICAS INTERACTIVAS (v2.1.96) -->
+    <!-- VISOR SPLIT-SCREEN DE CORRECCIÓN Y RÚBRICAS INTERACTIVAS (v2.1.97) -->
     <div id="rubric-grader-overlay" role="dialog" aria-modal="true" aria-labelledby="rubric-grader-title" class="fixed inset-0 bg-slate-950/95 backdrop-blur-md z-[55] hidden flex flex-col">
     </div>
 
@@ -942,26 +942,26 @@
     <div id="credentials-print-area" data-preserve-theme="true" class="hidden"></div>
 
     <!-- SCRIPTS ORDENADOS DEL SISTEMA -->
-    <script defer src="js/lexicon-data.js?v=2.1.96"></script>
-    <script defer src="js/icons.js?v=2.1.96"></script>
-    <script defer src="js/config.js?v=2.1.96"></script>
-    <script defer src="js/state.js?v=2.1.96"></script>
-    <script defer src="js/gamification.js?v=2.1.96"></script>
-    <script defer src="js/auth.js?v=2.1.96"></script>
-    <script defer src="js/ui-core.js?v=2.1.96"></script>
-    <script defer src="js/ui-empresa-core.js?v=2.1.96"></script>
-    <script defer src="js/ui-orbita.js?v=2.1.96"></script>
-    <script defer src="js/ui-print-newspaper.js?v=2.1.96"></script>
-    <script defer src="js/ui-empresa-market.js?v=2.1.96"></script>
-    <script defer src="js/ui-empresa-tech.js?v=2.1.96"></script>
-    <script defer src="js/ui-empresa-finance.js?v=2.1.96"></script>
-    <script defer src="js/ui-empresa-ops.js?v=2.1.96"></script>
-    <script defer src="js/ui-empresa-gov-brand.js?v=2.1.96"></script>
-    <script defer src="js/ui-stock-market.js?v=2.1.96"></script>
-    <script defer src="js/ui-docente-core.js?v=2.1.96"></script>
-    <script defer src="js/ui-docente-eval.js?v=2.1.96"></script>
-    <script defer src="js/ui-docente-management.js?v=2.1.96"></script>
-    <script defer src="js/ui-docente-contest.js?v=2.1.96"></script>
+    <script defer src="js/lexicon-data.js?v=2.1.97"></script>
+    <script defer src="js/icons.js?v=2.1.97"></script>
+    <script defer src="js/config.js?v=2.1.97"></script>
+    <script defer src="js/state.js?v=2.1.97"></script>
+    <script defer src="js/gamification.js?v=2.1.97"></script>
+    <script defer src="js/auth.js?v=2.1.97"></script>
+    <script defer src="js/ui-core.js?v=2.1.97"></script>
+    <script defer src="js/ui-empresa-core.js?v=2.1.97"></script>
+    <script defer src="js/ui-orbita.js?v=2.1.97"></script>
+    <script defer src="js/ui-print-newspaper.js?v=2.1.97"></script>
+    <script defer src="js/ui-empresa-market.js?v=2.1.97"></script>
+    <script defer src="js/ui-empresa-tech.js?v=2.1.97"></script>
+    <script defer src="js/ui-empresa-finance.js?v=2.1.97"></script>
+    <script defer src="js/ui-empresa-ops.js?v=2.1.97"></script>
+    <script defer src="js/ui-empresa-gov-brand.js?v=2.1.97"></script>
+    <script defer src="js/ui-stock-market.js?v=2.1.97"></script>
+    <script defer src="js/ui-docente-core.js?v=2.1.97"></script>
+    <script defer src="js/ui-docente-eval.js?v=2.1.97"></script>
+    <script defer src="js/ui-docente-management.js?v=2.1.97"></script>
+    <script defer src="js/ui-docente-contest.js?v=2.1.97"></script>
 
     <script>
         window.addEventListener('DOMContentLoaded', () => {

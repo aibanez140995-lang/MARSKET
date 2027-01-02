@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.96) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.97) ---
 
-const APP_VERSION = "2.1.96";
+const APP_VERSION = "2.1.97";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1989,6 +1989,15 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.97",
+      date: "2027-01-02",
+      title: "Corrección visual en móvil para la Carta Oficial y el centrado del logo en la pantalla de acceso",
+      highlights: [
+        { type: "CARTA OFICIAL EN MÓVIL", text: "Se corrige la regla de pantalla táctil que impedía mostrar la Carta Oficial de startup dentro de su ventana en móviles y tablets." },
+        { type: "PANTALLA DE ACCESO", text: "Se restaura el centrado del logo principal en el paso de acceso de startup, evitando que se desplace a la izquierda en pantallas pequeñas." }
+      ]
+    },
     {
       version: "2.1.96",
       date: "2027-01-02",
