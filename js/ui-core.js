@@ -8452,6 +8452,8 @@ const ui = {
         this.stockClassFilter = 'ALL';
         this.stockSortBy = 'change';
         this.stockRankTab = 'class';
+        this._v3CapsuleOpen = false;
+        this._v3CapsulePhase = null;
         this.clearSensitiveDomOnExit();
         if (typeof this.closeLayer === 'function') this.closeLayer('rubric_grader', true);
     },

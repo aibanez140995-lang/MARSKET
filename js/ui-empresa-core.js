@@ -2686,7 +2686,7 @@ Object.assign(ui, {
                     ? '<span class="text-xs font-black text-amber-300 bg-amber-950/70 border border-amber-400 px-2 py-0.5 rounded">⚡ ELEVADO POR PLAZO</span> <span class="text-xs font-bold text-mars-green bg-mars-green/15 border border-mars-green/50 px-2 py-0.5 rounded">🟢 En manos del docente</span>'
                     : '<span class="text-xs font-bold text-mars-green bg-mars-green/15 border border-mars-green/50 px-2 py-0.5 rounded">🟢 En manos del docente</span>';
                 return `
-                <div class="bg-mars-card border border-mars-border border-l-4 ${leftAccent} rounded-lg p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="v3-surface-card bg-mars-card border border-mars-border border-l-4 ${leftAccent} rounded-lg p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-1.5">
                             <span class="font-bold text-white">${this.escapeHTML(def.name || def.title || def.shortName || def.key)}</span>
@@ -2704,13 +2704,13 @@ Object.assign(ui, {
 
             if (mode === 'compact') {
                 return `
-                <div class="bg-mars-card border border-mars-border border-l-4 ${leftAccent} rounded-lg p-3.5 space-y-2.5">
+                <div class="v3-surface-card v3-deliv-card bg-mars-card border border-mars-border border-l-4 ${leftAccent} rounded-lg p-3.5 space-y-2.5">
                     ${cardBodyHtml}
                 </div>`;
             }
 
             return `
-            <div class="terminal-border p-4 sm:p-5 border border-l-4 ${urg.cardClass} ${leftAccent} rounded-lg space-y-3">
+            <div class="v3-surface-card v3-magnetic-card v3-deliv-card terminal-border p-4 sm:p-5 border border-l-4 ${urg.cardClass} ${leftAccent} rounded-lg space-y-3">
                 ${cardBodyHtml}
             </div>`;
         };
@@ -2736,17 +2736,22 @@ Object.assign(ui, {
                 </div>` : ''}
 
                 ${doneDefs.length > 0 ? `
-                <div class="space-y-2">
-                    <h3 class="text-xs font-orbitron font-bold uppercase tracking-wider text-mars-green flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>Entregadas al profesorado (${doneDefs.length})</span></h3>
-                    <div class="space-y-2">${doneDefs.map(d => renderDeliverableCard(d, 'done_flat')).join('')}</div>
-                </div>` : ''}
+                <details class="v3-done-details v3-surface-card rounded-xl overflow-hidden"${(turnDefs.length === 0 && waitDefs.length === 0) ? ' open' : ''}>
+                    <summary class="min-h-[44px] px-4 py-2.5 flex items-center justify-between gap-2 cursor-pointer select-none text-xs font-orbitron font-bold uppercase tracking-wider text-mars-green">
+                        <span class="inline-flex items-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>Entregadas al profesorado (${doneDefs.length})</span></span>
+                        <span class="v3-done-chev text-slate-400">▾</span>
+                    </summary>
+                    <div class="px-3 pb-3 pt-1 space-y-2 border-t border-slate-800/60">
+                        ${doneDefs.map(d => renderDeliverableCard(d, 'done_flat')).join('')}
+                    </div>
+                </details>` : ''}
             </div>`;
 
         const wrapper = document.createElement('div');
         wrapper.className = 'space-y-4';
         wrapper.innerHTML = `
             ${this.renderAuxParityPill ? this.renderAuxParityPill(co) : ''}
-            <div class="terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan rounded-lg space-y-3">
+            <div class="v3-surface-card terminal-border bg-mars-card p-4 sm:p-5 border-t-4 border-t-mars-cyan rounded-lg space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 class="text-base sm:text-lg font-orbitron font-black text-white uppercase tracking-tight flex items-center gap-2">
                         ${isCEO ? `${typeof marsIcon === 'function' ? marsIcon('award', 'w-5 h-5 shrink-0') : ''}<span>Supervisión de Entregables</span>` : `${typeof marsIcon === 'function' ? marsIcon('upload', 'w-5 h-5 shrink-0') : ''}<span>Entregables</span>`} · ${phaseFilter === 'ALL' ? 'Todas las fases' : `Fase ${this.escapeHTML(phaseFilter)}`}
@@ -2754,7 +2759,7 @@ Object.assign(ui, {
                     ${summaryPillHtml}
                 </div>
 
-                <div role="tablist" aria-label="Secciones de Entregables y Dossier" class="grid grid-cols-3 gap-1.5 sm:gap-2">
+                <div role="tablist" aria-label="Secciones de Entregables y Dossier" class="v3-seg-tablist grid grid-cols-3 gap-1.5 sm:gap-2">
                     <button type="button" role="tab" aria-selected="${activeSection === 'deliverables'}" onclick="ui.setRoleDeliverablesSection('deliverables')" class="min-w-0 min-h-[44px] px-1.5 sm:px-4 py-2 text-[11px] sm:text-xs font-bold uppercase rounded transition-all flex items-center justify-center gap-1 sm:gap-1.5 ${activeSection === 'deliverables' ? 'bg-mars-cyan text-black font-black' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
                         ${typeof marsIcon === 'function' ? marsIcon('upload', 'w-4 h-4 shrink-0') : ''}<span class="truncate">Entregas</span>
                         ${(actionRequiredCount > 0) ? `<span class="inline-flex items-center justify-center bg-red-500 text-white text-xs font-black min-w-[20px] h-5 px-1.5 rounded-full leading-none shrink-0">${actionRequiredCount}</span>` : ''}
@@ -2780,11 +2785,11 @@ Object.assign(ui, {
             ${(activeSection === 'deliverables' && debtBannerHtml) ? debtBannerHtml : ''}
 
             ${activeSection === 'deliverables' ? bodyDeliverablesHtml : (activeSection === 'grades' ? `
-                <div class="space-y-4">
+                <div id="v3-deliv-grades-panel" class="space-y-4 v3-dossier-surface">
                     ${this.renderDossierEvalHtml(state.user.coId)}
                 </div>
             ` : `
-                <div class="space-y-4">
+                <div id="v3-deliv-schedule-panel" class="space-y-4 v3-dossier-surface">
                     ${this.renderCronogramaSection ? this.renderCronogramaSection(state.user.coId) : ''}
                 </div>
             `)}
@@ -6179,6 +6184,33 @@ Object.assign(ui, {
         const step = this.getStudentNextStep(co);
         const tools = this.getStudentHomeTools(co, effectiveRole);
         const canOpenCard = cardsOn || medalsOn;
+        const recentMedalsStripHtml = (() => {
+            if (!medalsOn || typeof gamification === 'undefined' || typeof gamification.getActiveAchievementsDef !== 'function') return '';
+            const activeDefs = gamification.getActiveAchievementsDef(state.data?.config, co, co.id) || [];
+            const unlockedMap = (co.achievements && typeof co.achievements === 'object') ? co.achievements : {};
+            const getAchTs = (entry) => {
+                if (!entry) return 0;
+                const raw = entry.earnedAt || entry.unlockedAt || entry.updatedAt || 0;
+                if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+                const parsed = Date.parse(String(raw));
+                return Number.isFinite(parsed) ? parsed : 0;
+            };
+            const earned = activeDefs
+                .filter(d => d && unlockedMap[d.code])
+                .sort((a, b) => getAchTs(unlockedMap[b.code]) - getAchTs(unlockedMap[a.code]));
+            if (earned.length === 0) return '';
+            const recent3 = earned.slice(0, 3);
+            const extraCount = earned.length - recent3.length;
+            const chipsHtml = recent3.map(def => {
+                const rawIcon = String(def.icon || 'assets/medals/SECRET_LOCKED.svg').replace(/^\/+/, '');
+                const iconSrc = rawIcon.startsWith('assets/') ? rawIcon : 'assets/medals/SECRET_LOCKED.svg';
+                return `<button type="button" onclick="ui.openMedalDetailModal('${this.escapeJsArg(co.id)}', '${this.escapeJsArg(def.code)}')" title="${this.escapeAttr(def.name || def.code)}" aria-label="Ver medalla ${this.escapeAttr(def.name || def.code)}" class="v3-medal-chip"><img src="${this.escapeAttr(iconSrc)}" alt="${this.escapeAttr(def.name || def.code)}" class="w-7 h-7 object-contain" onerror="this.onerror=null;this.src='assets/medals/SECRET_LOCKED.svg';"></button>`;
+            }).join('');
+            const moreBtnHtml = extraCount > 0
+                ? `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id)}', true)" aria-label="Ver todas las medallas" class="v3-medal-more">+${extraCount}</button>`
+                : '';
+            return `<div class="v3-medal-strip"><span class="text-[11px] font-bold text-slate-300 uppercase tracking-wide">Últimas medallas</span><div class="v3-medal-strip-list">${chipsHtml}${moreBtnHtml}</div></div>`;
+        })();
         const headerSubtitle = [
             cardsOn ? `Carta ${tierMeta.label}` : `Clase ${myClass}`,
             (leagueOn && classRank) ? `#${classRank} Clase ${myClass}` : ''
@@ -6201,19 +6233,21 @@ Object.assign(ui, {
                     </div>
 
                     <div class="grid grid-cols-3 gap-2 text-center">
-                        <div class="bg-slate-950/90 border border-slate-800 rounded-lg py-2 px-1"${cardsOn ? ' title="Índice Global de Empresa (0–100)"' : ''}>
+                        <div class="v3-kpi-tile bg-slate-950/90 border border-slate-800 rounded-lg py-2 px-1"${cardsOn ? ' title="Índice Global de Empresa (0–100)"' : ''}>
                             <div class="font-mono font-bold text-sm sm:text-base tabular-nums ${stat1.cls}">${this.escapeHTML(stat1.val)}</div>
                             <div class="text-[11px] text-slate-400 font-sans">${this.escapeHTML(stat1.label)}</div>
                         </div>
-                        <div class="bg-slate-950/90 border border-slate-800 rounded-lg py-2 px-1">
+                        <div class="v3-kpi-tile bg-slate-950/90 border border-slate-800 rounded-lg py-2 px-1">
                             <div class="font-mono font-bold text-sm sm:text-base tabular-nums ${stat2.cls}">${this.escapeHTML(stat2.val)}</div>
                             <div class="text-[11px] text-slate-400 font-sans">${this.escapeHTML(stat2.label)}</div>
                         </div>
-                        <div class="bg-slate-950/90 border border-slate-800 rounded-lg py-2 px-1">
+                        <div class="v3-kpi-tile bg-slate-950/90 border border-slate-800 rounded-lg py-2 px-1">
                             <div class="font-mono font-bold text-sm sm:text-base tabular-nums ${stat3.cls}">${this.escapeHTML(stat3.val)}</div>
                             <div class="text-[11px] text-slate-400 font-sans">${this.escapeHTML(stat3.label)}</div>
                         </div>
                     </div>
+
+                    ${recentMedalsStripHtml}
 
                     ${canOpenCard ? `
                     <button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(co.id)}', true)" class="min-h-[44px] w-full rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-slate-100 hover:text-mars-cyan text-xs font-bold uppercase tracking-wide transition-colors inline-flex items-center justify-center gap-1.5">
@@ -6265,7 +6299,7 @@ Object.assign(ui, {
                 const canShowPeerBanner = Boolean(validPeerPh !== 'OFF' && !state.user?.admin && !state.user?.isVip && state.user?.role && !submittedPeerPhases.includes(validPeerPh) && step.anchorId !== 'peer-eval-card');
                 if (!canShowPeerBanner) return '';
                 return `
-                <section aria-label="Coevaluación de equipo abierta" class="bg-cyan-950/35 border border-mars-cyan/60 rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <section aria-label="Coevaluación de equipo abierta" class="v3-surface-card bg-cyan-950/35 border border-mars-cyan/60 rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="min-w-0 space-y-0.5">
                         <div class="inline-flex items-center gap-1 text-xs font-orbitron font-bold text-mars-cyan uppercase tracking-wide">${hIco('traffic-light', 'w-4 h-4')}<span>Coevaluación de Fase ${this.escapeHTML(validPeerPh)} abierta · confidencial</span></div>
                         <p class="text-xs text-slate-200 font-sans">Valora en 25 s con semáforo el trabajo de tu equipo y el tuyo propio. Solo el profesorado ve las respuestas.</p>

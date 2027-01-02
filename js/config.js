@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v3.0.5) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v3.0.6) ---
 
-const APP_VERSION = "3.0.5";
+const APP_VERSION = "3.0.6";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1989,6 +1989,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "3.0.6",
+      date: "2027-01-02",
+      title: "MARS-KET 3.0 (Bloque 3A) — Medallas reales en Inicio y Entregables/Notas/Fechas renovados",
+      highlights: [
+        { type: "INICIO Y MEDALLAS REALES", text: "La tarjeta principal del equipo muestra ahora una mini-tira con las 3 últimas medallas ganadas usando sus imágenes oficiales (y al pulsar «Ver Carta y Medallas» se abre la Carta Oficial coleccionable de siempre)." },
+        { type: "ENTREGABLES MÁS CLAROS", text: "Nueva presentación de cristal y selector segmentado para «Entregas», «Notas» y «Fechas». Las entregas ya enviadas al profesorado se pliegan automáticamente cuando tienes tareas pendientes y se abren solas cuando vas al día." },
+        { type: "NOTAS Y FECHAS", text: "Las vistas de Notas y Fechas adoptan el mismo estilo limpio en Modo Noche, Modo Día y Modo Calma, manteniendo todos los botones cómodos para el móvil." }
+      ]
+    },
     {
       version: "3.0.5",
       date: "2027-01-02",

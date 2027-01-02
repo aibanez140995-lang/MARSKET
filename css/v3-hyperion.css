@@ -792,4 +792,124 @@
         border-color: var(--v3-accent);
         box-shadow: 0 0 12px var(--v3-spot-color);
     }
+
+    /* -------------------- 6. BLOQUE 3A: INICIO Y ENTREGABLES -------------------- */
+    .v3-kpi-tile {
+        background: var(--v3-surface-soft);
+        border: 1px solid var(--v3-border);
+        border-radius: 12px;
+        transition: border-color 160ms ease, background-color 160ms ease;
+    }
+
+    .v3-medal-strip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 10px;
+        background: var(--v3-surface-soft);
+        border: 1px solid var(--v3-border);
+        border-radius: 12px;
+        flex-wrap: wrap;
+    }
+    .v3-medal-strip-list {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+    .v3-medal-chip {
+        min-height: 44px;
+        min-width: 44px;
+        width: 44px;
+        height: 44px;
+        border-radius: 11px;
+        padding: 4px;
+        background: rgba(15, 23, 42, 0.72);
+        border: 1px solid var(--v3-gold);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 140ms ease, border-color 140ms ease;
+    }
+    html[data-theme="day"] .v3-medal-chip {
+        background: rgba(254, 249, 195, 0.55);
+    }
+    .v3-medal-chip:hover {
+        transform: translateY(-1px);
+        border-color: var(--v3-accent);
+    }
+    .v3-medal-more {
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0 10px;
+        border-radius: 11px;
+        font-size: 12px;
+        font-weight: 800;
+        background: var(--v3-surface-soft);
+        border: 1px solid var(--v3-border-strong);
+        color: var(--v3-ink);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .v3-seg-tablist {
+        background: var(--v3-surface-soft);
+        border: 1px solid var(--v3-border);
+        border-radius: 14px;
+        padding: 4px;
+    }
+    .v3-seg-tablist button[role="tab"] {
+        border-radius: 10px;
+        border-color: transparent;
+    }
+    .v3-seg-tablist button[role="tab"][aria-selected="false"] {
+        background: transparent;
+        color: var(--v3-ink-muted);
+    }
+    .v3-seg-tablist button[role="tab"][aria-selected="false"]:hover {
+        color: var(--v3-ink);
+        background: var(--v3-surface-soft);
+    }
+
+    .v3-deliv-card {
+        border-radius: 16px;
+        border-left-width: 4px;
+    }
+
+    .v3-done-details > summary {
+        list-style: none;
+    }
+    .v3-done-details > summary::-webkit-details-marker {
+        display: none;
+    }
+    .v3-done-chev {
+        display: inline-flex;
+        transition: transform 180ms ease;
+    }
+    .v3-done-details[open] .v3-done-chev {
+        transform: rotate(180deg);
+    }
+
+    .v3-dossier-surface .terminal-border {
+        background: var(--v3-surface);
+        border-color: var(--v3-border);
+        border-top-color: var(--v3-specular);
+        border-radius: 16px;
+        box-shadow: var(--v3-card-shadow);
+        backdrop-filter: var(--v3-blur);
+        -webkit-backdrop-filter: var(--v3-blur);
+    }
+    .v3-dossier-surface .terminal-border::before,
+    .v3-dossier-surface .terminal-border::after {
+        display: none !important;
+    }
+
+    html[data-focus-mode="calm"] .v3-medal-chip,
+    html[data-focus-mode="calm"] .v3-done-chev,
+    html[data-focus-mode="calm"] .v3-kpi-tile {
+        transition: none !important;
+        transform: none !important;
+    }
 }
