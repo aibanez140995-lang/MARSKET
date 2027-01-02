@@ -536,9 +536,198 @@ test('v2.1.92 Sub-bloque E: migración SVG de ui-docente-management', () => {
     assert.equal(mgmt.includes('🌐 Todas'), true, 'Debe preservar filtro Todas en Duelos');
 });
 
+test('v2.1.95 Sub-bloque A: icono bell (85 totales), _formatCompassEmojiSvg ampliado, alertas y plazos en ui-core/ui-empresa-core', () => {
+    const ctx = createMarsketContext();
+    assert.ok(Object.keys(ctx.MARSKET_ICONS).length >= 85, 'Debe haber al menos 85 iconos en MARSKET_ICONS');
+    assert.equal(typeof ctx.MARSKET_ICONS.bell, 'string');
+
+    // _formatCompassEmojiSvg soporta nuevos emojis y puntos de estado
+    assert.match(ctx.ui._formatCompassEmojiSvg('📢 Publica la acción'), new RegExp(ctx.MARSKET_ICONS.megaphone.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.match(ctx.ui._formatCompassEmojiSvg('🔥 ¡ÚLTIMAS 5H!'), new RegExp(ctx.MARSKET_ICONS.zap.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.match(ctx.ui._formatCompassEmojiSvg('🔔 2 avisos'), new RegExp(ctx.MARSKET_ICONS.bell.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.match(ctx.ui._formatCompassEmojiSvg('⚠️ PLAZO EXPIRADO'), new RegExp(ctx.MARSKET_ICONS['alert-triangle'].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.match(ctx.ui._formatCompassEmojiSvg('🟢 Recepción OK'), /bg-mars-green/);
+    assert.match(ctx.ui._formatCompassEmojiSvg('🟡 Recepción Parcial'), /bg-mars-yellow/);
+    assert.match(ctx.ui._formatCompassEmojiSvg('🔴 Denegada'), /bg-mars-magenta/);
+
+    // B2B fair price badge con marsDot
+    const core = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-core.js'), 'utf8');
+    const emp = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-core.js'), 'utf8');
+    for (const forbidden of [
+        '<span class="text-xl">🚨</span>',
+        '📤 Ir a Entregables ➔',
+        '🔔 ${myNotifs.length}',
+        '🚨 ${overdueMatches}',
+        '🚨 NÚMEROS ROJOS',
+        '<span class="sm:hidden">📦 Taller</span>',
+        '<span class="hidden sm:inline">📦 Taller y Recepción</span>',
+        '<span class="sm:hidden">🤖 Bitácora IA</span>',
+        '<span class="sm:hidden">🏷️ Identidad</span>',
+        '<span class="sm:hidden">📢 Campañas</span>',
+        '🔴 PLAZO EXPIRADO',
+        '🟢 ACTIVO / EN PLAZO',
+        '🟢 Chollo',
+        '🟡 Precio similar',
+        '🔴 Más caro que nuevo'
+    ]) {
+        assert.equal(core.includes(forbidden), false, `ui-core.js no debe contener "${forbidden}"`);
+    }
+    assert.equal(emp.includes('this._formatCompassEmojiSvg(this.escapeHTML(step.dlBadge.text)'), true, 'ui-empresa-core.js debe renderizar step.dlBadge.text vía _formatCompassEmojiSvg');
+    // Exclusiones aprobadas: guías y modales de onboarding se preservan intactos
+    assert.equal(core.includes('showOnboarding('), true);
+    assert.equal(core.includes('showGuide('), true);
+});
+
+test('v2.1.95 Sub-bloque B: migración SVG/marsDot en ui-empresa-core y ui-empresa-gov-brand (incl. 3 dlBadge y Coevaluación)', () => {
+    const emp = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-core.js'), 'utf8');
+    const gov = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-gov-brand.js'), 'utf8');
+
+    // Los 3 llamadores heredados de getDeadlineStatus() ahora usan _formatCompassEmojiSvg
+    for (const expr of [
+        'this._formatCompassEmojiSvg(this.escapeHTML(dlStatus.text)',
+        'this._formatCompassEmojiSvg(this.escapeHTML(subDlBadge.text)',
+        'this._formatCompassEmojiSvg(this.escapeHTML(prSubBadge.text)'
+    ]) {
+        assert.equal(emp.includes(expr), true, `ui-empresa-core.js debe usar ${expr}`);
+    }
+
+    for (const forbidden of [
+        '[ 🏅 Ver Medalla ➔ ]',
+        '[ 👁️ Ver Notificación ➔ ]',
+        '📊 Escala de valoración global',
+        '🔒 FASE ${phase.phaseCode} // BLOQUEADA',
+        '⏳ PENDIENTE</span>',
+        '⚙️ EN TALLER</span>',
+        '🟡 EN REVISIÓN CEO</span>',
+        '📥 Por revisar hoy',
+        '📋 Todos (${totalTrayPendingItems})',
+        '⚡ Solo Urgentes (${urgentCount})',
+        '🚨 SUBSANACIÓN DOCENTE',
+        '🚨 SUBSANACIÓN PRENSA',
+        '<span class="text-xl shrink-0">🚨</span>'
+    ]) {
+        assert.equal(emp.includes(forbidden), false, `ui-empresa-core.js no debe contener "${forbidden}"`);
+    }
+
+    for (const forbidden of [
+        '✅ Coevaluación Fase',
+        '🟢 Cumple',
+        '🟡 Irregular',
+        '🔴 No aporta',
+        '⬜ Vacante',
+        '👤 Tú (Autoevaluación)',
+        '📤 Enviar coevaluación Fase',
+        '⏳ Paso 3: En revisión por Coordinación Docente',
+        '❌ Propuesta Rechazada por Coordinación',
+        '🎨 Identidad Corporativa Pendiente de Propuesta',
+        '🏷️ Eslogan y Logo',
+        '📊 Datos del cohete y costes para tus anuncios',
+        '📡 Ver Mis Campañas ➔'
+    ]) {
+        assert.equal(gov.includes(forbidden), false, `ui-empresa-gov-brand.js no debe contener "${forbidden}"`);
+    }
+
+    // Preservado obligatorio
+    assert.equal(gov.includes('👉 Te toca votar'), true, 'Debe preservar 👉 Te toca votar');
+    assert.equal(gov.includes('marsRoleIcon(role,'), true, 'Coevaluación debe usar marsRoleIcon');
+});
+
+test('v2.1.95 Sub-bloque C: migración SVG/marsDot en Tech, Market, Ops, Finance y Bolsa (incl. GF-2194-03/04)', () => {
+    const tech = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-tech.js'), 'utf8');
+    const mkt = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-market.js'), 'utf8');
+    const ops = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-ops.js'), 'utf8');
+    const fin = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-empresa-finance.js'), 'utf8');
+    const stk = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-stock-market.js'), 'utf8');
+
+    assert.equal(tech.includes('🔴 DENEGADA'), false, 'ui-empresa-tech.js debe migrar 🔴 DENEGADA a marsDot');
+    assert.equal(tech.includes('📦 Pedidos (${techPendingCount})'), false);
+    assert.equal(tech.includes('📋 Hoja de Taller'), false);
+
+    assert.equal(mkt.includes('♻️ Con 2.ª mano'), false);
+    assert.equal(mkt.includes('✨ Todas ('), false);
+    assert.equal(mkt.includes('📡 Mis Órdenes'), false);
+
+    assert.equal(ops.includes('rgba(0, 255, 102, 0.15)'), false, 'GF-2194-04: ui-empresa-ops.js no debe usar color inline #00ff66');
+    assert.equal(ops.includes('rgba(255, 0, 85, 0.15)'), false, 'GF-2194-04: ui-empresa-ops.js no debe usar color inline #ff0055');
+    assert.equal(ops.includes('📦 Recepción de Compras'), false);
+
+    const compassStLabelMatches = fin.match(/this\._formatCompassEmojiSvg\(this\.escapeHTML\(this\.formatOrderStatusLabel\(/g) || [];
+    assert.ok(compassStLabelMatches.length >= 3, `viewOrders debe convertir los 3 formatOrderStatusLabel restantes vía _formatCompassEmojiSvg (actual: ${compassStLabelMatches.length})`);
+    assert.equal(fin.includes('this._formatCompassEmojiSvg(this.escapeHTML(stLabel)'), true, 'viewOrders también debe convertir stLabel vía _formatCompassEmojiSvg');
+    assert.equal(fin.includes('📊 Exportar movimientos para Economía'), false);
+
+    assert.equal(stk.includes('🟢 COMPRA'), false);
+    assert.equal(stk.includes('🔴 VENTA'), false);
+    assert.equal(stk.includes('📈 Cargando Bolsa Escolar'), false);
+});
+
+test('v2.1.95 Sub-bloque D: migración SVG/marsDot en Docente, Evaluación, Concurso y Coordinación (incl. GF-2194-01/02 y ↩️)', () => {
+    const ctx = createMarsketContext();
+    const backHtml = ctx.ui._formatCompassEmojiSvg('↩️ Devuelto', 'w-3.5 h-3.5 shrink-0');
+    assert.match(backHtml, /<svg/, '_formatCompassEmojiSvg debe convertir ↩️ a SVG');
+    assert.equal(backHtml.includes('↩'), false, '_formatCompassEmojiSvg no debe dejar ↩ en el texto');
+
+    const docCore = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-docente-core.js'), 'utf8');
+    const docEval = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-docente-eval.js'), 'utf8');
+    const docContest = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-docente-contest.js'), 'utf8');
+    const docMgmt = fs.readFileSync(path.join(ROOT_DIR, 'js/ui-docente-management.js'), 'utf8');
+
+    // ui-docente-core.js
+    for (const f of ['⚠️ Enlace Drive no válido', '📄 Abrir documento ↗', '📝 Evaluar en LEN', '✍️ Redactar en Órbita', '✅ Sin acciones publicitarias pendientes', '[ 🚨 INICIALIZAR RESET GENERAL DE FÁBRICA ]']) {
+        assert.equal(docCore.includes(f), false, `ui-docente-core.js no debe contener "${f}"`);
+    }
+    assert.equal(docCore.includes('🖨️ Imprimir / Guardar PDF'), true, 'Popup print AESA debe preservar emoji (sin tailwind.css)');
+
+    // ui-docente-eval.js
+    for (const f of ['📋 Resumen de Entregas de una Clase', '📄 Exportar Listado (PDF)', '📥 Descargar Trabajos PDF']) {
+        assert.equal(docEval.includes(f), false, `ui-docente-eval.js no debe contener "${f}"`);
+    }
+
+    // ui-docente-contest.js + GF-2194-01
+    assert.equal(docContest.includes("'bg-amber-700 text-white'"), false, 'GF-2194-01: Revelar 3º no debe usar bg-amber-700');
+    assert.equal(docContest.includes("'bg-amber-500 text-black'"), true, 'GF-2194-01: Revelar 3º debe usar bg-amber-500 text-black');
+    assert.equal(docContest.includes('🔒 ???'), false);
+    assert.equal(docContest.includes("tabBtn('launches', '🚀 Marcador en Directo (E)')"), false);
+    assert.equal(docContest.includes("tabBtn('podium', '🏆 Podio y 6 Galardones')"), false);
+    // Podio preservado
+    assert.equal(docContest.includes('🥉 Revelar 3º'), true);
+    assert.equal(docContest.includes('🥈 Revelar 2º'), true);
+
+    // ui-docente-management.js + GF-2194-02
+    for (const f of [
+        '✅ Aprobar e integrar (',
+        '🏪 Estudio Precios € / CSV',
+        '👁️ Revisar en Aduana ➔',
+        '[ 👁️ Revelar PINs ]',
+        '[ 🔒 Ocultar PINs ]',
+        '🏆 Clasificación & IGE',
+        '🏅 Medallas y Exclusivas',
+        '💸 Dividendos Fase II',
+        '🏁 Fase V: Concurso Final',
+        '🔴 Apagado',
+        '🧪 Solo TEST',
+        '🟢 Activo (A–F)',
+        '⚠️ Empate exacto en corte de división',
+        '📅 Cronograma Maestro (24 Entregables)',
+        '📢 Comunicado de Fase',
+        '⏳ Comprobando conexión con Google Apps Script...',
+        '⚫ Apagado',
+        '✨ Eslogan / Tagline oficial'
+    ]) {
+        assert.equal(docMgmt.includes(f), false, `ui-docente-management.js no debe contener "${f}"`);
+    }
+    assert.equal(docMgmt.includes("marsIcon('check-circle', 'w-4 h-4 shrink-0') : '') : (typeof marsDot === 'function' ? marsDot('green')"), true, 'GF-2194-02: Promoción (A–F) activo debe usar check-circle');
+
+    // Exclusiones preservadas
+    assert.equal(docMgmt.includes('🔐 Verificador Drive'), true);
+    assert.equal(docMgmt.includes('<span>📄 Plantilla y Rúbrica</span>'), true);
+    assert.equal(docMgmt.includes('🎯 Elegir Desafíos'), true);
+    assert.equal(docMgmt.includes('🌐 Todas'), true);
+});
+
 test('v2.1.94 Sub-bloque A: 84 iconos (x-circle, info), marsDot, 6 cabeceras flex y vistas clave de ui-core/ui-empresa-core', () => {
     const ctx = createMarsketContext();
-    assert.equal(Object.keys(ctx.MARSKET_ICONS).length, 84, 'Debe haber 84 iconos en MARSKET_ICONS');
+    assert.ok(Object.keys(ctx.MARSKET_ICONS).length >= 84, 'Debe haber al menos 84 iconos en MARSKET_ICONS');
     assert.equal(typeof ctx.MARSKET_ICONS['x-circle'], 'string');
     assert.equal(typeof ctx.MARSKET_ICONS.info, 'string');
     assert.equal(typeof ctx.marsDot, 'function');

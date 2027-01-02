@@ -1309,7 +1309,7 @@ Object.assign(ui, {
 
         const tabBtn = (key, label) => {
             const active = this.contestProjectorTab === key;
-            return `<button type="button" onclick="ui.openContestProjectorModal('${key}', null, true)" class="min-h-[44px] px-4 py-2 text-xs sm:text-sm font-orbitron font-black uppercase border transition-all ${active ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">${label}</button>`;
+            return `<button type="button" onclick="ui.openContestProjectorModal('${key}', null, true)" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-orbitron font-black uppercase border transition-all ${active ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">${label}</button>`;
         };
 
         const draftWarning = !fc.published
@@ -1335,7 +1335,7 @@ Object.assign(ui, {
                         <div class="border-2 ${co ? 'border-mars-cyan bg-slate-950' : 'border-slate-800 border-dashed bg-slate-950/50'} p-5 rounded">
                             <div class="flex items-center justify-between gap-2 mb-1">
                                 <span class="text-xs font-mono uppercase tracking-widest ${co ? 'text-mars-cyan' : 'text-slate-400'} font-black">REPRESENTANTE CLASE ${cls}</span>
-                                ${ins ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-400 text-amber-300 font-bold">${ins.tier === 'PREMIUM' ? '⭐ Premium' : '🛡️ Estándar'}</span>` : ''}
+                                ${ins ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-400 text-amber-300 font-bold inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon(ins.tier === 'PREMIUM' ? 'star' : 'shield-check', 'w-3.5 h-3.5 shrink-0') : ''}<span>${ins.tier === 'PREMIUM' ? 'Premium' : 'Estándar'}</span></span>` : ''}
                             </div>
                             <h3 class="text-lg sm:text-xl font-orbitron font-black ${co ? 'text-white' : 'text-slate-500'} uppercase leading-tight">
                                 ${co ? this.escapeHTML(co.name) : 'Sin designar'}
@@ -1352,7 +1352,7 @@ Object.assign(ui, {
                         <div class="border-2 border-amber-400 bg-slate-950 p-5 rounded">
                             <div class="flex items-center justify-between gap-2 mb-1">
                                 <span class="text-xs font-mono uppercase tracking-widest text-amber-300 font-black inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('tag', 'w-4 h-4 shrink-0') : ''}<span>${this.escapeHTML(w.slot || 'W1')} · ${this.escapeHTML(critLbl)}</span></span>
-                                ${ins ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-400 text-amber-300 font-bold">${ins.tier === 'PREMIUM' ? '⭐ Premium' : '🛡️ Estándar'}</span>` : ''}
+                                ${ins ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-400 text-amber-300 font-bold inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon(ins.tier === 'PREMIUM' ? 'star' : 'shield-check', 'w-3.5 h-3.5 shrink-0') : ''}<span>${ins.tier === 'PREMIUM' ? 'Premium' : 'Estándar'}</span></span>` : ''}
                             </div>
                             <h3 class="text-lg sm:text-xl font-orbitron font-black text-white uppercase leading-tight">
                                 ${this.escapeHTML(co.name)}
@@ -1375,7 +1375,7 @@ Object.assign(ui, {
                 <div class="bg-slate-950 p-5 border-2 rounded text-center transition-all" style="border-color: ${visible ? hex : '#1e293b'};">
                     <span class="text-xs font-black uppercase tracking-widest block mb-2" style="color: ${hex};">${rankLabel}</span>
                     <div class="text-xl sm:text-3xl font-orbitron font-black text-white uppercase break-words">
-                        ${visible ? (co ? this.escapeHTML(co.name) : 'Pendiente') : '🔒 ???'}
+                        ${visible ? (co ? this.escapeHTML(co.name) : 'Pendiente') : `<span class="inline-flex items-center justify-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-5 h-5 shrink-0') : ''}<span>???</span></span>`}
                     </div>
                     ${(visible && co) ? `<span class="text-xs font-mono text-slate-300 block mt-1">Clase ${this.escapeHTML(co.classGroup || 'A')}</span>` : ''}
                     ${(visible && launch && launch.efficiency !== null && launch.efficiency !== undefined)
@@ -1386,7 +1386,7 @@ Object.assign(ui, {
             const revealControls = `
             <div class="flex flex-wrap items-center gap-2 bg-slate-900/90 border border-slate-700 p-2.5 rounded">
                 <span class="projector-private-only text-[11px] font-mono text-slate-300 uppercase mr-1 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('video', 'w-4 h-4 shrink-0') : ''}<span>Suspense Gala:</span></span>
-                <button type="button" onclick="ui.openContestProjectorModal('podium', 1)" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=1?'bg-amber-700 text-white':'bg-slate-800 text-amber-300 border border-amber-500/40'}">🥉 Revelar 3º</button>
+                <button type="button" onclick="ui.openContestProjectorModal('podium', 1)" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=1?'bg-amber-500 text-black':'bg-slate-800 text-amber-300 border border-amber-500/40'}">🥉 Revelar 3º</button>
                 <button type="button" onclick="ui.openContestProjectorModal('podium', 2)" class="min-h-[44px] px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=2?'bg-slate-300 text-black':'bg-slate-800 text-slate-200 border border-slate-600'}">🥈 Revelar 2º</button>
                 <button type="button" onclick="ui.openContestProjectorModal('podium', 3)" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=3?'bg-amber-400 text-black':'bg-slate-800 text-amber-400 border border-amber-400/60'}">${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-4 h-4 shrink-0') : ''} Revelar 1º Gold</button>
                 <button type="button" onclick="ui.openContestProjectorModal('podium', 4)" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-black uppercase rounded-sm ${rev>=4?'bg-mars-green text-black':'bg-slate-800 text-mars-cyan border border-mars-cyan/50'}">${typeof marsIcon === 'function' ? marsIcon('medal', 'w-4 h-4 shrink-0') : ''} Revelar 5 Roles</button>
@@ -1409,7 +1409,7 @@ Object.assign(ui, {
                             <span class="text-xs font-mono font-bold uppercase block mb-1" style="color: ${item.colorHex};">${item.emoji} ${this.escapeHTML(item.roleLabel)}</span>
                             <div class="text-xs text-slate-300 font-bold uppercase mb-2">${this.escapeHTML(item.title)}</div>
                             <div class="text-base font-orbitron font-black ${rev >= 4 && wCo ? 'text-white' : 'text-slate-500'} uppercase">
-                                ${rev >= 4 ? (wCo ? `${this.escapeHTML(wCo.name)} (Clase ${this.escapeHTML(wCo.classGroup || 'A')})` : 'Pendiente de asignación') : '🔒 ???'}
+                                ${rev >= 4 ? (wCo ? `${this.escapeHTML(wCo.name)} (Clase ${this.escapeHTML(wCo.classGroup || 'A')})` : 'Pendiente de asignación') : `<span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''}<span>???</span></span>`}
                             </div>
                         </div>`;
                     }).join('')}
@@ -1440,7 +1440,7 @@ Object.assign(ui, {
                                     : '';
                                 const r2BadgeProj = item.launch?.secondLaunchActivated
                                     ? `<span class="ml-1.5 text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-400 text-amber-300">R2 · ${item.launch.insuranceTier === 'PREMIUM' ? `Mejor(R${item.launch.officialAttempt || 2})` : 'Doble o Nada'}</span>`
-                                    : (item.insurance ? `<span class="ml-1.5 text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">${item.insurance.tier === 'PREMIUM' ? '⭐ Seguro' : '🛡️ Seguro'}</span>` : '');
+                                    : (item.insurance ? `<span class="ml-1.5 text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon(item.insurance.tier === 'PREMIUM' ? 'star' : 'shield-check', 'w-3.5 h-3.5 shrink-0') : ''}<span>Seguro</span></span>` : '');
                                 return `
                                 <tr class="${idx === 0 && hasLaunch ? 'bg-amber-400/10' : ''}">
                                     <td class="p-3 font-orbitron font-black text-base tabular-nums ${idx === 0 && hasLaunch ? 'text-mars-yellow' : 'text-slate-300'}">${hasLaunch ? (idx + 1) + 'º' : '--'}</td>
@@ -1466,9 +1466,9 @@ Object.assign(ui, {
             <div class="space-y-4">
                 ${draftWarning}
                 <div class="flex flex-wrap gap-2">
-                    ${tabBtn('finalists', `🌟 Finalistas (${finalists.length}/${6 + (Array.isArray(fc.wildcards) ? fc.wildcards.length : 0)})`)}
-                    ${tabBtn('launches', '🚀 Marcador en Directo (E)')}
-                    ${tabBtn('podium', '🏆 Podio y 6 Galardones')}
+                    ${tabBtn('finalists', `${typeof marsIcon === 'function' ? marsIcon('star', 'w-4 h-4 shrink-0') : ''}<span>Finalistas (${finalists.length}/${6 + (Array.isArray(fc.wildcards) ? fc.wildcards.length : 0)})</span>`)}
+                    ${tabBtn('launches', `${typeof marsIcon === 'function' ? marsIcon('rocket', 'w-4 h-4 shrink-0') : ''}<span>Marcador en Directo (E)</span>`)}
+                    ${tabBtn('podium', `${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-4 h-4 shrink-0') : ''}<span>Podio y 6 Galardones</span>`)}
                 </div>
                 ${bodyContent}
             </div>`;

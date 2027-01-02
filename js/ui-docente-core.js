@@ -1259,7 +1259,7 @@ Object.assign(ui, {
                         <td class="p-2.5 font-mono text-slate-200">Fase ${this.escapeHTML(ph)} · ${this.escapeHTML(meta.shortName)}</td>
                         <td class="p-2.5 font-mono text-[10px]"><span class="px-2 py-0.5 border rounded ${stCls}">${this.escapeHTML(stLabel)}</span></td>
                         <td class="p-2.5 font-mono text-slate-400">${this.escapeHTML(dateFormatted)}</td>
-                        <td class="p-2.5"><div class="flex flex-wrap items-center gap-1.5">${safeHref ? `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px]">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} Abrir documento ↗</a>` : `<span class="min-h-[44px] inline-flex items-center px-2.5 py-1 text-[11px] font-mono text-amber-300 border border-amber-500/40 bg-amber-950/30">⚠️ Enlace Drive no válido</span>`}${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(pr.driveUrl) : ''}</div></td>
+                        <td class="p-2.5"><div class="flex flex-wrap items-center gap-1.5">${safeHref ? `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px]">${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''} Abrir documento ↗</a>` : `<span class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono text-amber-300 border border-amber-500/40 bg-amber-950/30">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>Enlace Drive no válido</span></span>`}${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(pr.driveUrl) : ''}</div></td>
                     </tr>`;
                     return;
                 }
@@ -1271,20 +1271,20 @@ Object.assign(ui, {
                         <td class="p-2.5 text-slate-300 font-mono">${this.escapeHTML(dateFormatted)}</td>
                         <td class="p-2.5">
                             <div class="flex flex-wrap items-center gap-1.5">
-                                ${safeHref ? `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-2.5 py-1 bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px]">
-                                    📄 Abrir documento ↗
-                                </a>` : `<span class="min-h-[44px] inline-flex items-center px-2.5 py-1 text-[11px] font-mono text-amber-300 border border-amber-500/40 bg-amber-950/30">⚠️ Enlace Drive no válido</span>`}
+                                ${safeHref ? `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 bg-slate-950 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px]">
+                                    ${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Abrir documento ↗</span>
+                                </a>` : `<span class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono text-amber-300 border border-amber-500/40 bg-amber-950/30">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>Enlace Drive no válido</span></span>`}
                                 ${this.renderTeacherPdfBtnHtml ? this.renderTeacherPdfBtnHtml(pr.driveUrl) : ''}
                             </div>
                         </td>
                         <td class="p-2.5">
                             <div class="flex flex-wrap gap-1.5">
-                                <button type="button" onclick="ui.coordEvalView='LEN'; ui.goToCompanyEval('${this.escapeJsArg(cid)}');" class="min-h-[44px] px-2.5 py-1 bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 hover:bg-emerald-500 hover:text-black text-[11px] font-bold uppercase">
-                                    📝 Evaluar en LEN
+                                <button type="button" onclick="ui.coordEvalView='LEN'; ui.goToCompanyEval('${this.escapeJsArg(cid)}');" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-950/70 border border-emerald-500/60 text-emerald-300 hover:bg-emerald-500 hover:text-black text-[11px] font-bold uppercase">
+                                    ${typeof marsIcon === 'function' ? marsIcon('file-edit', 'w-4 h-4 shrink-0') : ''}<span>Evaluar en LEN</span>
                                 </button>
                                 ${canDraft ? `
-                                <button type="button" onclick="ui.openOrbitaDraftFromDoc15('${this.escapeJsArg(cid)}', '${this.escapeJsArg(ph)}')" class="min-h-[44px] px-2.5 py-1 bg-amber-950/70 border border-amber-500/60 text-amber-300 hover:bg-amber-400 hover:text-black text-[11px] font-bold uppercase">
-                                    ✍️ Redactar en Órbita
+                                <button type="button" onclick="ui.openOrbitaDraftFromDoc15('${this.escapeJsArg(cid)}', '${this.escapeJsArg(ph)}')" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 bg-amber-950/70 border border-amber-500/60 text-amber-300 hover:bg-amber-400 hover:text-black text-[11px] font-bold uppercase">
+                                    ${typeof marsIcon === 'function' ? marsIcon('file-edit', 'w-4 h-4 shrink-0') : ''}<span>Redactar en Órbita</span>
                                 </button>` : ''}
                             </div>
                         </td>
@@ -1392,16 +1392,16 @@ Object.assign(ui, {
                                 </td>
                                 <td class="p-2.5 font-mono text-slate-300">${this.escapeHTML(dateFormatted)}</td>
                                 <td class="p-2.5">
-                                    <span class="${isApproved ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40' : 'bg-mars-green/20 text-mars-green border-mars-green/40'} border px-2 py-0.5 text-[10px] font-black uppercase">[✓ ${isApproved ? 'APROBADA' : 'VALIDADO CEO'}]${curScore !== null ? ` · ${curScore}/10 pt` : ''}${act.publishedInOrbita ? ' · 📰 Órbita' : ''}</span>
+                                    <span class="${isApproved ? 'bg-emerald-950/60 text-emerald-300 border-emerald-500/40' : 'bg-mars-green/20 text-mars-green border-mars-green/40'} border px-2 py-0.5 text-[10px] font-black uppercase">[✓ ${isApproved ? 'APROBADA' : 'VALIDADO CEO'}]${curScore !== null ? ` · ${curScore}/10 pt` : ''}${act.publishedInOrbita ? ' · Órbita' : ''}</span>
                                     ${isCoordUser && !isApproved ? `
-                                        <button type="button" onclick="ui.approveMktActionByCoordinator('${this.escapeJsArg(cid)}', '${this.escapeJsArg(c.id)}', '${this.escapeJsArg(act.id)}')" class="mt-1.5 min-h-[44px] block bg-mars-cyan text-black px-2.5 py-1 text-[10px] font-black uppercase hover:bg-white transition-colors">
-                                            ✅ Aprobar (${curScore ?? 6} pt)
+                                        <button type="button" onclick="ui.approveMktActionByCoordinator('${this.escapeJsArg(cid)}', '${this.escapeJsArg(c.id)}', '${this.escapeJsArg(act.id)}')" class="mt-1.5 min-h-[44px] flex items-center gap-1 bg-mars-cyan text-black px-2.5 py-1 text-[10px] font-black uppercase hover:bg-white transition-colors">
+                                            ${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-3.5 h-3.5 shrink-0') : ''}<span>Aprobar (${curScore ?? 6} pt)</span>
                                         </button>
                                     ` : ''}
                                     ${scoreBtns}
                                     ${canDraftOrbita && !act.publishedInOrbita ? `
-                                        <button type="button" onclick="ui.openOrbitaDraftFromMktAction('${this.escapeJsArg(cid)}', '${this.escapeJsArg(c.id)}', '${this.escapeJsArg(act.id)}')" class="mt-1.5 min-h-[44px] block bg-amber-950/70 border border-amber-500/60 text-amber-300 hover:bg-amber-400 hover:text-black px-2.5 py-1 text-[10px] font-bold uppercase transition-colors">
-                                            ✍️ Redactar en Órbita
+                                        <button type="button" onclick="ui.openOrbitaDraftFromMktAction('${this.escapeJsArg(cid)}', '${this.escapeJsArg(c.id)}', '${this.escapeJsArg(act.id)}')" class="mt-1.5 min-h-[44px] flex items-center gap-1 bg-amber-950/70 border border-amber-500/60 text-amber-300 hover:bg-amber-400 hover:text-black px-2.5 py-1 text-[10px] font-bold uppercase transition-colors">
+                                            ${typeof marsIcon === 'function' ? marsIcon('file-edit', 'w-3.5 h-3.5 shrink-0') : ''}<span>Redactar en Órbita</span>
                                         </button>
                                     ` : ''}
                                 </td>
@@ -1455,7 +1455,7 @@ Object.assign(ui, {
                     ${mktTableHead}
                     <tbody>${rows}</tbody>
                 </table>
-            </div>` : `<p class="text-xs text-emerald-300 font-mono">✅ Sin acciones publicitarias pendientes de aprobar.</p>`}
+            </div>` : `<p class="text-xs text-emerald-300 font-mono flex items-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>Sin acciones publicitarias pendientes de aprobar.</span></p>`}
             ${resolvedCount > 0 ? `
             <details class="${rows ? 'mt-3' : 'mt-2'} border border-slate-800 bg-slate-950/70 rounded">
                 <summary class="min-h-[44px] px-3 py-2.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-mono text-slate-300 hover:text-amber-300 select-none">
@@ -1576,11 +1576,11 @@ Object.assign(ui, {
                     Restaura todas las startups al estado base de inicio: <strong>2400.00 €v de tesorería</strong>, libro mayor limpio, 24 entregables reseteados a pendiente, 0 multas, 0 transferencias, 0 mociones, catálogo por defecto y telemetría purgada. Fuerza recarga sincronizada en los navegadores conectados. <strong>Conserva intactas las empresas, sus nombres, códigos de acceso, PINs de roles y docentes.</strong>
                 </p>
                 <div class="bg-red-950/40 border border-red-600/40 p-4 mb-4 text-xs font-mono text-red-300 space-y-1">
-                    <p>⚠️ Requiere clave de autorización docente maestra y confirmación doble.</p>
-                    <p>🔒 Incrementa la versión de sincronización en servidor (+50) para forzar replicación inmediata.</p>
+                    <p class="flex items-start gap-1.5">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0 mt-0.5') : ''}<span>Requiere clave de autorización docente maestra y confirmación doble.</span></p>
+                    <p class="flex items-start gap-1.5">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0 mt-0.5') : ''}<span>Incrementa la versión de sincronización en servidor (+50) para forzar replicación inmediata.</span></p>
                 </div>
-                <button type="button" onclick="ui.promptFactoryResetLaunch()" class="min-h-[44px] bg-red-600 hover:bg-red-500 text-white font-black px-6 py-2.5 text-xs uppercase tracking-widest transition-all shadow-[0_0_15px_rgba(255,0,0,0.5)] border border-red-400">
-                    [ 🚨 INICIALIZAR RESET GENERAL DE FÁBRICA ]
+                <button type="button" onclick="ui.promptFactoryResetLaunch()" class="min-h-[44px] inline-flex items-center justify-center gap-2 bg-red-600 hover:bg-red-500 text-white font-black px-6 py-2.5 text-xs uppercase tracking-widest transition-all shadow-[0_0_15px_rgba(255,0,0,0.5)] border border-red-400">
+                    ${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>[ INICIALIZAR RESET GENERAL DE FÁBRICA ]</span>
                 </button>
             </div>
         </details>`;

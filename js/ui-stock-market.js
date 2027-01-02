@@ -270,7 +270,7 @@ Object.assign(ui, {
         if (this._stockOverviewLoading && !this._stockOverviewCache) {
             wrap.innerHTML = `
             <div class="terminal-border bg-mars-card rounded-xl p-6 text-center space-y-2">
-                <p class="font-orbitron text-mars-cyan text-sm font-bold uppercase tracking-wider">📈 Cargando Bolsa Escolar...</p>
+                <p class="font-orbitron text-mars-cyan text-sm font-bold uppercase tracking-wider inline-flex items-center justify-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('trending-up', 'w-5 h-5 shrink-0') : ''}<span>Cargando Bolsa Escolar...</span></p>
                 <p class="text-xs text-slate-300 font-sans">Sincronizando precios del último corte L/X/V 08:00 y tu cartera personal ($).</p>
             </div>`;
             el.appendChild(wrap);
@@ -280,7 +280,7 @@ Object.assign(ui, {
         if (this._stockOverviewError && !this._stockOverviewCache) {
             wrap.innerHTML = `
             <div class="terminal-border bg-red-950/40 border border-red-500/60 rounded-xl p-5 text-center space-y-3">
-                <p class="text-sm font-bold text-red-200 font-sans">⚠️ ${this.escapeHTML(this._stockOverviewError)}</p>
+                <p class="text-sm font-bold text-red-200 font-sans flex items-center justify-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>${this.escapeHTML(this._stockOverviewError)}</span></p>
                 <button type="button" onclick="ui.loadStockMarketOverview(true)" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-4 py-2 rounded-lg bg-mars-cyan text-black font-black text-xs uppercase">${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-4 h-4 shrink-0') : ''} Reintentar</button>
             </div>`;
             el.appendChild(wrap);
@@ -297,7 +297,8 @@ Object.assign(ui, {
         const historyOrders = orders.filter(o => o && o.status !== 'PENDING');
         const rankings = ov.rankings || { students: [], faculty: [] };
         const nextCutLabel = String(ov.session?.nextCutoff?.labelEs || 'Próximo L/X/V 08:00');
-        const scopeLabel = ov.scope === 'test' ? '🧪 TEST' : 'A–F';
+        const scopeLabel = ov.scope === 'test' ? 'TEST' : 'A–F';
+        const scopeIcon = (ov.scope === 'test' && typeof marsIcon === 'function') ? marsIcon('flask', 'w-3.5 h-3.5 shrink-0') : '';
         const showWelcome = (!me.welcomeSeen || this._forceShowStockWelcome);
         const favs = this._getStockFavoritesSet();
         const isStudent = !state.user.admin && !state.user.isVip && !state.user.isStockGuest;
@@ -305,7 +306,7 @@ Object.assign(ui, {
         const facultyBannerHtml = state.user.admin ? `
         <div id="stock-faculty-banner" class="bg-slate-900/90 border border-mars-pink/60 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
             <div class="text-xs text-slate-200 font-sans min-w-0">
-                <strong class="text-mars-pink-soft">👩‍🏫 Modo Claustro:</strong> tu cartera docente (1.000 $) compite en el <strong>Ranking Claustro</strong> separado y <strong>no</strong> afecta al precio ni al stock limitado del alumnado.
+                <strong class="text-mars-pink-soft inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('graduation-cap', 'w-4 h-4 shrink-0') : ''}<span>Modo Claustro:</span></strong> tu cartera docente (1.000 $) compite en el <strong>Ranking Claustro</strong> separado y <strong>no</strong> afecta al precio ni al stock limitado del alumnado.
             </div>
             <div class="flex flex-wrap items-center gap-1.5 shrink-0">
                 ${isCoord && ov.featureMode === 'all' ? `
@@ -469,7 +470,7 @@ Object.assign(ui, {
                             return `
                             <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-slate-900 border border-amber-500/40">
                                 <p class="text-xs sm:text-sm text-slate-100 font-sans">
-                                    <strong class="${isBuy ? 'text-emerald-300' : 'text-red-300'}">${isBuy ? '🟢 COMPRA' : '🔴 VENTA'} ${this.escapeHTML(label)}</strong> ·
+                                    <strong class="${isBuy ? 'text-emerald-300' : 'text-red-300'} inline-flex items-center gap-1">${typeof marsDot === 'function' ? marsDot(isBuy ? 'green' : 'red') : ''}<span>${isBuy ? 'COMPRA' : 'VENTA'} ${this.escapeHTML(label)}</span></strong> ·
                                     ${isBuy ? `hasta <strong class="font-mono">${this.escapeHTML(this.formatStockUsd(o.amount_usd))}</strong>` : `<strong class="font-mono">${Number(o.qty_req || 0)} acc.</strong>`}
                                     <span class="text-xs text-slate-400">(precio apertura 08:00)</span>
                                 </p>
@@ -560,9 +561,9 @@ Object.assign(ui, {
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
                         <h2 class="font-orbitron text-base sm:text-lg font-black text-amber-300 uppercase flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('trending-up', 'w-5 h-5 shrink-0') : ''}<span>Bolsa Escolar</span></h2>
-                        <span class="px-2 py-0.5 rounded bg-slate-900 border border-amber-500/40 text-[11px] font-mono text-amber-200">Moneda personal ($) · ${this.escapeHTML(scopeLabel)}</span>
+                        <span class="px-2 py-0.5 rounded bg-slate-900 border border-amber-500/40 text-[11px] font-mono text-amber-200 inline-flex items-center gap-1">${scopeIcon}<span>Moneda personal ($) · ${this.escapeHTML(scopeLabel)}</span></span>
                     </div>
-                    <p class="text-xs text-slate-300 font-sans mt-0.5">🔒 <strong>Mercado cerrado hasta ${this.escapeHTML(nextCutLabel)}</strong> · Las órdenes se ejecutan al precio nuevo de apertura (0 % nota LOMLOE).</p>
+                    <p class="text-xs text-slate-300 font-sans mt-0.5 inline-flex items-start gap-1">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-3.5 h-3.5 shrink-0 mt-0.5') : ''}<span><strong>Mercado cerrado hasta ${this.escapeHTML(nextCutLabel)}</strong> · Las órdenes se ejecutan al precio nuevo de apertura (0 % nota LOMLOE).</span></p>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                     <button type="button" onclick="ui.reopenStockWelcome()" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-xs font-bold text-slate-200">${typeof marsIcon === 'function' ? marsIcon('help-circle', 'w-4 h-4 shrink-0') : ''} 3 reglas</button>
@@ -674,11 +675,11 @@ Object.assign(ui, {
 
         const html = `
         <div class="space-y-3 text-xs font-sans">
-            <div class="bg-slate-950 border border-amber-500/40 rounded-lg p-3 text-amber-100">
-                ⏱️ <strong>Pagarás el precio nuevo de las 08:00 (${this.escapeHTML(nextCutLabel)}), no el que ves ahora.</strong>
+            <div class="bg-slate-950 border border-amber-500/40 rounded-lg p-3 text-amber-100 inline-flex items-start gap-1.5 w-full">
+                ${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0 mt-0.5') : ''}<span><strong>Pagarás el precio nuevo de las 08:00 (${this.escapeHTML(nextCutLabel)}), no el que ves ahora.</strong>
                 ${mode === 'buy'
                     ? ' Si sube, se comprará el máximo de acciones enteras que quepan y se devolverá el sobrante.'
-                    : ` Recibirás el valor al precio nuevo menos la comisión del ${Number(ov.config?.feePct ?? 1).toLocaleString('es-ES')} %.`}
+                    : ` Recibirás el valor al precio nuevo menos la comisión del ${Number(ov.config?.feePct ?? 1).toLocaleString('es-ES')} %.`}</span>
             </div>
             ${mode === 'buy' ? `
             <div class="space-y-2.5">
@@ -780,7 +781,7 @@ Object.assign(ui, {
         }
 
         if (errorMsg) {
-            alertEl.innerHTML = `⚠️ ${errorMsg}`;
+            alertEl.innerHTML = `<span class="inline-flex items-start gap-1.5">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0 mt-0.5') : ''}<span>${errorMsg}</span></span>`;
             alertEl.classList.remove('hidden');
             btn.disabled = true;
         } else {
@@ -851,7 +852,11 @@ Object.assign(ui, {
         const flagBadgeCls = flagMode === 'all'
             ? 'bg-emerald-950 border-emerald-400 text-emerald-300'
             : (flagMode === 'test' ? 'bg-amber-950 border-amber-400 text-amber-300' : 'bg-slate-900 border-slate-600 text-slate-300');
-        const flagLabel = flagMode === 'all' ? '🟢 ACTIVA (Promoción A–F + TEST)' : (flagMode === 'test' ? '🧪 SOLO TEST' : '⚫ DESACTIVADA (OFF)');
+        const flagLabel = flagMode === 'all'
+            ? `${typeof marsDot === 'function' ? marsDot('green') : ''}<span>ACTIVA (Promoción A–F + TEST)</span>`
+            : (flagMode === 'test'
+                ? `${typeof marsIcon === 'function' ? marsIcon('flask', 'w-3.5 h-3.5 shrink-0') : ''}<span>SOLO TEST</span>`
+                : `${typeof marsDot === 'function' ? marsDot('slate') : ''}<span>DESACTIVADA (OFF)</span>`);
 
         return `
         <div id="stock-market-admin-panel" class="space-y-4">
@@ -859,7 +864,7 @@ Object.assign(ui, {
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
                         <h3 class="font-orbitron text-sm sm:text-base font-black text-amber-300 uppercase tracking-wider flex items-center gap-2">${typeof marsIcon === 'function' ? marsIcon('trending-up', 'w-5 h-5 shrink-0') : ''}<span>Bolsa Escolar · Fase III</span></h3>
-                        <span class="px-2.5 py-0.5 rounded border text-xs font-mono font-bold ${flagBadgeCls}">${flagLabel}</span>
+                        <span class="px-2.5 py-0.5 rounded border text-xs font-mono font-bold inline-flex items-center gap-1.5 ${flagBadgeCls}">${flagLabel}</span>
                     </div>
                     <p class="text-xs text-slate-300 font-sans mt-1">Configura las reglas económicas de los próximos cortes L/X/V 08:00 (Europe/Madrid). Los cambios no reescriben sesiones ya liquidadas.</p>
                 </div>

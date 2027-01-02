@@ -1,7 +1,7 @@
 // js/config.js
-// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.94) ---
+// --- CONFIGURACIÓN GLOBAL, CATÁLOGO, PONDERACIONES Y CRONOGRAMA MAESTRO (v2.1.95) ---
 
-const APP_VERSION = "2.1.94";
+const APP_VERSION = "2.1.95";
 
 const SPONSOR_TIERS_DEF = Object.freeze({
     ORO: { id: 'ORO', name: 'Nivel ORO', amount: 500, points: 100, colorHex: '#FFD700', badgeClass: 'text-[#ffd700] border-[#ffd700]', emoji: '🥇' },
@@ -1989,6 +1989,16 @@ const AEROSPACE_WHITELIST = [
 
 // Changelog Oficial de Producción
 const APP_CHANGELOG = [
+    {
+      version: "2.1.95",
+      date: "2027-01-02",
+      title: "Segunda limpieza integral de iconos vectoriales, alertas de plazos vencidos más claras y mejor contraste en Modo Día",
+      highlights: [
+        { type: "ALERTAS Y PLAZOS MÁS CLAROS", text: "Las alertas de entregas vencidas, plazos expirados y notificaciones de Inicio, Entregables, Contratos y Coevaluación ahora muestran iconos vectoriales nítidos y puntos de color uniformes, incluyendo la nueva campana de avisos." },
+        { type: "TALLER, COMPRAS, FINANZAS Y BOLSA", text: "Se sustituyen los emojis restantes en Taller del Cohete, solicitudes I+D, Mercado, Operaciones, Pedidos (incluido el estado «Devuelto») y Bolsa Escolar, además de adaptar los colores de estado de Operaciones para que se lean bien tanto en Modo Día como en Modo Noche." },
+        { type: "CLAUSTRO Y COORDINACIÓN", text: "Se unifican los iconos en recepción de prensa y publicidad, resumen de entregas en PDF, Modo Proyector del Concurso Final, Interruptores, Duelos, Dividendos, Verificador Drive y gestión de startups, mejorando el contraste del botón «Revelar 3º» y la pestaña activa de Promoción." }
+      ]
+    },
     {
       version: "2.1.94",
       date: "2026-12-31",

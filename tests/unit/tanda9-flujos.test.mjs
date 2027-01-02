@@ -265,7 +265,7 @@ test('T9-01g [Tribunal Goldfish 9.1]: legados DOC_1, bloqueo GRADE_MKT_ACTION si
     state.user = { role: 'COORD_1', admin: true, isCoordinator: true };
     state.data.companies['CO-A'].cardMetrics = { ige: 52.3, tier: 2, bestE: 1.5, medalsCount: 0, activeMedalsTotal: 32 };
     const leagueHtml = ui.renderAdminGamifLeagueSubTab();
-    assert.equal(leagueHtml.includes('🏅 Próximamente'), true);
+    assert.equal(leagueHtml.includes('Próximamente'), true);
     assert.equal(leagueHtml.includes('0 / 32'), false);
 
     // 4. state.mergeData preserva cardMetrics del servidor cuando lTime > sTime
@@ -451,9 +451,12 @@ test('T9-02d [C1-08, C2-04, 3.3a]: Semáforo Precio Justo B2B, step=0.01 en vuel
     const ctx = createMarsketContext();
     const { state, ui } = ctx;
     state.data.catalog = [{ id: 'CAT-1', name: 'Manómetro', price: 10 }];
-    assert.equal(ui.renderB2BFairPriceBadge('Manómetro', 'CAT-1', 8, 1).includes('🟢 Chollo'), true);
-    assert.equal(ui.renderB2BFairPriceBadge('Manómetro', 'CAT-1', 10.5, 1).includes('🟡 Precio similar'), true);
-    assert.equal(ui.renderB2BFairPriceBadge('Manómetro', 'CAT-1', 13, 1).includes('🔴 Más caro que nuevo'), true);
+    const cholloHtml = ui.renderB2BFairPriceBadge('Manómetro', 'CAT-1', 8, 1);
+    const similarHtml = ui.renderB2BFairPriceBadge('Manómetro', 'CAT-1', 10.5, 1);
+    const caroHtml = ui.renderB2BFairPriceBadge('Manómetro', 'CAT-1', 13, 1);
+    assert.equal(cholloHtml.includes('bg-mars-green') && cholloHtml.includes('Chollo'), true);
+    assert.equal(similarHtml.includes('bg-mars-yellow') && similarHtml.includes('Precio similar'), true);
+    assert.equal(caroHtml.includes('bg-mars-magenta') && caroHtml.includes('Más caro que nuevo'), true);
 });
 
 test('T9-03a [DOC_11]: submitBrandProposalToCEO preserva pendingLogo CDMON, renderAdminDash clasifica DEVUELTO_CEO y vista previa Drive en directo', async () => {

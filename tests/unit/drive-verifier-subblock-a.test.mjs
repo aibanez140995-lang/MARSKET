@@ -173,7 +173,7 @@ test('A2: Flujos JS (load, generate, save, test) envían X-Marsket-Auth y pintan
     const tested = await ctx.ui.testDriveVerifierConnection();
     assert.equal(tested.status, 'OK_DOMAIN');
     const outHtml = ctx.document.getElementById('drv-verif-test-result').innerHTML;
-    assert.ok(outHtml.includes('🟢'));
+    assert.ok(outHtml.includes('bg-emerald-950/60'));
     assert.ok(!outHtml.includes('<script>alert(1)</script>'));
     assert.ok(outHtml.includes('420 ms'));
 });

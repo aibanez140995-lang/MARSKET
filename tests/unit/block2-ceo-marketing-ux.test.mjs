@@ -108,7 +108,7 @@ test('BLK2-CEO: Sala de Mando en 3 zonas limpias (sin duplicados en cabecera, 3 
     assert.equal(html.includes('Hitos Fase I'), true);
 
     // Zona 1: bandeja Por revisar hoy con plantilla plegada y "Logo propuesto"
-    assert.equal(html.includes('📥 Por revisar hoy'), true);
+    assert.equal(html.includes('<span>Por revisar hoy</span>'), true);
     assert.equal(html.includes('Plantilla oficial de referencia'), true);
     assert.equal(html.includes('Logo propuesto'), true);
     assert.equal(html.includes('Escudo propuesto'), false);
@@ -227,7 +227,7 @@ test('BLK2-CAMPAIGNS: catálogo 2x2, bloqueo preventivo por saldo libre, filas c
     c3.restore();
     const h3 = vp3.innerHTML;
     assert.equal(h3.includes('Creatividad MKT'), false, 'No debe renderizar renderWorkflowTracker en cada fila');
-    assert.equal(h3.includes('✅ Aprobada (LEN)'), true);
+    assert.equal(h3.includes('<span>Aprobada (LEN)</span>'), true);
     assert.equal(h3.includes('2/3 · Revisando profe (LEN/LYE)'), true);
     assert.equal(h3.includes('Acción oficial de marketing: Cartel'), false);
     assert.equal(h3.includes('Antiguo motivo oculto'), false);
@@ -246,7 +246,7 @@ test('BLK2-CAMPAIGNS: catálogo 2x2, bloqueo preventivo por saldo libre, filas c
     const vp4 = makeEl('viewport');
     c3.document.createElement = (tag) => makeEl(tag);
     c3.ui.viewCampaigns(vp4);
-    assert.equal(vp4.innerHTML.includes('🔴 Devuelta por el CEO'), true);
+    assert.equal(vp4.innerHTML.includes('<span>Devuelta por el CEO</span>'), true);
     assert.equal(vp4.innerHTML.includes('Falta enlace'), true);
     c3.ui.updateBadges();
     assert.equal(badgeCamp.classList.contains('hidden'), false);

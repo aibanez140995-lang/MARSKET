@@ -91,7 +91,7 @@ test('C2-03, C2-04, C2-05, C2-06, C2-07 y C2-08: Drive seguro, badge móvil, 360
     assert.match(docCore, /const totalDrawerBadge = customsPendingCount \+ activeSuggsCount \+ pendingHrAll \+ duelsPendingCount;/);
 
     // C2-05: renderPressReleaseReceptionPanel no emite <a href=""> vacío si sanitizeDriveUrl devuelve ''
-    assert.match(docCore, /\$\{safeHref \? `<a href="\$\{safeHref\}"[\s\S]*?` : `<span[^>]*>⚠️ Enlace Drive no válido<\/span>`\}/);
+    assert.match(docCore, /\$\{safeHref \? `<a href="\$\{safeHref\}"[\s\S]*?` : `<span[^>]*>[\s\S]*?Enlace Drive no válido[\s\S]*?<\/span>`\}/);
 
     // C2-06, C2-07, C2-08 en ui-docente-eval.js
     const docEval = fs.readFileSync('js/ui-docente-eval.js', 'utf8');

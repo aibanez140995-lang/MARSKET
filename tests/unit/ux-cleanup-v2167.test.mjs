@@ -125,7 +125,7 @@ test('UX-2167-05: 6 Roles de alumnado limpios y SUPER-MARSKET intacto', () => {
     // Operaciones: 3-step AI log strip + next-step approval toast + Recepción copy
     assert.match(empOps, /1\. Compañero envía/);
     assert.match(empOps, /pulsa «Copiar Índice» y pégalo en vuestra Bitácora 4A\/4B/);
-    assert.match(empOps, /📦 Recepción de Compras/);
+    assert.match(empOps, /<span>Recepción de Compras<\/span>/);
     // Marketing: no duplicate Tu Marca en la Liga card, folded rocket data, next-step guidance
     assert.doesNotMatch(empBrand, /🃏 Tu Marca en la Liga/);
     assert.match(empBrand, /pasa primero al CEO para su visto bueno y después a Coordinación/);

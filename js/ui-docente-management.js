@@ -313,7 +313,7 @@ Object.assign(ui, {
             <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-2 border-t border-slate-800">
                 <button type="button" onclick="ui.addPendingCustomRow('${safePidJs}')" class="min-h-[44px] px-3.5 py-2 bg-slate-800 border border-slate-600 text-cyan-300 hover:bg-mars-cyan hover:text-black font-bold text-xs uppercase rounded transition-colors">+ Añadir otro componente</button>
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick="ui.teacherValidate('${safePidJs}', true)" class="min-h-[44px] flex-1 sm:flex-none bg-mars-green text-black px-4 py-2 font-black text-xs uppercase rounded hover:bg-white transition-colors" title="Aprobar e integrar en catálogo">✅ Aprobar e integrar (${rows.length})</button>
+                    <button type="button" onclick="ui.teacherValidate('${safePidJs}', true)" class="min-h-[44px] flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 bg-mars-green text-black px-4 py-2 font-black text-xs uppercase rounded hover:bg-white transition-colors" title="Aprobar e integrar en catálogo">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>Aprobar e integrar (${rows.length})</span></button>
                     <button type="button" onclick="ui.modalDenySpecialItem('${safePidJs}')" class="min-h-[44px] flex-1 sm:flex-none text-red-300 font-bold px-3.5 py-2 text-xs uppercase rounded border border-mars-magenta hover:bg-mars-magenta hover:text-white transition-colors" title="Denegar solicitud con dictamen">✕ Denegar</button>
                 </div>
             </div>
@@ -523,12 +523,12 @@ Object.assign(ui, {
                         const isName = inc.severity === 'NAME';
                         const colors = isName ? 'border-mars-yellow bg-mars-yellow/5' : 'border-red-800 bg-black';
                         const titleColor = isName ? 'text-mars-yellow' : 'text-red-500';
-                        const label = isName ? '⚠️ AVISO LÉXICO (USO NOMBRE PROPIO)' : '🚨 INFRACCIÓN GRAVE (LENGUAJE SOEZ)';
+                        const label = isName ? 'AVISO LÉXICO (USO NOMBRE PROPIO)' : 'INFRACCIÓN GRAVE (LENGUAJE SOEZ)';
 
                         return `
                         <div class="${colors} border p-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 text-xs">
                             <div class="min-w-0">
-                                <span class="${titleColor} font-bold uppercase text-xs">${label}</span><br>
+                                <span class="${titleColor} font-bold uppercase text-xs inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>${label}</span></span><br>
                                 <span class="text-white font-bold uppercase mt-1 inline-block break-words">${this.escapeHTML(coName)} (${this.escapeHTML(inc.role)})</span>
                                 <span class="text-slate-300 ml-2">${this.escapeHTML(inc.date)}</span>
                                 <p class="text-white mt-1">Contexto: <span class="text-mars-yellow">${this.escapeHTML(inc.context)}</span></p>
@@ -905,7 +905,7 @@ Object.assign(ui, {
                 <p class="text-5xl font-orbitron text-white mb-2 tracking-tighter tabular-nums">${(activeFilter === 'ALL' ? globalReal : filteredReal).toFixed(2)} €</p>
                 <p class="text-xs text-slate-300 uppercase font-bold">${activeFilter === 'ALL' ? 'Impacto real Clases A–F (TEST excluida)' : 'Impacto real en Clase ' + activeFilter}</p>
                 <button type="button" onclick="ui.modalRealCostsStudy()" class="mt-4 min-h-[44px] px-3 py-2 bg-mars-magenta/20 border border-mars-magenta text-mars-magenta hover:bg-mars-magenta hover:text-white font-bold uppercase text-xs rounded transition-colors inline-flex items-center justify-center gap-1.5 shadow-sm">
-                    <span>🏪 Estudio Precios € / CSV</span>
+                    ${typeof marsIcon === 'function' ? marsIcon('shopping-cart', 'w-4 h-4 shrink-0') : ''}<span>Estudio Precios € / CSV</span>
                 </button>
             </div>
             <div class="lg:col-span-3 terminal-border bg-mars-card p-4 sm:p-6 w-full overflow-hidden border-t-4 border-t-mars-cyan">
@@ -1069,11 +1069,11 @@ Object.assign(ui, {
             auxRequestsHtml = `
             <div class="terminal-border bg-emerald-950/40 border border-mars-green/50 p-3.5 mb-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 text-xs">
                 <div class="flex items-center gap-2">
-                    <span class="text-base">👁️</span>
+                    ${typeof marsIcon === 'function' ? marsIcon('eye', 'w-4 h-4 shrink-0 text-mars-green') : ''}
                     <span class="text-slate-100 font-sans">Hay <strong class="text-mars-green">${pendingAuxCoIds.length} solicitud(es) de alta de Socio Auxiliar</strong> pendientes de revisar y asignar PIN.</span>
                 </div>
-                <button type="button" onclick="ui.navigateAdmin('dash', { dashFilter: 'b2b' })" class="min-h-[44px] shrink-0 bg-mars-green text-black px-4 py-2 font-black uppercase text-xs hover:bg-white transition-colors rounded-sm">
-                    👁️ Revisar en Aduana ➔
+                <button type="button" onclick="ui.navigateAdmin('dash', { dashFilter: 'b2b' })" class="min-h-[44px] shrink-0 inline-flex items-center justify-center gap-1.5 bg-mars-green text-black px-4 py-2 font-black uppercase text-xs hover:bg-white transition-colors rounded-sm">
+                    ${typeof marsIcon === 'function' ? marsIcon('eye', 'w-4 h-4 shrink-0') : ''}<span>Revisar en Aduana ➔</span>
                 </button>
             </div>`;
         }
@@ -1269,7 +1269,7 @@ Object.assign(ui, {
         if (this.pinsVisible) {
             this.pinsVisible = false;
             const gBtn = document.getElementById('toggle-pins-btn');
-            if (gBtn) gBtn.innerHTML = '[ 👁️ Revelar PINs ]';
+            if (gBtn) gBtn.innerHTML = `[ ${typeof marsIcon === 'function' ? marsIcon('eye', 'w-4 h-4 shrink-0') : ''} Revelar PINs ]`;
             document.querySelectorAll('input[id^="teacher-pin-"]').forEach(input => {
                 input.type = 'password';
             });
@@ -1289,7 +1289,7 @@ Object.assign(ui, {
             });
             const rowBtn = document.getElementById(`row-pin-toggle-${rowCid}`);
             if (rowBtn) {
-                rowBtn.innerHTML = rowShown ? '🙈' : '👁️';
+                rowBtn.innerHTML = rowShown ? (typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : 'Ocultar') : (typeof marsIcon === 'function' ? marsIcon('eye', 'w-4 h-4 shrink-0') : 'Ver');
                 rowBtn.setAttribute('aria-pressed', String(rowShown));
                 rowBtn.className = `min-h-[44px] min-w-[44px] ${rowShown ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-800 border-slate-600 text-mars-cyan hover:border-mars-cyan'} border font-bold text-xs px-2.5 py-1 transition-colors flex items-center justify-center`;
             }
@@ -1305,7 +1305,7 @@ Object.assign(ui, {
         }
         const btn = document.getElementById('toggle-pins-btn');
         if (btn) {
-            btn.innerHTML = this.pinsVisible ? '[ 🔒 Ocultar PINs ]' : '[ 👁️ Revelar PINs ]';
+            btn.innerHTML = this.pinsVisible ? `[ ${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Ocultar PINs ]` : `[ ${typeof marsIcon === 'function' ? marsIcon('eye', 'w-4 h-4 shrink-0') : ''} Revelar PINs ]`;
         }
         const pinInputs = document.querySelectorAll('input[id^="pin-input-"], input[id^="teacher-pin-"]');
         pinInputs.forEach(input => {
@@ -1314,7 +1314,7 @@ Object.assign(ui, {
         document.querySelectorAll('button[id^="row-pin-toggle-"]').forEach(rowBtn => {
             const rowCid = rowBtn.id.replace('row-pin-toggle-', '');
             const rowShown = Boolean(this.pinsVisible || (this.revealedPinCompanyIds && this.revealedPinCompanyIds[rowCid]));
-            rowBtn.innerHTML = rowShown ? '🙈' : '👁️';
+            rowBtn.innerHTML = rowShown ? (typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : 'Ocultar') : (typeof marsIcon === 'function' ? marsIcon('eye', 'w-4 h-4 shrink-0') : 'Ver');
             rowBtn.setAttribute('aria-pressed', String(rowShown));
             rowBtn.className = `min-h-[44px] min-w-[44px] ${rowShown ? 'bg-mars-cyan text-black border-mars-cyan' : 'bg-slate-800 border-slate-600 text-mars-cyan hover:border-mars-cyan'} border font-bold text-xs px-2.5 py-1 transition-colors flex items-center justify-center`;
         });
@@ -2025,23 +2025,23 @@ Object.assign(ui, {
         <div class="flex flex-wrap gap-2 mb-5 border-b border-mars-border pb-3" role="tablist" aria-label="Subsecciones Gamificación">
             <button type="button" role="tab" aria-selected="${subTab === 'league'}"
                 onclick="ui.adminGamifSubTab = 'league'; ui.render();"
-                class="min-h-[44px] px-4 py-2 text-xs font-black uppercase tracking-wider border transition-all ${subTab === 'league' ? 'bg-emerald-400 text-black border-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
-                🏆 Clasificación & IGE
+                class="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 text-xs font-black uppercase tracking-wider border transition-all ${subTab === 'league' ? 'bg-emerald-400 text-black border-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                ${typeof marsIcon === 'function' ? marsIcon('trophy', 'w-4 h-4 shrink-0') : ''}<span>Clasificación & IGE</span>
             </button>
             <button type="button" role="tab" aria-selected="${subTab === 'medals'}"
                 onclick="ui.adminGamifSubTab = 'medals'; ui.render();"
-                class="min-h-[44px] px-4 py-2 text-xs font-black uppercase tracking-wider border transition-all ${subTab === 'medals' ? 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
-                🏅 Medallas y Exclusivas
+                class="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 text-xs font-black uppercase tracking-wider border transition-all ${subTab === 'medals' ? 'bg-amber-400 text-black border-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                ${typeof marsIcon === 'function' ? marsIcon('medal', 'w-4 h-4 shrink-0') : ''}<span>Medallas y Exclusivas</span>
             </button>
             <button type="button" role="tab" aria-selected="${subTab === 'dividends'}"
                 onclick="ui.adminGamifSubTab = 'dividends'; ui.render();"
-                class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${subTab === 'dividends' ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
-                💸 Dividendos Fase II
+                class="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${subTab === 'dividends' ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                ${typeof marsIcon === 'function' ? marsIcon('coins', 'w-4 h-4 shrink-0') : ''}<span>Dividendos Fase II</span>
             </button>
             <button type="button" role="tab" aria-selected="${subTab === 'contest'}"
                 onclick="ui.adminGamifSubTab = 'contest'; ui.render();"
-                class="min-h-[44px] px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${subTab === 'contest' ? 'bg-mars-green text-black border-mars-green shadow-[0_0_10px_rgba(0,255,102,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
-                🏁 Fase V: Concurso Final
+                class="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold uppercase tracking-wider border transition-all ${subTab === 'contest' ? 'bg-mars-green text-black border-mars-green shadow-[0_0_10px_rgba(0,255,102,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                ${typeof marsIcon === 'function' ? marsIcon('flag', 'w-4 h-4 shrink-0') : ''}<span>Fase V: Concurso Final</span>
             </button>
         </div>`;
 
@@ -2066,8 +2066,12 @@ Object.assign(ui, {
 
     _renderGamifClassFilterBar() {
         const activeCls = this.currentClassFilter || 'ALL';
-        const label = activeCls === 'ALL' ? '🌐 Promoción (A–F)' : (activeCls === 'TEST' ? '🧪 TEST' : `Clase ${activeCls}`);
-        return `<div class="text-xs font-mono text-slate-300 uppercase">Filtro activo: <strong class="text-mars-cyan">${label}</strong></div>`;
+        const label = activeCls === 'ALL'
+            ? `${typeof marsIcon === 'function' ? marsIcon('globe', 'w-3.5 h-3.5 shrink-0') : ''}<span>Promoción (A–F)</span>`
+            : (activeCls === 'TEST'
+                ? `${typeof marsIcon === 'function' ? marsIcon('flask', 'w-3.5 h-3.5 shrink-0') : ''}<span>TEST</span>`
+                : `<span>Clase ${activeCls}</span>`);
+        return `<div class="text-xs font-mono text-slate-300 uppercase inline-flex items-center gap-1.5"><span>Filtro activo:</span><strong class="text-mars-cyan inline-flex items-center gap-1">${label}</strong></div>`;
     },
 
     _getGamifFilteredCompanies() {
@@ -2200,7 +2204,7 @@ Object.assign(ui, {
                             <td class="p-2.5 whitespace-nowrap"><span class="px-2 py-0.5 rounded border text-[10px] font-mono font-bold ${r.tierMeta.badgeClass}">${this.escapeHTML(r.tierMeta.badgeLabel)}</span></td>
                             <td class="p-2.5 text-right font-mono font-black text-white whitespace-nowrap">${r.hasMetrics ? `${r.ige.toFixed(1)}${(r.igePublicVal !== null && r.igePublicVal.toFixed(1) !== r.ige.toFixed(1)) ? `<span class="block text-[10px] font-normal text-slate-400">Púb: ${r.igePublicVal.toFixed(1)}</span>` : ''}` : '--'}</td>
                             <td class="p-2.5 text-right font-mono text-emerald-300 whitespace-nowrap">${r.bestE.toFixed(2)}</td>
-                            <td class="p-2.5 text-center font-mono text-amber-300 whitespace-nowrap">${(r.medalsOn && r.activeTotal > 0) ? `🏅 ${r.medalsCount} / ${r.activeTotal}` : '🏅 Próximamente'}</td>
+                            <td class="p-2.5 text-center font-mono text-amber-300 whitespace-nowrap">${(r.medalsOn && r.activeTotal > 0) ? `<span class="inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('medal', 'w-3.5 h-3.5 shrink-0') : ''}<span>${r.medalsCount} / ${r.activeTotal}</span></span>` : `<span class="inline-flex items-center justify-center gap-1">${typeof marsIcon === 'function' ? marsIcon('medal', 'w-3.5 h-3.5 shrink-0') : ''}<span>Próximamente</span></span>`}</td>
                             <td class="p-2.5 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1.5" onclick="event.stopPropagation()">
                                     <button type="button" onclick="ui.openIgeBreakdownModal('${this.escapeJsArg(r.cid)}')" ${r.hasBreakdown ? '' : 'disabled'} title="Ver desglose detallado del IGE"
@@ -2345,8 +2349,8 @@ Object.assign(ui, {
                             <div class="text-xs font-bold text-white leading-snug">${this.escapeHTML(ex.name)}</div>
                             ${holders.length > 0 ? holders.map(h => `
                                 <button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(h.cid)}', true)"
-                                    class="min-h-[44px] w-full text-left px-2.5 py-1.5 rounded bg-emerald-950/50 border border-emerald-500/40 text-emerald-200 hover:bg-emerald-900/60 text-[11px] font-bold uppercase transition-colors">
-                                    🏅 ${this.escapeHTML(h.name)} (${this.escapeHTML(h.cls)})
+                                    class="min-h-[44px] w-full text-left px-2.5 py-1.5 rounded bg-emerald-950/50 border border-emerald-500/40 text-emerald-200 hover:bg-emerald-900/60 text-[11px] font-bold uppercase transition-colors inline-flex items-center gap-1">
+                                    ${typeof marsIcon === 'function' ? marsIcon('medal', 'w-3.5 h-3.5 shrink-0') : ''}<span>${this.escapeHTML(h.name)} (${this.escapeHTML(h.cls)})</span>
                                 </button>
                             `).join('') : `<div class="text-[11px] font-mono text-slate-500 py-1">Vacante</div>`}
                         </div>`;
@@ -2494,7 +2498,7 @@ Object.assign(ui, {
                     const pct = b.maxPoints > 0 ? Math.min(100, Math.round((b.points / b.maxPoints) * 100)) : 0;
                     return `
                     <div class="bg-slate-950/80 border border-slate-800 rounded p-3 space-y-1.5">
-                        <div class="flex justify-between items-center gap-2">
+                        <div class="flex flex-wrap justify-between items-center gap-1">
                             <span class="font-bold text-white uppercase">${this.escapeHTML(b.label)} <span class="text-[10px] font-mono text-slate-400">(peso ${b.weight}%)</span></span>
                             <span class="font-mono font-black text-mars-cyan">${Number(b.points).toFixed(1)} / ${Number(b.maxPoints).toFixed(1)} pts</span>
                         </div>
@@ -2508,7 +2512,7 @@ Object.assign(ui, {
 
             ${barsBd ? `
             <div class="bg-slate-950/80 border border-cyan-900/50 rounded p-3 space-y-2">
-                <div class="flex justify-between items-center gap-2">
+                <div class="flex flex-wrap justify-between items-center gap-1">
                     <span class="font-bold text-mars-cyan uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4 shrink-0') : ''}<span>Desglose de las 5 Barras Departamentales</span></span>
                     <span class="text-[10px] font-mono text-slate-400">Pincha cada rol para ver su cálculo</span>
                 </div>
@@ -2570,7 +2574,7 @@ Object.assign(ui, {
             ` : ''}
 
             <div class="bg-slate-950/80 border border-mars-magenta/40 rounded p-3 space-y-1.5">
-                <div class="flex justify-between items-center">
+                <div class="flex flex-wrap justify-between items-center gap-1">
                     <span class="font-bold text-red-300 uppercase inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('scale', 'w-4 h-4 shrink-0') : ''}<span>Penalizaciones (tope -${Number(pen.capPts || 15)} pts)</span></span>
                     <span class="font-mono text-red-300">${pen.sanctionsCount || 0} sanción(es) · ${pen.failedContractsCount || 0} contrato(s) incumplido(s)</span>
                 </div>
@@ -2580,7 +2584,7 @@ Object.assign(ui, {
                     </ul>
                 ` : `<div class="text-[11px] font-mono text-emerald-400">Sin sanciones ni contratos incumplidos activos.</div>`}
             </div>
-            ${!bd.canShowAcadPublic ? `<div class="text-[11px] font-mono text-amber-300 bg-amber-950/30 border border-amber-500/30 rounded p-2">ℹ️ En vista pública (rivales / Órbita), el bloque académico aún está oculto (&lt; 2 materias evaluadas). IGE público actual: <strong>${Number(bd.finalIgePublic || 0).toFixed(1)}</strong>.</div>` : ''}
+            ${!bd.canShowAcadPublic ? `<div class="text-[11px] font-mono text-amber-300 bg-amber-950/30 border border-amber-500/30 rounded p-2 flex items-start gap-1.5">${typeof marsIcon === 'function' ? marsIcon('info', 'w-4 h-4 shrink-0 mt-0.5') : ''}<span>En vista pública (rivales / Órbita), el bloque académico aún está oculto (&lt; 2 materias evaluadas). IGE público actual: <strong>${Number(bd.finalIgePublic || 0).toFixed(1)}</strong>.</span></div>` : ''}
         </div>`;
 
         const actions = `<button type="button" onclick="ui.openCompanyCardModal('${this.escapeJsArg(cid)}', true)" class="min-h-[44px] px-4 py-2 bg-mars-cyan text-black text-xs font-black uppercase rounded">🃏 Abrir Carta Oficial</button>`;
@@ -2593,12 +2597,12 @@ Object.assign(ui, {
             : { medals: 'off', cards: 'off', league: 'off', brent: 'off', duels: 'off' };
         const totalCatalogMedals = (typeof ACHIEVEMENTS_DEF !== 'undefined' && Array.isArray(ACHIEVEMENTS_DEF)) ? ACHIEVEMENTS_DEF.length : 47;
         const defs = [
-            { key: 'medals', icon: '🏅', title: `${totalCatalogMedals} Medallas Ocultas`, desc: 'Motor de logros, exclusivas/robables y radar sin spoilers.' },
-            { key: 'cards', icon: '🃏', title: 'Cartas F1 (4 Niveles)', desc: 'Anverso público y reverso privado de vitrina + lámina PDF.' },
-            { key: 'league', icon: '🏆', title: 'Liga Aeroespacial (IGE)', desc: 'Clasificación global 0–100 y reparto de dividendos.' },
-            { key: 'brent', icon: '🛢️', title: 'Índice Energético Brent', desc: 'Precios B2C vinculados al petróleo (L/X/V + lock 72h).' },
-            { key: 'duels', icon: '⚔️', title: 'Duelos Generales (Fase III)', desc: '4 divisiones de 8 (IGE puro), 2 retos elegibles (+4 pt) y 2 medallas robables.' },
-            { key: 'stockMarket', icon: '📈', title: 'Bolsa Escolar (Modo Avanzado)', desc: 'Simulador bursátil individual opcional ($) conectado a Duelos 4×8 (L/X/V 08:00).' }
+            { key: 'medals', icon: 'medal', title: `${totalCatalogMedals} Medallas Ocultas`, desc: 'Motor de logros, exclusivas/robables y radar sin spoilers.' },
+            { key: 'cards', icon: 'award', title: 'Cartas F1 (4 Niveles)', desc: 'Anverso público y reverso privado de vitrina + lámina PDF.' },
+            { key: 'league', icon: 'trophy', title: 'Liga Aeroespacial (IGE)', desc: 'Clasificación global 0–100 y reparto de dividendos.' },
+            { key: 'brent', icon: 'fuel', title: 'Índice Energético Brent', desc: 'Precios B2C vinculados al petróleo (L/X/V + lock 72h).' },
+            { key: 'duels', icon: 'swords', title: 'Duelos Generales (Fase III)', desc: '4 divisiones de 8 (IGE puro), 2 retos elegibles (+4 pt) y 2 medallas robables.' },
+            { key: 'stockMarket', icon: 'trending-up', title: 'Bolsa Escolar (Modo Avanzado)', desc: 'Simulador bursátil individual opcional ($) conectado a Duelos 4×8 (L/X/V 08:00).' }
         ];
         const testCo = state.data.companies?.sandbox_master || { id: 'sandbox_master', isTestCompany: true, classGroup: 'TEST' };
         const realCo = { id: 'astra', isTestCompany: false, classGroup: 'A' };
@@ -2613,9 +2617,9 @@ Object.assign(ui, {
             ? gamification.getActiveAchievementsDef(state.data.config, testCo, 'sandbox_master', true).length
             : 32;
         const modes = [
-            { id: 'off', label: '🔴 Apagado', activeCls: 'bg-red-950/70 border-mars-magenta/60 text-red-300 font-black' },
-            { id: 'test', label: '🧪 Solo TEST', activeCls: 'bg-amber-400 border-amber-300 text-black font-black' },
-            { id: 'all', label: '🟢 Activo (A–F)', activeCls: 'bg-emerald-400 border-emerald-300 text-black font-black' }
+            { id: 'off', label: 'Apagado', iconType: 'dot', iconVal: 'red', activeCls: 'bg-red-950/70 border-mars-magenta/60 text-red-300 font-black' },
+            { id: 'test', label: 'Solo TEST', iconType: 'svg', iconVal: 'flask', activeCls: 'bg-amber-400 border-amber-300 text-black font-black' },
+            { id: 'all', label: 'Activo (A–F)', iconType: 'dot', iconVal: 'green', activeIcon: 'check-circle', activeCls: 'bg-emerald-400 border-emerald-300 text-black font-black' }
         ];
 
         const medalsMinPhase = ['I', 'II', 'III', 'IV'].includes(String(state.data?.config?.medalsMinPhase || 'II').toUpperCase())
@@ -2624,10 +2628,19 @@ Object.assign(ui, {
         const rawWelcomeMode = String(state.data?.config?.welcomeModalMode || 'once').trim().toLowerCase();
         const welcomeModalMode = ['always', 'once', 'off'].includes(rawWelcomeMode) ? rawWelcomeMode : 'once';
         const welcomeModes = [
-            { id: 'always', label: '🟢 Sí', activeCls: 'bg-emerald-400 border-emerald-300 text-black font-black' },
-            { id: 'once', label: '1️⃣ Solo una vez', activeCls: 'bg-amber-400 border-amber-300 text-black font-black' },
-            { id: 'off', label: '🔴 No', activeCls: 'bg-red-950/70 border-mars-magenta/60 text-red-300 font-black' }
+            { id: 'always', label: 'Sí', iconType: 'dot', iconVal: 'green', activeIcon: 'check-circle', activeCls: 'bg-emerald-400 border-emerald-300 text-black font-black' },
+            { id: 'once', label: 'Solo una vez', iconType: 'svg', iconVal: 'clock', activeCls: 'bg-amber-400 border-amber-300 text-black font-black' },
+            { id: 'off', label: 'No', iconType: 'dot', iconVal: 'red', activeCls: 'bg-red-950/70 border-mars-magenta/60 text-red-300 font-black' }
         ];
+        const renderFlagModeIcon = (m, isSel) => {
+            if (isSel && m.activeIcon) {
+                return typeof marsIcon === 'function' ? marsIcon(m.activeIcon, 'w-3.5 h-3.5 shrink-0') : '';
+            }
+            if (m.iconType === 'dot') {
+                return typeof marsDot === 'function' ? marsDot(m.iconVal) : '';
+            }
+            return typeof marsIcon === 'function' ? marsIcon(m.iconVal, 'w-3.5 h-3.5 shrink-0') : '';
+        };
         return `
         <div class="terminal-border bg-mars-card p-5 sm:p-6 border-t-4 border-t-mars-yellow">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-mars-border pb-3 mb-4">
@@ -2662,7 +2675,7 @@ Object.assign(ui, {
                     <div class="bg-slate-900/90 border border-slate-700 p-3.5 rounded space-y-2.5 ${isImpl ? '' : 'opacity-75'}">
                         <div>
                             <div class="flex items-center justify-between gap-2 flex-wrap">
-                                <h4 class="text-xs font-orbitron font-bold text-white uppercase">${item.icon} ${this.escapeHTML(item.title)}</h4>
+                                <h4 class="text-xs font-orbitron font-bold text-white uppercase flex items-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon(item.icon, 'w-4 h-4 shrink-0') : ''}<span>${this.escapeHTML(item.title)}</span></h4>
                                 ${isImpl ? '' : '<span class="px-2 py-0.5 text-[10px] font-mono bg-slate-800 border border-slate-600 text-slate-300 rounded uppercase">Próximamente (Bloque 3)</span>'}
                             </div>
                             <p class="text-[11px] text-slate-300 mt-0.5">${this.escapeHTML(item.desc)}</p>
@@ -2670,7 +2683,7 @@ Object.assign(ui, {
                         <div class="grid grid-cols-3 gap-1.5">
                             ${modes.map(m => {
                                 const isSel = curMode === m.id;
-                                return `<button type="button" ${isImpl ? `onclick="ui.setFeatureFlag('${item.key}', '${m.id}')"` : 'disabled'} class="min-h-[44px] px-2 py-1.5 text-[11px] font-mono uppercase border rounded transition-colors ${isSel ? m.activeCls : 'bg-black/70 border-slate-700 text-slate-300'} ${isImpl ? 'hover:border-slate-500 hover:text-white' : 'cursor-not-allowed opacity-50'}">${m.label}</button>`;
+                                return `<button type="button" ${isImpl ? `onclick="ui.setFeatureFlag('${item.key}', '${m.id}')"` : 'disabled'} class="min-h-[44px] inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-mono uppercase border rounded transition-colors ${isSel ? m.activeCls : 'bg-black/70 border-slate-700 text-slate-300'} ${isImpl ? 'hover:border-slate-500 hover:text-white' : 'cursor-not-allowed opacity-50'}">${renderFlagModeIcon(m, isSel)}<span>${m.label}</span></button>`;
                             }).join('')}
                         </div>
                         ${medalsPhaseBlock}
@@ -2716,7 +2729,7 @@ Object.assign(ui, {
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                     ${welcomeModes.map(m => {
                         const isSel = welcomeModalMode === m.id;
-                        return `<button type="button" onclick="ui.setWelcomeModalMode('${m.id}')" class="min-h-[44px] px-2 py-1.5 text-[11px] font-mono uppercase border rounded transition-colors ${isSel ? m.activeCls : 'bg-black/70 border-slate-700 text-slate-300 hover:border-slate-500 hover:text-white'}">${m.label}</button>`;
+                        return `<button type="button" onclick="ui.setWelcomeModalMode('${m.id}')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-mono uppercase border rounded transition-colors ${isSel ? m.activeCls : 'bg-black/70 border-slate-700 text-slate-300 hover:border-slate-500 hover:text-white'}">${renderFlagModeIcon(m, isSel)}<span>${m.label}</span></button>`;
                     }).join('')}
                 </div>
             </div>
@@ -2980,7 +2993,7 @@ Object.assign(ui, {
                 </div>
                 ${divP2 ? `
                     <div class="p-3 bg-emerald-950/30 border border-emerald-500/40 rounded text-xs text-emerald-200 font-mono space-y-2">
-                        <div>✅ Dividendos Fase II ya repartidos el ${this.escapeHTML(new Date(divP2.distributedAt).toLocaleString('es-ES'))} (${(divP2.awards || []).length} empresas premiadas).</div>
+                        <div class="flex items-start gap-1.5">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0 mt-0.5') : ''}<span>Dividendos Fase II ya repartidos el ${this.escapeHTML(new Date(divP2.distributedAt).toLocaleString('es-ES'))} (${(divP2.awards || []).length} empresas premiadas).</span></div>
                         ${((divP2.ranking && divP2.ranking.length > 0) || (divP2.awards && divP2.awards.length > 0)) ? `
                         <details class="bg-black/50 border border-emerald-500/30 rounded p-2">
                             <summary class="min-h-[44px] py-2 cursor-pointer font-bold text-emerald-300 select-none"><span class="inline-flex items-center gap-1">${marsIcon('clipboard-list', 'w-4 h-4 shrink-0')}<span>Ver acta del reparto final (${(divP2.awards || []).length} premiadas · ${Number(divP2.totalRanked || (divP2.ranking || divP2.awards || []).length)} clasificadas)</span></span></summary>
@@ -3091,13 +3104,13 @@ Object.assign(ui, {
 
             const boundaryTiesHtml = (Array.isArray(preview.boundaryTies) && preview.boundaryTies.length > 0) ? `
                 <div class="bg-amber-950/40 border border-mars-yellow/60 rounded p-3 space-y-1 text-xs">
-                    <div class="font-mono font-bold text-mars-yellow uppercase text-[11px]">⚠️ Empate exacto en corte de división</div>
+                    <div class="font-mono font-bold text-mars-yellow uppercase text-[11px] flex items-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>Empate exacto en corte de división</span></div>
                     ${preview.boundaryTies.map(tie => `<p class="text-[11px] text-slate-200 font-mono">Corte D${tie.upperDiv}/D${tie.lowerDiv} con IGE <strong>${formatIgeComma(tie.igePublic)}</strong>: ${this.escapeHTML(tie.upperCompany)} vs ${this.escapeHTML(tie.lowerCompany)} — desempate técnico por ID.</p>`).join('')}
                 </div>` : '';
 
             const zeroIgeHtml = (Array.isArray(preview.zeroIgeCompanies) && preview.zeroIgeCompanies.length > 0) ? `
                 <div class="bg-slate-950/70 border border-slate-700 rounded p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span class="font-mono text-slate-300">ℹ️ <strong>${preview.zeroIgeCompanies.length}</strong> ${preview.zeroIgeCompanies.length === 1 ? 'startup tiene' : 'startups tienen'} actualmente <strong>IGE 0,0</strong>.</span>
+                    <span class="font-mono text-slate-300 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('info', 'w-4 h-4 shrink-0') : ''}<span><strong>${preview.zeroIgeCompanies.length}</strong> ${preview.zeroIgeCompanies.length === 1 ? 'startup tiene' : 'startups tienen'} actualmente <strong>IGE 0,0</strong>.</span></span>
                     <span class="text-[11px] font-mono text-slate-400">Se ordenarán por ID hasta sumar actividad evaluada.</span>
                 </div>` : '';
 
@@ -3126,13 +3139,13 @@ Object.assign(ui, {
                             let originBadge = '';
                             if (preview.mode === 'from_settled' && !m.isVirtual) {
                                 if (m.origin === 'UP') {
-                                    originBadge = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-emerald-950/60 border border-mars-green/60 text-mars-green whitespace-nowrap shrink-0">⬆️ D${Number(m.fromDivision || 1)}</span>`;
+                                    originBadge = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-emerald-950/60 border border-mars-green/60 text-mars-green whitespace-nowrap shrink-0">▲ D${Number(m.fromDivision || 1)}</span>`;
                                 } else if (m.origin === 'DOWN') {
-                                    originBadge = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-amber-950/60 border border-mars-yellow/60 text-mars-yellow whitespace-nowrap shrink-0">⬇️ D${Number(m.fromDivision || 1)}</span>`;
+                                    originBadge = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-amber-950/60 border border-mars-yellow/60 text-mars-yellow whitespace-nowrap shrink-0">▼ D${Number(m.fromDivision || 1)}</span>`;
                                 } else if (m.origin === 'NEW') {
-                                    originBadge = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-cyan-950/60 border border-mars-cyan/60 text-mars-cyan whitespace-nowrap shrink-0">🆕</span>`;
+                                    originBadge = `<span class="px-2 py-0.5 text-[10px] font-mono font-bold rounded bg-cyan-950/60 border border-mars-cyan/60 text-mars-cyan whitespace-nowrap shrink-0">NUEVA</span>`;
                                 } else {
-                                    originBadge = `<span class="px-2 py-0.5 text-[10px] font-mono rounded bg-slate-900 border border-slate-700 text-slate-400 whitespace-nowrap shrink-0">➖</span>`;
+                                    originBadge = `<span class="px-2 py-0.5 text-[10px] font-mono rounded bg-slate-900 border border-slate-700 text-slate-400 whitespace-nowrap shrink-0">—</span>`;
                                 }
                             }
                             const sepUpAfter = (hasUpZone && !m.isVirtual && m.slotIndex === 2)
@@ -3242,7 +3255,11 @@ Object.assign(ui, {
             tableRowsHtml = allRows.length === 0
                 ? `<tr><td colspan="9" class="p-6 text-center text-xs font-mono text-slate-400">Sin equipos para el filtro de clase actual (${this.escapeHTML(classFilter)}).</td></tr>`
                 : allRows.map(r => {
-                    const moveIcon = r.movement === 'UP' ? '⬆️' : (r.movement === 'DOWN' ? '⬇️' : '➖');
+                    const moveIcon = r.movement === 'UP'
+                        ? '<span class="text-mars-green font-bold">▲</span>'
+                        : (r.movement === 'DOWN'
+                            ? '<span class="text-mars-yellow font-bold">▼</span>'
+                            : '<span class="text-slate-400">—</span>');
                     const dStr = (typeof gamification !== 'undefined' && gamification.formatSignedDeltaIge) ? gamification.formatSignedDeltaIge(r.deltaIge) : r.deltaIge.toFixed(1);
                     const tStr = r.retired ? '—' : ((typeof gamification !== 'undefined' && gamification.formatSignedDeltaIge) ? gamification.formatSignedDeltaIge(r.totalPts) : r.totalPts.toFixed(1));
                     return `
@@ -3269,7 +3286,7 @@ Object.assign(ui, {
                         <p class="text-xs text-slate-300 mt-0.5">Reparto 100 % por IGE público, cierre semiasistido y liquidación atómica de primas (+60 / +40 / +25 / +15 €v · 2 suben / 2 bajan) y medallas robables.</p>
                     </div>
                     <div class="flex flex-wrap gap-2">
-                        <button type="button" onclick="ui.setAdminDuelsScope('promo')" class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors inline-flex items-center gap-1 ${!isTestScope ? 'bg-emerald-400 border-emerald-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">${typeof marsDot === 'function' ? marsDot('green') : ''}<span>Promoción (A–F)</span></button>
+                        <button type="button" onclick="ui.setAdminDuelsScope('promo')" class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors inline-flex items-center gap-1 ${!isTestScope ? 'bg-emerald-400 border-emerald-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-mars-cyan'}">${!isTestScope ? (typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : '') : (typeof marsDot === 'function' ? marsDot('green') : '')}<span>Promoción (A–F)</span></button>
                         <button type="button" onclick="ui.setAdminDuelsScope('test')" class="min-h-[44px] px-3 py-2 text-xs font-mono font-bold uppercase rounded border transition-colors inline-flex items-center gap-1 ${isTestScope ? 'bg-amber-400 border-amber-300 text-black' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-400'}">${marsIcon('flask', 'w-4 h-4 shrink-0')}<span>Pruebas (TEST)</span></button>
                     </div>
                 </div>
@@ -3474,7 +3491,7 @@ Object.assign(ui, {
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-[10px] font-mono uppercase text-slate-400 mr-1">Packs rápidos:</span>
-                ${presets.map(p => `<button type="button" onclick="ui._applyDuelChallengePreset('${this.escapeJsArg(p.id)}')" class="min-h-[44px] px-2.5 py-1 text-[11px] font-mono font-bold uppercase rounded bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan">${this.escapeHTML(p.icon)} ${this.escapeHTML(p.label)}</button>`).join('')}
+                ${presets.map(p => `<button type="button" onclick="ui._applyDuelChallengePreset('${this.escapeJsArg(p.id)}')" class="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-mono font-bold uppercase rounded bg-slate-900 border border-slate-700 text-slate-200 hover:border-mars-cyan hover:text-mars-cyan">${typeof this._formatCompassEmojiSvg === 'function' ? this._formatCompassEmojiSvg(`${this.escapeHTML(p.icon)} ${this.escapeHTML(p.label)}`, 'w-3.5 h-3.5 shrink-0') : `${this.escapeHTML(p.icon)} ${this.escapeHTML(p.label)}`}</button>`).join('')}
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 ${catalog.map(ch => {
@@ -3482,7 +3499,7 @@ Object.assign(ui, {
                     return `
                     <button type="button" onclick="ui._toggleDuelChallengePick('${this.escapeJsArg(ch.id)}')" class="min-h-[44px] text-left p-3 rounded border transition-colors ${isSel ? 'bg-cyan-950/50 border-mars-cyan text-white' : 'bg-black/60 border-slate-800 text-slate-300 hover:border-slate-600'}">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="font-bold text-xs">${this.escapeHTML(ch.icon)} ${this.escapeHTML(ch.title)}</span>
+                            <span class="font-bold text-xs inline-flex items-center gap-1">${typeof this._formatCompassEmojiSvg === 'function' ? this._formatCompassEmojiSvg(`${this.escapeHTML(ch.icon)} ${this.escapeHTML(ch.title)}`, 'w-3.5 h-3.5 shrink-0') : `${this.escapeHTML(ch.icon)} ${this.escapeHTML(ch.title)}`}</span>
                             <span class="text-[10px] font-mono font-black px-1.5 py-0.5 rounded shrink-0 ${isSel ? 'bg-mars-cyan text-black' : 'bg-slate-900 text-slate-400'}">${isSel ? '✓ +2 pt' : '+2 pt'}</span>
                         </div>
                         <p class="text-[11px] text-slate-300 mt-1 leading-snug">${this.escapeHTML(ch.rule)}</p>
@@ -3789,10 +3806,10 @@ Object.assign(ui, {
             const alreadyDone = Boolean(data.alreadyDistributed);
             const execBtn = (!alreadyDone && (data.awards || []).length > 0)
                 ? `<button type="button" id="btn-execute-dividends" onclick="ui.confirmAction('Repartir Dividendos Fase II', '¿Confirmar el abono oficial en €v según la Clasificación General (${scale.join('/')} €v) y congelar el IGE final de Fase II? Esta operación es única e irreversible.', () => ui.executePhase2Dividends(ui._lastDividendPreviewScale), 'Ejecutar Reparto')" class="min-h-[44px] w-full bg-emerald-400 text-black hover:bg-white font-black text-xs uppercase px-4 py-2 rounded transition-colors inline-flex items-center justify-center gap-1">${marsIcon('coins', 'w-4 h-4 shrink-0')}<span>Ejecutar Reparto Oficial</span></button>`
-                : (alreadyDone ? `<p class="text-[11px] font-mono text-emerald-400 font-bold text-center py-1">✅ Reparto oficial de Fase II ya ejecutado.</p>` : '');
+                : (alreadyDone ? `<p class="text-[11px] font-mono text-emerald-400 font-bold flex items-center justify-center gap-1 py-1">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>Reparto oficial de Fase II ya ejecutado.</span></p>` : '');
             box.innerHTML = `
                 ${summaryHtml}
-                <div id="dividends-stale-warning" class="hidden text-[11px] font-mono text-amber-300 bg-amber-950/50 border border-amber-500/50 px-2.5 py-1.5 rounded">⚠️ Escala modificada — pulsa «Previsualizar Reparto» para recalcular antes de ejecutar.</div>
+                <div id="dividends-stale-warning" class="hidden text-[11px] font-mono text-amber-300 bg-amber-950/50 border border-amber-500/50 px-2.5 py-1.5 rounded"><span class="inline-flex items-start gap-1.5">${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0 mt-0.5') : ''}<span>Escala modificada — pulsa «Previsualizar Reparto» para recalcular antes de ejecutar.</span></span></div>
                 <div class="overflow-y-auto bg-black/70 border border-slate-700 p-2.5 rounded" style="max-height: 20rem;">${rows}</div>
                 ${execBtn}
             `;
@@ -3836,13 +3853,13 @@ Object.assign(ui, {
             <div class="flex flex-nowrap overflow-x-auto sm:flex-wrap sm:overflow-visible items-center gap-2 pb-1 sm:pb-0">
                 <button type="button" role="tab" aria-selected="${subTab === 'schedule'}"
                     onclick="ui.adminSettingsSubTab = 'schedule'; ui.render();"
-                    class="shrink-0 min-h-[44px] px-3 py-2 text-xs font-black uppercase tracking-wider border transition-all whitespace-nowrap ${subTab === 'schedule' ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
-                    📅 Cronograma Maestro (24 Entregables)
+                    class="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-black uppercase tracking-wider border transition-all whitespace-nowrap ${subTab === 'schedule' ? 'bg-mars-cyan text-black border-mars-cyan shadow-[0_0_10px_rgba(0,240,255,0.3)]' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                    ${typeof marsIcon === 'function' ? marsIcon('calendar', 'w-4 h-4 shrink-0') : ''}<span>Cronograma Maestro (24 Entregables)</span>
                 </button>
                 <button type="button" role="tab" aria-selected="${subTab === 'announcement'}"
                     onclick="ui.adminSettingsSubTab = 'announcement'; ui.render();"
-                    class="shrink-0 min-h-[44px] px-3 py-2 text-xs font-bold uppercase tracking-wider border transition-all whitespace-nowrap ${subTab === 'announcement' ? 'bg-mars-magenta text-white border-mars-magenta shadow-sm' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
-                    📢 Comunicado de Fase
+                    class="shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold uppercase tracking-wider border transition-all whitespace-nowrap ${subTab === 'announcement' ? 'bg-mars-magenta text-white border-mars-magenta shadow-sm' : 'bg-mars-card text-slate-300 border-mars-border hover:text-white'}">
+                    ${typeof marsIcon === 'function' ? marsIcon('megaphone', 'w-4 h-4 shrink-0') : ''}<span>Comunicado de Fase</span>
                 </button>
                 <button type="button" role="tab" aria-selected="${subTab === 'drive_verifier'}"
                     onclick="ui.adminSettingsSubTab = 'drive_verifier'; ui.render();"
@@ -4091,7 +4108,7 @@ Object.assign(ui, {
                 </div>
 
                 <div id="drv-verif-generated-box" class="hidden p-3 bg-emerald-950/40 border border-emerald-500/60 rounded text-xs font-sans text-emerald-200 space-y-1">
-                    <p class="font-bold">✅ Nueva clave generada (cópiala en tu Apps Script y pulsa «Guardar configuración»):</p>
+                    <p class="font-bold flex items-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-4 h-4 shrink-0') : ''}<span>Nueva clave generada (cópiala en tu Apps Script y pulsa «Guardar configuración»):</span></p>
                     <p id="drv-verif-generated-value" class="font-mono text-white break-words bg-black/60 p-2 rounded border border-emerald-500/40"></p>
                 </div>
 
@@ -4131,9 +4148,9 @@ Object.assign(ui, {
                     ${marsIcon('file-text', 'w-4 h-4 shrink-0')}<span>Guía rápida: cómo actualizar la clave en tu Google Apps Script (3 pasos)</span>
                 </summary>
                 <ol class="list-decimal list-inside space-y-1.5 mt-2 pl-1 text-slate-300 leading-relaxed">
-                    <li>Pulsa <strong>«🎲 Generar clave segura»</strong> y después <strong>«📋 Copiar código Apps Script»</strong>.</li>
-                    <li>En <strong>script.google.com</strong>, reemplaza todo el código por el que acabas de copiar, guarda y pulsa <strong>Implementar → Gestionar implementaciones → Editar (✏️) → Nueva versión → Implementar</strong>.</li>
-                    <li>Vuelve aquí, pega la URL <code>/exec</code> (si cambió), marca <strong>Activar</strong>, pulsa <strong>«💾 Guardar configuración»</strong> y valida con el <strong>Banco de Prueba en Vivo</strong>.</li>
+                    <li>Pulsa <strong>«Generar clave segura»</strong> y después <strong>«Copiar código Apps Script»</strong>.</li>
+                    <li>En <strong>script.google.com</strong>, reemplaza todo el código por el que acabas de copiar, guarda y pulsa <strong>Implementar → Gestionar implementaciones → Editar → Nueva versión → Implementar</strong>.</li>
+                    <li>Vuelve aquí, pega la URL <code>/exec</code> (si cambió), marca <strong>Activar</strong>, pulsa <strong>«Guardar configuración»</strong> y valida con el <strong>Banco de Prueba en Vivo</strong>.</li>
                 </ol>
             </details>
         </div>`;
@@ -4317,7 +4334,7 @@ Object.assign(ui, {
             return null;
         }
         if (outEl) {
-            outEl.innerHTML = `<div class="p-3 bg-slate-900 border border-slate-600 rounded text-slate-200">⏳ Comprobando conexión con Google Apps Script...</div>`;
+            outEl.innerHTML = `<div class="p-3 bg-slate-900 border border-slate-600 rounded text-slate-200 flex items-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-4 h-4 shrink-0') : ''}<span>Comprobando conexión con Google Apps Script...</span></div>`;
         }
 
         try {
@@ -4340,17 +4357,17 @@ Object.assign(ui, {
                 : isAmber
                     ? 'bg-amber-950/60 border-amber-500/60 text-amber-200'
                     : 'bg-red-950/60 border-red-500/60 text-red-200';
-            const icon = isGreen ? '🟢' : (isAmber ? '🟡' : '🔴');
+            const dotTone = isGreen ? 'green' : (isAmber ? 'amber' : 'red');
             const metaLine = (data?.access || data?.perm || lat > 0)
                 ? `<p class="text-[11px] font-mono opacity-80 mt-1">${this.escapeHTML([diag, data?.access, data?.perm, lat > 0 ? `${lat} ms` : ''].filter(Boolean).join(' · '))}</p>`
                 : '';
             if (outEl) {
-                outEl.innerHTML = `<div class="p-3 border rounded ${boxCls}"><strong>${icon} ${this.escapeHTML(msg)}</strong>${metaLine}</div>`;
+                outEl.innerHTML = `<div class="p-3 border rounded ${boxCls}"><strong class="inline-flex items-center gap-1.5">${typeof marsDot === 'function' ? marsDot(dotTone) : ''}<span>${this.escapeHTML(msg)}</span></strong>${metaLine}</div>`;
             }
             return data;
         } catch (err) {
             if (outEl) {
-                outEl.innerHTML = `<div class="p-3 border rounded bg-red-950/60 border-red-500/60 text-red-200"><strong>🔴 Error de red al contactar con el servidor CDMON.</strong></div>`;
+                outEl.innerHTML = `<div class="p-3 border rounded bg-red-950/60 border-red-500/60 text-red-200"><strong class="inline-flex items-center gap-1.5">${typeof marsDot === 'function' ? marsDot('red') : ''}<span>Error de red al contactar con el servidor CDMON.</span></strong></div>`;
             }
             return null;
         }
@@ -4429,11 +4446,11 @@ Object.assign(ui, {
             <div class="flex flex-wrap items-center gap-2 mb-4">
                 ${[
                     { id: 'ALL', label: `Todas (${activeSuggs.length})` },
-                    { id: 'BUG', label: `🐛 Bugs (${bugsCount})` },
-                    { id: 'MEJORA', label: `✨ Mejoras (${mejorasCount})` },
-                    { id: 'REGLAS', label: `📜 Reglas (${reglasCount})` }
+                    { id: 'BUG', label: `${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-4 h-4 shrink-0') : ''}<span>Bugs (${bugsCount})</span>` },
+                    { id: 'MEJORA', label: `${typeof marsIcon === 'function' ? marsIcon('star', 'w-4 h-4 shrink-0') : ''}<span>Mejoras (${mejorasCount})</span>` },
+                    { id: 'REGLAS', label: `${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Reglas (${reglasCount})</span>` }
                 ].map(f => `
-                    <button type="button" onclick="ui.inboxCategoryFilter='${f.id}'; ui.render();" class="min-h-[44px] lg:min-h-[38px] px-3.5 py-1.5 text-xs font-bold uppercase border transition-colors ${activeFilter === f.id ? 'bg-mars-yellow text-black border-mars-yellow font-black' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
+                    <button type="button" onclick="ui.inboxCategoryFilter='${f.id}'; ui.render();" class="min-h-[44px] lg:min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold uppercase border transition-colors ${activeFilter === f.id ? 'bg-mars-yellow text-black border-mars-yellow font-black' : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'}">
                         ${f.label}
                     </button>
                 `).join('')}
@@ -9726,7 +9743,7 @@ Object.assign(ui, {
             <div class="space-y-3 font-mono text-xs">
                 <p class="text-slate-300">Identidad oficial para <strong class="text-white">${this.escapeHTML(co.name || cid)}</strong> (${this.escapeHTML(co.classGroup || 'A')}). El logo se sube a CDMON para cargar en todos los móviles, Cartas y PDFs sin depender de permisos de Drive.</p>
                 <div>
-                    <label for="startupslogan-input" class="text-[11px] text-mars-cyan uppercase block mb-1 font-bold">✨ Eslogan / Tagline oficial (máx. 140 caracteres)</label>
+                    <label for="startupslogan-input" class="text-[11px] text-mars-cyan uppercase flex items-center gap-1 mb-1 font-bold">${typeof marsIcon === 'function' ? marsIcon('star', 'w-3.5 h-3.5 shrink-0') : ''}<span>Eslogan / Tagline oficial (máx. 140 caracteres)</span></label>
                     <input type="text" id="startupslogan-input" maxlength="140" value="${this.escapeAttr(curSlogan)}" placeholder="Ej: Más allá del polvo rojo" class="min-h-[44px] w-full bg-slate-950 border border-mars-cyan/60 p-2 text-xs text-white font-sans outline-none focus:border-mars-cyan">
                 </div>
                 <div>
@@ -10059,7 +10076,7 @@ Object.assign(ui, {
                     <p class="text-xs text-slate-300 mt-1">Modal de bienvenida que aparece <strong>1 sola vez</strong> al entrar cada alumno. Oculta automáticamente las tarjetas cuyos interruptores sigan apagados.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" onclick="ui.setPhaseAnnouncementMode('off')" class="min-h-[44px] px-3.5 py-2 text-xs font-black uppercase border rounded-sm ${mode === 'off' ? 'bg-slate-200 text-black border-white' : 'bg-slate-900 text-slate-300 border-slate-700'}">⚫ Apagado</button>
+                    <button type="button" onclick="ui.setPhaseAnnouncementMode('off')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-black uppercase border rounded-sm ${mode === 'off' ? 'bg-slate-200 text-black border-white' : 'bg-slate-900 text-slate-300 border-slate-700'}">${typeof marsDot === 'function' ? marsDot('slate') : ''}<span>Apagado</span></button>
                     <button type="button" onclick="ui.setPhaseAnnouncementMode('test')" class="min-h-[44px] px-3.5 py-2 text-xs font-black uppercase border rounded-sm inline-flex items-center gap-1 ${mode === 'test' ? 'bg-amber-400 text-black border-amber-300' : 'bg-slate-900 text-amber-300 border-slate-700'}">${marsIcon('flask', 'w-4 h-4 shrink-0')}<span>Solo TEST</span></button>
                     <button type="button" onclick="ui.setPhaseAnnouncementMode('all')" class="min-h-[44px] px-3.5 py-2 text-xs font-black uppercase border rounded-sm inline-flex items-center gap-1 ${mode === 'all' ? 'bg-mars-green text-black border-mars-green' : 'bg-slate-900 text-emerald-300 border-slate-700'}">${marsIcon('rocket', 'w-4 h-4 shrink-0')}<span>Activo A–F</span></button>
                 </div>
@@ -10161,7 +10178,7 @@ Object.assign(ui, {
         const lastBanner = (last && last.code && last.plainPin) ? `
         <div id="stock-guest-created-banner" class="rounded-lg border border-emerald-400/70 bg-emerald-950/50 p-3 flex flex-wrap items-center justify-between gap-2 text-xs font-sans">
             <div class="text-emerald-200">
-                🔑 <strong>Credenciales listas para ${this.escapeHTML(last.alias || last.code)}:</strong>
+                <span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('key', 'w-4 h-4 shrink-0') : ''}<strong>Credenciales listas para ${this.escapeHTML(last.alias || last.code)}:</strong></span>
                 Código <strong class="font-mono text-white">${this.escapeHTML(last.code)}</strong> ·
                 PIN <strong class="font-mono text-white">${this.escapeHTML(last.plainPin)}</strong>
                 <span class="block text-emerald-300 mt-0.5">Guárdalo ahora: por seguridad el PIN no se vuelve a mostrar.</span>
@@ -10174,7 +10191,7 @@ Object.assign(ui, {
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
                 <div>
                     <h4 class="font-orbitron text-xs sm:text-sm font-bold text-mars-pink-soft uppercase flex items-center gap-2">${marsIcon('users', 'w-4 h-4 shrink-0')}<span>Perfiles Invitados Externos (PROF-XXXX)</span></h4>
-                    <p class="text-xs text-slate-300 font-sans mt-0.5">Para docentes o invitados externos: acceso único a <strong>📈 Bolsa</strong> (Liga Claustro) y <strong>📰 Órbita.</strong> Sin datos del alumnado ni impacto en precios.</p>
+                    <p class="text-xs text-slate-300 font-sans mt-0.5">Para docentes o invitados externos: acceso único a <strong>Bolsa</strong> (Liga Claustro) y <strong>Órbita.</strong> Sin datos del alumnado ni impacto en precios.</p>
                 </div>
                 <button type="button" onclick="ui.loadStockGuestsAdmin(true)" class="min-h-[44px] px-3 rounded-lg bg-slate-900 border border-slate-700 hover:border-mars-cyan text-xs font-bold text-mars-cyan inline-flex items-center gap-1">${marsIcon('refresh', 'w-4 h-4 shrink-0')}<span>Actualizar lista</span></button>
             </div>

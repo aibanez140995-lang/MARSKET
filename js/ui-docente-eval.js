@@ -54,7 +54,7 @@ Object.assign(ui, {
         return `
         <div class="mb-4 p-3 bg-slate-950/90 border border-mars-cyan/40 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
             <div class="flex items-center gap-2">
-                <span class="text-xs font-orbitron font-bold text-mars-cyan uppercase">📋 Resumen de Entregas de una Clase</span>
+                <span class="text-xs font-orbitron font-bold text-mars-cyan uppercase inline-flex items-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-4 h-4 shrink-0') : ''}<span>Resumen de Entregas de una Clase</span></span>
                 <span class="hidden sm:inline text-[11px] text-slate-400">Exporta un listado PDF de control o descarga los trabajos en PDF</span>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -65,11 +65,11 @@ Object.assign(ui, {
                     ${snapClasses.map(c => `<option value="${c}" ${activeCls === c ? 'selected' : ''}>Clase ${c}</option>`).join('')}
                     <option value="ALL" ${activeCls === 'ALL' ? 'selected' : ''}>Todas las Clases (A–F)</option>
                 </select>
-                <button type="button" onclick="ui.exportClassDeliverableSnapshotPDF()" class="min-h-[44px] lg:min-h-[34px] w-full sm:w-auto bg-mars-cyan text-black px-3.5 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">
-                    📄 Exportar Listado (PDF)
+                <button type="button" onclick="ui.exportClassDeliverableSnapshotPDF()" class="min-h-[44px] lg:min-h-[34px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-mars-cyan text-black px-3.5 py-1.5 text-xs font-black uppercase hover:bg-white transition-colors">
+                    ${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-4 h-4 shrink-0') : ''}<span>Exportar Listado (PDF)</span>
                 </button>
-                <button type="button" onclick="ui.downloadClassDeliverableDocsPDF()" class="min-h-[44px] lg:min-h-[34px] w-full sm:w-auto bg-emerald-950/70 text-emerald-300 border border-emerald-500/60 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">
-                    📥 Descargar Trabajos PDF
+                <button type="button" onclick="ui.downloadClassDeliverableDocsPDF()" class="min-h-[44px] lg:min-h-[34px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-emerald-950/70 text-emerald-300 border border-emerald-500/60 px-3.5 py-1.5 text-xs font-black uppercase hover:bg-emerald-500 hover:text-black transition-colors">
+                    ${typeof marsIcon === 'function' ? marsIcon('download', 'w-4 h-4 shrink-0') : ''}<span>Descargar Trabajos PDF</span>
                 </button>
             </div>
         </div>`;

@@ -146,7 +146,7 @@ test('Taller Propuesta B (v2.1.67): piezas arriba + Hoja plegable abajo y auto-a
 
     assert.ok(vp.innerHTML.includes('id="tech-bom-scroll-list"'));
     assert.ok(vp.innerHTML.includes('id="tech-hoja-collapsible"'));
-    assert.ok(vp.innerHTML.includes('📋 Hoja de Taller'));
+    assert.ok(vp.innerHTML.includes('<span>Hoja de Taller</span>'));
     assert.ok(vp.innerHTML.includes('En cohete'));
     assert.ok(!vp.innerHTML.includes('Mercado B2B'));
 

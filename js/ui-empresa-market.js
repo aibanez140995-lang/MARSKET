@@ -110,8 +110,8 @@ Object.assign(ui, {
                 ${freeBalMkt <= 0 ? `<button type="button" onclick="ui.navigate('contracts', { subTab: 'contracts' })" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-2.5 py-1 bg-amber-400 text-black font-black uppercase text-[11px] rounded-sm hover:bg-white transition-colors">${typeof marsIcon === 'function' ? marsIcon('lightbulb', 'w-4 h-4 shrink-0') : ''} Conseguir fondos ➔</button>` : ''}
             </div>
             ${canBuy ? `
-            <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black px-3 py-1.5 font-bold uppercase text-xs rounded-sm transition-all whitespace-nowrap">
-                📡 Mis Órdenes (${pendingOrdersMktCount})
+            <button type="button" onclick="ui.navigate('orders')" class="min-h-[44px] bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black px-3 py-1.5 font-bold uppercase text-xs rounded-sm transition-all whitespace-nowrap inline-flex items-center gap-1.5">
+                ${typeof marsIcon === 'function' ? marsIcon('radio', 'w-4 h-4 shrink-0') : ''}<span>Mis Órdenes (${pendingOrdersMktCount})</span>
             </button>` : ''}
         </div>` : '';
 
@@ -135,7 +135,7 @@ Object.assign(ui, {
             ${(canBuy && hasReceivedPiecesMkt) ? `
             <div class="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
                 <button type="button" onclick="ui.navigate('tech_workshop', { workshopTab: 'pieces' })" class="min-h-[44px] bg-mars-yellow/15 border border-mars-yellow text-mars-yellow hover:bg-mars-yellow hover:text-black px-3.5 py-2 font-bold uppercase text-xs tracking-wider transition-all whitespace-nowrap flex items-center justify-center gap-1.5">
-                    <span>📦 Vender sobras ➔ Taller</span>
+                    <span class="inline-flex items-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('package', 'w-4 h-4 shrink-0') : ''}<span>Vender sobras → Taller</span></span>
                 </button>
             </div>` : ''}
         </div>`;
@@ -195,14 +195,14 @@ Object.assign(ui, {
         const filteredCategories = (activeCat === 'ALL' || isB2BFilter) ? categories : categories.filter(c => c === activeCat);
 
         const b2bFilterPillHtml = activeB2BOffers.length > 0 ? `
-            <button type="button" onclick="ui.setCatalogCategory('__B2B__')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 font-bold uppercase transition-all rounded-sm leading-tight text-left ${isB2BFilter ? 'bg-mars-yellow text-black font-black shadow-[0_0_10px_rgba(255,204,0,0.45)]' : 'bg-amber-950/60 text-mars-yellow hover:bg-mars-yellow hover:text-black border border-mars-yellow/60'}">
-                ♻️ Con 2.ª mano (${activeB2BOffers.length})
+            <button type="button" onclick="ui.setCatalogCategory('__B2B__')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 font-bold uppercase transition-all rounded-sm leading-tight text-left inline-flex items-center gap-1 ${isB2BFilter ? 'bg-mars-yellow text-black font-black shadow-[0_0_10px_rgba(255,204,0,0.45)]' : 'bg-amber-950/60 text-mars-yellow hover:bg-mars-yellow hover:text-black border border-mars-yellow/60'}">
+                ${typeof marsIcon === 'function' ? marsIcon('refresh', 'w-3.5 h-3.5 shrink-0') : ''}<span>Con 2.ª mano (${activeB2BOffers.length})</span>
             </button>` : '';
 
         const pillsHtml = `
         <div class="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible items-center gap-1.5 sm:gap-2 pb-1 sm:pb-0 mb-4 text-[11px] sm:text-xs" role="tablist" aria-label="Filtrar por categoría">
-            <button type="button" onclick="ui.setCatalogCategory('ALL')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 font-bold uppercase transition-all rounded-sm leading-tight text-left ${activeCat === 'ALL' ? 'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
-                ✨ Todas (${visibleItems.length})
+            <button type="button" onclick="ui.setCatalogCategory('ALL')" class="shrink-0 whitespace-nowrap min-h-[44px] px-3 py-1.5 font-bold uppercase transition-all rounded-sm leading-tight text-left inline-flex items-center gap-1 ${activeCat === 'ALL' ? 'bg-mars-cyan text-black font-black shadow-[0_0_10px_rgba(0,240,255,0.4)]' : 'bg-slate-900 text-slate-300 hover:text-white border border-slate-700'}">
+                ${typeof marsIcon === 'function' ? marsIcon('star', 'w-3.5 h-3.5 shrink-0') : ''}<span>Todas (${visibleItems.length})</span>
             </button>
             ${b2bFilterPillHtml}
             ${categories.map(cat => {
@@ -368,9 +368,9 @@ Object.assign(ui, {
                     ? `<button type="button" onclick="ui.navigate('finance', { subTab: 'approve', anchorId: 'finance-pending-inbox' })" class="min-h-[44px] inline-flex items-center justify-center gap-1 shrink-0 px-3.5 py-1.5 bg-mars-yellow text-black hover:bg-white font-black uppercase text-xs rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('zap', 'w-4 h-4 shrink-0') : ''} Ir a Finanzas a aprobar (${pendingFinTotalRo}) ➔</button>`
                     : '';
                 const draftNoteRo = draftCartRo > 0
-                    ? `<span class="block text-cyan-200 mt-1">🧪 I+D tiene <strong>${draftCartRo} partida(s) en borrador</strong> en el carrito sin enviar todavía.</span>`
+                    ? `<span class="text-cyan-200 mt-1 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('flask', 'w-3.5 h-3.5 shrink-0') : ''}<span>I+D tiene <strong>${draftCartRo} partida(s) en borrador</strong> en el carrito sin enviar todavía.</span></span>`
                     : '';
-                return `<div class="mb-3 px-3 py-2 bg-slate-900/90 border border-slate-700 rounded text-xs text-slate-200 font-sans flex flex-col sm:flex-row sm:items-center justify-between gap-2"><div>🔒 <strong>Modo consulta:</strong> solo el <strong>Dpto. Técnico (o su Auxiliar vinculado)</strong> puede añadir piezas al carrito o solicitar material I+D.${draftNoteRo}</div>${finShortcutBtn}</div>`;
+                return `<div class="mb-3 px-3 py-2 bg-slate-900/90 border border-slate-700 rounded text-xs text-slate-200 font-sans flex flex-col sm:flex-row sm:items-center justify-between gap-2"><div class="inline-flex items-start gap-1.5 flex-col"><span class="inline-flex items-start gap-1.5">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-3.5 h-3.5 shrink-0 mt-0.5') : ''}<span><strong>Modo consulta:</strong> solo el <strong>Dpto. Técnico (o su Auxiliar vinculado)</strong> puede añadir piezas al carrito o solicitar material I+D.</span></span>${draftNoteRo}</div>${finShortcutBtn}</div>`;
             })()
             : '';
 
@@ -382,7 +382,7 @@ Object.assign(ui, {
 
         const emptySearchHtml = `
         <div id="catalog-empty-search" class="hidden terminal-border bg-slate-950 border-dashed border-mars-magenta/50 p-5 text-center space-y-3 mb-4">
-            <p class="text-sm font-orbitron text-mars-yellow uppercase">🔍 Sin coincidencias en el Catálogo</p>
+            <p class="text-sm font-orbitron text-mars-yellow uppercase inline-flex items-center justify-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('search', 'w-4 h-4 shrink-0') : ''}<span>Sin coincidencias en el Catálogo</span></p>
             <p class="text-xs text-slate-300 font-sans">No hemos encontrado ese material en el catálogo oficial. Si lo necesitáis para vuestro prototipo, el Dpto. Técnico (o su Auxiliar vinculado) puede solicitarlo como Material Especial I+D.</p>
             ${canBuy && !isBankrupt ? `<button type="button" onclick="ui.modalSpecialItem()" class="min-h-[44px] px-4 py-2 bg-mars-magenta text-white font-black text-xs uppercase hover:bg-white hover:text-mars-magenta transition-colors">+ Solicitar Material I+D</button>` : ''}
         </div>`;
@@ -439,8 +439,8 @@ Object.assign(ui, {
                 return `
                 <div class="flex flex-col gap-1.5 w-full mt-2">
                     <span class="block w-full text-center bg-slate-800 text-slate-200 font-bold py-1.5 text-xs uppercase border border-slate-700">Tu Oferta Activa</span>
-                    <button type="button" onclick="ui.withdrawB2BOffer('${this.escapeJsArg(item.id)}')" class="w-full min-h-[44px] bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white text-xs font-bold uppercase transition-all" title="Retirar del mercado y devolver al taller">
-                        🗑️ Retirar Oferta
+                    <button type="button" onclick="ui.withdrawB2BOffer('${this.escapeJsArg(item.id)}')" class="w-full min-h-[44px] bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white text-xs font-bold uppercase transition-all inline-flex items-center justify-center gap-1.5" title="Retirar del mercado y devolver al taller">
+                        ${typeof marsIcon === 'function' ? marsIcon('trash', 'w-3.5 h-3.5 shrink-0') : ''}<span>Retirar Oferta</span>
                     </button>
                 </div>`;
             }
@@ -448,14 +448,14 @@ Object.assign(ui, {
         }
         if (pendingBuyOrder) {
             if (pendingBuyOrder.status === 'PENDIENTE_DOCENTE') {
-                return `<button type="button" onclick="ui.closeModal(); ui.navigate('orders');" class="w-full min-h-[44px] flex items-center justify-center bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white font-bold text-xs uppercase px-2 text-center rounded transition-colors">⏳ Revisión del profe (Aduana) ➔</button>`;
+                return `<button type="button" onclick="ui.closeModal(); ui.navigate('orders');" class="w-full min-h-[44px] flex items-center justify-center gap-1 bg-mars-pink/15 border border-mars-pink/60 text-mars-pink-soft hover:bg-mars-pink hover:text-white font-bold text-xs uppercase px-2 text-center rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-3.5 h-3.5 shrink-0') : ''}<span>Revisión del profe (Aduana) →</span></button>`;
             }
             if (effRole === 'FINANZAS') {
                 return isBankrupt
                     ? `<button type="button" onclick="ui.notifyBankruptcyLock()" class="w-full min-h-[44px] inline-flex items-center justify-center gap-1 bg-slate-800 text-slate-400 border border-red-500/40 font-black py-2.5 px-3 text-xs uppercase cursor-not-allowed">${typeof marsIcon === 'function' ? marsIcon('lock', 'w-4 h-4 shrink-0') : ''} Autorización Bloqueada (Saldo ≤ 0)</button>`
                     : `<button type="button" onclick="ui.approveB2BBuyByFinanzas('${this.escapeJsArg(pendingBuyOrder.id)}')" class="w-full min-h-[44px] bg-mars-yellow text-black font-black py-2.5 px-3 text-xs uppercase shadow-[0_0_12px_rgba(255,204,0,0.4)] hover:bg-white transition-all">✓ Autorizar Compra 2.ª mano (${Number(item.price).toFixed(2)} €v)</button>`;
             }
-            return `<button type="button" onclick="ui.closeModal(); ui.navigate('orders');" class="w-full min-h-[44px] flex items-center justify-center bg-amber-950/60 border border-amber-500/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs uppercase px-2 text-center rounded transition-colors">⏳ Solicitado a Finanzas ➔</button>`;
+            return `<button type="button" onclick="ui.closeModal(); ui.navigate('orders');" class="w-full min-h-[44px] flex items-center justify-center gap-1 bg-amber-950/60 border border-amber-500/60 text-amber-300 hover:bg-amber-400 hover:text-black font-bold text-xs uppercase px-2 text-center rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-3.5 h-3.5 shrink-0') : ''}<span>Solicitado a Finanzas →</span></button>`;
         }
         if (canBuy) {
             return isBankrupt
@@ -830,7 +830,7 @@ Object.assign(ui, {
         const lowFreeBlocked = (Number(co?.balance || 0) < offerPriceCheck || freeBal < offerPriceCheck);
         const lowFreeWarnHtml = lowFreeBlocked
             ? `<div class="p-2.5 bg-red-950/60 border border-mars-magenta text-red-200 text-xs font-sans mb-3 rounded space-y-2">
-                <p>⛔ Tu saldo libre real (descontando pedidos ya aprobados en taller) es de <strong>${freeBal.toFixed(2)} €v</strong>. Necesitas <strong>${offerPriceCheck.toFixed(2)} €v</strong> libres para solicitar esta compra de 2.ª mano.</p>
+                <p class="inline-flex items-start gap-1.5">${typeof marsIcon === 'function' ? marsIcon('x-circle', 'w-4 h-4 shrink-0 mt-0.5') : ''}<span>Tu saldo libre real (descontando pedidos ya aprobados en taller) es de <strong>${freeBal.toFixed(2)} €v</strong>. Necesitas <strong>${offerPriceCheck.toFixed(2)} €v</strong> libres para solicitar esta compra de 2.ª mano.</span></p>
                 <div class="flex flex-wrap gap-2">
                     <button type="button" onclick="ui.closeModal(); ui.navigate('contracts', { subTab: 'contracts' });" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-amber-400 text-black hover:bg-white font-black uppercase text-[11px] rounded">${typeof marsIcon === 'function' ? marsIcon('handshake', 'w-4 h-4 shrink-0') : ''} Ir a Contratos</button>
                     <button type="button" onclick="ui.closeModal(); ui.navigate('orders');" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black font-bold uppercase text-[11px] rounded">${typeof marsIcon === 'function' ? marsIcon('radio', 'w-4 h-4 shrink-0') : ''} Ver pedidos retenidos</button>
@@ -847,7 +847,7 @@ Object.assign(ui, {
         const catMatch = (typeof this.findCatalogMatchForB2B === 'function') ? this.findCatalogMatchForB2B(offer.itemName, offer.itemId) : null;
         const inCartQty = (catMatch && co) ? Number((co.cart || []).find(c => String(c.id) === String(catMatch.id))?.qty || 0) : 0;
         const cartDupWarnHtml = inCartQty > 0
-            ? `<div class="p-2.5 bg-cyan-950/50 border border-mars-cyan/60 text-cyan-100 text-xs font-sans mb-3 rounded">💡 Ya tienes <strong>x${inCartQty}</strong> de este artículo en tu carrito oficial. La 2.ª mano es compra directa de lote aparte.</div>`
+            ? `<div class="p-2.5 bg-cyan-950/50 border border-mars-cyan/60 text-cyan-100 text-xs font-sans mb-3 rounded inline-flex items-start gap-1.5 w-full">${typeof marsIcon === 'function' ? marsIcon('lightbulb', 'w-4 h-4 text-amber-300 shrink-0 mt-0.5') : ''}<span>Ya tienes <strong>x${inCartQty}</strong> de este artículo en tu carrito oficial. La 2.ª mano es compra directa de lote aparte.</span></div>`
             : '';
 
         const html = `
@@ -880,11 +880,11 @@ Object.assign(ui, {
             ${offer.driveUrl ? `
             <div class="mb-3">
                 <a href="${this.sanitizeDriveUrl ? this.sanitizeDriveUrl(offer.driveUrl) : '#'}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs bg-cyan-950/40 text-cyan-400 border border-cyan-500/30 rounded font-mono hover:bg-cyan-900/50">
-                    <span>📄 Ver Ficha Técnica del Vendedor en Docs ↗</span>
+                    ${typeof marsIcon === 'function' ? marsIcon('file-text', 'w-3.5 h-3.5 shrink-0') : ''}<span>Ver Ficha Técnica del Vendedor en Docs ↗</span>
                 </a>
             </div>` : ''}
             <div class="bg-amber-950/40 border border-amber-500/50 p-3 rounded text-xs text-amber-200 mb-2 space-y-1 font-sans">
-                <p class="font-bold uppercase tracking-wide">⚡ Compra directa de 2.ª mano entre equipos (sin documentos Drive):</p>
+                <p class="font-bold uppercase tracking-wide inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('zap', 'w-3.5 h-3.5 shrink-0') : ''}<span>Compra directa de 2.ª mano entre equipos (sin documentos Drive):</span></p>
                 <p class="text-amber-100"><strong>Aviso:</strong> el lote sigue disponible para otros equipos hasta que Finanzas lo autorice.</p>
                 <p>1. <strong>Técnico (o su Auxiliar) solicita:</strong> envía el lote a Finanzas.<br>2. <strong>Finanzas (o su Auxiliar) autoriza:</strong> bloquea la pieza y retiene el saldo.<br>3. <strong>Revisión del profe (Aduana):</strong> valida la compraventa.<br>4. <strong>Operaciones:</strong> recepciona el material en Taller.</p>
             </div>

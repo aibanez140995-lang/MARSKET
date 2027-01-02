@@ -693,7 +693,7 @@ Object.assign(ui, {
                             ${ui.renderWorkflowTracker(['Solicitud MKT', 'Finanzas (Audita)', 'Activo / Pack'], cst === 'PENDIENTE_FINANZAS' ? 1 : ((cst === 'ACTIVO' || cst === 'COMPLETADO') ? 3 : 0))}
                             <div class="flex justify-between items-start border-b border-slate-800 pb-2 mb-2 flex-wrap gap-2">
                                 <div>
-                                    <span class="text-xs font-black uppercase px-2 py-0.5 border ${campBadge}">${this.escapeHTML(this.formatOrderStatusLabel(cst))}</span>
+                                    <span class="text-xs font-black uppercase px-2 py-0.5 border inline-flex items-center gap-1 ${campBadge}">${typeof this._formatCompassEmojiSvg === 'function' ? this._formatCompassEmojiSvg(this.escapeHTML(this.formatOrderStatusLabel(cst)), 'w-3.5 h-3.5 shrink-0') : this.escapeHTML(this.formatOrderStatusLabel(cst))}</span>
                                     <h4 class="text-white font-orbitron font-bold uppercase text-xs sm:text-sm mt-1.5">Pack Marketing: ${this.escapeHTML(campPkg)}</h4>
                                 </div>
                                 <div class="text-right">
@@ -746,9 +746,9 @@ Object.assign(ui, {
                                 <div class="flex justify-between items-start border-b border-slate-800 pb-2 mb-2 flex-wrap gap-2">
                                     <div>
                                         <div class="flex flex-wrap items-center gap-1.5">
-                                            <span class="text-xs font-black uppercase px-2 py-0.5 border ${actBadge}">${this.escapeHTML(this.formatOrderStatusLabel(ast))}</span>
-                                            ${(act.teacherScore !== undefined && act.teacherScore !== null && Number.isFinite(Number(act.teacherScore))) ? `<span class="px-2 py-0.5 text-xs font-mono font-bold bg-emerald-950/60 border border-emerald-500/50 text-emerald-300">⭐ ${Number(act.teacherScore)}/10</span>` : ''}
-                                            ${act.publishedInOrbita ? `<span class="px-2 py-0.5 text-xs font-mono font-bold bg-cyan-950/60 border border-cyan-500/50 text-cyan-300">📰 En Órbita.</span>` : ''}
+                                            <span class="text-xs font-black uppercase px-2 py-0.5 border inline-flex items-center gap-1 ${actBadge}">${typeof this._formatCompassEmojiSvg === 'function' ? this._formatCompassEmojiSvg(this.escapeHTML(this.formatOrderStatusLabel(ast)), 'w-3.5 h-3.5 shrink-0') : this.escapeHTML(this.formatOrderStatusLabel(ast))}</span>
+                                            ${(act.teacherScore !== undefined && act.teacherScore !== null && Number.isFinite(Number(act.teacherScore))) ? `<span class="px-2 py-0.5 text-xs font-mono font-bold bg-emerald-950/60 border border-emerald-500/50 text-emerald-300 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('star', 'w-3.5 h-3.5 shrink-0') : ''}<span>${Number(act.teacherScore)}/10</span></span>` : ''}
+                                            ${act.publishedInOrbita ? `<span class="px-2 py-0.5 text-xs font-mono font-bold bg-cyan-950/60 border border-cyan-500/50 text-cyan-300 inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('newspaper', 'w-3.5 h-3.5 shrink-0') : ''}<span>En Órbita.</span></span>` : ''}
                                         </div>
                                         <h4 class="text-white font-orbitron font-bold uppercase text-xs sm:text-sm mt-1.5">Acción: ${this.escapeHTML(act.title || act.type || 'Campaña')}</h4>
                                         <span class="text-[11px] text-slate-400 font-mono">Pack Vinculado: ${this.escapeHTML(camp.packageName || camp.type || '')}</span>
@@ -810,7 +810,7 @@ Object.assign(ui, {
                             ${ui.renderWorkflowTracker(['I+D (Lista de piezas)', 'Taller (Montaje)', 'CEO (Aval)', 'Docente FyQ'], (hst === 'DELIVERED_TO_TEACHER' ? 4 : (hst === 'SUBMITTED_TO_CEO' || hst === 'CEO_REVISION' ? 2 : 1)))}
                             <div class="flex justify-between items-start border-b border-slate-800 pb-2 mb-2 flex-wrap gap-2">
                                 <div>
-                                    <span class="text-xs font-black uppercase px-2 py-0.5 border ${hojaBadge}">${this.escapeHTML(this.formatOrderStatusLabel(hst))}</span>
+                                    <span class="text-xs font-black uppercase px-2 py-0.5 border inline-flex items-center gap-1 ${hojaBadge}">${typeof this._formatCompassEmojiSvg === 'function' ? this._formatCompassEmojiSvg(this.escapeHTML(this.formatOrderStatusLabel(hst)), 'w-3.5 h-3.5 shrink-0') : this.escapeHTML(this.formatOrderStatusLabel(hst))}</span>
                                     <h4 class="text-white font-orbitron font-bold uppercase text-xs sm:text-sm mt-1.5">Hoja de Taller y Montaje</h4>
                                 </div>
                                 <div class="text-right">
@@ -855,13 +855,13 @@ Object.assign(ui, {
         let ordersListHtml = '';
         if (allUnifiedItems.length === 0) {
             ordersListHtml = `<div class="terminal-border bg-slate-950 p-6 my-2 text-center border-dashed border-mars-cyan/40">
-                <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-mars-cyan/10 border border-mars-cyan/50 flex items-center justify-center text-xl">
-                    📦
+                <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-mars-cyan/10 border border-mars-cyan/50 flex items-center justify-center text-mars-cyan">
+                    ${typeof marsIcon === 'function' ? marsIcon('package', 'w-6 h-6 shrink-0') : ''}
                 </div>
                 <h4 class="font-orbitron text-mars-cyan text-xs sm:text-sm font-bold uppercase tracking-wider mb-1.5">BÓVEDA DE ÓRDENES VACÍA</h4>
                 <p class="text-xs text-slate-300 max-w-md mx-auto mb-4 leading-relaxed font-sans">
                     ${((co?.cart || []).length > 0)
-                        ? `No hay órdenes enviadas todavía. <strong class="text-mars-cyan">🧪 I+D tiene ${co.cart.length} partida(s) en borrador</strong> en el carrito sin enviar a Finanzas.`
+                        ? `No hay órdenes enviadas todavía. <strong class="text-mars-cyan inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('flask', 'w-3.5 h-3.5 shrink-0') : ''}<span>I+D tiene ${co.cart.length} partida(s) en borrador</span></strong> en el carrito sin enviar a Finanzas.`
                         : 'No hay órdenes registradas con este filtro.'}
                 </p>
                 <div class="flex flex-wrap justify-center gap-2">
@@ -1745,11 +1745,11 @@ Object.assign(ui, {
         const approvedForWorkshopCount = (co.orders || []).filter(o => o && o.type !== 'MARKETING' && (o.status === 'APROBADO_FINANZAS' || o.status === 'APROBADO_DOCENTE' || o.status === 'PARCIAL_EJECUTADO')).length;
         const customsB2BCount = (co.orders || []).filter(o => o && o.type === 'B2B_BUY_REQUEST' && o.status === 'PENDIENTE_DOCENTE').length;
         const ballHints = [];
-        if (draftCartCount > 0) ballHints.push(`🧪 I+D tiene ${draftCartCount} partida(s) en borrador en el carrito`);
-        if (approvedForWorkshopCount > 0) ballHints.push(`📦 Taller tiene ${approvedForWorkshopCount} pedido(s) aprobados pendientes de recepcionar`);
-        if (customsB2BCount > 0) ballHints.push(`🛃 ${customsB2BCount} compra(s) de 2.ª mano esperando Revisión del profe (Aduana)`);
-        if (waitingCeoEcoDeliverable) ballHints.push(`⏳ El CEO tiene "${this.escapeHTML(waitingCeoEcoDeliverable.shortName || waitingCeoEcoDeliverable.name)}" pendiente de visado`);
-        if (hasPendingEcoDeliverable) ballHints.push(`📋 Tienes abierto el entregable de Economía de esta fase en Entregables`);
+        if (draftCartCount > 0) ballHints.push(`<span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('flask', 'w-3.5 h-3.5 shrink-0') : ''}<span>I+D tiene ${draftCartCount} partida(s) en borrador en el carrito</span></span>`);
+        if (approvedForWorkshopCount > 0) ballHints.push(`<span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('package', 'w-3.5 h-3.5 shrink-0') : ''}<span>Taller tiene ${approvedForWorkshopCount} pedido(s) aprobados pendientes de recepcionar</span></span>`);
+        if (customsB2BCount > 0) ballHints.push(`<span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('shield-check', 'w-3.5 h-3.5 shrink-0') : ''}<span>${customsB2BCount} compra(s) de 2.ª mano esperando Revisión del profe (Aduana)</span></span>`);
+        if (waitingCeoEcoDeliverable) ballHints.push(`<span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-3.5 h-3.5 shrink-0') : ''}<span>El CEO tiene "${this.escapeHTML(waitingCeoEcoDeliverable.shortName || waitingCeoEcoDeliverable.name)}" pendiente de visado</span></span>`);
+        if (hasPendingEcoDeliverable) ballHints.push(`<span class="inline-flex items-center gap-1">${typeof marsIcon === 'function' ? marsIcon('clipboard-list', 'w-3.5 h-3.5 shrink-0') : ''}<span>Tienes abierto el entregable de Economía de esta fase en Entregables</span></span>`);
         const ballLineHtml = ballHints.length > 0
             ? (ballHints.length === 1
                 ? `<p class="text-xs text-slate-200 font-sans mt-1"><strong>¿Quién tiene la pelota ahora?</strong> ${ballHints[0]}.</p>`
@@ -1757,8 +1757,8 @@ Object.assign(ui, {
             : '';
 
         const finStatusBannerHtml = (isFinanzas ? (isFinBankrupt ? (pendingB2BSales.length > 0 ? `
-            <div class="mb-4 p-3 bg-amber-950/50 border border-amber-500/60 rounded text-xs text-amber-200 font-sans">
-                💡 <strong>Salida rápida:</strong> tienes <strong>${pendingB2BSales.length} venta(s) de 2.ª mano</strong> abajo. Apruébala para ingresar €v y salir de Números Rojos.
+            <div class="mb-4 p-3 bg-amber-950/50 border border-amber-500/60 rounded text-xs text-amber-200 font-sans inline-flex items-start gap-1.5 w-full">
+                ${typeof marsIcon === 'function' ? marsIcon('lightbulb', 'w-4 h-4 text-amber-300 shrink-0 mt-0.5') : ''}<span><strong>Salida rápida:</strong> tienes <strong>${pendingB2BSales.length} venta(s) de 2.ª mano</strong> abajo. Apruébala para ingresar €v y salir de Números Rojos.</span>
             </div>` : `
             <div class="mb-4 p-3.5 bg-red-950/50 border border-mars-magenta/70 rounded flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs font-sans">
                 <div>
@@ -2020,8 +2020,8 @@ Object.assign(ui, {
                                 <p class="text-white font-bold text-xs uppercase">${this.escapeHTML(off.itemName)} (x${Number(off.qty) || 1}) · <span class="text-mars-green font-mono">${Number(off.price || 0).toFixed(2)} €v</span></p>
                                 <p class="text-[11px] text-slate-300 font-sans mt-0.5">Motivo: ${this.escapeHTML(off.sellReason || off.obs || 'Excedente de taller')}</p>
                             </div>
-                            ${isFinanzas ? `<button type="button" onclick="ui.withdrawB2BOffer('${this.escapeJsArg(off.id)}')" class="min-h-[44px] shrink-0 bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white px-3.5 py-2 text-xs font-bold uppercase rounded transition-all w-full sm:w-auto">
-                                🗑️ Retirar Oferta
+                            ${isFinanzas ? `<button type="button" onclick="ui.withdrawB2BOffer('${this.escapeJsArg(off.id)}')" class="min-h-[44px] shrink-0 bg-red-950/60 border border-red-500/50 text-red-300 hover:bg-red-900/60 hover:text-white px-3.5 py-2 text-xs font-bold uppercase rounded transition-all w-full sm:w-auto inline-flex items-center justify-center gap-1.5">
+                                ${typeof marsIcon === 'function' ? marsIcon('trash', 'w-3.5 h-3.5 shrink-0') : ''}<span>Retirar Oferta</span>
                             </button>` : `<span class="text-[11px] font-mono text-slate-400 shrink-0">Gestión: Finanzas (o su Auxiliar)</span>`}
                         </div>`).join('')}
                     </div>
@@ -2045,7 +2045,7 @@ Object.assign(ui, {
             <!-- 2. 2 KPIs en paralelo incluso en 360px -->
             <div class="grid grid-cols-2 gap-2.5">
                 <div class="terminal-border bg-mars-card p-3 border-t-4 ${freeBalFin <= 0 ? 'border-t-mars-magenta' : 'border-t-mars-green'} text-center">
-                    <span class="text-[11px] text-slate-300 uppercase font-bold block mb-0.5">${freeBalFin <= 0 ? '⚠️ Saldo libre' : 'Saldo libre'}</span>
+                    <span class="text-[11px] text-slate-300 uppercase font-bold inline-flex items-center justify-center gap-1 mb-0.5">${freeBalFin <= 0 ? `${typeof marsIcon === 'function' ? marsIcon('alert-triangle', 'w-3.5 h-3.5 text-amber-300 shrink-0') : ''}<span>Saldo libre</span>` : '<span>Saldo libre</span>'}</span>
                     <p class="text-base sm:text-2xl font-orbitron font-black ${freeBalFin <= 0 ? 'text-red-300' : 'text-mars-green'} tabular-nums whitespace-nowrap">${freeBalFin.toFixed(2)} €v</p>
                     <span class="text-[11px] text-slate-400 font-mono block mt-0.5">En caja: ${Number(co.balance).toFixed(2)} €v</span>
                 </div>
@@ -2062,7 +2062,7 @@ Object.assign(ui, {
 
             <details class="bg-black/50 border border-slate-800 rounded text-xs">
                 <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer select-none text-cyan-300 hover:text-white font-sans font-semibold">
-                    <span>ℹ️ ¿Qué es Saldo libre y Reservado? (Coste neto: ${netOpCosts.toFixed(2)} €v)</span>
+                    <span class="inline-flex items-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('info', 'w-3.5 h-3.5 shrink-0') : ''}<span>¿Qué es Saldo libre y Reservado? (Coste neto: ${netOpCosts.toFixed(2)} €v)</span></span>
                     <span class="shrink-0 text-mars-cyan">▾</span>
                 </summary>
                 <div class="px-4 pb-3 pt-2 border-t border-slate-800/80 space-y-1.5 text-slate-300 font-sans">
@@ -2082,8 +2082,8 @@ Object.assign(ui, {
             <!-- Panel 1: Por aprobar -->
             <div role="tabpanel" aria-hidden="${activeFinTab !== 'approve'}" class="${activeFinTab === 'approve' ? 'space-y-4' : 'hidden'}">
                 ${pendingAuthorizationsHtml || (totalPendingFinCount === 0
-                    ? `<div id="finance-pending-empty-state" class="terminal-border p-5 bg-slate-900/75 border border-emerald-500/40 rounded text-center space-y-1.5"><div class="text-xl">✅</div><p class="text-sm font-orbitron font-bold text-emerald-300 uppercase">Todo al día · 0 pagos pendientes</p><p class="text-xs font-sans text-slate-300 max-w-md mx-auto">No tienes compras ni campañas por aprobar. Cuando Técnico o Marketing envíen una solicitud, aparecerá aquí junto a vuestro saldo libre.</p></div>`
-                    : `<div id="finance-pending-readonly-notice" class="terminal-border p-5 bg-slate-900/75 border border-amber-500/40 rounded text-center space-y-1.5"><div class="text-xl">⏳</div><p class="text-sm font-orbitron font-bold text-amber-300 uppercase">Turno del Dpto. de Finanzas (${totalPendingFinCount} pendiente(s))</p><p class="text-xs font-sans text-slate-300 max-w-md mx-auto">Solo Finanzas (o su Auxiliar vinculado) puede autorizar o rechazar compras y campañas. Consulta el historial en la pestaña Movimientos y Sheets.</p></div>`)}
+                    ? `<div id="finance-pending-empty-state" class="terminal-border p-5 bg-slate-900/75 border border-emerald-500/40 rounded text-center space-y-1.5"><div class="flex justify-center text-emerald-300">${typeof marsIcon === 'function' ? marsIcon('check-circle', 'w-6 h-6 shrink-0') : ''}</div><p class="text-sm font-orbitron font-bold text-emerald-300 uppercase">Todo al día · 0 pagos pendientes</p><p class="text-xs font-sans text-slate-300 max-w-md mx-auto">No tienes compras ni campañas por aprobar. Cuando Técnico o Marketing envíen una solicitud, aparecerá aquí junto a vuestro saldo libre.</p></div>`
+                    : `<div id="finance-pending-readonly-notice" class="terminal-border p-5 bg-slate-900/75 border border-amber-500/40 rounded text-center space-y-1.5"><div class="flex justify-center text-amber-300">${typeof marsIcon === 'function' ? marsIcon('clock', 'w-6 h-6 shrink-0') : ''}</div><p class="text-sm font-orbitron font-bold text-amber-300 uppercase">Turno del Dpto. de Finanzas (${totalPendingFinCount} pendiente(s))</p><p class="text-xs font-sans text-slate-300 max-w-md mx-auto">Solo Finanzas (o su Auxiliar vinculado) puede autorizar o rechazar compras y campañas. Consulta el historial en la pestaña Movimientos y Sheets.</p></div>`)}
                 ${activeMyB2BHtml}
             </div>
 
@@ -2100,19 +2100,19 @@ Object.assign(ui, {
                 </div>
                 <details class="mb-3 bg-black/40 border border-slate-800 rounded">
                     <summary class="min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 cursor-pointer select-none text-xs font-sans text-cyan-300 hover:text-white font-semibold">
-                        <span>📊 Exportar movimientos para Economía (Sheets / CSV)</span>
+                        <span class="inline-flex items-center gap-1.5">${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-3.5 h-3.5 shrink-0') : ''}<span>Exportar movimientos para Economía (Sheets / CSV)</span></span>
                         <span class="shrink-0">▾</span>
                     </summary>
                     <div class="px-3 pb-2.5 pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-2">
                         <button type="button" onclick="ui.exportLedgerSheets('tsv')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-slate-900 border border-mars-cyan/60 text-mars-cyan hover:bg-mars-cyan hover:text-black text-xs font-bold uppercase rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('bar-chart', 'w-4 h-4 shrink-0') : ''} ${activeLedgerFilter !== 'ALL' ? 'Copiar Filtro para Sheets' : 'Copiar para Sheets'}</button>
                         <a href="https://sheets.new" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center px-3 py-1.5 bg-slate-900 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-500 hover:text-black text-xs font-mono font-bold uppercase rounded transition-colors">Abrir hoja nueva ↗</a>
-                        <button type="button" onclick="ui.exportLedgerSheets('csv')" class="min-h-[44px] px-3 py-1.5 bg-slate-900 border border-slate-600 text-slate-200 hover:border-white text-xs font-bold uppercase rounded transition-colors">⬇️ CSV</button>
+                        <button type="button" onclick="ui.exportLedgerSheets('csv')" class="min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-1.5 bg-slate-900 border border-slate-600 text-slate-200 hover:border-white text-xs font-bold uppercase rounded transition-colors">${typeof marsIcon === 'function' ? marsIcon('download', 'w-3.5 h-3.5 shrink-0') : ''}<span>CSV</span></button>
                     </div>
                 </details>
                 <div class="flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible gap-1.5 pb-1 sm:pb-0 mb-2">
                     ${ledgerFilterChipsHtml}
                 </div>
-                <p class="text-xs text-slate-300 font-sans mb-3">💡 Exportación Economía: incluye saldo tras cada movimiento y deja la fila final TOTAL en blanco (sin fórmulas) para que construyas tus cálculos.</p>
+                <p class="text-xs text-slate-300 font-sans mb-3 inline-flex items-start gap-1.5">${typeof marsIcon === 'function' ? marsIcon('lightbulb', 'w-4 h-4 text-amber-300 shrink-0 mt-0.5') : ''}<span>Exportación Economía: incluye saldo tras cada movimiento y deja la fila final TOTAL en blanco (sin fórmulas) para que construyas tus cálculos.</span></p>
                 <div class="flex flex-wrap items-center justify-between gap-2 bg-black/50 border border-slate-800 px-3 py-2 rounded mb-3 text-xs font-mono">
                     <span class="text-mars-green">Ingresos (+): <strong>+${ledgerTotals.in.toFixed(2)} €v</strong></span>
                     <span class="text-mars-magenta">Gastos (-): <strong>-${ledgerTotals.out.toFixed(2)} €v</strong></span>
